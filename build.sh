@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -o errexit
 pip install -r requirements.txt
-python manage.py makemigrations users sellers catalog cart orders reviews messaging localization payments shipping notifications
-python manage.py migrate
+python manage.py makemigrations --check --dry-run
+if [ "${ETG_RUN_MIGRATIONS:-false}" = "true" ]; then
+    python manage.py migrate --noinput
+fi
 python manage.py collectstatic --no-input

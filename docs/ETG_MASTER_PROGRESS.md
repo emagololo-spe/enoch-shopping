@@ -1,0 +1,199 @@
+# ETG Master Progress
+
+## Current implementation phase
+
+Phase 1 — Foundation and protection. Current-app migration baseline is
+generated and verified against an isolated fresh SQLite database. Legacy
+database upgrade/import remains blocked pending backup and conflict decisions.
+
+## Audit update — 2026-12-24
+
+Deployment/build migration execution is now gated. `build.sh` performs
+`makemigrations --check --dry-run` and only runs `migrate --noinput` when
+`ETG_RUN_MIGRATIONS=true`; Render explicitly sets the gate to `false`.
+
+### Findings
+
+- The project is a Django 5.2 application. Its current Django app labels include
+  `users`, `sellers`, `catalog`, `cart`, `orders`, `reviews`, `messaging`,
+  `localization`, `payments`, `shipping`, and `notifications`.
+- At audit start, only `shipping/migrations/0001_initial.py` contained current
+  project migration operations. Current-app initial migrations have now been
+  generated for all installed apps with models.
+- `shipping/migrations/0001_initial.py` depends on
+  `("orders", "0001_initial")` and `("users", "0001_initial")`. Both nodes
+  now exist as real generated migrations. No historical current-app orders
+  migration was recovered; the new file represents current model state.
+- The remote history does contain the removed legacy
+  `shop/migrations/0001_initial.py`. It is not a substitute for either missing
+  migration: it has a different app label and belongs to the old `shop_*`
+  schema. The legacy `shop` source is absent from the current checkout.
+- Local `db.sqlite3` is tracked, has `shop_*` tables, and records 17 applied
+  migrations under the old `shop` label (`0001_initial` through `0017_faq`).
+  It contains existing records, including 3 users, 7 products, 1 order,
+  2 carts, and other customer, commerce, and account data. Only the old
+  `shop.0001_initial` file was found in the pre-deletion Git tree; the later
+  recorded migration files are not present in that tree. The current models
+  instead target new tables such as `users_user`, `catalog_product`, and
+  `orders_order`, so the legacy records are not represented by the current
+  application schema.
+- No `DATABASE_URL` is configured in this environment and `psql` is
+  unavailable. The Render Blueprint declares a managed PostgreSQL database,
+  but its live state, migration ledger, and data could not be queried. No
+  conclusion about production migration state is possible from this audit.
+- The local Git checkout is shallow and contains only commit
+  `892a37b89ec366dec35086e963ae6b89f6846f5b`; remote GitHub history was
+  inspected read-only to check for the missing migration.
+
+### Root cause and impact
+
+The current marketplace apps were introduced without their real initial
+migrations, while a shipping migration was added with dependencies on two
+migrations that were never committed. This is a broader incomplete migration
+baseline, not merely one missing orders file. Existing SQLite business data is
+present and remains untouched, but the current app models do not map to its
+legacy `shop_*` tables. Running migrations without an explicit data plan could
+create a second, empty schema and leave legacy data inaccessible to the
+application. Production PostgreSQL impact remains unknown.
+
+### Files and records examined
+
+- `config/settings.py`
+- `*/migrations/*.py` for project apps
+- `shipping/migrations/0001_initial.py`
+- `orders/apps.py`, `users/apps.py`, and other app labels
+- `db.sqlite3` schema, row counts, and `django_migrations` records (read-only)
+- Local Git refs/history and remote GitHub migration-file history (read-only)
+- `render.yaml` database configuration
+
+### Diagnostics
+
+- `manage.py check`: passed, no issues.
+- `manage.py showmigrations --plan`: blocked with
+  `ValueError: Dependency on app with no migrations: users`.
+- `manage.py migrate --plan`: blocked with the same missing-users-migration
+  error; no migration was run.
+- `manage.py makemigrations --dry-run --check`: blocked with
+  `NodeNotFoundError`, because `shipping.0001_initial` depends on missing
+  `orders.0001_initial`.
+- `manage.py check --deploy` under the audit's `DEBUG=True` environment:
+  reported six deployment-security warnings (debug mode, insecure audit-only
+  secret, and unset deployment-only HTTPS/cookie settings); no configuration
+  errors. This is not a production-settings assessment.
+- `manage.py test commissions` against an isolated temporary SQLite URL:
+  failed before tests ran because `commissions` is not in `INSTALLED_APPS`.
+- No production database or external provider was contacted. No migrations,
+  database writes, data transformations, or Git history changes were made.
+
+## Recommended recovery sequence — approval required before database changes
+
+1. Confirm the owner and deployment status of the Render PostgreSQL database;
+   arrange read-only access for inspection. Do not run migrations against it.
+2. Make verified, restorable backups of every database in scope. For SQLite,
+   use a consistent SQLite backup and record a checksum. For PostgreSQL, take
+   a managed snapshot or verified `pg_dump`; test restoration to an isolated
+   database.
+3. Recover and inventory the legacy `shop` schema and all migration history
+   available from database records and GitHub. Compare table/column schemas,
+   foreign keys, row counts, and representative relationships with the current
+   models. Establish an explicit mapping for users, products, orders, and
+   related records before moving data.
+4. In an isolated worktree and disposable database, generate and review
+   non-empty initial migrations for every installed app from the current
+   models. Resolve migration ordering so real `users` and `orders` initial
+   migrations exist before shipping depends on them. Do not create empty
+   migrations or fake applied records.
+5. Verify the complete graph and run migrations only on a disposable fresh
+   database. Separately rehearse any legacy-data import against a restored
+   backup, checking row counts, relationships, and application behavior.
+6. Present the migration files, backup/restore evidence, data mapping, and
+   deployment plan for explicit approval before changing any existing or
+   production database.
+
+## Outstanding tasks and limitations
+
+- No migration repair or legacy-data conversion has been implemented.
+- Production PostgreSQL status and data are unverified.
+- Full source history is not present in this shallow checkout.
+- No historical current-app `orders` migration exists in Git; the generated
+  initial migration represents current model state, not a recovered file.
+
+## Migration and legacy-data recovery plan — 2026-12-24
+
+A complete planned recovery report is in
+`docs/ETG_MIGRATION_RECOVERY_REPORT.md`.
+
+Key findings:
+
+- Legacy `shop_*` tables form a working old schema and include core business
+  records. Current models do not read those tables directly.
+- User IDs 1 and 2 share a legacy email; both have `is_verified=False` and
+  non-null verification tokens. Historical model source identifies this flag
+  as email verification, so neither account has a previously verified email
+  in the available records. No evidence establishes ownership. Both are
+  `PENDING_IDENTITY_REVIEW` in the recovery plan only; no database fields or
+  password-recovery behavior were changed.
+- Preserve IDs 1 and 2 and all related records. Do not merge, delete, rename
+  or overwrite either account. Keep shared-email recovery from authorizing
+  both accounts; after human verification, retain the email only for its
+  verified owner and require an independently verified replacement for the
+  other account. Hold unresolved records in restricted source/staging; no
+  address was invented.
+- No password-reset implementation was found in current `users` or `config`
+  Python modules, and no recovery behavior was changed. Enforce the
+  shared-email restriction before enabling recovery for transferred accounts.
+- Relationship counts for the three accounts and handling steps are in
+  `docs/ETG_MIGRATION_RECOVERY_REPORT.md` and
+  `docs/ETG_LEGACY_DATABASE_MIGRATION.md`.
+- Legacy migration names recorded in `django_migrations` do not match migration
+  source files found in GitHub history. The 0001 legacy migration and alternate
+  0002-0009 source files are recoverable, but the 17-name ledger sequence
+  cannot be reconstructed completely from available source history.
+- The source legacy migrations should not be restored as current migrations:
+  they describe a deleted `shop` application and may conflict with the current
+  custom user model.
+
+Generated current-model migrations for users, sellers, catalog, orders, cart,
+reviews, messaging, localization, payments, notifications and commissions.
+Django split circular relations across initial and add-field migrations.
+`shipping.0001` was not edited. `commissions` is now registered and its existing
+ledger model has a real `0001_initial` migration. `advertising` remains outside
+`INSTALLED_APPS`.
+
+Verification on a fresh disposable SQLite database:
+
+- `manage.py check`: passed.
+- `makemigrations --check --dry-run`: passed, no changes detected.
+- Full migration graph: applied successfully.
+- SQLite `integrity_check`: `ok`.
+- SQLite `foreign_key_check`: zero rows.
+- Legacy `db.sqlite3` checksum after diagnostics:
+  `d545f595637b5989e2f6b30d19bf10236c97fbde60d332129688609cff8357c9`.
+- No migration was run against `db.sqlite3`; no PostgreSQL connection was
+  configured or tested.
+- A disposable backup-copy upgrade rehearsal was blocked before changes:
+  `admin.0001_initial` is recorded applied before its current dependency
+  `users.0001_initial`. The temporary copy was removed. Keep the legacy DB as
+  the source and apply current migrations only to a new target; do not fake or
+  rewrite the applied history.
+- The full Django test suite now passes on a disposable SQLite database:
+  2 tests discovered and passed. A fresh migration run passed; SQLite
+  `integrity_check` returned `ok` and `foreign_key_check` returned zero rows.
+  No PostgreSQL configuration or `psql` was available.
+- The user approved an identity-preserving policy for shared legacy email:
+  preserve both accounts and IDs, verify ownership, retain the address only on
+  the verified account, require a verified replacement for the other, and
+  hold unresolved accounts and dependent rows in restricted recovery with an
+  audit mapping. Legacy user ID 3 also has an empty email and must not receive
+  an invented address; detailed relationship counts are in the recovery
+  report.
+- Deployment migration execution is gated: Render sets
+  `ETG_RUN_MIGRATIONS=false`, and `build.sh` only runs migrations when that
+  environment variable is explicitly `true`. No migration or deployment was
+  triggered against a production database.
+
+The exact remaining sequence is documented in
+`docs/ETG_MIGRATION_RECOVERY_REPORT.md` and
+`docs/ETG_LEGACY_DATABASE_MIGRATION.md`. Existing-database upgrade and data
+transfer require checksummed backups, explicit duplicate-email/status mapping,
+restored-database rehearsal, and separate approval.
