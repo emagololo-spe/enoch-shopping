@@ -11,6 +11,8 @@ that future ETG divisions are deployed.
 - Fresh disposable SQLite migration and FK checks passed.
 - Legacy `shop_*` schema inventoried; transfer is not implemented.
 - Production PostgreSQL remains uninspected.
+- Build-time migration execution is gated behind `ETG_RUN_MIGRATIONS=true`;
+  Render leaves it disabled by default.
 
 **Next**
 
@@ -33,6 +35,9 @@ that future ETG divisions are deployed.
 - Verify payment callbacks and reconcile payment/order state.
 - Connect negotiated commission agreements to eligible settled transactions.
 - Implement refund/reversal and payout ledger controls.
+- Commission ledger requires an explicit rate; implicit default 5% is removed.
+  Agreement storage/approval, eligible settled-order linkage and refunds are
+  still outstanding.
 
 ## Phase 4 — Business operations
 

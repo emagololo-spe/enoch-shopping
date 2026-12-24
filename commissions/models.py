@@ -44,12 +44,11 @@ class Commission(models.Model):
     commission_rate = models.DecimalField(
         max_digits=5,
         decimal_places=2,
-        default=Decimal("5.00"),
         validators=[
             MinValueValidator(Decimal("0.00")),
             MaxValueValidator(Decimal("100.00")),
         ],
-        help_text="Percentage charged by the platform. For example, 5.00 means 5%.",
+        help_text="Rate from the approved partner agreement; no default rate is assumed.",
     )
     commission_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     seller_earnings = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))

@@ -7,7 +7,7 @@ from .models import Commission
 
 @transaction.atomic
 def create_commission(
-    *, seller, order_reference, order_amount, commission_rate=Decimal("5.00"),
+    *, seller, order_reference, order_amount, commission_rate,
     buyer=None, currency="UGX", notes=""
 ):
     """Create one commission record per seller/order pair without duplicates.

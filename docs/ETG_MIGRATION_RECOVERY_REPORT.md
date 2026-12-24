@@ -220,6 +220,13 @@ The existing `shipping.0001_initial` dependencies now resolve to the real
 initial migration for the existing commission ledger. `advertising` remains
 outside the current migration graph.
 
+Follow-up commission policy: `Commission.commission_rate` has no implicit
+default; the caller must supply the rate from an approved partner agreement.
+An explicit 0% rate remains valid. Migration
+`commissions.0002_alter_commission_commission_rate` removes the old implicit
+5% default. This does not yet implement agreement records, payment eligibility,
+refund reversals or settlement reconciliation.
+
 Validation on a newly created disposable SQLite database passed: all built-in
 and installed-app migrations applied, `manage.py check` passed,
 `makemigrations --check --dry-run` reported no changes, SQLite
@@ -237,9 +244,10 @@ this by faking migration history. Treat the old database as a read-only source
 and transfer data to a separately provisioned target database instead of
 upgrading it in place.
 
-The full Django test command passes with 2 commission tests on a disposable
-SQLite database. PostgreSQL testing was unavailable because no connection
-configuration or `psql` was present.
+The focused commission test suite passes with 4 tests, including explicit-rate
+requirement, duplicate prevention, calculation and 0% handling.
+`makemigrations --check --dry-run` reports no model changes. PostgreSQL testing
+was unavailable because no connection configuration or `psql` was present.
 
 Deployment migration execution is gated: `render.yaml` sets
 `ETG_RUN_MIGRATIONS=false`, and `build.sh` runs migrations only when that

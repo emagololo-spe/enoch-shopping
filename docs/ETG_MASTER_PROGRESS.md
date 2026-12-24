@@ -197,3 +197,33 @@ The exact remaining sequence is documented in
 `docs/ETG_LEGACY_DATABASE_MIGRATION.md`. Existing-database upgrade and data
 transfer require checksummed backups, explicit duplicate-email/status mapping,
 restored-database rehearsal, and separate approval.
+
+## Follow-up — 2026-12-24
+
+- Verified commit `52b2ad53fa254c131d15b8c575f7030f131aa553` on
+  `emagololo-spe/enoch-shopping`, branch `solid-invention`. The local worktree
+  was clean at the start of this follow-up.
+- Re-ran `manage.py check`, `makemigrations --check --dry-run`, and
+  `manage.py test commissions`: all passed; the commission suite had 2 tests
+  before the follow-up change.
+- Confirmed `db.sqlite3` remains tracked with SHA-256
+  `d545f595637b5989e2f6b30d19bf10236c97fbde60d332129688609cff8357c9`;
+  no database changes or legacy transfer occurred.
+- Commission ledger entries now require an explicit rate instead of silently
+  defaulting to 5%. Tests cover the required rate, duplicate prevention, math,
+  and an explicit 0% agreement. Added migration
+  `commissions.0002_alter_commission_commission_rate`.
+- After the commission change, all 4 commission tests pass and
+  `makemigrations --check --dry-run` reports no model changes.
+- Remaining migration blockers: the legacy database's historical migration
+  ledger is inconsistent with the current custom-user dependency; in-place
+  upgrade remains prohibited. Legacy identity IDs 1 and 2 are still unresolved,
+  user ID 3 has no email, and dependent legacy rows remain untransferred.
+  Production PostgreSQL is unavailable for inspection or validation.
+- No test failures remain in the available suite. PostgreSQL, full restored
+  backup upgrade and data-transfer rehearsal remain untested.
+- Next steps: verify a restorable source snapshot and isolated target; define
+  human-approved identity and role mapping; implement a dry-run-only transfer
+  manifest with conflict/orphan checks before any apply path; rehearse with
+  restored data. Do not enable production migrations or transfer unresolved
+  identities.
