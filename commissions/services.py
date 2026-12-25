@@ -68,7 +68,11 @@ def record_order_commissions(*, order, eligibility_event):
         seller = item.product.seller
         if seller is None:
             continue
-        if (\n            seller.status != seller.Status.VERIFIED\n            or not seller.commission_agreement_approved\n            or not seller.commission_agreement_reference.strip()\n        ):
+        if (
+            seller.status != seller.Status.VERIFIED
+            or not seller.commission_agreement_approved
+            or not seller.commission_agreement_reference.strip()
+        ):
             continue
 
         gross = money(item.unit_price * item.quantity)
