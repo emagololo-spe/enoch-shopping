@@ -1756,3 +1756,16 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   duplicate links and backward compatibility.
 - CI is pending. No production migration, main merge or Render deployment
   occurred.
+
+
+### Refund settlement inspection gate — implementation awaiting CI — 2026-12-25
+
+- Finance settlement now re-locks and rechecks any linked return request. A linked
+  return must still be in the received-and-inspected state at settlement time;
+  otherwise the commission reversal and refund status update are rejected.
+- Existing idempotent retries still return the original adjustment before this
+  new-state check, so a completed settlement is not duplicated or undone by a
+  later operational status change.
+- Added a regression test for a linked return whose status changes before
+  settlement. CI has not yet reported a run for these latest commits. No
+  production migration, main merge or Render deployment occurred.
