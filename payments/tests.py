@@ -207,6 +207,22 @@ class PaymentSecurityTests(APITestCase):
         self.assertEqual(entry.gross_amount, Decimal("50000.00"))
         self.assertEqual(entry.commission_amount, Decimal("2500.00"))
 
+    @patch("payments.views.get_payment_provider")
+    def test_provider_error_does_not_leak_raw_processor_details(self, get_provider):
+        from payments.providers import ProviderError
+
+        provider = Mock()
+        provider.collect.side_effect = ProviderError("private token=processor-secret")
+        get_provider.return_value = provider
+        response = self.client.post(
+            "/api/payments/initialize/",
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "256700000000"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("processor-secret", str(response.data))
+        self.assertIn("not configured", response.data["detail"])
+
 
 class MTNProviderIdempotencyTests(TestCase):
     @patch("payments.providers._json_request")
