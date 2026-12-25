@@ -109,3 +109,97 @@ class ETGBusinessOSTests(TestCase):
         self.assertContains(response, "Distinct customers")
         self.assertContains(response, ">1</div>")
         self.assertNotContains(response, "UGX 1,000.00")
+
+
+    def test_business_os_shows_commission_and_confirmed_refund_ledger_rows(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from commissions.models import CommissionEntry, RefundAdjustment
+        from orders.models import Order, OrderItem
+        from sellers.models import SellerProfile
+
+        User = get_user_model()
+        staff = User.objects.create_user(
+            username="finance-ledger-staff",
+            email="finance-ledger-staff@example.test",
+            password="test-password-123",
+            is_staff=True,
+        )
+        seller_user = User.objects.create_user(
+            username="finance-ledger-seller",
+            email="finance-ledger-seller@example.test",
+        )
+        buyer = User.objects.create_user(
+            username="finance-ledger-buyer",
+            email="finance-ledger-buyer@example.test",
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user,
+            store_name="Finance Ledger Store",
+            store_slug="finance-ledger-store",
+        )
+        category = Category.objects.create(
+            name="Finance Ledger Category",
+            slug="finance-ledger-category",
+        )
+        product = Product.objects.create(
+            name="Finance Ledger Product",
+            slug="finance-ledger-product",
+            category=category,
+            seller=seller,
+            sku="FINANCE-LEDGER-001",
+            price=Decimal("100.00"),
+            currency="UGX",
+            stock_quantity=1,
+            status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=buyer,
+            status=Order.Status.PAID,
+            currency="UGX",
+            subtotal=Decimal("100.00"),
+            total=Decimal("100.00"),
+        )
+        item = OrderItem.objects.create(
+            order=order,
+            product=product,
+            product_name=product.name,
+            seller_name=seller.store_name,
+            unit_price=Decimal("100.00"),
+            quantity=1,
+        )
+        entry = CommissionEntry.objects.create(
+            order_item=item,
+            seller=seller,
+            buyer=buyer,
+            order_reference=f"FINANCE-{order.pk}",
+            currency="UGX",
+            gross_amount=Decimal("100.00"),
+            commission_rate=Decimal("5.00"),
+            commission_amount=Decimal("5.00"),
+            seller_net_amount=Decimal("95.00"),
+            eligibility_event=CommissionEntry.EligibilityEvent.PAYMENT_CONFIRMED,
+            idempotency_key=f"finance-entry:{item.pk}",
+        )
+        RefundAdjustment.objects.create(
+            commission_entry=entry,
+            refund_reference="REFUND-FINANCE-001",
+            provider_reference="PROVIDER-FINANCE-001",
+            evidence_reference="EVIDENCE-FINANCE-001",
+            reason="Provider-confirmed partial refund",
+            currency="UGX",
+            refunded_gross_amount=Decimal("50.00"),
+            commission_reversal_amount=Decimal("2.50"),
+            seller_net_reversal_amount=Decimal("47.50"),
+            idempotency_key="finance-refund-adjustment-001",
+            processed_by=staff,
+        )
+
+        self.client.force_login(staff)
+        response = self.client.get(reverse("storefront:business_os"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Marketplace commission oversight")
+        self.assertContains(response, "UGX · Pending")
+        self.assertContains(response, "Commission 5.00")
+        self.assertContains(response, "Confirmed refund reversals")
+        self.assertContains(response, "Commission reversal 2.50")
