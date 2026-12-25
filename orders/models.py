@@ -46,6 +46,10 @@ class RefundRequest(models.Model):
         REFUNDED = "refunded", "Provider-confirmed refund recorded"
 
     order_item = models.ForeignKey(OrderItem, on_delete=models.PROTECT, related_name="refund_requests")
+    return_request = models.OneToOneField(
+        "shipping.ReturnRequest", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="refund_request",
+    )
     customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="refund_requests")
     requested_amount = models.DecimalField(max_digits=14, decimal_places=2)
     reason = models.TextField()
