@@ -3,6 +3,8 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -332,6 +334,120 @@ class JournalEntryPostView(StaffAPIView):
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=400)
         return Response(JournalEntryReadSerializer(journal).data)
+
+
+def _posted_ledger_rows(start_date=None, end_date=None, as_of=None):
+    rows = JournalLine.objects.filter(journal__status=JournalEntry.Status.POSTED)
+    if start_date:
+        rows = rows.filter(journal__entry_date__gte=start_date)
+    if end_date:
+        rows = rows.filter(journal__entry_date__lte=end_date)
+    if as_of:
+        rows = rows.filter(journal__entry_date__lte=as_of)
+    return rows.values(
+        "account_id", "account__code", "account__name",
+        "account__account_type", "account__normal_balance", "journal__currency",
+    ).annotate(debit_total=Sum("debit"), credit_total=Sum("credit")).order_by(
+        "journal__currency", "account__code"
+    )
+
+
+def _statement_date(request, key, default):
+    raw = request.query_params.get(key)
+    if not raw:
+        return default
+    value = parse_date(raw)
+    if value is None:
+        raise ValueError(f"{key} must use YYYY-MM-DD.")
+    return value
+
+
+class LedgerProfitAndLossView(StaffAPIView):
+    def get(self, request):
+        today = timezone.localdate()
+        try:
+            start = _statement_date(request, "start_date", today.replace(month=1, day=1))
+            end = _statement_date(request, "end_date", today)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        if start > end:
+            return Response({"detail": "start_date must not be later than end_date."}, status=status.HTTP_400_BAD_REQUEST)
+        totals = {}
+        accounts = []
+        for row in _posted_ledger_rows(start_date=start, end_date=end):
+            currency = row["journal__currency"]
+            bucket = totals.setdefault(currency, {"revenue": ZERO, "expenses": ZERO})
+            debit, credit = row["debit_total"] or ZERO, row["credit_total"] or ZERO
+            account_type = row["account__account_type"]
+            if account_type not in {"income", "expense"}:
+                continue
+            amount = max(credit - debit, ZERO) if account_type == "income" else max(debit - credit, ZERO)
+            bucket["revenue" if account_type == "income" else "expenses"] += amount
+            accounts.append({
+                "code": row["account__code"], "account": row["account__name"],
+                "account_type": account_type, "currency": currency, "amount": format(amount, ".2f"),
+            })
+        summary = [{
+            "currency": currency, "revenue": format(value["revenue"], ".2f"),
+            "expenses": format(value["expenses"], ".2f"),
+            "net_profit": format(value["revenue"] - value["expenses"], ".2f"),
+        } for currency, value in sorted(totals.items())]
+        return Response({
+            "basis": "Posted journals only; draft entries are excluded. Amounts remain separated by currency.",
+            "start_date": start.isoformat(), "end_date": end.isoformat(),
+            "summary_by_currency": summary, "accounts": accounts,
+        })
+
+
+class LedgerBalanceSheetView(StaffAPIView):
+    def get(self, request):
+        try:
+            as_of = _statement_date(request, "as_of", timezone.localdate())
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        totals = {}
+        accounts = []
+        for row in _posted_ledger_rows(as_of=as_of):
+            currency = row["journal__currency"]
+            bucket = totals.setdefault(currency, {"assets": ZERO, "liabilities": ZERO, "equity": ZERO, "earnings": ZERO})
+            debit, credit = row["debit_total"] or ZERO, row["credit_total"] or ZERO
+            account_type = row["account__account_type"]
+            if account_type not in {"asset", "liability", "equity", "income", "expense"}:
+                continue
+            if account_type == "asset":
+                amount = max(debit - credit, ZERO)
+                bucket["assets"] += amount
+            elif account_type == "liability":
+                amount = max(credit - debit, ZERO)
+                bucket["liabilities"] += amount
+            elif account_type == "equity":
+                amount = max(credit - debit, ZERO)
+                bucket["equity"] += amount
+            else:
+                amount = max(credit - debit, ZERO) if account_type == "income" else -max(debit - credit, ZERO)
+                bucket["earnings"] += amount
+            accounts.append({
+                "code": row["account__code"], "account": row["account__name"],
+                "account_type": account_type, "currency": currency, "amount": format(amount, ".2f"),
+            })
+        summary = []
+        for currency, value in sorted(totals.items()):
+            total_equity = value["equity"] + value["earnings"]
+            liabilities_equity = value["liabilities"] + total_equity
+            summary.append({
+                "currency": currency, "assets": format(value["assets"], ".2f"),
+                "liabilities": format(value["liabilities"], ".2f"),
+                "recorded_equity": format(value["equity"], ".2f"),
+                "unclosed_earnings": format(value["earnings"], ".2f"),
+                "total_equity_including_unclosed_earnings": format(total_equity, ".2f"),
+                "liabilities_and_equity": format(liabilities_equity, ".2f"),
+                "balanced": value["assets"] == liabilities_equity,
+            })
+        return Response({
+            "basis": "Posted journals only, through the selected date. Income and expenses are shown as unclosed accumulated earnings; no closing journal is fabricated.",
+            "as_of": as_of.isoformat(), "summary_by_currency": summary, "accounts": accounts,
+            "limitations": ["This operational statement is not an audited statutory balance sheet.", "Formal period close, tax, depreciation and retained-earnings transfer workflows are not yet implemented."],
+        })
 
 
 class LedgerTrialBalanceView(StaffAPIView):
