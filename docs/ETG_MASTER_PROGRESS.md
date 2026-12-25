@@ -2782,3 +2782,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added staff-only UTF-8 CSV export from the finance dashboard; export follows current search and status filters.
 - Export includes invoice, campaign, advertiser, amount/currency, payment reference and verification audit fields.
 - Regression test covers staff export response and content. CI pending for latest commits.
+
+
+## ETG group finance workspace navigation — 2026-12-26
+- Connected the existing group financial control centre, ledger reconciliation/audit centre, refund reconciliation centre and advertising billing centre from the staff-only ETG dashboard navigation and quick actions.
+- Added staff-only links in desktop and mobile navigation plus the dashboard finance panel. Customer dashboards do not expose staff finance links.
+- Added regression tests for staff link visibility and customer link privacy.
+- The underlying group finance services already provide income capture and independent verification, budgets and separate approval, expense submission/review/settlement, currency-separated division reporting, marketplace commission snapshots and a double-entry journal workflow.
+- The group finance UI and API are operational software foundations, not evidence of real-world bank integrations or audited financial statements.
