@@ -124,10 +124,14 @@ class GroupFinanceDashboardView(StaffAPIView):
             currencies = set(Budget.objects.filter(
                 division=division, status=Budget.Status.APPROVED
             ).values_list("currency", flat=True))
-            currencies.update(IncomeRecord.objects.filter(division=division, status=IncomeRecord.Status.VERIFIED).values_list("currency", flat=True))\n            currencies.update(Expense.objects.filter(
+            currencies.update(IncomeRecord.objects.filter(division=division, status=IncomeRecord.Status.VERIFIED).values_list("currency", flat=True))
+            currencies.update(Expense.objects.filter(
                 division=division
             ).values_list("currency", flat=True))
             for currency in sorted(currencies):
+                verified_income = IncomeRecord.objects.filter(
+                    division=division, currency=currency, status=IncomeRecord.Status.VERIFIED
+                ).aggregate(total=Sum("amount"))["total"] or ZERO
                 budgets = Budget.objects.filter(
                     division=division, currency=currency, status=Budget.Status.APPROVED
                 )
@@ -140,7 +144,8 @@ class GroupFinanceDashboardView(StaffAPIView):
                     "division_code": division.code,
                     "division": division.name,
                     "currency": currency,
-                    "verified_income": format(verified_income, ".2f"),\n                    "approved_budget": format(allocated, ".2f"),
+                    "verified_income": format(verified_income, ".2f"),
+                    "approved_budget": format(allocated, ".2f"),
                     "submitted_for_review": format(submitted, ".2f"),
                     "approved_unpaid_expenses": format(approved, ".2f"),
                     "paid_expenses": format(paid, ".2f"),
