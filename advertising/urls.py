@@ -1,5 +1,7 @@
 from rest_framework.routers import DefaultRouter
 
+from django.urls import path
+
 from .views import (
     AdCampaignViewSet,
     VideoAdViewSet,
@@ -8,6 +10,7 @@ from .views import (
     SponsorshipViewSet,
     AdRequestViewSet,
     AdAnalyticsView,
+    staff_campaign_moderation,
 )
 
 router = DefaultRouter()
@@ -19,4 +22,7 @@ router.register("sponsorships", SponsorshipViewSet, basename="advertising-sponso
 router.register("requests", AdRequestViewSet, basename="advertising-request")
 router.register("analytics", AdAnalyticsView, basename="advertising-analytics")
 
-urlpatterns = router.urls
+urlpatterns = [
+    path("staff/moderation/", staff_campaign_moderation, name="advertising_staff_moderation"),
+    *router.urls,
+]
