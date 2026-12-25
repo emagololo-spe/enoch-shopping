@@ -294,3 +294,45 @@ restored-database rehearsal, and separate approval.
   `51783595673` on commit `0d0dd6561a5c2a5be35f26521b14b9d71161bf02`
   completed successfully: Django system check passed, migration consistency
   check passed, and all 13 tests passed.
+
+
+## Follow-up security hardening — 2026-12-25
+
+### Seller profile protection
+- Seller profile API fields are now explicitly allow-listed. Seller ownership,
+  verification status, commission rate, and timestamps are read-only.
+- New seller profiles remain pending verification; API clients cannot approve
+  themselves or set their own commission agreement.
+- Sellers can update only their own profile. Added regression tests for
+  self-verification, commission tampering, and cross-seller profile edits.
+
+### Product ownership and moderation protection
+- Product ownership, publication status, commission rate, and featured status
+  are read-only through the seller-facing product serializer.
+- Product seller-verification display now reads the actual
+  `SellerProfile.status` field rather than a nonexistent `verified` field.
+- Non-staff users cannot edit platform-owned products (which have no seller
+  profile); this also prevents a null-seller permission-check error.
+- Added tests for product ownership, moderation, and commission-field
+  tampering.
+
+### Verification
+- GitHub Actions run
+  https://github.com/emagololo-spe/enoch-shopping/actions/runs/51784016391
+  completed successfully on commit
+  `cefe54c752ddd2c30bd2d94ab2a195e5794cf74d`.
+- Django system check passed.
+- `makemigrations --check --dry-run`: no changes detected.
+- All 18 tests passed, including the new seller and product security tests.
+- Tests ran against a fresh in-memory SQLite database. This is not a
+  PostgreSQL or production-data validation.
+
+### Next security work
+- Review payment status reconciliation and ensure a provider-confirmed payment
+  updates its order only after amount, currency, and provider transaction
+  identity are verified. Webhooks remain fail-closed until provider-specific
+  authentication is implemented.
+- Continue the seller payout/commission lifecycle audit. Do not enable
+  automated payouts until ledger reconciliation, approval controls,
+  idempotency, and provider settlement evidence are tested.
+- No production deployment or production database migration was performed.
