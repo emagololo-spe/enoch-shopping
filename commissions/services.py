@@ -128,6 +128,8 @@ def record_confirmed_refund(
     if existing:
         if existing.commission_entry_id != entry.pk:
             raise ValueError("Idempotency key belongs to another commission entry.")
+        if refund_request is not None and existing.refund_request_id != refund_request.pk:
+            raise ValueError("Idempotency key is already linked to another refund request.")
         requested = money(refunded_gross_amount)
         if (
             existing.refunded_gross_amount != requested
