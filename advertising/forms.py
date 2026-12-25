@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from .models import AdCampaign
+from .models import AdCampaign, Banner
 
 
 class AdvertiserCampaignForm(forms.ModelForm):
@@ -35,3 +35,27 @@ class AdvertiserCampaignForm(forms.ModelForm):
             if end <= timezone.now():
                 self.add_error("end_date", "Campaign end date must be in the future.")
         return cleaned
+
+
+
+class AdvertiserBannerForm(forms.ModelForm):
+    class Meta:
+        model = Banner
+        fields = ("campaign", "title", "image", "link_url", "size", "placement")
+        widgets = {
+            "campaign": forms.Select(attrs={"class": "form-select"}),
+            "title": forms.TextInput(attrs={"class": "form-control", "maxlength": 255}),
+            "image": forms.ClearableFileInput(attrs={"class": "form-control", "accept": "image/*"}),
+            "link_url": forms.URLInput(attrs={"class": "form-control", "placeholder": "https://"}),
+            "size": forms.Select(attrs={"class": "form-select"}),
+            "placement": forms.Select(attrs={"class": "form-select"}),
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if user and user.is_authenticated:
+            self.fields["campaign"].queryset = AdCampaign.objects.filter(
+                advertiser=user, status__in=("draft", "rejected"),
+            )
+        else:
+            self.fields["campaign"].queryset = AdCampaign.objects.none()
