@@ -670,3 +670,56 @@ class ReturnLinkedRefundRequestTests(APITestCase):
         response = self.request_refund()
         self.assertEqual(response.status_code, 201, response.data)
         self.assertIsNone(response.data["return_request"])
+
+
+class CustomerOrderShipmentSummaryTests(APITestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username="shipment-summary-customer",
+            password="Strong-test-password-123",
+        )
+        self.other_customer = User.objects.create_user(
+            username="shipment-summary-other",
+            password="Strong-test-password-123",
+        )
+        self.order = Order.objects.create(
+            user=self.customer,
+            status=Order.Status.SHIPPED,
+            shipping_address="Private delivery address",
+            shipping_country="Uganda",
+            currency="UGX",
+            total="120000.00",
+        )
+        from shipping.models import Shipment, ShipmentEvent
+        self.shipment = Shipment.objects.create(
+            order=self.order,
+            status=Shipment.Status.IN_TRANSIT,
+            destination_address="Private destination",
+            destination_latitude=0.5,
+            destination_longitude=32.5,
+        )
+        ShipmentEvent.objects.create(
+            shipment=self.shipment,
+            event_type=ShipmentEvent.EventType.DEPARTURE,
+            title="Package departed sorting centre",
+            description="Internal courier note must not be exposed.",
+            location="Private warehouse location",
+        )
+
+    def test_customer_order_detail_includes_safe_shipment_progress(self):
+        self.client.force_authenticate(self.customer)
+        response = self.client.get(reverse("orders-detail", args=[self.order.pk]))
+        self.assertEqual(response.status_code, 200)
+        summary = response.data["shipment_summary"]
+        self.assertEqual(summary["tracking_number"], self.shipment.tracking_number)
+        self.assertEqual(summary["status"], "in_transit")
+        self.assertEqual(summary["last_event_title"], "Package departed sorting centre")
+        self.assertFalse(summary["delivery_confirmed"])
+        self.assertNotIn("destination_address", summary)
+        self.assertNotIn("destination_latitude", summary)
+        self.assertNotIn("description", summary)
+
+    def test_customer_cannot_view_another_customers_order_shipment(self):
+        self.client.force_authenticate(self.other_customer)
+        response = self.client.get(reverse("orders-detail", args=[self.order.pk]))
+        self.assertEqual(response.status_code, 404)
