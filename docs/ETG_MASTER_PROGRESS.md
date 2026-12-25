@@ -2616,3 +2616,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Dashboard notification and message icons now display accessible numeric unread badges and include unread counts in their accessible labels; anonymous visitors see no private counts.
 - Added regression coverage for incoming, sent and already-read messages plus the user's unread notification count.
 - CI validation pending. No production deployment, production database migration or merge to main.
+
+
+## ETG cross-division global search foundation — 2026-12-25
+
+- Added a public `/search/` experience linked from the ETG dashboard global search bar.
+- Search currently covers active marketplace products, verified seller storefronts and active ETG BusinessDivision directory entries, with bounded result counts and a 100-character query limit.
+- Products/sellers/divisions are filtered to public/active records; pending or suspended seller profiles and inactive divisions are excluded. Search starts at two characters and has a clear empty state.
+- Added tests for product, seller and division matches, inactive division exclusion and short-query behaviour.
+- This is the first cross-division directory/search layer, not yet full-text search across private finance, orders, messages or every ETG service. CI pending. No production deployment, production DB migration or merge to main.
