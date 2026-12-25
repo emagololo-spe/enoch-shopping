@@ -1784,3 +1784,19 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   regression tests for staff and non-staff users.
 - No new database migration. CI status for this latest UI work is not yet
   available. No production deployment or main branch merge.
+
+
+### Finance Refund Reconciliation Centre — implementation awaiting CI — 2026-12-25
+
+- Added staff-only Business OS route `/business-os/finance-reconciliation/`.
+- Added staff-only read API `/api/commissions/refund-reconciliation/` for
+  approved and provider-confirmed refund requests, commission snapshots and
+  existing immutable refund adjustments.
+- Added a staff workspace to record externally completed refunds using the
+  existing finance-only adjustment endpoint, with required provider and
+  evidence references and an idempotency key. The service remains evidence
+  recording only; it does not call a payment provider.
+- The UI flags approved refunds with no commission snapshot rather than
+  fabricating a ledger entry. Amount must match the approved refund request.
+- Added tests for staff-only page/API access and reconciliation queue data.
+- No database migration. CI pending; no main-branch merge or production deploy.
