@@ -455,3 +455,40 @@ restored-database rehearsal, and separate approval.
   explicit approval and a non-empty agreement reference before creating a
   financial snapshot. This prevents a bare default rate from being treated as
   an agreed rate.
+
+
+### Seller commission ledger and statement API — 2026-12-25
+
+- Added a staff-managed seller commission agreement reference and approval
+  flag. The reference is read-only to sellers through the API. The admin
+  approval action skips sellers without a recorded agreement reference.
+- The commission service independently requires a verified seller, approved
+  agreement and non-empty agreement reference. A default profile rate is not
+  treated as an accepted agreement by itself.
+- Added immutable `CommissionEntry` snapshots at order-item level. Each entry
+  stores the order item, seller, buyer, order reference, currency, gross line
+  value, agreement rate, commission amount, seller net amount, eligibility
+  event and unique idempotency key. Historical snapshot values are protected
+  against normal model-save edits.
+- Verified non-COD payment confirmation now creates eligible commission
+  snapshots inside the payment transaction. The COD admin action records
+  commissions only after staff confirms delivery. Platform-owned products,
+  unverified/suspended sellers, and sellers without approved agreement
+  evidence are excluded.
+- Added the read-only `/api/commissions/` seller statement endpoint. It scopes
+  entries to the authenticated seller and exposes line-item totals and review
+  status; sellers cannot update or approve entries.
+- Admin can approve entries for later payout review, but this is not a payout
+  or settlement. No seller payout API or provider settlement action is enabled.
+  Refund and partial-refund reversal entries, payout requests, reconciliation
+  and settlement evidence remain outstanding.
+- GitHub Actions run
+  https://github.com/emagololo-spe/enoch-shopping/actions/runs/51786472848
+  completed successfully on the development branch:
+  - Django system check: passed.
+  - `makemigrations --check --dry-run`: passed with no model changes.
+  - All 36 automated tests passed.
+  - Test database was fresh in-memory SQLite; provider interactions were
+    mocked. PostgreSQL and live payment rails were not tested.
+- No production database migration, live payment call, merge to `main`, or
+  Render deployment was performed.
