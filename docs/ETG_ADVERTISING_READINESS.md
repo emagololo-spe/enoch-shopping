@@ -113,3 +113,10 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Added advertiser product-promotion creation. The form only lists active products belonging to the signed-in user’s verified seller store and only draft/rejected campaigns; new promotions remain inactive. Discount validation covers positive values, percentage maximum and fixed discount not exceeding product price. Tests cover ownership, product status and inactive-by-default behavior.
 - API hardening: product-promotion creation now rejects inactive products as well as products outside the advertiser’s own verified seller store. Added API tests for successful inactive-by-default promotion creation and rejection of pending products.
 - Added advertiser video-ad creative upload for own draft/rejected campaigns, with MP4/WebM extension allow-list, 100 MB video cap, 5 MB thumbnail cap and 1–600 second duration validation. New video ads default inactive and remain off until campaign activation. File content scanning/transcoding and CDN delivery are not implemented; staff moderation remains required.
+
+
+## Advertiser creative upload hardening — 2026-12-26
+- Banner uploads now accept only JPG, JPEG, PNG or WebP filename extensions and are capped at 5 MB.
+- Video thumbnails use the same image extension allowlist and 5 MB cap. Video files remain limited to MP4/WebM and 100 MB.
+- Added regression tests for unsupported SVG uploads and oversized banner images.
+- These extension and size checks are server-side validation, not malware scanning or deep file-signature verification. Production upload scanning and object-storage policy remain deployment controls; uploads are not treated as safe solely because a browser accept attribute is present.
