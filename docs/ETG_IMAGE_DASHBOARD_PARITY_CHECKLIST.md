@@ -81,7 +81,7 @@ This checklist describes the target product, not a claim that every pictured cap
 | Global TV & Radio — LIVE | Channel guide, authorised stream player, live indicator only when actually live | External dependency |
 | BBC/CNN/Al Jazeera/DW/France 24 and other station shortcuts | Only use lawful embeds/links and respect territory/content restrictions | External dependency |
 | View All TV Stations | Channel directory | Planned |
-| Commission Overview | Authenticated user's earned, pending, approved and paid commission, currency-aware | Partial (commission ledger exists; pictured overview card pending) |
+| Commission Overview | Authenticated user's earned, pending, approved and paid commission, currency-aware | Partial (dashboard now shows only the signed-in verified seller's immutable commission snapshots and provider-confirmed refund reversals, grouped by currency; cash payout status remains in seller centre and is not inferred from ledger eligibility) |
 | View Details | Opens commission statement/ledger | Partial |
 
 ## 6. Global Connect integration hub
