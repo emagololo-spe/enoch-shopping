@@ -56,3 +56,35 @@ class CommissionEntryAdmin(admin.ModelAdmin):
             approved_at=timezone.now(),
             approved_by=request.user,
         )
+
+
+from .models import RefundAdjustment
+
+
+@admin.register(RefundAdjustment)
+class RefundAdjustmentAdmin(admin.ModelAdmin):
+    list_display = (
+        "refund_reference", "commission_entry", "refunded_gross_amount",
+        "commission_reversal_amount", "seller_net_reversal_amount",
+        "currency", "processed_by", "created_at",
+    )
+    search_fields = (
+        "refund_reference", "provider_reference", "evidence_reference",
+        "commission_entry__order_reference", "commission_entry__seller__store_name",
+    )
+    list_filter = ("currency", "created_at")
+    readonly_fields = (
+        "commission_entry", "refund_reference", "provider_reference",
+        "evidence_reference", "reason", "currency", "refunded_gross_amount",
+        "commission_reversal_amount", "seller_net_reversal_amount",
+        "idempotency_key", "processed_by", "created_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
