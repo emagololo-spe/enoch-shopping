@@ -1871,3 +1871,14 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Run CI against the latest commit before marking this milestone verified.
   Do not apply the migration to production or merge to `main` without explicit
   approval and a verified database backup/migration plan.
+
+
+## Automatic income and expense ledger posting — 2026-12-25
+
+- Added configurable ledger posting maps for verified income and paid expenses. The maps explicitly select the debit and credit accounts; ETG does not guess a bank, wallet or cash account.
+- Income verification now creates a balanced journal (debit mapped asset / credit mapped income). Recording a paid expense creates a balanced journal (debit mapped expense / credit mapped asset).
+- Both flows are transactional: if the mapping is missing, inactive, invalid, or journal posting fails, the source status change rolls back rather than reporting a completed finance action without its ledger entry.
+- Automatic journal references are deterministic per source record and posting type. A repeated service call returns the existing posted journal; it cannot create a duplicate.
+- Added regression coverage for automatic income posting, balanced entries, duplicate prevention and unverified-income rejection. Expense settlement uses the configured paid-expense map.
+- Configure the two mappings in Django admin only after reviewing the correct ETG chart of accounts and actual settlement accounts. No default chart, opening balance or historical backfill is fabricated.
+- This is an initial source integration only. Commission, seller liability, refund and payout posting remain separate follow-up work. No production migration, deployment or main-branch merge was performed.
