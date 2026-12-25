@@ -1,7 +1,7 @@
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner, VideoAd, ProductPromotion
@@ -133,10 +133,14 @@ def verify_campaign_payment(invoice, reviewer, payment_method, payment_reference
     locked.payment_reference = reference
     locked.verified_by = reviewer
     locked.verified_at = timezone.now()
-    locked.save(update_fields=[
-        "status", "payment_method", "payment_reference",
-        "verified_by", "verified_at",
-    ])
+    try:
+        with transaction.atomic():
+            locked.save(update_fields=[
+                "status", "payment_method", "payment_reference",
+                "verified_by", "verified_at",
+            ])
+    except IntegrityError:
+        raise ValidationError("This payment reference has already been used.")
     AdBillingEvent.objects.create(
         invoice=locked, actor=reviewer, event_type="payment_verified",
         note=f"Finance staff verified {method} receipt reference {reference}.",
