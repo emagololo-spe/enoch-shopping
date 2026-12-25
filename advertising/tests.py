@@ -4,6 +4,8 @@ from decimal import Decimal
 from django.contrib.admin.models import LogEntry
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
+from django.urls import reverse
+from rest_framework.test import APIClient
 from django.utils import timezone
 
 from users.models import User
@@ -93,3 +95,61 @@ class CampaignModerationServiceTests(TestCase):
         self.campaign.save(update_fields=["end_date"])
         with self.assertRaises(ValidationError):
             submit_campaign(self.campaign, self.advertiser)
+
+
+
+class CampaignModerationApiTests(TestCase):
+    def setUp(self):
+        self.advertiser = User.objects.create_user(
+            username="api-advertiser", password="Strong-password-123",
+        )
+        self.other = User.objects.create_user(
+            username="api-other", password="Strong-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="api-reviewer", password="Strong-password-123", is_staff=True,
+        )
+        self.campaign = AdCampaign.objects.create(
+            name="API campaign", advertiser=self.advertiser,
+            budget=Decimal("50000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=5),
+        )
+        self.client = APIClient()
+        self.submit_url = reverse(
+            "advertising-campaign-submit-for-review", args=[self.campaign.pk],
+        )
+        self.review_url = reverse(
+            "advertising-campaign-review", args=[self.campaign.pk],
+        )
+
+    def test_owner_can_submit_campaign_through_api(self):
+        self.client.force_authenticate(self.advertiser)
+        response = self.client.post(self.submit_url, {}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.status, "pending_review")
+
+    def test_other_advertiser_cannot_access_campaign_review_endpoint(self):
+        self.client.force_authenticate(self.other)
+        response = self.client.post(self.submit_url, {}, format="json")
+        self.assertEqual(response.status_code, 404)
+
+    def test_staff_can_approve_but_campaign_remains_inactive(self):
+        submit_campaign(self.campaign, self.advertiser)
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            self.review_url, {"decision": "approved"}, format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.status, "approved")
+        self.assertNotEqual(self.campaign.status, "active")
+
+    def test_non_staff_cannot_review_campaign(self):
+        submit_campaign(self.campaign, self.advertiser)
+        self.client.force_authenticate(self.advertiser)
+        response = self.client.post(
+            self.review_url, {"decision": "approved"}, format="json",
+        )
+        self.assertEqual(response.status_code, 403)
