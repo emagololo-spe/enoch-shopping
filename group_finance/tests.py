@@ -583,3 +583,83 @@ class LedgerReconciliationAPITests(APITestCase):
         self.assertEqual(response.data["summary"]["source_records_checked"], 0)
         self.assertEqual(response.data["discrepancies"], [])
         self.assertEqual(response.data["orphan_journals"], [])
+
+
+class LedgerFinancialStatementAPITests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_superuser(
+            username="ledger-statements-staff", email="ledger-statements@example.test",
+            password="strong-test-password",
+        )
+        self.customer = User.objects.create_user(
+            username="ledger-statements-customer", email="ledger-statements-customer@example.test",
+            password="strong-test-password",
+        )
+        from datetime import date
+        self.cash = LedgerAccount.objects.create(
+            code="STAT-CASH", name="Statement cash", account_type="asset", normal_balance="debit"
+        )
+        self.capital = LedgerAccount.objects.create(
+            code="STAT-CAPITAL", name="Statement capital", account_type="equity", normal_balance="credit"
+        )
+        self.sales = LedgerAccount.objects.create(
+            code="STAT-SALES", name="Statement sales", account_type="income", normal_balance="credit"
+        )
+        self.costs = LedgerAccount.objects.create(
+            code="STAT-COSTS", name="Statement costs", account_type="expense", normal_balance="debit"
+        )
+        self.journal = JournalEntry.objects.create(
+            reference="STATEMENT-OPENING", entry_date=date(2026, 1, 10),
+            description="Statement test journal", currency="UGX", created_by=self.staff,
+        )
+        JournalLine.objects.create(journal=self.journal, account=self.cash, debit="1000.00")
+        JournalLine.objects.create(journal=self.journal, account=self.capital, credit="1000.00")
+        from .services import post_journal_entry
+        post_journal_entry(self.journal.pk, self.staff)
+        self.sales_journal = JournalEntry.objects.create(
+            reference="STATEMENT-SALES", entry_date=date(2026, 2, 10),
+            description="Statement sales journal", currency="UGX", created_by=self.staff,
+        )
+        JournalLine.objects.create(journal=self.sales_journal, account=self.cash, debit="500.00")
+        JournalLine.objects.create(journal=self.sales_journal, account=self.sales, credit="500.00")
+        post_journal_entry(self.sales_journal.pk, self.staff)
+        self.cost_journal = JournalEntry.objects.create(
+            reference="STATEMENT-COSTS", entry_date=date(2026, 2, 12),
+            description="Statement cost journal", currency="UGX", created_by=self.staff,
+        )
+        JournalLine.objects.create(journal=self.cost_journal, account=self.costs, debit="200.00")
+        JournalLine.objects.create(journal=self.cost_journal, account=self.cash, credit="200.00")
+        post_journal_entry(self.cost_journal.pk, self.staff)
+
+    def test_profit_and_loss_reports_posted_entries_by_period(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/admin/group-finance/ledger/profit-and-loss/?start_date=2026-02-01&end_date=2026-02-28")
+        self.assertEqual(response.status_code, 200, response.data)
+        row = response.data["summary_by_currency"][0]
+        self.assertEqual(row["revenue"], "500.00")
+        self.assertEqual(row["expenses"], "200.00")
+        self.assertEqual(row["net_profit"], "300.00")
+
+    def test_balance_sheet_includes_unclosed_earnings_and_balances(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/admin/group-finance/ledger/balance-sheet/?as_of=2026-02-28")
+        self.assertEqual(response.status_code, 200, response.data)
+        row = response.data["summary_by_currency"][0]
+        self.assertEqual(row["assets"], "1300.00")
+        self.assertEqual(row["recorded_equity"], "1000.00")
+        self.assertEqual(row["unclosed_earnings"], "300.00")
+        self.assertTrue(row["balanced"])
+
+    def test_statement_endpoints_are_staff_only(self):
+        self.client.force_authenticate(self.customer)
+        for path in (
+            "/api/admin/group-finance/ledger/profit-and-loss/",
+            "/api/admin/group-finance/ledger/balance-sheet/",
+        ):
+            self.assertEqual(self.client.get(path).status_code, 403)
+
+    def test_invalid_statement_dates_are_rejected(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/admin/group-finance/ledger/profit-and-loss/?start_date=2026-03-01&end_date=2026-02-01")
+        self.assertEqual(response.status_code, 400)
