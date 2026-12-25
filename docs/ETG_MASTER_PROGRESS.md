@@ -2432,7 +2432,7 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Existing recipient/method delivery proof remains separately required; the verified checkpoint does not itself change shipment or order status.
 - Added a state-machine regression test proving that delivery proof alone is rejected, and that delivery succeeds only after a verified shipment checkpoint exists.
 - Fixed the customer My Orders page script block to use the base template's actual `extra_js` block; this addressed the latest CI failure where `initPage('orders')` was absent from rendered HTML.
-- Awaiting CI on the newest commit; no production deployment, production migration, main merge or provider activation.
+- GitHub Actions run #797 passed on commit `11ab1c4d9dea56d9ed9d955fe30b8ecc5f30e746`; no production deployment, production migration, main merge or provider activation.
 
 ## Staff scanner → delivery completion workflow — 2026-12-25
 
@@ -2443,3 +2443,4 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added staff console rendering assertions. CI is pending on the latest commits.
 
 - Added a 15-minute freshness window to the delivery checkpoint; old verification cannot be reused to complete a later handover. A regression test covers stale-check rejection.
+- Latest branch validation: GitHub Actions run #797 passed (265 tests); the run SHA matches the branch head.
