@@ -1177,3 +1177,18 @@ class EtgDashboardCommissionOverviewTests(TestCase):
         self.assertEqual(response.context["commission_rows"], [])
         self.assertContains(response, "Sign in as a verified seller")
         self.assertNotContains(response, "5,000.00")
+
+
+class SharedEtgShoppingIdentityEntryTests(TestCase):
+    def test_account_page_links_to_shared_etg_customer_security_centre(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user(
+            username="shared-identity-customer",
+            email="shared-identity@example.com",
+            password="pass12345",
+        )
+        self.client.force_login(user)
+        response = self.client.get("/account/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "/account/security/")
+        self.assertContains(response, "Customer Security & QR")
