@@ -2219,3 +2219,22 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   logistics features are accurately represented as application capabilities,
   not external integrations.
 - CI pending.
+
+
+## Master ETG dashboard image-parity specification — 2026-12-25
+
+- Added `docs/ETG_IMAGE_DASHBOARD_PARITY_CHECKLIST.md` as the complete
+  feature-by-feature acceptance checklist for the user's ETG dashboard
+  reference image.
+- It inventories the global shell, all sidebar entries, KPI cards, hero,
+  every division tile, right-side TV and commission panels, every named
+  Global Connect provider, quick actions, AI assistant controls, news,
+  worldwide vision, footer trust strip and cross-cutting security/localisation
+  requirements.
+- Every row has an honest implementation state: implemented, partial,
+  planned or external dependency. The checklist explicitly prohibits fake
+  balances, sales, customer/partner totals, growth rates, live indicators,
+  connected-provider badges and unsupported service claims.
+- Future ETG development must update this checklist as features are delivered.
+  Dashboard parity is not complete until every item is implemented or has an
+  explicitly approved product decision, all actions work, and tests pass.
