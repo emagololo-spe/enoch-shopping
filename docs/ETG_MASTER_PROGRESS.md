@@ -1534,3 +1534,16 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   because it referenced the API test fixture name instead of the service test's
   own user fixture. Corrected the fixture reference; rerun CI before marking
   the notification center page verified.
+
+
+### Notification center CI verification — 2026-12-25
+
+- The first notification-center test run `51813108429` identified a fixture
+  reference error in the new page-render test; the application page and all
+  other 146 tests passed. Corrected the test to authenticate its own service
+  test user.
+- Follow-up GitHub Actions run `51813240745` passed Django system checks,
+  migration consistency and all 147 automated tests.
+- The notification center is available at `/notifications/`, linked by the
+  authenticated header bell. It supports individual and bulk read-state updates.
+- No production database migration, main merge or Render deployment occurred.
