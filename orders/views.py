@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -11,7 +12,7 @@ from catalog.models import Product
 from payments.models import Payment
 from shipping.models import Shipment, ShipmentEvent
 from commissions.models import RefundAdjustment
-from .models import Order, OrderItem, RefundRequest, OrderTaxSnapshot
+from .models import Order, OrderItem, RefundRequest, OrderTaxSnapshot, StockReservation
 from .serializers import OrderSerializer, RefundRequestSerializer
 
 
@@ -109,11 +110,21 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                 "a verified jurisdiction mapping and approved applicable tax rule."
             ),
         )
+        reservation_expiry = (
+            timezone.now() + timedelta(minutes=30)
+            if payment_method in {"mtn_momo", "airtel_money", "card"}
+            else None
+        )
         for product, quantity in prepared:
-            OrderItem.objects.create(
+            order_item = OrderItem.objects.create(
                 order=order, product=product, product_name=product.name,
                 seller_name=product.seller.store_name if product.seller_id else "Enock Shopping Center",
                 unit_price=product.price, quantity=quantity,
+            )
+            StockReservation.objects.create(
+                order_item=order_item,
+                quantity=quantity,
+                expires_at=reservation_expiry,
             )
             product.stock_quantity -= quantity
             product.save(update_fields=["stock_quantity", "updated_at"])
