@@ -9,10 +9,11 @@ class SellerPayoutSerializer(serializers.ModelSerializer):
         fields = [
             "id", "amount", "currency", "status", "payout_method",
             "destination_reference", "provider_reference",
-            "settlement_evidence_reference", "refund_reconciliation_reference", "rejection_reason",
-            "created_at", "reviewed_at", "settled_at", "paid_at",
+            "settlement_evidence_reference", "refund_reconciliation_reference",
+            "rejection_reason", "created_at", "reviewed_at", "settled_at", "paid_at",
         ]
         read_only_fields = [
             "id", "status", "provider_reference", "settlement_evidence_reference",
-            "rejection_reason", "created_at", "reviewed_at", "settled_at", "paid_at",
+            "refund_reconciliation_reference", "rejection_reason", "created_at",
+            "reviewed_at", "settled_at", "paid_at",
         ]
