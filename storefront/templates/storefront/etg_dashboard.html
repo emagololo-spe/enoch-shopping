@@ -57,6 +57,7 @@
       <a class="side-link" href="#finance"><i class="fa-solid fa-wallet"></i> Finance & Commissions</a>
       <div class="side-label">ETG DIVISIONS</div>
       <a class="side-link" href="#modules"><i class="fa-solid fa-layer-group"></i> All divisions</a>
+      <a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}"><i class="fa-solid fa-truck-fast"></i> Logistics & Transport</a>
       <a class="side-link" href="#connect"><i class="fa-solid fa-diagram-project"></i> Global Connect</a>
       <a class="side-link" href="#ai"><i class="fa-solid fa-wand-magic-sparkles"></i> ETG AI Assistant</a>
       <div class="side-label">YOUR ACCOUNT</div>
@@ -68,7 +69,7 @@
     <main>
       <details class="module-list" id="mobile-modules">
         <summary>Open ETG navigation and divisions</summary>
-        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/">Business OS</a>{% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a>
+        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/">Business OS</a>{% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a>
       </details>
       <section class="welcome">
         <div><div class="eyebrow">Partner · Invest · Innovate · Grow</div><h1>Welcome to ETG Global Workspace</h1><p>One connected platform for business, technology, innovation and opportunity.</p></div>
@@ -109,7 +110,7 @@
           <a class="product" href="#trade"><span class="product-icon"><i class="fa-solid fa-earth-africa"></i></span><strong>ETG Global Trade</strong><small>International trade and market access.</small><span class="status">Planned workspace</span></a>
           <a class="product" href="#finance"><span class="product-icon"><i class="fa-solid fa-money-bill-transfer"></i></span><strong>ETG Pay & Fintech</strong><small>Payments, finance and commission exchange.</small><span class="status">Foundation workspace</span></a>
           <a class="product" href="#advertising"><span class="product-icon"><i class="fa-solid fa-bullhorn"></i></span><strong>Advertising Network</strong><small>Campaigns, promotion and marketing.</small><span class="status">Existing app · activation pending</span></a>
-          <a class="product" href="#logistics"><span class="product-icon"><i class="fa-solid fa-truck-fast"></i></span><strong>Logistics & Transport</strong><small>Delivery, transport and supply chain.</small><span class="status">Planned workspace</span></a>
+          <a class="product" id="logistics" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}"><span class="product-icon"><i class="fa-solid fa-truck-fast"></i></span><strong>ETG Logistics &amp; Transport</strong><small>Shipment operations, seller handovers, delivery tracking and supply chain.</small><span class="status">{% if request.user.is_staff %}Open staff operations{% else %}Track deliveries{% endif %}</span></a>
           <a class="product" href="#infrastructure"><span class="product-icon"><i class="fa-solid fa-wifi"></i></span><strong>Internet & Infrastructure</strong><small>Connectivity, cloud and digital infrastructure.</small><span class="status">Planned workspace</span></a>
           <a class="product" href="#hardware"><span class="product-icon"><i class="fa-solid fa-microchip"></i></span><strong>Hardware & Innovation</strong><small>Devices, systems and applied innovation.</small><span class="status">Planned workspace</span></a>
           <a class="product" href="#health-agri-energy"><span class="product-icon"><i class="fa-solid fa-seedling"></i></span><strong>Health, Agriculture & Energy</strong><small>Technology for essential sectors.</small><span class="status">Planned workspace</span></a>
