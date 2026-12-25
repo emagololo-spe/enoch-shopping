@@ -1143,3 +1143,17 @@ restored-database rehearsal, and separate approval.
 - CI run `51808094781` was queued for the new default-permission hardening and
   public/private endpoint tests. Await its final result before calling this
   change verified.
+
+
+### Public tracking privacy hardening — 2026-12-25
+
+- Public shipment tracking now returns only coarse shipment status, carrier,
+  estimated delivery, last update time and a minimal event timeline.
+- Removed customer delivery address, exact GPS coordinates, raw location
+  descriptions and location notes from the unauthenticated tracking response.
+  Authenticated shipment access remains restricted to the order owner or staff.
+- Added a regression test with private address/GPS/location-note data and
+  assertions that none of those fields are exposed publicly.
+- API default-permission and tracking-privacy CI runs are in progress/queued;
+  check the newest workflow result before treating the combined changes as
+  fully verified.
