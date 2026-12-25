@@ -117,8 +117,6 @@ def record_confirmed_refund(
     if refund_request_id is not None:
         from orders.models import RefundRequest
         refund_request = RefundRequest.objects.select_for_update().select_related("order_item").get(pk=refund_request_id)
-        if refund_request.status != RefundRequest.Status.APPROVED:
-            raise ValueError("Only an approved customer refund request can be settled through this workflow.")
         if refund_request.order_item_id != entry.order_item_id:
             raise ValueError("Refund request does not match the commission entry order item.")
     key = str(idempotency_key or "").strip()
@@ -139,6 +137,9 @@ def record_confirmed_refund(
         ):
             raise ValueError("Idempotency key was reused with different refund details.")
         return existing, False
+
+    if refund_request is not None and refund_request.status != RefundRequest.Status.APPROVED:
+        raise ValueError("Only an approved customer refund request can be settled through this workflow.")
 
     provider_reference_value = str(provider_reference or "").strip()
     if provider_reference_value and RefundAdjustment.objects.filter(provider_reference=provider_reference_value).exists():
