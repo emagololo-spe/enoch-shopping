@@ -896,8 +896,7 @@ class DeliveryExceptionReviewTests(APITestCase):
     def test_escalation_assigns_owner_and_exposes_four_hour_review_sla(self):
         from datetime import timedelta
         from django.utils import timezone
-        self.event.timestamp = timezone.now() - timedelta(hours=5)
-        self.event.save(update_fields=["timestamp"])
+        type(self.event).objects.filter(pk=self.event.pk).update(timestamp=timezone.now() - timedelta(hours=5))
         self.client.force_authenticate(self.staff)
         before = self.client.get("/api/shipping/shipments/exceptions/")
         self.assertTrue(before.data["results"][0]["overdue"])
