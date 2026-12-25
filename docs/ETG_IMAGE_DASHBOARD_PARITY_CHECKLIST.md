@@ -282,3 +282,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Advertiser dashboard metrics: own campaign count/status, planned budget, recorded impressions, clicks and CTR; no fabricated ROI or revenue.
 - [x] Advertiser product-promotion form scoped to active products in the advertiser's verified store; default inactive and campaign draft/rejected only.
 - [x] Product-promotion API enforces active product + own verified seller store; regression tests added.
+- [x] Advertiser video creative upload for owned draft/rejected campaigns with file extension/size and duration checks; inactive by default.
+- [ ] Video transcoding, content scanning and media CDN integration.
