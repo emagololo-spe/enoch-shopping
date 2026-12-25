@@ -458,10 +458,24 @@ def advertiser_campaign_center(request):
     form = AdvertiserCampaignForm()
     banner_form = AdvertiserBannerForm(user=request.user)
 
+    editing_campaign = None
+    if request.method == "GET" and request.GET.get("edit"):
+        editing_campaign = get_object_or_404(
+            AdCampaign, pk=request.GET.get("edit"),
+            advertiser=request.user, status__in=("draft", "rejected"),
+        )
+        form = AdvertiserCampaignForm(instance=editing_campaign)
+
     if request.method == "POST":
         action_name = request.POST.get("action")
-        if action_name == "create":
-            form = AdvertiserCampaignForm(request.POST)
+        if action_name in {"create", "save"}:
+            campaign = None
+            if action_name == "save":
+                campaign = get_object_or_404(
+                    AdCampaign, pk=request.POST.get("campaign_id"),
+                    advertiser=request.user, status__in=("draft", "rejected"),
+                )
+            form = AdvertiserCampaignForm(request.POST, instance=campaign)
             if form.is_valid():
                 campaign = form.save(commit=False)
                 campaign.advertiser = request.user
@@ -471,6 +485,7 @@ def advertiser_campaign_center(request):
                     f"Campaign “{campaign.name}” saved as a draft. Add at least one creative before submitting for review.",
                 )
                 return redirect("advertiser_campaign_center")
+            editing_campaign = campaign
         elif action_name == "create_banner":
             banner_form = AdvertiserBannerForm(
                 request.POST, request.FILES, user=request.user,
@@ -513,5 +528,5 @@ def advertiser_campaign_center(request):
     return render(
         request,
         "advertising/advertiser_center.html",
-        {"form": form, "banner_form": banner_form, "campaigns": campaigns},
+        {"form": form, "banner_form": banner_form, "campaigns": campaigns, "editing_campaign": editing_campaign},
     )
