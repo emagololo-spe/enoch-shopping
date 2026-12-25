@@ -132,3 +132,56 @@ class OrderTaxSnapshot(models.Model):
 
     def __str__(self):
         return f"Tax snapshot for order #{self.order_id} ({self.status})"
+
+
+
+class StockReservation(models.Model):
+    class State(models.TextChoices):
+        ACTIVE = "active", "Active"
+        CONSUMED = "consumed", "Consumed"
+        RELEASED = "released", "Released"
+
+    order_item = models.OneToOneField(
+        OrderItem, on_delete=models.PROTECT, related_name="stock_reservation"
+    )
+    quantity = models.PositiveIntegerField()
+    state = models.CharField(max_length=12, choices=State.choices, default=State.ACTIVE)
+    expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    release_reason = models.CharField(max_length=80, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="orders_reservation_qty_positive"),
+        ]
+
+    def __str__(self):
+        return f"Stock reservation for order item #{self.order_item_id} ({self.state})"
+
+
+class StockReservationEvent(models.Model):
+    class EventType(models.TextChoices):
+        CONSUMED = "consumed", "Consumed"
+        RELEASED = "released", "Released"
+
+    reservation = models.ForeignKey(
+        StockReservation, on_delete=models.PROTECT, related_name="events"
+    )
+    event_type = models.CharField(max_length=12, choices=EventType.choices)
+    reason = models.CharField(max_length=160)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError("Stock reservation events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Stock reservation events cannot be deleted.")
