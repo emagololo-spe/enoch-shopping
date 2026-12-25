@@ -219,3 +219,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Fleet lifecycle: active driver/vehicle assignment is automatically released after a verified delivery transition, retaining historical allocation and an immutable release audit event. Failed delivery cannot release resources. CI validation pending.
 
 - Driver performance: staff-only report and fulfilment dashboard table cover assignment history, completed/active jobs, completion and on-time rates, late deliveries, delivery exceptions, seven-day completed jobs and average assignment-to-release hours. Customer-private fields remain excluded. CI pending.
+
+- Driver history: driver-only endpoint and portal panel show up to 50 completed assigned deliveries with assignment/release timing and vehicle/partner references. No customer contact, destination or GPS data exposed. CI validation pending.
