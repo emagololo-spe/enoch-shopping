@@ -11,7 +11,7 @@ The current code is not ready to expose as a customer-facing campaign workspace:
 
 - The API views import `advertising.serializers`, but that module is absent.
 - No `advertising/urls.py` or app migration package is present.
-- Model relations refer to legacy `shop.User` and `shop.Product` labels, while the active project uses the `users.User` account model and the current catalogue app. These relations must be reconciled against the actual catalogue model before migrations are generated.
+- Model relations were reconciled against the live model sources: sponsorship uses `settings.AUTH_USER_MODEL`, and product promotion now points to `catalog.Product`. Recheck these labels when generating migrations.
 - The campaign ROI property estimates revenue using a fixed UGX 50,000 per conversion. That is not verified attribution and must not be displayed as actual ROI.
 - Existing tracking views use authenticated-only permissions even for some public ad placement and tracking use cases; permission, consent, bot-abuse, event integrity and advertiser ownership need a deliberate design.
 - Campaign spend and impression/click counters must not be treated as provider-verified billing or unique reach without validated event and reconciliation rules.
@@ -33,6 +33,6 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 
 
 ## Model-source correction completed
-- Updated `ProductPromotion.product` to reference `catalog.Product` and `Sponsorship.sponsor` to use `settings.AUTH_USER_MODEL`.
+- Verified `ProductPromotion.product` references `catalog.Product` and `Sponsorship.sponsor` uses `settings.AUTH_USER_MODEL`; a direct source inspection caught and corrected a stale `shop.Product` reference in the actual model file.
 - Removed the assumed UGX 50,000 conversion-value ROI estimate. The model now returns no ROI value until verified order attribution is available.
 - These changes do not activate the app. The migration and test plan remains a release blocker.
