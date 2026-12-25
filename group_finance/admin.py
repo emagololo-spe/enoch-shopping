@@ -1,0 +1,52 @@
+from django.contrib import admin
+
+from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent
+
+
+@admin.register(BusinessDivision)
+class BusinessDivisionAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "is_active")
+    search_fields = ("code", "name")
+    list_filter = ("is_active",)
+
+
+@admin.register(ExpenseCategory)
+class ExpenseCategoryAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "is_active")
+    search_fields = ("code", "name")
+    list_filter = ("is_active",)
+
+
+@admin.register(Budget)
+class BudgetAdmin(admin.ModelAdmin):
+    list_display = ("division", "category", "period_start", "period_end", "amount", "currency", "status")
+    list_filter = ("status", "currency", "division")
+    readonly_fields = ("created_by", "approved_by", "approved_at", "created_at")
+
+
+@admin.register(Expense)
+class ExpenseAdmin(admin.ModelAdmin):
+    list_display = ("division", "category", "amount", "currency", "expense_date", "status", "submitted_by")
+    list_filter = ("status", "currency", "division", "category")
+    search_fields = ("description", "payment_reference", "evidence_reference")
+    readonly_fields = (
+        "status", "submitted_by", "reviewed_by", "reviewed_at",
+        "review_note", "paid_by", "paid_at", "payment_reference",
+        "evidence_reference", "created_at", "updated_at",
+    )
+
+
+@admin.register(FinanceAuditEvent)
+class FinanceAuditEventAdmin(admin.ModelAdmin):
+    list_display = ("entity_type", "object_id", "action", "actor", "created_at")
+    list_filter = ("entity_type", "action", "created_at")
+    readonly_fields = ("entity_type", "object_id", "action", "actor", "note", "metadata", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
