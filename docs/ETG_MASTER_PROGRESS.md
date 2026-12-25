@@ -2357,3 +2357,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   confirmation and camera scanning are separate future milestones.
 - CI system check, migration check and full tests for the newest commit are
   pending. No production deployment or production database migration.
+
+
+## Customer QR download and CI regression correction — 2026-12-25
+
+- Added a direct download/save action for the private QR PNG in the authenticated Customer Security Centre. The download link appears only after QR issuance/refresh and is hidden when the credential is revoked.
+- Investigated GitHub Actions run #718. Django system checks and migration checks passed; 252 of 253 tests passed. The sole failure was an outdated dashboard test expecting a comma-grouped commission value although the template renders the exact Decimal value without grouping. Corrected the assertion to match the rendered value and added a seller-net assertion.
+- New CI runs #719 (test correction) and #720 (QR download UI) were queued when this note was written. They must complete successfully before this feature is marked verified.
+- Updated the customer verification documentation and dashboard parity checklist. Transaction-bound order pickup/delivery challenges, camera scanner UI, verified-seller scanner restrictions and live SMS remain future work.
+- No production deployment, production database migration, external provider activation or merge to main.
