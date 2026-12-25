@@ -58,7 +58,7 @@
 
         <div>
             <span>Total Orders</span>
-            <strong id="totalSellerOrders">—</strong>
+            <strong id="totalSellerOrders">{{ total_order_count }}</strong>
         </div>
     </div>
 
@@ -70,7 +70,7 @@
 
         <div>
             <span>Pending</span>
-            <strong id="pendingSellerOrders">—</strong>
+            <strong id="pendingSellerOrders">{{ pending_order_count }}</strong>
         </div>
     </div>
 
@@ -82,7 +82,7 @@
 
         <div>
             <span>Processing</span>
-            <strong id="processingSellerOrders">—</strong>
+            <strong id="processingSellerOrders">{{ processing_order_count }}</strong>
         </div>
     </div>
 
@@ -94,7 +94,7 @@
 
         <div>
             <span>Completed</span>
-            <strong id="completedSellerOrders">—</strong>
+            <strong id="completedSellerOrders">{{ completed_order_count }}</strong>
         </div>
     </div>
 
@@ -162,20 +162,32 @@
 
 
     <!-- Orders -->
-    <div id="pageContent" class="seller-orders-list">
-
-        <div class="seller-orders-loading">
-
-            <div class="loading-spinner">
-                <i class="fa-solid fa-spinner fa-spin"></i>
-            </div>
-
-            <p>Loading seller orders...</p>
-
-        </div>
-
+    <div id="pageContent" class="seller-orders-list d-grid gap-3">
+      {% for order in orders %}
+        <article class="seller-order-card" data-order-status="{{ order.status_code }}" data-order-search="order {{ order.id }} {% for item in order.items %}{{ item.name|lower }} {% endfor %}">
+          <div>
+            <span class="seller-order-number">Order #{{ order.id }}</span>
+            <span class="seller-order-meta">{{ order.created_at|date:"d M Y, H:i" }}</span>
+          </div>
+          <div>
+            <strong class="seller-order-customer">{{ order.status }}</strong>
+            {% for item in order.items %}
+              <span class="seller-order-meta d-block">{{ item.name }} × {{ item.quantity }} · {{ item.fulfilment_status|title|cut:"_" }}</span>
+            {% endfor %}
+          </div>
+          <div>
+            <strong class="seller-order-total">{{ order.currency }} {{ order.seller_subtotal|floatformat:2 }}</strong>
+            <span class="seller-order-meta">Your items only · {{ order.payment_method }}</span>
+          </div>
+          <div>
+            <span class="seller-order-status status-{{ order.status_code }}">{{ order.status }}</span>
+            <a class="view-order-button" href="{% url 'storefront:seller_fulfilments' %}">Manage fulfilment <i class="fa-solid fa-arrow-right"></i></a>
+          </div>
+        </article>
+      {% empty %}
+        <div class="text-center text-secondary py-4">No orders containing your products have been placed yet.</div>
+      {% endfor %}
     </div>
-
 
     <!-- Empty State -->
     <div id="sellerOrdersEmpty" class="seller-orders-empty" hidden>
@@ -819,253 +831,40 @@
 <script src="{% static 'storefront/js/app.js' %}"></script>
 
 <script>
-
 document.addEventListener("DOMContentLoaded", function () {
-
-    if (window.initPage) {
-        initPage("seller_orders");
-    }
-
-    const searchInput = document.getElementById("sellerOrderSearch");
-    const statusSelect = document.getElementById("sellerOrderStatus");
-    const sortSelect = document.getElementById("sellerOrderSort");
-
-    let sellerOrders = [];
-
-    /*
-     * Backend integration hook.
-     *
-     * app.js can provide:
-     *
-     * window.sellerOrdersData = [...]
-     */
-
-    if (Array.isArray(window.sellerOrdersData)) {
-        sellerOrders = window.sellerOrdersData;
-        renderSellerOrders(sellerOrders);
-        updateSellerStatistics(sellerOrders);
-    }
-
-
-    function renderSellerOrders(orders) {
-
-        const container = document.getElementById("pageContent");
-        const empty = document.getElementById("sellerOrdersEmpty");
-        const count = document.getElementById("visibleOrderCount");
-
-        if (!container) return;
-
-        count.textContent = orders.length;
-
-        if (!orders.length) {
-
-            container.innerHTML = "";
-
-            if (empty) {
-                empty.hidden = false;
-            }
-
-            return;
-        }
-
-        if (empty) {
-            empty.hidden = true;
-        }
-
-        container.innerHTML = orders.map(function (order) {
-
-            const id = order.id || order.order_id || "—";
-            const customer = order.customer_name || order.customer || "Customer";
-            const product = order.product_name || order.product || "Order";
-            const total = Number(order.total || order.amount || 0);
-            const status = String(order.status || "pending").toLowerCase();
-
-            const date = order.created_at
-                ? new Date(order.created_at).toLocaleDateString()
-                : "";
-
-            const statusClass = "status-" + status;
-
-            return `
-                <article class="seller-order-card">
-
-                    <div>
-                        <span class="seller-order-number">
-                            Order #${id}
-                        </span>
-
-                        <span class="seller-order-meta">
-                            ${date}
-                        </span>
-                    </div>
-
-                    <div>
-                        <strong class="seller-order-customer">
-                            ${customer}
-                        </strong>
-
-                        <span class="seller-order-meta">
-                            ${product}
-                        </span>
-                    </div>
-
-                    <div>
-                        <strong class="seller-order-total">
-                            UGX ${total.toLocaleString()}
-                        </strong>
-
-                        <span class="seller-order-meta">
-                            ${order.payment_status || "Payment status unavailable"}
-                        </span>
-                    </div>
-
-                    <div>
-                        <span class="seller-order-status ${statusClass}">
-                            ${status.charAt(0).toUpperCase() + status.slice(1)}
-                        </span>
-
-                        ${
-                            /^\d+$/.test(String(id))
-                            ? `
-                                <a
-                                    class="view-order-button"
-                                    href="/orders/${id}/"
-                                >
-                                    View
-                                    <i class="fa-solid fa-arrow-right"></i>
-                                </a>
-                              `
-                            : ""
-                        }
-
-                    </div>
-
-                </article>
-            `;
-
-        }).join("");
-
-    }
-
-
-    function updateSellerStatistics(orders) {
-
-        const total = orders.length;
-
-        const pending = orders.filter(function (order) {
-            return String(order.status || "").toLowerCase() === "pending";
-        }).length;
-
-        const processing = orders.filter(function (order) {
-            return String(order.status || "").toLowerCase() === "processing";
-        }).length;
-
-        const completed = orders.filter(function (order) {
-            return ["delivered", "completed"].includes(
-                String(order.status || "").toLowerCase()
-            );
-        }).length;
-
-        document.getElementById("totalSellerOrders").textContent = total;
-        document.getElementById("pendingSellerOrders").textContent = pending;
-        document.getElementById("processingSellerOrders").textContent = processing;
-        document.getElementById("completedSellerOrders").textContent = completed;
-
-    }
-
-
-    function filterOrders() {
-
-        const search = (searchInput.value || "").toLowerCase().trim();
-        const status = (statusSelect.value || "").toLowerCase();
-        const sort = sortSelect.value;
-
-        let filtered = sellerOrders.filter(function (order) {
-
-            const searchable = [
-                order.id,
-                order.order_id,
-                order.customer_name,
-                order.customer,
-                order.product_name,
-                order.product
-            ]
-            .join(" ")
-            .toLowerCase();
-
-            const matchesSearch =
-                !search || searchable.includes(search);
-
-            const matchesStatus =
-                !status ||
-                String(order.status || "").toLowerCase() === status;
-
-            return matchesSearch && matchesStatus;
-
-        });
-
-
-        filtered.sort(function (a, b) {
-
-            if (sort === "highest") {
-                return Number(b.total || 0) - Number(a.total || 0);
-            }
-
-            if (sort === "lowest") {
-                return Number(a.total || 0) - Number(b.total || 0);
-            }
-
-            const dateA = new Date(a.created_at || 0);
-            const dateB = new Date(b.created_at || 0);
-
-            return sort === "oldest"
-                ? dateA - dateB
-                : dateB - dateA;
-
-        });
-
-
-        renderSellerOrders(filtered);
-
-    }
-
-
-    if (searchInput) {
-        searchInput.addEventListener("input", filterOrders);
-    }
-
-    if (statusSelect) {
-        statusSelect.addEventListener("change", filterOrders);
-    }
-
-    if (sortSelect) {
-        sortSelect.addEventListener("change", filterOrders);
-    }
-
-
-    /*
-     * Public integration function.
-     *
-     * Your app.js/backend can call:
-     *
-     * window.renderSellerOrders([...]);
-     */
-
-    window.renderSellerOrders = function (orders) {
-
-        if (!Array.isArray(orders)) {
-            return;
-        }
-
-        sellerOrders = orders;
-
-        updateSellerStatistics(sellerOrders);
-        filterOrders();
-
-    };
-
+  const search = document.getElementById("sellerOrderSearch");
+  const status = document.getElementById("sellerOrderStatus");
+  const sort = document.getElementById("sellerOrderSort");
+  const list = document.getElementById("pageContent");
+  const empty = document.getElementById("sellerOrdersEmpty");
+  const cards = Array.from(list.querySelectorAll("[data-order-status]"));
+  function applyFilters() {
+    const term = (search.value || "").trim().toLowerCase();
+    const selected = status.value;
+    const visible = [];
+    cards.forEach(card => {
+      const matches = (!selected || card.dataset.orderStatus === selected)
+        && (!term || card.dataset.orderSearch.includes(term));
+      card.hidden = !matches;
+      if (matches) visible.push(card);
+    });
+    document.getElementById("visibleOrderCount").textContent = visible.length;
+    empty.hidden = visible.length > 0 || cards.length === 0;
+  }
+  function applySort() {
+    const mode = sort.value;
+    cards.sort((a,b) => {
+      const aid = Number(a.querySelector(".seller-order-number").textContent.replace(/\\D/g,""));
+      const bid = Number(b.querySelector(".seller-order-number").textContent.replace(/\\D/g,""));
+      return mode === "oldest" ? aid-bid : bid-aid;
+    }).forEach(card => list.appendChild(card));
+    applyFilters();
+  }
+  search.addEventListener("input", applyFilters);
+  status.addEventListener("change", applyFilters);
+  sort.addEventListener("change", applySort);
+  applyFilters();
 });
-
 </script>
 
 {% endblock %}
