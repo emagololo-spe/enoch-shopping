@@ -23,6 +23,7 @@ urlpatterns = [
     path("api/payments/", include("payments.urls")),
     path("api/commissions/", include("commissions.api_urls")),
     path("api/shipping/", include("shipping.urls")),
+    path("api/notifications/", include("notifications.urls")),
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
