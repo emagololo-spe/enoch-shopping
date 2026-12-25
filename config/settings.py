@@ -124,6 +124,7 @@ INSTALLED_APPS = [
     "group_finance",
     "storefront",
     "education",
+    "digital_services",
 ]
 
 
