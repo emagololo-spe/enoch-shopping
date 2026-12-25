@@ -2015,3 +2015,21 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added API tests for creation, reuse, inactive listings and seller self-contact.
 - Product-page button wiring remains the next UI step; this API is the secure
   creation foundation. CI is pending. No production deployment or main merge.
+
+
+## Product detail and buyer-to-seller contact — implementation awaiting CI — 2026-12-25
+
+- Added public product detail route `/marketplace/product/<slug>/` for active
+  listings only. Inactive/draft listings return 404.
+- Seller-owned product pages show a buyer-facing Message seller action. Signed-in
+  buyers call the authenticated conversation-start API; the seller identity is
+  derived from the listing on the server. The buyer is redirected to their
+  private inbox with the newly created/reused thread selected.
+- Anonymous visitors receive a sign-in link. Sellers see a manage-listing link
+  for their own products, and platform-owned listings do not expose a seller
+  inbox action.
+- The inbox now opens a conversation when a valid participant-scoped
+  `?conversation=<id>` query is supplied; unknown or inaccessible IDs are
+  ignored by the client and never bypass API permissions.
+- Added product detail visibility tests. CI is pending; no production deployment
+  or main-branch merge occurred.
