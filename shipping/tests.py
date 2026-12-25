@@ -893,6 +893,28 @@ class DeliveryExceptionReviewTests(APITestCase):
         self.assertNotIn("Private customer address", str(response.data))
         self.assertNotIn("Private courier details", str(response.data))
 
+    def test_escalation_assigns_owner_and_exposes_four_hour_review_sla(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        self.event.timestamp = timezone.now() - timedelta(hours=5)
+        self.event.save(update_fields=["timestamp"])
+        self.client.force_authenticate(self.staff)
+        before = self.client.get("/api/shipping/shipments/exceptions/")
+        self.assertTrue(before.data["results"][0]["overdue"])
+        self.assertEqual(before.data["overdue_count"], 1)
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/resolve-exception/",
+            {"event_id": self.event.pk, "decision": "escalated", "note": "Carrier investigation required."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["assigned_to"], self.staff.username)
+        queue = self.client.get("/api/shipping/shipments/exceptions/")
+        item = queue.data["results"][0]
+        self.assertEqual(item["assigned_to"], self.staff.username)
+        self.assertFalse(item["overdue"])
+        self.assertEqual(queue.data["overdue_count"], 0)
+
     def test_staff_resolution_is_a_separate_audit_record_and_closes_queue_item(self):
         from django.contrib.admin.models import CHANGE, LogEntry
         from django.contrib.contenttypes.models import ContentType
