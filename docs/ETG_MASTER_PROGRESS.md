@@ -2745,3 +2745,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added advertiser product-promotion authoring for active products in the advertiser’s own verified store. Campaigns must be draft/rejected and promotions remain inactive until staff activates the campaign after billing. Tests cover product ownership/status filtering and promotion creation.
 - Product-promotion API now independently enforces that the product is active and belongs to the authenticated advertiser’s verified store, matching the web form restrictions. API regression tests added.
 - Added advertiser video creative upload (MP4/WebM, max 100 MB; thumbnail max 5 MB; duration 1–600 seconds), scoped to owned draft/rejected campaigns. Video ads remain inactive until approved billing and staff activation. No transcoding, malware scanning or CDN pipeline yet.
+
+
+## Advertising advertiser workspace follow-up — 2026-12-26
+- Advertiser Campaign Centre now provides campaign draft creation/editing, owner-scoped banner and product-promotion creatives, MP4/WebM video upload, campaign submission, invoice request, invoice status and active-campaign pause controls.
+- Campaign cards display banner, video and product-promotion creative counts. Summary totals are advertiser-scoped; planned budget is explicitly not represented as paid spend.
+- Video creative upload interface and its preceding tests passed CI runs #1122 and #1123; creative summary changes passed #1127 and #1128.
+- Added server-side image extension allowlists and 5 MB size limits for banner images and video thumbnails, with regression tests. CI run #1129 is queued at this update; do not report this latest change as passed until it completes.
+- Upload checks are extension/size validation only. They do not provide malware scanning or deep file-signature verification. Production media scanning and storage policy remain outstanding.
+- Billing remains manual staff verification. No payment gateway or automated paid-ad serving is live. No production deployment or production database migration was performed.
