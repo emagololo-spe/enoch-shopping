@@ -22,8 +22,10 @@ class ETGDashboardRoutingTests(TestCase):
         response = self.client.get(reverse("storefront:etg_dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Awaiting verified finance data")
-        self.assertContains(response, "No verified balance displayed")
+        self.assertContains(response, "No paid orders recorded yet")
+        self.assertContains(response, "Customers with paid orders")
+        self.assertContains(response, "Verified sellers")
+        self.assertContains(response, "Active products")
 
 
 
@@ -65,3 +67,45 @@ class ETGBusinessOSTests(TestCase):
         self.assertContains(response, "Expenses awaiting review")
         self.assertContains(response, "Asset events awaiting review")
         self.assertContains(response, "Draft budgets")
+
+
+    def test_dashboard_reports_paid_sales_separately_by_currency(self):
+        from decimal import Decimal
+        from orders.models import Order
+
+        User = get_user_model()
+        customer = User.objects.create_user(
+            username="dashboard-paid-customer",
+            email="dashboard-paid@example.test",
+            password="test-password-123",
+        )
+        Order.objects.create(
+            user=customer,
+            status=Order.Status.PAID,
+            currency="UGX",
+            subtotal=Decimal("100.00"),
+            total=Decimal("100.00"),
+        )
+        Order.objects.create(
+            user=customer,
+            status=Order.Status.PAID,
+            currency="USD",
+            subtotal=Decimal("50.00"),
+            total=Decimal("50.00"),
+        )
+        Order.objects.create(
+            user=customer,
+            status=Order.Status.PENDING,
+            currency="UGX",
+            subtotal=Decimal("900.00"),
+            total=Decimal("900.00"),
+        )
+
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "UGX 100.00")
+        self.assertContains(response, "USD 50.00")
+        self.assertContains(response, "Paid marketplace sales")
+        self.assertContains(response, "Distinct customers")
+        self.assertContains(response, ">1</div>")
+        self.assertNotContains(response, "UGX 1,000.00")
