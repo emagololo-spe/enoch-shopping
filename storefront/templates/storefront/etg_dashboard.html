@@ -53,7 +53,14 @@
       <div class="side-label">WORKSPACE</div>
       <a class="side-link active" href="/"><i class="fa-solid fa-grid-2"></i> Global Overview</a>
       <a class="side-link" href="/marketplace/"><i class="fa-solid fa-store"></i> Marketplace</a>
-      {% if request.user.is_staff %}<a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a><a class="side-link" href="/business-os/advertising/moderation/"><i class="fa-solid fa-bullhorn"></i> Advertising Review</a><a class="side-link" href="/business-os/advertising/billing/"><i class="fa-solid fa-file-invoice-dollar"></i> Advertising Billing</a>{% endif %}
+      {% if request.user.is_staff %}
+      <a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a>
+      <a class="side-link" href="/business-os/financial-control/"><i class="fa-solid fa-chart-line"></i> ETG Financial Control</a>
+      <a class="side-link" href="/business-os/ledger-reconciliation/"><i class="fa-solid fa-scale-balanced"></i> Ledger Reconciliation</a>
+      <a class="side-link" href="/business-os/finance-reconciliation/"><i class="fa-solid fa-receipt"></i> Refund Reconciliation</a>
+      <a class="side-link" href="/business-os/advertising/moderation/"><i class="fa-solid fa-bullhorn"></i> Advertising Review</a>
+      <a class="side-link" href="/business-os/advertising/billing/"><i class="fa-solid fa-file-invoice-dollar"></i> Advertising Billing</a>
+      {% endif %}
       <a class="side-link" href="#finance"><i class="fa-solid fa-wallet"></i> Finance & Commissions</a>
       <div class="side-label">ETG DIVISIONS</div>
       <a class="side-link" href="#modules"><i class="fa-solid fa-layer-group"></i> All divisions</a>
@@ -70,7 +77,14 @@
     <main>
       <details class="module-list" id="mobile-modules">
         <summary>Open ETG navigation and divisions</summary>
-        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/">Business OS</a><a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a><a class="side-link" href="/business-os/advertising/billing/">Advertising Billing</a>{% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="/advertising/campaigns/">Advertise with ETG</a><a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a><a class="side-link" href="/account/security/">Security Centre & QR</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/">Shipment QR Scanner</a>{% endif %}
+        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}
+        <a class="side-link" href="/business-os/">Business OS</a>
+        <a class="side-link" href="/business-os/financial-control/">ETG Financial Control</a>
+        <a class="side-link" href="/business-os/ledger-reconciliation/">Ledger Reconciliation</a>
+        <a class="side-link" href="/business-os/finance-reconciliation/">Refund Reconciliation</a>
+        <a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a>
+        <a class="side-link" href="/business-os/advertising/billing/">Advertising Billing</a>
+        {% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="/advertising/campaigns/">Advertise with ETG</a><a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a><a class="side-link" href="/account/security/">Security Centre & QR</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/">Shipment QR Scanner</a>{% endif %}
       </details>
       <section class="welcome">
         <div><div class="eyebrow">Partner · Invest · Innovate · Grow</div><h1>Welcome to ETG Global Workspace</h1><p>One connected platform for business, technology, innovation and opportunity.</p></div>
@@ -169,6 +183,10 @@
             <a class="quick" href="/orders/"><i class="fa-solid fa-box"></i> View Orders</a>
             <a class="quick" href="/cart/"><i class="fa-solid fa-cart-shopping"></i> Shopping Cart</a>
             <a class="quick" href="/account/"><i class="fa-solid fa-user-gear"></i> My Account</a>\n            <a class="quick" href="/account/security/"><i class="fa-solid fa-qrcode"></i> Security Centre & QR</a>
+            {% if request.user.is_staff %}
+            <a class="quick" href="/business-os/financial-control/"><i class="fa-solid fa-chart-line"></i> ETG Finance Centre</a>
+            <a class="quick" href="/business-os/ledger-reconciliation/"><i class="fa-solid fa-scale-balanced"></i> Ledger Audit</a>
+            {% endif %}
             <a class="quick" href="#partnerships"><i class="fa-solid fa-handshake"></i> Partnerships</a>
           </div>
         </article>
@@ -204,6 +222,11 @@
           {% else %}
             <div class="empty-state" style="margin-top:12px">Sign in as a verified seller to view your private commission ledger.</div>
             <a class="section-link" href="/login/">Sign in →</a>
+          {% endif %}
+          {% if request.user.is_staff %}
+          <a class="section-link" href="/business-os/financial-control/">Open ETG Group Financial Control →</a>
+          <a class="section-link" href="/business-os/ledger-reconciliation/">Open ledger reconciliation & audit →</a>
+          <a class="section-link" href="/business-os/finance-reconciliation/">Open refund reconciliation →</a>
           {% endif %}
           <p style="margin-top:10px;font-size:10px;color:#7b8799">Approved seller earnings can be used to submit a payout request in Seller Centre. Requests reserve the available balance for finance review; no automatic transfer occurs until authorised settlement is recorded.</p>
         </article>
