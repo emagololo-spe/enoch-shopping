@@ -1,0 +1,158 @@
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Sum
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent
+from .serializers import (
+    BusinessDivisionSerializer, ExpenseCategorySerializer,
+    BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer,
+)
+from .services import approve_budget, review_expense, settle_expense
+
+
+ZERO = Decimal("0.00")
+
+
+class StaffAPIView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+
+class DivisionListView(generics.ListAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = BusinessDivisionSerializer
+    queryset = BusinessDivision.objects.filter(is_active=True)
+
+
+class ExpenseCategoryListView(generics.ListAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = ExpenseCategorySerializer
+    queryset = ExpenseCategory.objects.filter(is_active=True)
+
+
+class BudgetListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = BudgetSerializer
+    queryset = Budget.objects.select_related("division", "category", "created_by", "approved_by")
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+
+class BudgetApproveView(StaffAPIView):
+    def post(self, request, pk):
+        try:
+            budget = approve_budget(pk, request.user)
+        except Budget.DoesNotExist:
+            return Response({"detail": "Budget not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response(BudgetSerializer(budget).data)
+
+
+class ExpenseListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = ExpenseSerializer
+    queryset = Expense.objects.select_related(
+        "division", "category", "submitted_by", "reviewed_by", "paid_by"
+    )
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        for field in ("division", "status", "currency"):
+            value = self.request.query_params.get(field)
+            if value:
+                lookup = "division_id" if field == "division" else field
+                queryset = queryset.filter(**{lookup: value.upper() if field == "currency" else value})
+        start = self.request.query_params.get("start")
+        end = self.request.query_params.get("end")
+        if start:
+            queryset = queryset.filter(expense_date__gte=start)
+        if end:
+            queryset = queryset.filter(expense_date__lte=end)
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(submitted_by=self.request.user, status=Expense.Status.SUBMITTED)
+
+
+class ExpenseReviewView(StaffAPIView):
+    def post(self, request, pk):
+        try:
+            expense = review_expense(
+                pk, request.user,
+                request.data.get("decision", ""),
+                request.data.get("review_note", ""),
+            )
+        except Expense.DoesNotExist:
+            return Response({"detail": "Expense not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response(ExpenseSerializer(expense).data)
+
+
+class ExpenseSettleView(StaffAPIView):
+    def post(self, request, pk):
+        try:
+            expense = settle_expense(
+                pk, request.user,
+                request.data.get("payment_reference", ""),
+                request.data.get("evidence_reference", ""),
+            )
+        except Expense.DoesNotExist:
+            return Response({"detail": "Expense not found."}, status=404)
+        except (DjangoValidationError, AttributeError) as exc:
+            messages = exc.messages if isinstance(exc, DjangoValidationError) else [str(exc)]
+            return Response({"detail": messages}, status=400)
+        return Response(ExpenseSerializer(expense).data)
+
+
+class FinanceAuditEventListView(generics.ListAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = FinanceAuditEventSerializer
+    queryset = FinanceAuditEvent.objects.select_related("actor")
+
+
+class GroupFinanceDashboardView(StaffAPIView):
+    def get(self, request):
+        divisions = BusinessDivision.objects.filter(is_active=True).order_by("name")
+        rows = []
+        for division in divisions:
+            currencies = set(Budget.objects.filter(
+                division=division, status=Budget.Status.APPROVED
+            ).values_list("currency", flat=True))
+            currencies.update(Expense.objects.filter(
+                division=division
+            ).values_list("currency", flat=True))
+            for currency in sorted(currencies):
+                budgets = Budget.objects.filter(
+                    division=division, currency=currency, status=Budget.Status.APPROVED
+                )
+                expenses = Expense.objects.filter(division=division, currency=currency)
+                allocated = budgets.aggregate(total=Sum("amount"))["total"] or ZERO
+                submitted = expenses.filter(status=Expense.Status.SUBMITTED).aggregate(total=Sum("amount"))["total"] or ZERO
+                approved = expenses.filter(status=Expense.Status.APPROVED).aggregate(total=Sum("amount"))["total"] or ZERO
+                paid = expenses.filter(status=Expense.Status.PAID).aggregate(total=Sum("amount"))["total"] or ZERO
+                rows.append({
+                    "division_code": division.code,
+                    "division": division.name,
+                    "currency": currency,
+                    "approved_budget": format(allocated, ".2f"),
+                    "submitted_for_review": format(submitted, ".2f"),
+                    "approved_unpaid_expenses": format(approved, ".2f"),
+                    "paid_expenses": format(paid, ".2f"),
+                    "approved_budget_remaining_after_approved_and_paid": format(allocated - approved - paid, ".2f"),
+                })
+        return Response({
+            "company": "ENOCK TECHNOLOGIES GROUP",
+            "accounting_basis": "Approved budgets and expense records in the ETG group finance ledger.",
+            "division_balances": rows,
+            "limitations": [
+                "This is an operational management report, not audited profit or a statutory financial statement.",
+                "Income recognition, tax, depreciation, inventory valuation, payroll and bank reconciliation are not yet implemented.",
+                "Expenses are not transferred automatically; a paid status requires staff-entered payment and evidence references.",
+            ],
+        })
