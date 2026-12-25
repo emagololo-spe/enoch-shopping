@@ -2754,3 +2754,10 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added server-side image extension allowlists and 5 MB size limits for banner images and video thumbnails, with regression tests. CI run #1129 is queued at this update; do not report this latest change as passed until it completes.
 - Upload checks are extension/size validation only. They do not provide malware scanning or deep file-signature verification. Production media scanning and storage policy remain outstanding.
 - Billing remains manual staff verification. No payment gateway or automated paid-ad serving is live. No production deployment or production database migration was performed.
+
+
+## Advertiser invoice detail — 2026-12-26
+- Added an owner-scoped invoice detail page with print / browser Save as PDF, campaign and advertiser details, total, status, verification reference and billing history.
+- Campaign Centre now links each invoice to its printable detail page.
+- Added tests for authenticated owner access, cross-advertiser denial and anonymous redirection.
+- Payment instructions are intentionally not fabricated; advertisers must wait for official ETG finance instructions. Payment gateway connection remains outstanding.
