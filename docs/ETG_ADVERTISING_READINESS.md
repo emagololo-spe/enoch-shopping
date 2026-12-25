@@ -136,3 +136,11 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Repeated references are rejected case-insensitively, including references submitted using another payment method.
 - Finance staff still must independently verify receipt in the provider/bank account before marking the invoice paid. Submission alone cannot activate a campaign.
 - Payment gateway webhooks, live mobile-money/card/bank connections and provider reconciliation remain unconnected.
+
+
+## Advertising finance reconciliation dashboard — 2026-12-26
+- Staff finance page now shows pending, verified and void invoice counts; advertiser-submitted reference count; currency-separated verified collection totals and outstanding invoice totals.
+- Search supports invoice ID, campaign name, advertiser username/email, payment reference and billing event notes; status filters support all, pending, paid and void.
+- Each invoice exposes its billing audit trail, including advertiser reference submissions and staff verification/activation events.
+- Totals are based only on invoice records with the corresponding status. Pending claims are not counted as collections. Currency totals are kept separate; no cross-currency conversion is implied.
+- This is campaign-advertising billing reconciliation only, not a complete ETG company-wide accounting ledger. Refund processing, bank/provider imports, gateway webhooks, and accounting exports remain future work.
