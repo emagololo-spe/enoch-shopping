@@ -427,10 +427,29 @@ class DeliveryProofWorkflowTests(APITestCase):
         self.assertEqual(self.shipment.status, Shipment.Status.OUT_FOR_DELIVERY)
         self.assertFalse(DeliveryProof.objects.filter(shipment=self.shipment).exists())
 
+    def record_verified_delivery_checkpoint(self):
+        from django.utils import timezone
+        from shipping.models import ShipmentVerificationChallenge, ShipmentVerificationEvent
+        now = timezone.now()
+        challenge = ShipmentVerificationChallenge.objects.create(
+            shipment=self.shipment,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            code_hash="a" * 64,
+            issued_by=self.staff,
+            expires_at=now,
+            consumed_at=now,
+        )
+        ShipmentVerificationEvent.objects.create(
+            challenge=challenge, actor=self.staff,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            result="verified", detail="Customer QR and shipment OTP both verified.",
+        )
+
     def test_staff_delivery_records_immutable_proof_and_notifies_customer(self):
         from shipping.models import Shipment, DeliveryProof
         from notifications.models import Notification
         self.advance_to_out_for_delivery()
+        self.record_verified_delivery_checkpoint()
         response = self.client.post(
             f"/api/shipping/shipments/{self.shipment.pk}/transition/",
             {
@@ -460,6 +479,7 @@ class DeliveryProofWorkflowTests(APITestCase):
         from shipping.models import Shipment
         from shipping.services import transition_shipment
         self.advance_to_out_for_delivery()
+        self.record_verified_delivery_checkpoint()
         with self.assertRaisesMessage(ValueError, "valid delivery method"):
             transition_shipment(
                 self.shipment.pk, Shipment.Status.DELIVERED, self.staff,
