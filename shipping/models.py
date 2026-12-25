@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 import uuid
@@ -94,7 +95,7 @@ class ShipmentEvent(models.Model):
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
     timestamp = models.DateTimeField(default=timezone.now)
-    actor = models.ForeignKey("users.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="shipment_events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="shipment_events")
 
     class Meta:
         ordering = ['-timestamp']
