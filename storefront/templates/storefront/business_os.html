@@ -42,6 +42,7 @@
     <a class="btn" href="/business-os/finance-reconciliation/">Open finance reconciliation centre</a>
     <a class="btn" href="/business-os/financial-control/">Open group financial control centre</a>
     <a class="btn" href="{% url 'storefront:staff_ledger_reconciliation_center' %}">Open ledger reconciliation &amp; audit centre</a>
+    <a class="btn" href="{% url 'storefront:staff_product_moderation' %}">Open product moderation queue</a>
     {% if perms.group_finance.add_businessdivision or perms.group_finance.change_businessdivision %}
       <a class="btn" href="/admin/group_finance/businessdivision/">Manage division records</a>
     {% endif %}
