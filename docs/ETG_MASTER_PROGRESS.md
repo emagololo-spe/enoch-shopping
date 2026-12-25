@@ -1934,3 +1934,19 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added staff-access and read-only empty-state API tests.
 - No historical journal backfill, automatic correction, production migration,
   main-branch merge, or deployment was performed.
+
+
+## ETG dashboard notification feed — 2026-12-25
+
+- Connected the global dashboard notification card to the existing notification
+  records for the currently authenticated user only.
+- The dashboard displays the unread count and up to five recent notifications.
+  Anonymous visitors see a sign-in prompt and never receive notification data.
+- The header notification icon links to the notification centre and indicates
+  unread activity. Existing notification APIs remain responsible for read-state
+  changes; the dashboard preview is read-only.
+- Added regression tests for account isolation, unread count and anonymous
+  privacy.
+- Messaging remains unlinked pending a review of buyer/seller conversation
+  permissions so the dashboard does not expose incomplete or mis-scoped data.
+- No database migration, production deployment or main-branch merge.
