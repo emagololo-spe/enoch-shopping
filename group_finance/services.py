@@ -221,3 +221,53 @@ def post_finance_source(source_type, source, actor):
                     credit=amount, memo=f"Source {source_type} #{source.pk}"),
     ])
     return post_journal_entry(journal.pk, actor)
+
+
+@transaction.atomic
+def post_marketplace_commission_entry(commission_entry, actor):
+    """Recognise gross marketplace proceeds, platform commission and seller payable."""
+    from decimal import Decimal
+    from commissions.models import CommissionEntry
+    from .models import MarketplaceCommissionPostingMap
+
+    entry = CommissionEntry.objects.select_for_update().select_related("order_item__order").get(pk=commission_entry.pk)
+    reference = f"AUTO-MARKETPLACE-COMMISSION-{entry.pk}"
+    existing = JournalEntry.objects.filter(reference=reference).first()
+    if existing:
+        if existing.status != JournalEntry.Status.POSTED:
+            raise ValidationError("A marketplace commission journal exists but is not posted; staff review is required.")
+        return existing
+    if entry.gross_amount <= 0 or entry.seller_net_amount < 0 or entry.commission_amount < 0:
+        raise ValidationError("Commission snapshot contains invalid monetary amounts.")
+    if entry.gross_amount != entry.seller_net_amount + entry.commission_amount:
+        raise ValidationError("Commission snapshot does not reconcile to gross order-item value.")
+    try:
+        mapping = MarketplaceCommissionPostingMap.objects.select_for_update().select_related(
+            "clearing_asset_account", "commission_income_account", "seller_payable_account"
+        ).get(is_active=True)
+    except MarketplaceCommissionPostingMap.DoesNotExist:
+        raise ValidationError("Configure an active marketplace commission posting map before accepting seller orders.")
+    accounts = (mapping.clearing_asset_account, mapping.commission_income_account, mapping.seller_payable_account)
+    if any(not account.is_active for account in accounts):
+        raise ValidationError("All marketplace posting accounts must remain active.")
+    journal = JournalEntry.objects.create(
+        reference=reference, entry_date=entry.order_item.order.created_at.date(),
+        description=f"Marketplace order item {entry.order_item_id} commission recognition",
+        currency=entry.currency, created_by=actor,
+    )
+    lines = [
+        JournalLine(journal=journal, account=mapping.clearing_asset_account,
+                    debit=entry.gross_amount, credit=Decimal("0.00"),
+                    memo=f"Gross marketplace proceeds for {entry.order_reference}"),
+        JournalLine(journal=journal, account=mapping.seller_payable_account,
+                    debit=Decimal("0.00"), credit=entry.seller_net_amount,
+                    memo=f"Seller liability for {entry.order_reference}"),
+    ]
+    if entry.commission_amount > 0:
+        lines.append(JournalLine(
+            journal=journal, account=mapping.commission_income_account,
+            debit=Decimal("0.00"), credit=entry.commission_amount,
+            memo=f"Platform commission for {entry.order_reference}",
+        ))
+    JournalLine.objects.bulk_create(lines)
+    return post_journal_entry(journal.pk, actor)
