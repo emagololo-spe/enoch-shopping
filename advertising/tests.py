@@ -532,6 +532,52 @@ class AdvertiserCampaignCentreTests(TestCase):
         self.assertEqual(campaign.status, "draft")
 
 
+    def test_owner_can_edit_draft_campaign(self):
+        campaign = AdCampaign.objects.create(
+            name="Original draft", advertiser=self.advertiser,
+            budget=Decimal("12000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        self.client.force_login(self.advertiser)
+        edit_page = self.client.get(self.url, {"edit": campaign.pk})
+        self.assertEqual(edit_page.status_code, 200)
+        self.assertContains(edit_page, "Edit campaign draft")
+        start = (timezone.localtime(timezone.now()) + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
+        end = (timezone.localtime(timezone.now()) + timedelta(days=7)).strftime("%Y-%m-%dT%H:%M")
+        response = self.client.post(self.url, {
+            "action": "save", "campaign_id": campaign.pk,
+            "name": "Updated draft", "description": "Updated campaign description",
+            "budget": "18000", "start_date": start, "end_date": end,
+            "target_country": "Uganda",
+        })
+        self.assertRedirects(response, self.url)
+        campaign.refresh_from_db()
+        self.assertEqual(campaign.name, "Updated draft")
+        self.assertEqual(campaign.status, "draft")
+
+    def test_advertiser_cannot_edit_another_users_campaign(self):
+        campaign = AdCampaign.objects.create(
+            name="Other user's draft", advertiser=self.other,
+            budget=Decimal("10000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        self.client.force_login(self.advertiser)
+        response = self.client.get(self.url, {"edit": campaign.pk})
+        self.assertEqual(response.status_code, 404)
+
+    def test_approved_campaign_cannot_be_edited(self):
+        campaign = AdCampaign.objects.create(
+            name="Approved and locked", advertiser=self.advertiser,
+            budget=Decimal("10000"), status="approved",
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        self.client.force_login(self.advertiser)
+        response = self.client.get(self.url, {"edit": campaign.pk})
+        self.assertEqual(response.status_code, 404)
+
     def test_banner_form_only_offers_owned_draft_campaigns(self):
         own_draft = AdCampaign.objects.create(
             name="My draft creative", advertiser=self.advertiser,
