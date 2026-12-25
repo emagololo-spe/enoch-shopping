@@ -286,6 +286,55 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             for offset in range(7)
         ]
 
+        # Carrier reporting uses only the carrier label recorded on each shipment.
+        # Counts are distinct because exception-event joins may match several rows.
+        carrier_rows = Shipment.objects.values("carrier").annotate(
+            total=Count("pk", distinct=True),
+            active=Count("pk", filter=Q(status__in=active_statuses), distinct=True),
+            delivered=Count("pk", filter=Q(status=Shipment.Status.DELIVERED), distinct=True),
+            scored=Count("pk", filter=Q(
+                status=Shipment.Status.DELIVERED,
+                actual_delivery_date__isnull=False,
+                estimated_delivery__isnull=False,
+            ), distinct=True),
+            on_time=Count("pk", filter=Q(
+                status=Shipment.Status.DELIVERED,
+                actual_delivery_date__isnull=False,
+                estimated_delivery__isnull=False,
+                actual_delivery_date__lte=F("estimated_delivery"),
+            ), distinct=True),
+            late=Count("pk", filter=Q(
+                status=Shipment.Status.DELIVERED,
+                actual_delivery_date__isnull=False,
+                estimated_delivery__isnull=False,
+                actual_delivery_date__gt=F("estimated_delivery"),
+            ), distinct=True),
+            without_estimate=Count("pk", filter=Q(
+                status=Shipment.Status.DELIVERED,
+                actual_delivery_date__isnull=False,
+                estimated_delivery__isnull=True,
+            ), distinct=True),
+            exceptions=Count("pk", filter=Q(events__event_type__in=[
+                ShipmentEvent.EventType.EXCEPTION,
+                ShipmentEvent.EventType.ATTEMPTED_DELIVERY,
+                ShipmentEvent.EventType.LOST,
+            ]), distinct=True),
+        ).order_by("carrier")
+        carrier_totals = {}
+        for row in carrier_rows:
+            carrier_name = (row["carrier"] or "").strip() or "Unassigned"
+            item = carrier_totals.setdefault(carrier_name, {
+                "carrier": carrier_name, "total": 0, "active": 0, "delivered": 0,
+                "scored": 0, "on_time": 0, "late": 0,
+                "without_estimate": 0, "exceptions": 0,
+            })
+            for field in ("total", "active", "delivered", "scored", "on_time", "late", "without_estimate", "exceptions"):
+                item[field] += row[field] or 0
+        carrier_performance = []
+        for item in sorted(carrier_totals.values(), key=lambda value: value["carrier"].casefold()):
+            item["on_time_rate_percent"] = round((item["on_time"] / item["scored"]) * 100, 1) if item["scored"] else None
+            carrier_performance.append(item)
+
         # Measure seller preparation from the first accepted event to handover.
         # Event timestamps are append-only; current updated_at is not a historical metric.
         handover_events = SellerItemFulfilmentEvent.objects.filter(
@@ -337,6 +386,11 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
 
         return Response({
             "as_of": timezone.now(),
+            "carrier_performance": {
+                "carrier_count": len(carrier_performance),
+                "carriers": carrier_performance,
+                "measurement_note": "Groups use the shipment's recorded carrier label. On-time rate includes delivered shipments with both estimated and actual dates; external carrier feeds are not connected.",
+            },
             "delivery_performance": {
                 "delivered_with_estimate": scored_total,
                 "on_time": on_time_total,
