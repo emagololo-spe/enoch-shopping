@@ -38,8 +38,8 @@ class AdCampaignSerializer(serializers.ModelSerializer):
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end <= start:
             raise serializers.ValidationError({"end_date": "End date must be after start date."})
-        if self.instance and self.instance.status != "draft":
-            raise serializers.ValidationError("Only draft campaigns can be edited.")
+        if self.instance and self.instance.status not in {"draft", "rejected"}:
+            raise serializers.ValidationError("Only draft or rejected campaigns can be edited.")
         return attrs
 
 
@@ -52,7 +52,7 @@ class CampaignOwnedSerializer(serializers.ModelSerializer):
         if request and request.user and request.user.is_authenticated:
             fields["campaign"].queryset = AdCampaign.objects.filter(
                 advertiser=request.user,
-                status="draft",
+                status__in=("draft", "rejected"),
             )
         else:
             fields["campaign"].queryset = AdCampaign.objects.none()
