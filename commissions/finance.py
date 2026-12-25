@@ -9,6 +9,10 @@ from sellers.models import SellerPayout
 ZERO = Decimal("0.00")
 
 
+def money_string(value):
+    return format(Decimal(value or ZERO).quantize(Decimal("0.01")), "f")
+
+
 def seller_wallet_balances(seller):
     entries = CommissionEntry.objects.filter(
         seller=seller, status=CommissionEntry.Status.APPROVED
@@ -40,12 +44,12 @@ def seller_wallet_balances(seller):
         liability = earned - reversals - paid
         balances.append({
             "currency": currency,
-            "approved_seller_earnings": str(earned),
-            "refund_reversals": str(reversals),
-            "pending_payouts": str(pending),
-            "processing_payouts": str(processing),
-            "settled_payouts": str(paid),
-            "unpaid_seller_liability": str(liability),
-            "available_balance": str(max(liability - pending - processing, ZERO)),
+            "approved_seller_earnings": money_string(earned),
+            "refund_reversals": money_string(reversals),
+            "pending_payouts": money_string(pending),
+            "processing_payouts": money_string(processing),
+            "settled_payouts": money_string(paid),
+            "unpaid_seller_liability": money_string(liability),
+            "available_balance": money_string(max(liability - pending - processing, ZERO)),
         })
     return balances
