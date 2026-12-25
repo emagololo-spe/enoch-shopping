@@ -76,6 +76,36 @@
       {% endfor %}
     </section>
   </div>
+  <section class="panel" id="work-queues" style="margin-top:16px">
+    <h2>Operational review queues</h2>
+    <p class="sub">Live counts of records awaiting an authorised staff review. Open the staff API register to inspect records and use its dedicated review action; this overview does not approve or settle anything.</p>
+    <div class="columns">
+      <div>
+        <div class="item">
+          <div><strong>Income awaiting verification</strong><small>Recorded income not yet verified or rejected</small></div>
+          <span class="pill">{{ pending_income_count }}</span>
+        </div>
+        <div class="item">
+          <div><strong>Expenses awaiting review</strong><small>Submitted expenses awaiting an approval decision</small></div>
+          <span class="pill">{{ submitted_expense_count }}</span>
+        </div>
+        <div class="item">
+          <div><strong>Asset events awaiting review</strong><small>Custody, maintenance and condition lifecycle requests</small></div>
+          <span class="pill">{{ pending_asset_event_count }}</span>
+        </div>
+        <div class="item">
+          <div><strong>Draft budgets</strong><small>Budgets not yet independently approved</small></div>
+          <span class="pill">{{ draft_budget_count }}</span>
+        </div>
+      </div>
+      <div>
+        <div class="item"><div><strong>Income review register</strong><small>Verify with evidence and independent reviewer.</small></div><a class="pill" href="/api/admin/group-finance/income/">Open API</a></div>
+        <div class="item"><div><strong>Expense review register</strong><small>Review submitted expenses and settlement evidence.</small></div><a class="pill" href="/api/admin/group-finance/expenses/">Open API</a></div>
+        <div class="item"><div><strong>Asset lifecycle register</strong><small>Review proposed asset events.</small></div><a class="pill" href="/api/admin/group-finance/asset-events/">Open API</a></div>
+        <div class="item"><div><strong>Budget register</strong><small>Inspect budgets and approval status.</small></div><a class="pill" href="/api/admin/group-finance/budgets/">Open API</a></div>
+      </div>
+    </div>
+  </section>
   <section class="panel" id="finance-register" style="margin-top:16px">
     <h2>Verified finance registers</h2>
     <p class="sub">Evidence-backed verified income and recorded paid expenses. Amounts remain separated by currency; this is not a profit statement or double-entry ledger.</p>
