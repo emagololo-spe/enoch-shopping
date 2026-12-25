@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent
@@ -267,6 +268,7 @@ class JournalEntryWriteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("A journal requires at least two lines.")
         return value
 
+    @transaction.atomic
     def create(self, validated_data):
         lines = validated_data.pop("lines")
         journal = JournalEntry.objects.create(created_by=self.context["request"].user, **validated_data)
