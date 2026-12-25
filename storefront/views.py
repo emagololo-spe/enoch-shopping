@@ -284,3 +284,15 @@ def staff_financial_control_center(request):
         "storefront/staff_financial_control.html",
         {"site_name": "ETG Financial Control Centre"},
     )
+
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_ledger_reconciliation_center(request):
+    """Staff-only read-only ledger and marketplace source reconciliation."""
+    return render(
+        request,
+        "storefront/staff_ledger_reconciliation.html",
+        {"site_name": "ETG Ledger Reconciliation and Audit Centre"},
+    )
