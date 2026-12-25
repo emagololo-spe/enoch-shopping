@@ -250,3 +250,6 @@ This checklist describes the target product, not a claim that every pictured cap
 
 - [x] Advertising campaign moderation service: owner-scoped submission, staff-only review, rejection reason, transactional status changes and admin audit log. Approved means awaiting billing; it does not activate ad delivery.
 - [x] Added moderation service regression tests; pending integration into CI because the advertising app remains dormant pending initial migration and route wiring.
+
+- [x] Advertising admin bypass protection: campaign status and creative/sponsorship active fields are read-only in Django admin.
+- [x] Audited pause transition: only owner/staff may pause an active campaign; non-active campaigns cannot be paused; tests added.
