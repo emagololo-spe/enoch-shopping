@@ -88,3 +88,10 @@ class NotificationServiceTests(APITestCase):
     def test_service_ignores_anonymous_recipient(self):
         from django.contrib.auth.models import AnonymousUser
         self.assertIsNone(create_notification(AnonymousUser(), "Title", "Message"))
+
+    def test_authenticated_notification_center_page_renders(self):
+        self.client.force_login(self.owner)
+        response = self.client.get("/notifications/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Notifications")
+        self.assertContains(response, "Mark all as read")
