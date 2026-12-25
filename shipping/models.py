@@ -145,7 +145,7 @@ class SellerItemFulfilment(models.Model):
 
     class Meta:
         ordering = ["-created_at", "pk"]
-        indexes = [models.Index(fields=["seller", "status"], name="shipping_seller_item_status_idx")]
+        indexes = [models.Index(fields=["seller", "status"], name="sh_seller_item_status_idx")]
 
     def __str__(self):
         return f"Seller fulfilment for order item #{self.order_item_id} ({self.status})"
