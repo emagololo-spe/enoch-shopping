@@ -12,6 +12,7 @@ urlpatterns = [
     path("business-os/shipment-verification/", shipment_verification_console, name="shipment_verification_console"),
     path("driver/operations/", driver_operations_portal, name="driver_operations_portal"),
     path("learn/", include("education.urls")),
+    path("digital-services/", include("digital_services.urls")),
     path("", include("storefront.urls")),
     path("admin/", admin.site.urls),
     path("health/", health),
