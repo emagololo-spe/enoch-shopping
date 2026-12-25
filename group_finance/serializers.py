@@ -208,3 +208,94 @@ class AssetEventSerializer(serializers.ModelSerializer):
         if not attrs.get("source_reference", "").strip() or not attrs.get("evidence_reference", "").strip():
             raise serializers.ValidationError("Source and evidence references are required.")
         return attrs
+
+
+from .models import LedgerAccount, JournalEntry, JournalLine
+
+
+class LedgerAccountSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LedgerAccount
+        fields = ["id", "code", "name", "account_type", "normal_balance", "description", "is_active", "is_system", "created_at"]
+        read_only_fields = ["id", "is_system", "created_at"]
+
+    def validate(self, attrs):
+        account_type = attrs.get("account_type", getattr(self.instance, "account_type", None))
+        normal = attrs.get("normal_balance", getattr(self.instance, "normal_balance", None))
+        expected = "debit" if account_type in {"asset", "expense"} else "credit"
+        if normal != expected:
+            raise serializers.ValidationError({"normal_balance": "Normal balance must match account type."})
+        if self.instance and self.instance.journal_lines.exists():
+            for field in ("code", "account_type", "normal_balance"):
+                if field in attrs and attrs[field] != getattr(self.instance, field):
+                    raise serializers.ValidationError({field: "Used account coding cannot be changed."})
+        return attrs
+
+
+class JournalLineInputSerializer(serializers.Serializer):
+    account = serializers.PrimaryKeyRelatedField(queryset=LedgerAccount.objects.filter(is_active=True))
+    debit = serializers.DecimalField(max_digits=16, decimal_places=2, required=False, default="0.00", min_value=0)
+    credit = serializers.DecimalField(max_digits=16, decimal_places=2, required=False, default="0.00", min_value=0)
+    memo = serializers.CharField(max_length=240, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        debit, credit = attrs["debit"], attrs["credit"]
+        if (debit > 0) == (credit > 0):
+            raise serializers.ValidationError("Each journal line must contain either a positive debit or a positive credit, not both.")
+        return attrs
+
+
+class JournalEntryWriteSerializer(serializers.ModelSerializer):
+    lines = JournalLineInputSerializer(many=True, write_only=True)
+
+    class Meta:
+        model = JournalEntry
+        fields = ["id", "reference", "entry_date", "description", "currency", "lines"]
+        read_only_fields = ["id"]
+
+    def validate_reference(self, value):
+        return value.strip().upper()
+
+    def validate_currency(self, value):
+        value = value.strip().upper()
+        if len(value) != 3 or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter currency code.")
+        return value
+
+    def validate_lines(self, value):
+        if len(value) < 2:
+            raise serializers.ValidationError("A journal requires at least two lines.")
+        return value
+
+    def create(self, validated_data):
+        lines = validated_data.pop("lines")
+        journal = JournalEntry.objects.create(created_by=self.context["request"].user, **validated_data)
+        JournalLine.objects.bulk_create([
+            JournalLine(journal=journal, **line) for line in lines
+        ])
+        FinanceAuditEvent.objects.create(
+            entity_type="journal", object_id=journal.pk, action="draft_created",
+            actor=self.context["request"].user,
+            note="Journal draft created; it has no effect on posted balances.",
+            metadata={"reference": journal.reference, "currency": journal.currency, "line_count": len(lines)},
+        )
+        return journal
+
+
+class JournalEntryReadSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.CharField(source="created_by.username", read_only=True)
+    posted_by_name = serializers.CharField(source="posted_by.username", read_only=True)
+    lines = serializers.SerializerMethodField()
+
+    class Meta:
+        model = JournalEntry
+        fields = ["id", "reference", "entry_date", "description", "currency", "status",
+                  "created_by", "created_by_name", "posted_by", "posted_by_name",
+                  "posted_at", "created_at", "lines"]
+
+    def get_lines(self, obj):
+        return [{
+            "id": line.pk, "account": line.account_id, "account_code": line.account.code,
+            "account_name": line.account.name, "debit": str(line.debit),
+            "credit": str(line.credit), "memo": line.memo,
+        } for line in obj.lines.select_related("account").all()]
