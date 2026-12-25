@@ -87,3 +87,8 @@ Important: this verifies identity for the selected shipment but does not itself 
 ## Staff scanner console
 
 Staff access: `/business-os/shipment-verification/`. The console supports shipment ID selection, collection/delivery purpose selection, email OTP issuance, challenge ID display, QR scanning with the browser BarcodeDetector API when available, manual QR payload entry as a fallback, and OTP + QR confirmation. It calls the staff-only shipment verification API. The scanner requires camera permission and a browser that supports BarcodeDetector; camera access is normally restricted to secure contexts (HTTPS). This UI does not change fulfilment status or create delivery proof. Non-staff users are redirected away from the console.
+
+
+## Verification audit history
+
+Staff can read the latest 20 shipment verification events through `GET /api/shipping/shipments/{id}/verification/history/` or the scanner console. The response contains purpose, result, event detail, staff username and timestamp; it excludes customer contact information and QR/OTP secrets. Access is staff-only.
