@@ -213,3 +213,5 @@ This checklist describes the target product, not a claim that every pictured cap
 | Logistics & Transport | Delivery partners, fleet drivers and vehicles, shipment dispatch assignment, workload/availability, tracking and delivery performance | Partial (partner, driver and vehicle records; staff dispatch board/API; exclusive assignment; driver account linking; mobile driver portal with assigned-shipment view and voluntary, assignment-scoped GPS pings. Carrier feeds, automated status updates, proof capture and route optimisation remain pending) |
 
 - Driver operations portal: Implemented initial mobile web portal and driver-scoped assignment/location APIs. Driver account linking is configured by staff in Django Admin. Location sharing is tap-to-share only; background tracking and delivery completion by driver are not enabled. CI validation pending.
+
+- Driver shipment progress: Initial driver-scoped next-stage controls implemented through the existing shipment state machine (pickup, in-transit and out-for-delivery); driver delivery completion remains prohibited and requires customer QR + OTP plus staff proof. CI validation pending.
