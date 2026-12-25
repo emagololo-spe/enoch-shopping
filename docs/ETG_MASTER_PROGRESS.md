@@ -2366,3 +2366,15 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - New CI runs #719 (test correction) and #720 (QR download UI) were queued when this note was written. They must complete successfully before this feature is marked verified.
 - Updated the customer verification documentation and dashboard parity checklist. Transaction-bound order pickup/delivery challenges, camera scanner UI, verified-seller scanner restrictions and live SMS remain future work.
 - No production deployment, production database migration, external provider activation or merge to main.
+
+
+## Shipment-bound QR + OTP verification — 2026-12-25
+
+- Added shipment-scoped challenge and immutable verification-event models with migration `shipping.0011_shipment_verification`.
+- Added staff-only endpoints to issue a five-minute email OTP for customer collection or delivery and to confirm the OTP together with the customer's active QR token.
+- Challenges are tied to one shipment, order customer and purpose; they expire, have a five-attempt limit, and are rate-limited per shipment/purpose. Issuing a new challenge invalidates prior unconsumed challenges for that shipment/purpose.
+- Verification events retain the staff actor and result without storing OTPs or raw QR tokens. Invalid QR attempts are audited. Cross-shipment replay and non-staff access are rejected.
+- Customer email must already be verified. Email delivery uses the existing configured email service; no SMS provider is claimed.
+- Verification is an identity checkpoint only. It does not change shipment/order status or create delivery proof; existing authorised transition and delivery-proof controls remain mandatory.
+- Added API tests for successful verification, replay rejection, cross-shipment challenge rejection, unverified customer email and non-staff denial. GitHub Actions runs #724–#729 were queued/in progress when the code was committed; wait for the newest run to finish before calling it verified.
+- No production deploy, production database migration, provider activation or merge to main.
