@@ -253,3 +253,5 @@ This checklist describes the target product, not a claim that every pictured cap
 
 - [x] Advertising admin bypass protection: campaign status and creative/sponsorship active fields are read-only in Django admin.
 - [x] Audited pause transition: only owner/staff may pause an active campaign; non-active campaigns cannot be paused; tests added.
+
+- [x] Isolated advertising test configuration and dedicated CI test step added; app remains absent from production settings/routes. Awaiting CI execution result.
