@@ -72,7 +72,7 @@ This checklist describes the target product, not a claim that every pictured cap
 | ETG Global Connect tile | Link, integrate and share | Partial |
 | Partner Network tile | Partner onboarding, collaboration and earnings | Planned |
 | ETG Global Trade tile | Import, export and expansion | Planned |
-| ETG Logistics & Transport tile | Shipment operations, seller handovers, tracking and supply chain | Partial (staff fulfilment, tracking and reporting foundations; dedicated dashboard link added) |
+| ETG Logistics & Transport tile | Shipment operations, seller handovers, tracking and supply chain | Partial (dedicated dashboard destination and staff fulfilment/reporting workspace verified; fleet, live GPS, carrier integrations and broader supply-chain functions remain outstanding) |
 
 ## 5. Right-side dashboard panels
 
@@ -166,3 +166,11 @@ This checklist describes the target product, not a claim that every pictured cap
 6. Add international readiness, operational monitoring, security review and end-to-end acceptance tests.
 
 **Release gate:** mark the reference dashboard complete only when every row above is implemented or has an explicitly approved product decision, all actions work, tests pass, and external dependencies are clearly labelled. Do not merge to `main` or deploy production without the user's explicit approval.
+
+
+## 13. Verified dashboard navigation checkpoint — 2026-12-25
+
+- The dedicated Logistics & Transport destination is present in desktop and mobile navigation and routes staff to the protected fulfilment workspace while directing customers to tracking.
+- GitHub Actions run #667 completed successfully, including Django system checks, migration checks and automated tests.
+- The complete image-parity checklist was committed and its follow-up CI run #670 also completed successfully.
+- Logistics remains `Partial` overall because a dashboard destination and shipment operations workspace do not equal a complete fleet, live GPS, carrier-integration and international supply-chain product.
