@@ -1,4 +1,3 @@
-from django.utils import timezone
 from rest_framework import serializers
 
 from .models import (
@@ -112,7 +111,12 @@ class AdMetricsSerializer(serializers.ModelSerializer):
     class Meta:
         model = AdMetrics
         fields = "__all__"
-        read_only_fields = fields
+
+    def get_fields(self):
+        fields = super().get_fields()
+        for field in fields.values():
+            field.read_only = True
+        return fields
 
 
 class SponsorshipSerializer(serializers.ModelSerializer):
