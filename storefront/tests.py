@@ -331,3 +331,56 @@ class StaffLedgerReconciliationCenterTests(TestCase):
         self.client.force_login(customer)
         response = self.client.get("/business-os/ledger-reconciliation/")
         self.assertEqual(response.status_code, 302)
+
+
+class ETGDashboardNotificationTests(TestCase):
+    def test_signed_in_user_sees_only_their_notification_preview(self):
+        from notifications.models import Notification
+
+        User = get_user_model()
+        owner = User.objects.create_user(
+            username="dashboard-notification-owner",
+            email="dashboard-notification-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        other = User.objects.create_user(
+            username="dashboard-notification-other",
+            email="dashboard-notification-other@example.test",
+            password="Strong-test-password-123",
+        )
+        Notification.objects.create(
+            user=owner, title="Your order update",
+            message="Your order is ready for dispatch.",
+            notification_type="order",
+        )
+        Notification.objects.create(
+            user=other, title="Private account alert",
+            message="This belongs to another account.",
+            notification_type="account",
+        )
+        self.client.force_login(owner)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Your order update")
+        self.assertContains(response, "1 unread notification")
+        self.assertNotContains(response, "Private account alert")
+        self.assertContains(response, 'href="/notifications/"')
+
+    def test_anonymous_dashboard_does_not_expose_notification_content(self):
+        from notifications.models import Notification
+
+        User = get_user_model()
+        owner = User.objects.create_user(
+            username="dashboard-notification-private",
+            email="dashboard-notification-private@example.test",
+        )
+        Notification.objects.create(
+            user=owner, title="Private notification",
+            message="Private notification body.",
+        )
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Sign in to view your private notifications.")
+        self.assertNotContains(response, "Private notification body.")
