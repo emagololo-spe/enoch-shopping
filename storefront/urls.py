@@ -11,6 +11,8 @@ urlpatterns = [
     # remains available as the Marketplace division.
     path("", views.etg_dashboard, name="etg_dashboard"),
     path("marketplace/", views.home, name="home"),
+    # Backwards-compatible route name referenced by the marketplace template.
+    path("marketplace/", views.home, name="marketplace"),
     path("sellers/", views.page, {"template": "storefront/sellers.html"}, name="sellers"),
     path("cart/", views.page, {"template": "storefront/cart.html"}, name="cart"),
     path("wishlist/", views.page, {"template": "storefront/wishlist.html"}, name="wishlist"),
