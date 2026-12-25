@@ -69,11 +69,32 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         except (TypeError, ValueError):
             return Response({"detail": "Latitude and longitude must be valid numbers."}, status=status.HTTP_400_BAD_REQUEST)
 
+        if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+            return Response({"detail": "Latitude must be between -90 and 90 and longitude between -180 and 180."}, status=status.HTTP_400_BAD_REQUEST)
+
+        valid_statuses = dict(Shipment.Status.choices)
+        if status_value not in valid_statuses:
+            return Response(
+                {"detail": "Invalid shipment status.", "allowed_statuses": list(valid_statuses.keys())},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        accuracy = request.data.get("accuracy")
+        if accuracy not in (None, ""):
+            try:
+                accuracy = float(accuracy)
+                if accuracy < 0:
+                    raise ValueError
+            except (TypeError, ValueError):
+                return Response({"detail": "accuracy must be a non-negative number."}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            accuracy = None
+
         location = ShipmentLocation.objects.create(
             shipment=shipment,
             latitude=latitude,
             longitude=longitude,
-            accuracy=request.data.get("accuracy"),
+            accuracy=accuracy,
             address=address,
             status=status_value,
             status_note=status_note,
@@ -85,10 +106,18 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         shipment.last_location_update = location.timestamp
         shipment.save(update_fields=["status", "current_latitude", "current_longitude", "last_location_update", "updated_at"])
 
+        event_type_by_status = {
+            Shipment.Status.PENDING: ShipmentEvent.EventType.CREATED,
+            Shipment.Status.PICKED_UP: ShipmentEvent.EventType.PICKED_UP,
+            Shipment.Status.IN_TRANSIT: ShipmentEvent.EventType.DEPARTURE,
+            Shipment.Status.OUT_FOR_DELIVERY: ShipmentEvent.EventType.OUT_FOR_DELIVERY,
+            Shipment.Status.DELIVERED: ShipmentEvent.EventType.DELIVERED,
+            Shipment.Status.RETURNED: ShipmentEvent.EventType.RETURNED,
+        }
         ShipmentEvent.objects.create(
             shipment=shipment,
-            event_type="in_transit" if status_value == Shipment.Status.IN_TRANSIT else "out_for_delivery" if status_value == Shipment.Status.OUT_FOR_DELIVERY else "delivered" if status_value == Shipment.Status.DELIVERED else "created",
-            title=f"Shipment status updated to {Shipment.Status(status_value).label if status_value in dict(Shipment.Status.choices).keys() else status_value}",
+            event_type=event_type_by_status[status_value],
+            title=f"Shipment status updated: {valid_statuses[status_value]}",
             description=status_note or "Location updated by the delivery team.",
             location=address,
             latitude=latitude,
