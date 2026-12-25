@@ -936,3 +936,9 @@ restored-database rehearsal, and separate approval.
   serialized to the client.
 - Added regression tests for non-card metadata redaction and the card-only
   client-secret allowlist. New CI result is pending.
+
+- Provider initialization and status-refresh API errors now return generic
+  messages instead of raw processor exception details. A regression test
+  ensures processor secrets in exception text are not returned to clients.
+  Latest full CI run for the serializer changes is still being checked; the
+  provider-error hardening commit has its own CI run pending.
