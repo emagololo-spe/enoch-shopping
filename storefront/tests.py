@@ -23,7 +23,7 @@ class ETGDashboardRoutingTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "No paid orders recorded yet")
-        self.assertContains(response, "Customers with paid orders")
+        self.assertContains(response, "Distinct customers with paid orders")
         self.assertContains(response, "Verified sellers")
         self.assertContains(response, "Active products")
 
@@ -273,7 +273,7 @@ class ETGBusinessOSTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "UGX 100.00")
         self.assertContains(response, "USD 50.00")
-        self.assertContains(response, "Paid marketplace sales")
+        self.assertContains(response, "Total paid sales")
         self.assertContains(response, "Distinct customers")
         self.assertContains(response, ">1</div>")
         self.assertNotContains(response, "UGX 1,000.00")
