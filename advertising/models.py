@@ -47,8 +47,6 @@ class AdCampaign(models.Model):
     @property
     def roi(self):
         """Return on investment"""
-        if self.spent == 0:
-            return 0
         return None  # Verified order attribution is not implemented; never estimate ROI.
 
 
@@ -152,7 +150,7 @@ class ProductPromotion(models.Model):
     ]
 
     campaign = models.ForeignKey(AdCampaign, on_delete=models.CASCADE, related_name="product_promotions", verbose_name="Campaign")
-    product = models.ForeignKey('shop.Product', on_delete=models.CASCADE, related_name="promotions", verbose_name="Product")
+    product = models.ForeignKey('catalog.Product', on_delete=models.CASCADE, related_name="promotions", verbose_name="Product")
     discount_type = models.CharField(max_length=20, choices=DISCOUNT_TYPE_CHOICES, verbose_name="Discount Type")
     discount_value = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Discount Value")
     promotion_text = models.CharField(max_length=200, verbose_name="Promotion Text")
