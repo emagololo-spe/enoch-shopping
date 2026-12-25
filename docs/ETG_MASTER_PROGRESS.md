@@ -539,3 +539,40 @@ restored-database rehearsal, and separate approval.
   PostgreSQL row-lock behavior, existing production data, live provider
   transfers or Render deployment. Payout execution remains manual and disabled
   without recorded settlement and refund-reconciliation evidence.
+
+
+### Confirmed refund and partial-refund financial reversals — 2026-12-25
+
+- Added an append-only `RefundAdjustment` ledger linked to each immutable
+  order-item `CommissionEntry`. Original commission snapshots are never
+  overwritten when a customer refund is recorded.
+- Finance-only endpoint:
+  `POST /api/commissions/refund-adjustments/`. It requires a staff account,
+  commission entry ID, refund amount, reason, internal refund reference,
+  provider transaction reference, evidence reference and an
+  `Idempotency-Key`.
+- The recording service is evidence-only: it does not initiate a customer
+  refund or call a payment provider. Finance must first verify the refund with
+  the provider and then record the evidence.
+- Partial refunds proportionally reverse the platform commission and seller
+  net amount using the original agreed commission-rate snapshot. Multiple
+  refunds are supported, but cumulative refunded gross cannot exceed the
+  original order-item gross. Idempotency keys and provider refund references
+  prevent duplicate financial recording.
+- Refund adjustment records are immutable and cannot be edited or deleted in
+  Django admin. Staff can inspect the audit records.
+- Seller payout availability now subtracts recorded seller-net refund
+  reversals. Payout creation locks the seller and eligible commission rows;
+  refund recording locks the relevant commission entry, reducing the risk of
+  a payout request racing a refund reversal.
+- Added tests for proportional partial refunds, cumulative refund limits,
+  idempotent retries, immutable records, required evidence, staff-only access
+  and reduced payout availability.
+- Limitation: customer refund initiation, provider refund execution, automated
+  webhook verification, dispute/chargeback handling and refund-to-order
+  status reconciliation are not implemented. This work records only
+  provider-confirmed refunds; it must not be described as a live refund
+  integration.
+- No production migration, live provider call, merge to `main`, or Render
+  deployment was performed. CI and migration consistency must pass before
+  this batch is treated as verified.
