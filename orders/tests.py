@@ -62,6 +62,31 @@ class MarketplaceCheckoutTests(APITestCase):
         order = Order.objects.get(pk=response.data["id"])
         self.assertEqual(order.items.get().seller_name, "Enock Shopping Center")
 
+    def test_checkout_notifies_seller_and_gates_online_preparation(self):
+        from notifications.models import Notification
+        from sellers.models import SellerProfile
+        seller_user = User.objects.create_user(
+            username="checkout-seller-notify", email="checkout-seller-notify@example.test"
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user, store_name="Checkout Seller Notify",
+            store_slug="checkout-seller-notify", status=SellerProfile.Status.VERIFIED,
+        )
+        self.product.seller = seller
+        self.product.save(update_fields=["seller"])
+        response = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 2}],
+                "shipping_address": "Nabiganda", "shipping_country": "Uganda",
+                "payment_method": "mtn_momo",
+            }, format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        notice = Notification.objects.get(user=seller_user, related_type="seller_item_fulfilment")
+        self.assertEqual(notice.notification_type, "order")
+        self.assertIn("Preparation unlocks after verified payment", notice.message)
+
     def test_checkout_rejects_unsupported_payment_method(self):
         response = self.client.post(
             reverse("orders-checkout"),
