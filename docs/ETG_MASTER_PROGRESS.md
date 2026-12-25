@@ -2424,3 +2424,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Replaced the placeholder-only My Orders page behaviour with an authenticated fetch from the owner-scoped orders API.
 - Customer order cards now show order number, date, total/currency, order status and available shipment tracking/status, with a direct order-detail link.
 - Empty and API-error states provide clear next steps; no cross-customer data is requested or exposed.
+
+## Shipment QR + OTP enforced at delivery completion — 2026-12-25
+
+- Closed the gap between identity verification and fulfilment: the shipment service now requires a successful, consumed, delivery-purpose QR + OTP checkpoint before the Delivered transition.
+- The checkpoint must belong to the exact shipment. Collection-purpose challenges cannot satisfy the delivery gate.
+- Existing recipient/method delivery proof remains separately required; the verified checkpoint does not itself change shipment or order status.
+- Added a state-machine regression test proving that delivery proof alone is rejected, and that delivery succeeds only after a verified shipment checkpoint exists.
+- Fixed the customer My Orders page script block to use the base template's actual `extra_js` block; this addressed the latest CI failure where `initPage('orders')` was absent from rendered HTML.
+- Awaiting CI on the newest commit; no production deployment, production migration, main merge or provider activation.
