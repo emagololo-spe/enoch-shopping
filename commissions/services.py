@@ -103,6 +103,7 @@ def record_order_commissions(*, order, eligibility_event):
 def record_confirmed_refund(
     *, commission_entry_id, refunded_gross_amount, refund_reference,
     provider_reference, evidence_reference, reason, idempotency_key, processed_by,
+    refund_request_id=None,
 ):
     """Record a confirmed external refund and its proportional seller-ledger reversal.
 
@@ -112,6 +113,14 @@ def record_confirmed_refund(
     from .models import RefundAdjustment
 
     entry = CommissionEntry.objects.select_for_update().get(pk=commission_entry_id)
+    refund_request = None
+    if refund_request_id is not None:
+        from orders.models import RefundRequest
+        refund_request = RefundRequest.objects.select_for_update().select_related("order_item").get(pk=refund_request_id)
+        if refund_request.status != RefundRequest.Status.APPROVED:
+            raise ValueError("Only an approved customer refund request can be settled through this workflow.")
+        if refund_request.order_item_id != entry.order_item_id:
+            raise ValueError("Refund request does not match the commission entry order item.")
     key = str(idempotency_key or "").strip()
     if not key or len(key) > 100:
         raise ValueError("A valid idempotency key is required.")
@@ -139,6 +148,8 @@ def record_confirmed_refund(
         raise ValueError("Refund amount must be a valid monetary amount.") from exc
     if gross_refund <= 0:
         raise ValueError("Refund amount must be greater than zero.")
+    if refund_request is not None and gross_refund != refund_request.requested_amount:
+        raise ValueError("Confirmed refund amount must exactly match the approved request amount.")
     refund_reference = str(refund_reference or "").strip()
     provider_reference = provider_reference_value
     evidence_reference = str(evidence_reference or "").strip()
@@ -156,6 +167,7 @@ def record_confirmed_refund(
     seller_reversal = money(gross_refund - commission_reversal)
     adjustment = RefundAdjustment.objects.create(
         commission_entry=entry,
+        refund_request=refund_request,
         refund_reference=refund_reference,
         provider_reference=provider_reference,
         evidence_reference=evidence_reference,
@@ -167,4 +179,7 @@ def record_confirmed_refund(
         idempotency_key=key,
         processed_by=processed_by,
     )
+    if refund_request is not None:
+        refund_request.status = RefundRequest.Status.REFUNDED
+        refund_request.save(update_fields=["status", "updated_at"])
     return adjustment, True
