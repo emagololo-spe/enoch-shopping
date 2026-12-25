@@ -1527,3 +1527,10 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - Added a page-render regression test. The current notification suite had 146
   tests passing before this UI page/test addition; rerun CI to verify the latest
   UI and all notification changes together.
+
+
+- Notification center CI run `51813108429` passed Django checks and migration
+  consistency and ran 147 tests, but one newly added page-render test failed
+  because it referenced the API test fixture name instead of the service test's
+  own user fixture. Corrected the fixture reference; rerun CI before marking
+  the notification center page verified.
