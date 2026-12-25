@@ -117,8 +117,32 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
 
         self.assertEqual(self.transition(Shipment.Status.IN_TRANSIT).status_code, 200)
         self.assertEqual(self.transition(Shipment.Status.OUT_FOR_DELIVERY).status_code, 200)
+
+        # Delivery proof alone must not bypass the shipment-bound QR + OTP checkpoint.
+        blocked = self.transition(Shipment.Status.DELIVERED)
+        self.assertEqual(blocked.status_code, 409, blocked.data)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.OUT_FOR_DELIVERY)
+
+        from django.utils import timezone
+        from .models import ShipmentVerificationChallenge, ShipmentVerificationEvent
+        challenge = ShipmentVerificationChallenge.objects.create(
+            shipment=self.shipment,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            code_hash="test-only-consumed-challenge",
+            issued_by=self.staff,
+            expires_at=timezone.now(),
+            consumed_at=timezone.now(),
+        )
+        ShipmentVerificationEvent.objects.create(
+            challenge=challenge,
+            actor=self.staff,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            result="verified",
+            detail="Customer QR and shipment OTP both verified.",
+        )
         response = self.transition(Shipment.Status.DELIVERED)
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 200, response.data)
 
         self.order.refresh_from_db()
         self.shipment.refresh_from_db()
