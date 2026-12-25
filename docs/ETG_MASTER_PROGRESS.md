@@ -1569,3 +1569,19 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   undefined module-level `User` symbol. Updated the tests to use the existing
   `get_user_model()` helper. Rerun CI before marking the staff interface
   verified.
+
+
+### Staff fulfilment control centre CI verification — 2026-12-25
+
+- The first staff-workspace CI run `51813507864` passed Django checks and
+  migration consistency but exposed an undefined `User` symbol in two new
+  page-access tests. The tests now use `get_user_model()`.
+- Follow-up GitHub Actions run `51813651106` passed Django system checks,
+  migration consistency and all 149 automated tests.
+- The staff-only fulfilment control centre is available at
+  `/business-os/fulfilment/`, linked from ETG Business OS. It displays
+  shipments and seller handovers and advances only the next allowed shipment
+  state. Server-side pickup gates remain authoritative.
+- This verifies application checks and automated tests, not production
+  migration or live delivery-provider integration. No main merge, production
+  migration or Render deployment has occurred.
