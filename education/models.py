@@ -26,7 +26,7 @@ class Course(models.Model):
 
     class Meta:
         ordering = ["category", "title"]
-        indexes = [models.Index(fields=["is_published", "category"])]
+        indexes = [models.Index(fields=["is_published", "category"], name="education_course_publish_idx")]
 
     def __str__(self):
         return self.title
