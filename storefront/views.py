@@ -4,6 +4,8 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.contrib import messages
 from django.utils.text import slugify
+from django.utils import timezone
+from datetime import timedelta
 import uuid
 from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
@@ -19,6 +21,8 @@ from sellers.models import SellerProfile
 from commissions.models import CommissionEntry, RefundAdjustment
 from notifications.models import Notification
 from messaging.models import Message
+from shipping.models import DeliveryPartner
+from commissions.finance import seller_wallet_balances
 from .forms import SellerProductForm
 
 
@@ -420,13 +424,48 @@ def etg_dashboard(request):
     """
     ETG group landing dashboard with real, permission-scoped marketplace metrics.
     """
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    previous_month_end = month_start - timedelta(days=1)
+    previous_month_start = previous_month_end.replace(day=1)
+    paid_orders = Order.objects.filter(status=Order.Status.PAID)
     paid_sales_rows = list(
-        Order.objects.filter(status=Order.Status.PAID)
-        .values("currency").annotate(total=Sum("total")).order_by("currency")
+        paid_orders.values("currency")
+        .annotate(total=Sum("total"))
+        .order_by("currency")
     )
-    paid_order_customers = Order.objects.filter(
-        status=Order.Status.PAID
+    current_month_sales = {
+        row["currency"]: row["total"] or 0
+        for row in paid_orders.filter(
+            created_at__date__gte=month_start, created_at__date__lte=today
+        ).values("currency").annotate(total=Sum("total"))
+    }
+    previous_month_sales = {
+        row["currency"]: row["total"] or 0
+        for row in paid_orders.filter(
+            created_at__date__gte=previous_month_start,
+            created_at__date__lte=previous_month_end,
+        ).values("currency").annotate(total=Sum("total"))
+    }
+    for row in paid_sales_rows:
+        current_total = current_month_sales.get(row["currency"], 0)
+        previous_total = previous_month_sales.get(row["currency"], 0)
+        row["month_growth_percent"] = (
+            round(float((current_total - previous_total) / previous_total * 100), 1)
+            if previous_total else None
+        )
+    paid_order_customers = paid_orders.values("user_id").distinct().count()
+    current_month_customers = paid_orders.filter(
+        created_at__date__gte=month_start, created_at__date__lte=today
     ).values("user_id").distinct().count()
+    previous_month_customers = paid_orders.filter(
+        created_at__date__gte=previous_month_start,
+        created_at__date__lte=previous_month_end,
+    ).values("user_id").distinct().count()
+    customer_growth_percent = (
+        round((current_month_customers - previous_month_customers) / previous_month_customers * 100, 1)
+        if previous_month_customers else None
+    )
 
     user_notifications = (
         Notification.objects.filter(user=request.user)
@@ -480,6 +519,10 @@ def etg_dashboard(request):
             "currency": "UGX",
             "paid_sales_rows": paid_sales_rows,
             "paid_order_customers": paid_order_customers,
+            "current_month_customers": current_month_customers,
+            "customer_growth_percent": customer_growth_percent,
+            "active_partner_count": DeliveryPartner.objects.filter(active=True).count(),
+            "dashboard_local_time": timezone.localtime(),
             "verified_seller_count": SellerProfile.objects.filter(
                 status=SellerProfile.Status.VERIFIED
             ).count(),
@@ -492,6 +535,7 @@ def etg_dashboard(request):
             "commission_rows": commission_rows,
             "refund_rows": refund_rows,
             "commission_seller_profile": seller_profile,
+            "seller_wallet_balances": seller_wallet_balances(seller_profile) if seller_profile else [],
         },
     )
 
