@@ -583,3 +583,13 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return_request.refresh_from_db()
         self.assertEqual(return_request.status, self.ReturnRequest.Status.REJECTED)
+
+    def test_shipment_transition_events_are_append_only(self):
+        from shipping.models import ShipmentEvent
+        self.advance_to_out_for_delivery()
+        event = ShipmentEvent.objects.filter(shipment=self.shipment).first()
+        self.assertIsNotNone(event)
+        with self.assertRaisesMessage(ValueError, "immutable"):
+            event.save()
+        with self.assertRaisesMessage(ValueError, "cannot be deleted"):
+            event.delete()
