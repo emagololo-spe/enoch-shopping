@@ -522,3 +522,20 @@ restored-database rehearsal, and separate approval.
   evidence gate while refund/partial-refund reversal entries are still being
   built; the API never initiates a transfer. A reused idempotency key with
   different request details is rejected with HTTP 409.
+
+
+### Seller payout workflow CI verification
+
+- GitHub Actions run
+  https://github.com/emagololo-spe/enoch-shopping/actions/runs/51787514570
+  completed successfully on the development branch.
+- Django system check passed; migration consistency check passed; all 40
+  automated tests passed, including payout balance reservation, retry
+  idempotency, release of failed reservations, settlement evidence gating and
+  the existing marketplace/security/commission tests.
+- A route-ordering issue found by the first test run was corrected: the payout
+  route now precedes the seller router's catch-all detail route.
+- The test database was fresh in-memory SQLite. This does not validate
+  PostgreSQL row-lock behavior, existing production data, live provider
+  transfers or Render deployment. Payout execution remains manual and disabled
+  without recorded settlement and refund-reconciliation evidence.
