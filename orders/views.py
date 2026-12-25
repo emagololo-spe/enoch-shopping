@@ -14,6 +14,7 @@ from shipping.models import Shipment, ShipmentEvent
 from commissions.models import RefundAdjustment
 from .models import Order, OrderItem, RefundRequest, OrderTaxSnapshot, StockReservation
 from .serializers import OrderSerializer, RefundRequestSerializer
+from .stock import cancel_pending_order
 
 
 def refundable_amount(order_item):
@@ -46,6 +47,17 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return Order.objects.filter(user=self.request.user).prefetch_related("items").order_by("-created_at")
+
+    @action(detail=True, methods=["post"], url_path="cancel")
+    @transaction.atomic
+    def cancel(self, request, pk=None):
+        order = self.get_object()
+        try:
+            cancel_pending_order(order.pk, actor=request.user)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        order.refresh_from_db()
+        return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="checkout")
     @transaction.atomic
