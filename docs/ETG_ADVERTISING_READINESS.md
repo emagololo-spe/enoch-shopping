@@ -144,3 +144,10 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Each invoice exposes its billing audit trail, including advertiser reference submissions and staff verification/activation events.
 - Totals are based only on invoice records with the corresponding status. Pending claims are not counted as collections. Currency totals are kept separate; no cross-currency conversion is implied.
 - This is campaign-advertising billing reconciliation only, not a complete ETG company-wide accounting ledger. Refund processing, bank/provider imports, gateway webhooks, and accounting exports remain future work.
+
+
+## Finance reconciliation CSV export — 2026-12-26
+- Staff-only finance dashboard supports exporting the currently filtered invoice records as a UTF-8 CSV with spreadsheet BOM.
+- Export fields include invoice/campaign identity, advertiser contact, currency/amount, status, payment method/reference, issue/verification timestamps and verifying staff member.
+- Export honours the current search and status filter. Access remains restricted to staff.
+- CSV is an operational reconciliation aid, not an accounting ledger or provider statement; finance staff must reconcile against original bank/mobile-money records.
