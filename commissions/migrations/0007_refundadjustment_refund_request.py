@@ -5,7 +5,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("commissions", "0006_rename_refund_adjustment_index"),
-        ("orders", "0002_refundrequest"),
+        ("orders", "0003_refundrequest"),
     ]
 
     operations = [
