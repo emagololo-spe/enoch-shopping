@@ -88,8 +88,24 @@ class ShipmentSerializer(serializers.ModelSerializer):
 class ReturnRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = ReturnRequest
-        fields = "__all__"
-        read_only_fields = ["user", "status", "created_at", "updated_at"]
+        fields = [
+            "id", "order", "user", "reason", "status", "staff_note",
+            "reviewed_by", "reviewed_at", "collected_by", "collected_at",
+            "received_by", "received_at", "created_at", "updated_at",
+        ]
+        read_only_fields = [
+            "id", "user", "status", "staff_note", "reviewed_by", "reviewed_at",
+            "collected_by", "collected_at", "received_by", "received_at",
+            "created_at", "updated_at",
+        ]
+
+    def validate_reason(self, value):
+        value = str(value or "").strip()
+        if len(value) < 10:
+            raise serializers.ValidationError("Please describe the return reason in at least 10 characters.")
+        if len(value) > 3000:
+            raise serializers.ValidationError("Return reason cannot exceed 3000 characters.")
+        return value
 
 
 class SellerItemFulfilmentEventSerializer(serializers.ModelSerializer):
