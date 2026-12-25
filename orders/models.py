@@ -60,7 +60,10 @@ class RefundRequest(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["customer", "status"]), models.Index(fields=["status", "created_at"])]
+        indexes = [
+            models.Index(fields=["customer", "status"], name="orders_ref_customer_status_idx"),
+            models.Index(fields=["status", "created_at"], name="orders_ref_status_created_idx"),
+        ]
 
     def __str__(self):
         return f"Refund request #{self.pk} — order item {self.order_item_id}"
