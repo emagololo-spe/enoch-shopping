@@ -107,6 +107,7 @@ class GroupFinanceAPITests(APITestCase):
         self.assertEqual(paid.status_code, 400)
 
     def test_budget_requires_approval_before_dashboard_counts_it(self):
+        self.client.force_authenticate(self.staff)
         response = self.client.post("/api/admin/group-finance/budgets/", {
             "division": self.division.pk,
             "category": self.category.pk,
