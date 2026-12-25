@@ -110,9 +110,10 @@ class ProductPromotionSerializer(CampaignOwnedSerializer):
             or not seller
             or seller.user_id != request.user.id
             or seller.status != "verified"
+            or product.status != "active"
         ):
             raise serializers.ValidationError(
-                "You may only promote products in your own verified store."
+                "You may only promote active products in your own verified store."
             )
         return product
 
