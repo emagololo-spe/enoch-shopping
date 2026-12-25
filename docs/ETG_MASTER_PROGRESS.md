@@ -2599,3 +2599,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Staff UI filters out busy drivers and vehicles from other shipments while allowing the current shipment's existing resources to remain selectable for reassignment. Backend double-booking checks remain authoritative.
 - Route optimisation, route geometry, traffic-aware ETAs and external carrier feeds remain future integrations; current prioritisation is dispatch queue planning, not an automated route solver.
 - Regression coverage extended for live resource workload and dispatch queue metadata. CI pending. No production deployment, production migration or merge to main.
+
+
+## Driver analytics and dispatch planning validation — 2026-12-25
+
+- Corrected driver completion attribution to require the immutable `ShipmentAssignmentEvent(action="released")` audit event, preventing a reassigned historical job from being counted as a completed delivery for its former driver.
+- Driver completed-delivery history also requires the explicit release audit event; test fixtures use the linked driver account as the event actor.
+- Dispatch workload query aggregates the active shipment identifier without splitting a driver's workload into multiple grouped rows.
+- CI run #896 (commit `32223594`) completed successfully, including the full automated test suite. Earlier intermediate runs on incomplete commits failed; #896 is the verified corrected baseline.
+- No production deployment, production DB migration or merge to `main`.
