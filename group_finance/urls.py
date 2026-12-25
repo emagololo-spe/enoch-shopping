@@ -22,6 +22,9 @@ urlpatterns = [
     path("assets/", AssetRecordListCreateView.as_view(), name="group-finance-assets"),
     path("asset-events/", AssetEventListCreateView.as_view(), name="group-finance-asset-events"),
     path("asset-events/<int:pk>/review/", AssetEventReviewView.as_view(), name="group-finance-asset-event-review"),
-    path("ledger/accounts/", LedgerAccountListCreateView.as_view(), name="group-finance-ledger-accounts"),\n    path("ledger/journals/", JournalEntryListCreateView.as_view(), name="group-finance-journals"),\n    path("ledger/journals/<int:pk>/post/", JournalEntryPostView.as_view(), name="group-finance-journal-post"),
-    path("ledger/trial-balance/", LedgerTrialBalanceView.as_view(), name="group-finance-trial-balance"),\n    path("audit-events/", FinanceAuditEventListView.as_view(), name="group-finance-audit-events"),
+    path("ledger/accounts/", LedgerAccountListCreateView.as_view(), name="group-finance-ledger-accounts"),
+    path("ledger/journals/", JournalEntryListCreateView.as_view(), name="group-finance-journals"),
+    path("ledger/journals/<int:pk>/post/", JournalEntryPostView.as_view(), name="group-finance-journal-post"),
+    path("ledger/trial-balance/", LedgerTrialBalanceView.as_view(), name="group-finance-trial-balance"),
+    path("audit-events/", FinanceAuditEventListView.as_view(), name="group-finance-audit-events"),
 ]
