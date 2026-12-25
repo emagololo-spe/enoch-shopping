@@ -818,6 +818,43 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertNotIn("Private courier note", str(response.data))
         self.assertNotIn("Secret customer address", str(response.data))
 
+    def test_carrier_performance_groups_recorded_labels_and_excludes_private_data(self):
+        from .models import ShipmentEvent
+
+        self.delivered.carrier = "Kampala Express"
+        self.delivered.save(update_fields=["carrier"])
+        self.late_delivered.carrier = "Kampala Express"
+        self.late_delivered.save(update_fields=["carrier"])
+        self.overdue.carrier = "Lake Route"
+        self.overdue.save(update_fields=["carrier"])
+        self.unscored_delivered.carrier = ""
+        self.unscored_delivered.save(update_fields=["carrier"])
+        ShipmentEvent.objects.create(
+            shipment=self.late_delivered,
+            event_type=ShipmentEvent.EventType.EXCEPTION,
+            title="Carrier exception",
+            description="Private carrier note",
+        )
+
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/shipping/shipments/operations-summary/")
+        self.assertEqual(response.status_code, 200, response.data)
+        report = response.data["carrier_performance"]
+        self.assertEqual(report["carrier_count"], 3)
+        carriers = {row["carrier"]: row for row in report["carriers"]}
+        self.assertEqual(carriers["Kampala Express"]["total"], 2)
+        self.assertEqual(carriers["Kampala Express"]["delivered"], 2)
+        self.assertEqual(carriers["Kampala Express"]["scored"], 2)
+        self.assertEqual(carriers["Kampala Express"]["on_time"], 1)
+        self.assertEqual(carriers["Kampala Express"]["late"], 1)
+        self.assertEqual(carriers["Kampala Express"]["on_time_rate_percent"], 50.0)
+        self.assertEqual(carriers["Kampala Express"]["exceptions"], 1)
+        self.assertEqual(carriers["Lake Route"]["active"], 1)
+        self.assertEqual(carriers["Unassigned"]["without_estimate"], 1)
+        self.assertNotIn("Private carrier note", str(response.data))
+        self.assertNotIn("Secret customer address", str(response.data))
+        self.assertNotIn("destination_address", response.data)
+
     def test_seller_handover_performance_uses_immutable_event_timestamps(self):
         from datetime import timedelta
         from django.contrib.auth import get_user_model
