@@ -1800,3 +1800,24 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   fabricating a ledger entry. Amount must match the approved refund request.
 - Added tests for staff-only page/API access and reconciliation queue data.
 - No database migration. CI pending; no main-branch merge or production deploy.
+
+
+## ETG Financial Control Centre — 2026-12-25
+
+- Added staff-only Business OS page at `/business-os/financial-control/`.
+- The workspace consumes existing group-finance APIs for division reporting,
+  budgets, income verification, expense review and external-payment evidence.
+- Staff can record income, submit expenses, create draft budgets, independently
+  verify/reject income, review expenses, approve budgets and record evidence
+  for expenses already paid outside ETG.
+- Extended the group finance dashboard with currency-separated marketplace
+  commission snapshots and refund reversals. Seller net after refund reversals
+  is shown as an operational liability estimate, not as cash paid or a payout
+  instruction.
+- UGX, USD and other currencies remain separate; no fabricated consolidated
+  total or FX conversion is displayed.
+- Added staff-only page and dashboard response tests. CI is pending for the
+  latest commits. No schema migration, production deployment or main merge.
+- Limitations remain: no double-entry general ledger, bank-feed reconciliation,
+  tax computation, payroll, depreciation, inventory valuation or audited
+  financial statements.
