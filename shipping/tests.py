@@ -1559,6 +1559,7 @@ class ETGDriverOperationsPortalTests(APITestCase):
         self.assertEqual(self.shipment.status, "in_transit")
 
     def test_driver_history_returns_only_own_completed_assignments(self):
+        from datetime import timedelta
         from django.utils import timezone
         from .models import ShipmentAssignment
         now = timezone.now()
