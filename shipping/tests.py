@@ -352,16 +352,29 @@ class SellerItemFulfilmentSecurityTests(APITestCase):
         self.fulfilment.refresh_from_db()
         self.assertEqual(self.fulfilment.status, "pending")
 
-    def test_unpaid_online_order_cannot_be_prepared(self):
+    def test_online_order_requires_verified_matching_payment_even_if_order_says_paid(self):
+        from payments.models import Payment
         self.order.payment_method = "mtn_momo"
-        self.order.save(update_fields=["payment_method", "updated_at"])
-        response = self.client.post(
-            f"/api/shipping/seller-fulfilments/{self.fulfilment.pk}/transition/",
-            {"status": "accepted"}, format="json",
-        )
+        self.order.status = "paid"
+        self.order.total = "330.00"
+        self.order.save(update_fields=["payment_method", "status", "total", "updated_at"])
+        endpoint = f"/api/shipping/seller-fulfilments/{self.fulfilment.pk}/transition/"
+        response = self.client.post(endpoint, {"status": "accepted"}, format="json")
         self.assertEqual(response.status_code, 409)
         self.fulfilment.refresh_from_db()
         self.assertEqual(self.fulfilment.status, "pending")
+
+        Payment.objects.create(
+            order=self.order, user=self.buyer, provider="mtn_momo",
+            amount="329.00", currency="UGX", status=Payment.Status.SUCCEEDED,
+        )
+        mismatch = self.client.post(endpoint, {"status": "accepted"}, format="json")
+        self.assertEqual(mismatch.status_code, 409)
+        Payment.objects.filter(order=self.order).update(amount="330.00")
+        verified = self.client.post(endpoint, {"status": "accepted"}, format="json")
+        self.assertEqual(verified.status_code, 200, verified.data)
+        self.fulfilment.refresh_from_db()
+        self.assertEqual(self.fulfilment.status, "accepted")
 
     def test_seller_cannot_skip_item_states_or_modify_shipment(self):
         response = self.client.post(
