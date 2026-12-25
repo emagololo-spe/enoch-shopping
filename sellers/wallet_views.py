@@ -23,7 +23,8 @@ class SellerWalletStatementView(APIView):
             seller=seller, status=CommissionEntry.Status.APPROVED
         ).select_related("order_item").order_by("-created_at")
         adjustments = RefundAdjustment.objects.filter(
-            commission_entry__seller=seller
+            commission_entry__seller=seller,
+            commission_entry__status=CommissionEntry.Status.APPROVED,
         ).select_related("commission_entry").order_by("-created_at")
         payouts = SellerPayout.objects.filter(seller=seller).order_by("-created_at")
         if currency:
