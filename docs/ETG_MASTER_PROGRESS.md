@@ -1894,3 +1894,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Tests verify gross/debit equality, seller liability, commission revenue, journal posting and duplicate prevention. Existing commission snapshots remain immutable.
 - The clearing account represents proceeds/settlement clearing, not proof that a provider has paid ETG's bank account. No provider transfer or seller payout is initiated.
 - No historical commission snapshots were backfilled. Refund reversal and seller payout journals remain the next accounting stages. No production migration, main merge or deployment was performed.
+
+
+## Provider-confirmed marketplace refund journal reversals — 2026-12-25
+
+- Confirmed refund adjustments now create a balanced reversing journal in the same database transaction as the refund evidence record and refund-request status update.
+- The reversal credits the exact clearing asset account used by the original commission journal, debits seller payable for the seller-net reversal, and debits commission income for the commission reversal.
+- Reversal uses the original journal's account identities, not the currently configured map, so later account-map changes cannot redirect historical reversals.
+- Refund posting is idempotent by refund-adjustment ID. A missing or unposted original commission journal blocks refund completion for finance review; legacy snapshots are not silently reversed without a corresponding original journal.
+- Tests cover partial refund allocation (UGX 40.00 gross = UGX 38.00 seller liability + UGX 2.00 commission), balanced journal totals, and duplicate retry prevention.
+- No customer refund is initiated by this accounting entry. External provider confirmation and evidence remain mandatory. Seller payout accounting is the next stage.
