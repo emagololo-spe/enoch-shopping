@@ -51,15 +51,16 @@
         <div class="mt-3">
           <details>
             <summary class="small fw-semibold">Billing audit history ({{ invoice.events.all|length }})</summary>
-            <div class="border rounded-3 p-3 mt-2">        {% for event in invoice.events.all %}
-          {% if event.event_type == "payment_reference_submitted" %}
-            <div class="alert alert-info mt-3 mb-0">
-              <strong>Advertiser submitted payment details — not yet verified</strong>
-              <div class="small mt-1">{{ event.note }}</div>
-              <div class="small text-muted">Submitted {{ event.created_at|date:"d M Y H:i" }} by {{ event.actor.username }}</div>
-            </div>
-          {% endif %}
-            {% if event.event_type != "payment_reference_submitted" %}<div class="small border-bottom py-2">{{ event.event_type|title }} · {{ event.created_at|date:"d M Y H:i" }} · {{ event.actor.username }}<div class="text-muted">{{ event.note }}</div></div>{% endif %}
+            <div class="border rounded-3 p-3 mt-2">
+              {% for event in invoice.events.all %}
+                <div class="small border-bottom py-2">
+                  <strong>{% if event.event_type == "payment_reference_submitted" %}Advertiser reference submitted — not verified{% else %}{{ event.event_type|title }}{% endif %}</strong>
+                  <span class="text-muted">· {{ event.created_at|date:"d M Y H:i" }} · {{ event.actor.username }}</span>
+                  <div class="text-muted">{{ event.note }}</div>
+                </div>
+              {% empty %}
+                <p class="small text-muted mb-0">No billing events recorded.</p>
+              {% endfor %}
             </div>
           </details>
         </div>
