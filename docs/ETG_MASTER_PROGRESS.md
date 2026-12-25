@@ -1620,3 +1620,32 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - Migration `shipping.0007_deliveryproof` was applied successfully to the
   isolated CI test database only. No production database migration, main merge
   or Render deployment occurred.
+
+
+### Customer returns — collection and inspection workflow CI verified — 2026-12-25
+
+- Secured `/api/shipping/returns/`: customers can create and view only their
+  own requests; staff can view all. Customers cannot edit or delete submitted
+  requests, change status, or request a return against another customer's
+  order.
+- A request is accepted only for an order already marked delivered. Duplicate
+  active requests are blocked, including after physical inspection. A
+  configurable return-window policy is not yet implemented because no
+  approved business/legal policy has been supplied.
+- Staff-only review supports approve/reject, followed by separate collection
+  and receipt/inspection actions. Each step records the responsible staff
+  account, timestamp and required operational note; customers receive in-app
+  status notifications.
+- Django admin is read-only for return requests so staff cannot bypass the
+  API workflow. Customer return logistics do not automatically initiate or
+  confirm a refund. Financial refunds continue through the separate
+  order-item refund request and provider-confirmed commission reconciliation
+  process. No refund provider is called by this workflow.
+- Migration `shipping.0008_return_collection_inspection` passed on the
+  isolated CI test database. GitHub Actions run `51815173285` passed Django
+  system checks, migration consistency and all 157 automated tests.
+- Return status history is represented by current status plus staff actors,
+  timestamps and notes; a separate append-only return-event ledger, controlled
+  collection evidence/photo uploads and configurable jurisdiction-specific
+  return windows remain future work. No production migration, main merge or
+  Render deployment occurred.
