@@ -418,3 +418,29 @@ restored-database rehearsal, and separate approval.
   controls rather than treating approval as payment.
 - No payout execution, live provider call, production database migration,
   merge to main, or Render deployment was performed in this work batch.
+
+
+## Order-item commission ledger foundation — 2026-12-25
+
+- Added an explicit seller commission-agreement approval flag. The seller's
+  displayed rate is not used for ledger creation until a staff administrator
+  approves the agreement; sellers cannot approve their own agreement through
+  the API. The admin has explicit approve/revoke actions.
+- Added immutable `CommissionEntry` snapshots, one per seller-owned order
+  item, with seller, buyer, order reference, currency, gross line amount,
+  agreement rate, platform commission, seller net amount, eligibility event,
+  unique idempotency key and approval audit fields.
+- Commission entries are created only after verified successful payment for
+  non-COD orders, or a staff-confirmed COD delivery. Platform-owned products
+  are excluded. Unverified, unapproved or suspended seller accounts are
+  excluded. Repeated processing is idempotent.
+- Snapshot values are protected against ordinary model-save edits. Admin
+  review can approve entries for a later payout review, but cannot mark them
+  paid. Actual payouts and settlement evidence remain disabled.
+- The existing legacy order-level Commission model/service remains intact for
+  compatibility; the new order-item ledger is the authoritative foundation
+  for future payout work. Refund/partial-refund reversal entries are not yet
+  implemented, so finance must not treat the approved subtotal as final
+  withdrawable cash.
+- No live provider calls, production migration, existing-database migration,
+  merge to main or Render deployment was performed.
