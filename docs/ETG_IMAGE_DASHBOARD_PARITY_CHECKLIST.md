@@ -223,3 +223,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Driver history: driver-only endpoint and portal panel show up to 50 completed assigned deliveries with assignment/release timing and vehicle/partner references. No customer contact, destination or GPS data exposed. CI validation pending.
 
 - Logistics dispatch planning: dispatch board prioritises overdue/due-today/missing-estimate/future shipments and oldest waiters, shows waiting hours, and identifies currently occupied driver/vehicle resources. Busy resources are filtered from other shipment forms; backend booking constraints remain enforced. Automated route optimisation/traffic feeds remain pending. CI pending.
+
+- Driver performance and driver history now require the immutable `released` assignment audit event, so reassignment alone cannot be misreported as a completed delivery. Dispatch resource aggregation uses the active assignment only. Full CI run #896 passed on corrected baseline `32223594`.
