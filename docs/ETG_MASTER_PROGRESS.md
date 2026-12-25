@@ -1195,4 +1195,5 @@ restored-database rehearsal, and separate approval.
 - ETG dashboard metrics run `51808475820` passed all steps, including system
   check, migration consistency and automated tests.
 - The newer commission oversight code/test commit `581026a` is pushed to
-  `solid-invention`; a CI run for that latest code has not yet been confirmed.
+  `solid-invention`. CI run `51808623351` passed all steps, including Django
+  system check, migration consistency and the complete automated test suite.
