@@ -89,3 +89,115 @@ def logout_view(request):
 @permission_classes([permissions.IsAuthenticated])
 def me(request):
     return Response(UserSerializer(request.user).data)
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def request_verification_code(request):
+    from .models import OneTimeCode
+    from .verification import issue_code
+
+    channel = str(request.data.get("channel", "email")).lower()
+    if channel not in {OneTimeCode.Channel.EMAIL, OneTimeCode.Channel.SMS}:
+        return Response({"detail": "Choose email or sms."}, status=400)
+    if channel == OneTimeCode.Channel.EMAIL:
+        destination = request.user.email
+        purpose = OneTimeCode.Purpose.VERIFY_EMAIL
+    else:
+        destination = request.user.phone
+        purpose = OneTimeCode.Purpose.VERIFY_PHONE
+        if not destination:
+            return Response({"detail": "Add a phone number to your profile before requesting SMS verification."}, status=400)
+    try:
+        issue_code(user=request.user, channel=channel, purpose=purpose, destination=destination)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=429)
+    except Exception:
+        return Response({"detail": "This delivery channel is not available yet. Try the other channel or contact ETG support."}, status=503)
+    return Response({
+        "ok": True,
+        "channel": channel,
+        "destination_hint": destination[:2] + "***" + destination[-4:],
+        "expires_in_seconds": 300,
+        "detail": "Verification code sent. Never share this code.",
+    }, status=202)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def confirm_verification_code(request):
+    from .models import OneTimeCode
+    from .verification import consume_code, create_qr_credential
+
+    purpose = str(request.data.get("purpose", "")).lower()
+    if purpose not in {OneTimeCode.Purpose.VERIFY_EMAIL, OneTimeCode.Purpose.VERIFY_PHONE}:
+        return Response({"detail": "Unsupported verification purpose."}, status=400)
+    record = consume_code(user=request.user, code=request.data.get("code"), purpose=purpose)
+    if not record:
+        return Response({"detail": "Invalid, expired or already-used code."}, status=400)
+    if purpose == OneTimeCode.Purpose.VERIFY_EMAIL:
+        request.user.email_verified = True
+        request.user.save(update_fields=["email_verified"])
+    else:
+        request.user.phone_verified = True
+        request.user.save(update_fields=["phone_verified"])
+    credential, qr_image = create_qr_credential(request.user)
+    return Response({
+        "ok": True,
+        "email_verified": request.user.email_verified,
+        "phone_verified": request.user.phone_verified,
+        "customer_qr": {
+            "image": qr_image,
+            "expires_at": credential.expires_at,
+            "hint": credential.token_hint,
+        },
+        "detail": "Contact verified. Your ETG customer QR credential has been created.",
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def refresh_customer_qr(request):
+    from .verification import create_qr_credential
+    if not (request.user.email_verified or request.user.phone_verified):
+        return Response({"detail": "Verify your email or phone before creating a customer QR."}, status=403)
+    credential, qr_image = create_qr_credential(request.user)
+    return Response({
+        "customer_qr": {
+            "image": qr_image,
+            "expires_at": credential.expires_at,
+            "hint": credential.token_hint,
+        },
+        "detail": "A new QR credential was created. The previous QR is now revoked.",
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def verify_customer_qr(request):
+    if not (request.user.is_staff or request.user.role == User.Role.SELLER):
+        return Response({"detail": "Only authorised staff and seller accounts can scan customer QR credentials."}, status=403)
+    from .verification import verify_qr_token
+    payload = str(request.data.get("payload", ""))
+    prefix = "ETG-CUSTOMER-V1:"
+    if not payload.startswith(prefix):
+        return Response({"valid": False, "detail": "Unrecognised ETG QR format."}, status=400)
+    credential = verify_qr_token(payload[len(prefix):])
+    if not credential:
+        return Response({"valid": False, "detail": "QR credential is invalid, expired or revoked."}, status=404)
+    return Response({
+        "valid": True,
+        "customer_reference": f"ETG-C-{credential.user_id:06d}",
+        "verified_at": credential.last_used_at,
+        "detail": "Valid ETG customer account credential. This does not by itself authorise payment, collection or delivery.",
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def revoke_customer_qr(request):
+    from django.utils import timezone
+    from .models import CustomerVerificationCredential
+    updated = CustomerVerificationCredential.objects.filter(
+        user=request.user, revoked_at__isnull=True
+    ).update(revoked_at=timezone.now())
+    return Response({"ok": True, "revoked_credentials": updated})
