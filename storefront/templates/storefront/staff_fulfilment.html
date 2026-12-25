@@ -25,6 +25,7 @@
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Awaiting customer verification</div><div id="staffCustomerVerification" class="fs-3 fw-bold">—</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Rejected QR / OTP checks today</div><div id="staffVerificationRejected" class="fs-3 fw-bold text-danger">—</div></div></div></div>
   </div>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Delivery exception review</h2><p class="small text-secondary mb-0">Review failed attempts, shipment exceptions and lost-shipment alerts. Original shipment events remain immutable.</p></div><button id="refreshExceptionQueue" class="btn btn-outline-primary btn-sm" type="button">Refresh queue</button></div><div id="staffExceptionQueueMessage" class="small text-secondary mb-2" role="status">Loading exception queue…</div><div id="staffExceptionQueue" class="d-grid gap-3"><div class="text-secondary small">Loading…</div></div></div></section>
   <section class="card border-0 shadow-sm mb-4"><div class="card-body"><h2 class="h6 fw-bold mb-3">Shipment lifecycle</h2><div id="staffShipmentStatusBreakdown" class="d-flex flex-wrap gap-2 small text-secondary">Loading status totals…</div></div></section>
   <div id="staffFulfilmentMessage" class="alert alert-info" role="status">Loading shipment operations…</div>
   <div id="staffShipmentList" class="d-grid gap-3"></div>
@@ -88,9 +89,34 @@ document.addEventListener("DOMContentLoaded",()=>{
       box.innerHTML=Object.entries(counts).map(([key,value])=>'<span class="badge rounded-pill text-bg-light border px-3 py-2">'+safe(labels[key]||key.replaceAll("_"," "))+' · '+Number(value)+'</span>').join("");
     }catch(error){box.textContent="Summary unavailable: "+error.message;}
   }
+  const exceptionUrl="/api/shipping/shipments/exceptions/";
+  const exceptionBox=document.getElementById("staffExceptionQueue");
+  const exceptionMessage=document.getElementById("staffExceptionQueueMessage");
+  async function loadExceptions(){
+    exceptionMessage.textContent="Loading exception queue…";
+    try{
+      const data=await api(exceptionUrl),items=data.results||[];
+      exceptionMessage.textContent=items.length+" open or escalated item(s) require staff attention.";
+      exceptionBox.innerHTML=items.length?items.map(item=>{
+        const statusLabel=item.review_status==="escalated"?"Escalated":"Open";
+        return '<article class="staff-shipment"><div class="d-flex flex-wrap justify-content-between gap-2"><div><div class="fw-bold">'+safe(item.event_type.replaceAll("_"," "))+' · '+safe(item.tracking_number)+'</div><div class="small text-secondary">Shipment #'+Number(item.shipment_id)+' · '+safe(item.shipment_status.replaceAll("_"," "))+' · '+safe(new Date(item.occurred_at).toLocaleString())+'</div><div class="mt-2">'+safe(item.title)+'</div></div><span class="badge '+(item.review_status==="escalated"?"text-bg-warning":"text-bg-danger")+'">'+statusLabel+'</span></div>'+
+        (item.review_note?'<div class="small text-secondary mt-2">Latest review: '+safe(item.review_note)+' · '+safe(item.reviewed_by||"Staff")+'</div>':'')+
+        '<form class="exception-review-form mt-3" data-shipment="'+Number(item.shipment_id)+'" data-event="'+Number(item.event_id)+'"><label class="form-label small fw-semibold" for="exception-note-'+Number(item.event_id)+'">Staff review note</label><textarea class="form-control form-control-sm mb-2" id="exception-note-'+Number(item.event_id)+'" name="note" rows="2" minlength="5" maxlength="2000" required placeholder="Record what was checked and the next action."></textarea><div class="d-flex flex-wrap gap-2"><select class="form-select form-select-sm" name="decision" style="max-width:170px"><option value="escalated">Escalate</option><option value="resolved">Resolve</option></select><button class="btn btn-primary btn-sm" type="submit">Save review</button></div></form></article>';
+      }).join(""):'<div class="alert alert-success mb-0">No open delivery exceptions. The queue is clear.</div>';
+    }catch(error){exceptionMessage.textContent="Exception queue unavailable: "+error.message;exceptionBox.innerHTML="";}
+  }
+  exceptionBox.addEventListener("submit",async event=>{
+    const form=event.target.closest(".exception-review-form");if(!form)return;
+    event.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Saving…";
+    try{
+      await api("/api/shipping/shipments/"+Number(form.dataset.shipment)+"/resolve-exception/",{method:"POST",body:JSON.stringify({event_id:Number(form.dataset.event),decision:form.elements.decision.value,note:form.elements.note.value})});
+      await loadExceptions();loadSummary();
+    }catch(error){exceptionMessage.textContent=error.message;button.disabled=false;button.textContent="Retry review";}
+  });
+  document.getElementById("refreshExceptionQueue").addEventListener("click",loadExceptions);
   async function load(){
     message.hidden=false;message.className="alert alert-info";message.textContent="Loading shipment operations…";
-    try{const result=await Promise.all([api(shipmentsUrl),api(tasksUrl)]);const a=result[0],b=result[1];shipments=Array.isArray(a)?a:(a.results||[]);tasks=Array.isArray(b)?b:(b.results||[]);render();loadSummary();}
+    try{const result=await Promise.all([api(shipmentsUrl),api(tasksUrl)]);const a=result[0],b=result[1];shipments=Array.isArray(a)?a:(a.results||[]);tasks=Array.isArray(b)?b:(b.results||[]);render();loadSummary();loadExceptions();}
     catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;list.innerHTML="";empty.hidden=true;}
   }
   list.addEventListener("click",async event=>{
