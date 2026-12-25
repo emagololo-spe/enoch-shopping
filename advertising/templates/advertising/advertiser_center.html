@@ -172,6 +172,7 @@
                   <span class="badge {% if campaign.invoice.status == 'paid' %}text-bg-success{% else %}text-bg-warning{% endif %}">{{ campaign.invoice.get_status_display }}</span>
                 </div>
                 <div class="mt-1">{{ campaign.invoice.currency }} {{ campaign.invoice.amount|floatformat:2 }}</div>
+                <a class="btn btn-sm btn-outline-secondary mt-2" href="{% url 'advertiser_campaign_invoice' campaign.invoice.pk %}">View / print invoice</a>
                 {% if campaign.invoice.status == "pending" %}
                   <p class="text-muted mb-0 mt-2">Await ETG payment instructions and pay through the confirmed channel. Your campaign will remain inactive until ETG finance verifies receipt and authorised staff activates it.</p>
                 {% else %}
