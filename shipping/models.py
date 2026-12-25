@@ -74,6 +74,7 @@ class ShipmentLocation(models.Model):
 class ShipmentEvent(models.Model):
     class EventType(models.TextChoices):
         CREATED = "created", "Order Created"
+        PROCESSING = "processing", "Processing Started"
         PICKED_UP = "picked_up", "Picked Up"
         DEPARTURE = "departure", "Departed"
         ARRIVAL = "arrival", "Arrived"
