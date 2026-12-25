@@ -485,6 +485,26 @@ class AdvertiserCampaignCentreTests(TestCase):
         self.assertContains(response, "Create an advertising campaign")
         self.assertContains(response, "Your campaigns")
 
+    def test_advertiser_metrics_are_scoped_to_own_campaigns(self):
+        own = AdCampaign.objects.create(
+            name="My measured campaign", advertiser=self.advertiser,
+            budget=Decimal("25000"), impressions=200, clicks=10,
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        AdCampaign.objects.create(
+            name="Other measured campaign", advertiser=self.other,
+            budget=Decimal("990000"), impressions=9000, clicks=900,
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        self.client.force_login(self.advertiser)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context["summary"]["campaign_count"], 1)
+        self.assertEqual(response.context["summary"]["impressions"], 200)
+        self.assertEqual(response.context["summary"]["clicks"], 10)
+        self.assertEqual(response.context["summary"]["ctr"], 5.0)
+
     def test_advertiser_can_create_owned_draft_campaign(self):
         self.client.force_login(self.advertiser)
         start = (timezone.localtime(timezone.now()) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
