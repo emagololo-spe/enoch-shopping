@@ -89,6 +89,7 @@ class SellerItemFulfilmentEventSerializer(serializers.ModelSerializer):
 
 
 class SellerItemFulfilmentSerializer(serializers.ModelSerializer):
+    seller_name = serializers.CharField(source="seller.store_name", read_only=True)
     order_id = serializers.IntegerField(source="order_item.order_id", read_only=True)
     product_name = serializers.CharField(source="order_item.product_name", read_only=True)
     quantity = serializers.IntegerField(source="order_item.quantity", read_only=True)
@@ -101,7 +102,7 @@ class SellerItemFulfilmentSerializer(serializers.ModelSerializer):
         from .models import SellerItemFulfilment
         model = SellerItemFulfilment
         fields = [
-            "id", "order_id", "product_name", "quantity", "currency",
+            "id", "seller_name", "order_id", "product_name", "quantity", "currency",
             "order_status", "payment_method", "status", "events",
             "created_at", "updated_at",
         ]
