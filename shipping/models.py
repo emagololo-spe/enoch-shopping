@@ -153,6 +153,10 @@ class ReturnRequest(models.Model):
         REFUNDED = "refunded", "Refunded (legacy; use finance refund workflow)"
 
     order = models.ForeignKey("orders.Order", on_delete=models.CASCADE, related_name="returns")
+    order_item = models.ForeignKey(
+        "orders.OrderItem", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="return_requests",
+    )
     user = models.ForeignKey("users.User", on_delete=models.CASCADE)
     reason = models.TextField()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REQUESTED)
