@@ -470,3 +470,68 @@ class MarketplaceProductDetailTests(TestCase):
             reverse("storefront:product_detail", args=[self.product.slug])
         )
         self.assertEqual(response.status_code, 404)
+
+
+class MarketplaceProductDiscoveryTests(TestCase):
+    def setUp(self):
+        from catalog.models import Category, Product
+        self.category = Category.objects.create(
+            name="Discovery Electronics", slug="discovery-electronics"
+        )
+        self.other_category = Category.objects.create(
+            name="Discovery Fashion", slug="discovery-fashion"
+        )
+        self.product = Product.objects.create(
+            name="Discovery Smartphone",
+            slug="discovery-smartphone",
+            category=self.category,
+            sku="DISCOVERY-001",
+            price="450000.00",
+            currency="UGX",
+            status=Product.Status.ACTIVE,
+            is_featured=True,
+        )
+        Product.objects.create(
+            name="Hidden Draft Phone",
+            slug="hidden-draft-phone",
+            category=self.category,
+            sku="DISCOVERY-002",
+            price="100000.00",
+            status=Product.Status.DRAFT,
+        )
+        Product.objects.create(
+            name="Discovery Shirt",
+            slug="discovery-shirt",
+            category=self.other_category,
+            sku="DISCOVERY-003",
+            price="25000.00",
+            status=Product.Status.ACTIVE,
+        )
+
+    def test_marketplace_shows_active_products_with_real_detail_links(self):
+        response = self.client.get(reverse("storefront:marketplace"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Discovery Smartphone")
+        self.assertContains(
+            response,
+            reverse("storefront:product_detail", args=[self.product.slug]),
+        )
+        self.assertNotContains(response, "Hidden Draft Phone")
+
+    def test_marketplace_search_filters_active_products(self):
+        response = self.client.get(
+            reverse("storefront:marketplace"), {"q": "smartphone"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Discovery Smartphone")
+        self.assertNotContains(response, "Discovery Shirt")
+        self.assertNotContains(response, "Hidden Draft Phone")
+
+    def test_marketplace_category_filter_is_applied(self):
+        response = self.client.get(
+            reverse("storefront:marketplace"),
+            {"category": self.other_category.slug},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Discovery Shirt")
+        self.assertNotContains(response, "Discovery Smartphone")
