@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 from rest_framework import status
+from django.core.exceptions import ValidationError
 
 from .models import Country, CountryMarketProfile, CurrencyRate
 
@@ -24,7 +25,7 @@ class CountryMarketReadinessTests(APITestCase):
         self.assertEqual(created.data["stage"], "planned")
 
     def test_market_cannot_go_live_without_verified_gates(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValidationError):
             CountryMarketProfile.objects.create(
                 country=self.country, stage=CountryMarketProfile.Stage.LIVE,
                 supported_languages=["en"], supported_currencies=["UGX"],
