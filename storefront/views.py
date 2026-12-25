@@ -262,3 +262,14 @@ def staff_returns_refunds_center(request):
         "storefront/staff_returns_refunds.html",
         {"site_name": "ETG Returns and Refunds Control"},
     )
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_finance_reconciliation_center(request):
+    """Staff-only view for reconciling externally confirmed customer refunds."""
+    return render(
+        request,
+        "storefront/staff_finance_reconciliation.html",
+        {"site_name": "ETG Finance Refund Reconciliation"},
+    )
