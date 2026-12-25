@@ -444,3 +444,14 @@ restored-database rehearsal, and separate approval.
   withdrawable cash.
 - No live provider calls, production migration, existing-database migration,
   merge to main or Render deployment was performed.
+
+
+### Commission agreement evidence requirement
+
+- Commission agreement approval now requires a staff-recorded reference to the
+  seller-accepted agreement or signed document. The approval action refuses to
+  approve sellers with a blank reference and reports the skipped records.
+- The commission recording service independently checks seller verification,
+  explicit approval and a non-empty agreement reference before creating a
+  financial snapshot. This prevents a bare default rate from being treated as
+  an agreed rate.
