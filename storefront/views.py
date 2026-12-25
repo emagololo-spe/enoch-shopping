@@ -1,10 +1,10 @@
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.models import Group
-from django.db.models import Count
+from django.db.models import Count, Sum
 from django.shortcuts import render
 from django.views.decorators.csrf import ensure_csrf_cookie
 
-from group_finance.models import BusinessDivision
+from group_finance.models import BusinessDivision, IncomeRecord, Expense
 
 
 # ============================================================
@@ -166,6 +166,18 @@ def business_os(request):
         member_count=Count("user", distinct=True),
         permission_count=Count("permissions", distinct=True),
     ).order_by("name")
+    # Keep currencies separate: unlike-currency figures must never be added
+    # together or displayed as a single group total.
+    verified_income_rows = IncomeRecord.objects.filter(
+        status=IncomeRecord.Status.VERIFIED
+    ).values("division__name", "currency").annotate(
+        total=Sum("amount")
+    ).order_by("division__name", "currency")
+    paid_expense_rows = Expense.objects.filter(
+        status=Expense.Status.PAID
+    ).values("division__name", "currency").annotate(
+        total=Sum("amount")
+    ).order_by("division__name", "currency")
 
     return render(
         request,
@@ -176,5 +188,7 @@ def business_os(request):
             "access_groups": access_groups,
             "active_division_count": divisions.filter(is_active=True).count(),
             "staff_group_count": access_groups.count(),
+            "verified_income_rows": verified_income_rows,
+            "paid_expense_rows": paid_expense_rows,
         },
     )
