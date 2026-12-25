@@ -39,7 +39,7 @@ def create_commission(
 
 
 @transaction.atomic
-def record_order_commissions(*, order, eligibility_event):
+def record_order_commissions(*, order, eligibility_event, actor):
     """Create immutable per-item commission snapshots after a verified event.
 
     Online orders require a succeeded payment. COD orders require delivery
@@ -94,6 +94,8 @@ def record_order_commissions(*, order, eligibility_event):
                 "idempotency_key": idempotency_key,
             },
         )
+        from group_finance.services import post_marketplace_commission_entry
+        post_marketplace_commission_entry(entry, actor)
         if created:
             created_entries.append(entry)
     return created_entries
