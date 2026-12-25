@@ -2083,3 +2083,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   unverified sellers and anonymous access.
 - Product images, deletion, bulk inventory updates and staff moderation UI
   remain future work. No schema migration or production deployment was made.
+
+
+## Staff product moderation — 2026-12-25
+
+- Added staff-only moderation workspace at `/business-os/product-moderation/`.
+- The queue contains pending listings only, with seller, category, price and submission details.
+- Staff can approve a pending listing (publishing it) or reject it. Decisions are POST-only, CSRF-protected and performed under a database row lock.
+- Moderation requests cannot change listings that are no longer pending; seller users cannot access the staff workspace.
+- Added regression tests for queue visibility, approval, rejection, staff access and stale/non-pending decisions.
+- Uses existing product status fields; no schema migration or external provider is required. CI pending. No production deployment or main-branch merge.
