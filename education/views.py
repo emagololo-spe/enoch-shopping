@@ -1,8 +1,8 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import IntegrityError, transaction
-from django.http import HttpResponseNotAllowed
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .models import Course, Enrollment, Lesson, LessonProgress
@@ -68,12 +68,8 @@ def complete_lesson(request, lesson_id):
         enrollment=enrollment, lesson__is_published=True, lesson__course=lesson.course,
     ).count()
     if total and completed >= total and enrollment.completed_at is None:
-        enrollment.completed_at = lesson_progress_time()
+        enrollment.completed_at = timezone.now()
         enrollment.save(update_fields=["completed_at"])
     messages.success(request, "Lesson completion saved.")
     return redirect("education:course_detail", slug=lesson.course.slug)
 
-
-def lesson_progress_time():
-    from django.utils import timezone
-    return timezone.now()
