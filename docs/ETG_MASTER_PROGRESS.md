@@ -663,3 +663,69 @@ restored-database rehearsal, and separate approval.
   production data, statutory accounting and live provider settlement remain
   unverified. No production migration, merge to `main`, or Render deployment
   was performed.
+
+
+## ETG parent-company finance foundation — 2026-12-25
+
+### New `group_finance` application
+
+- Added a dedicated ETG group-finance application, separate from marketplace
+  seller commissions and payouts. This is the parent-company finance layer
+  for multiple independent ETG divisions.
+- Seeded six divisions: ETG Head Office, Enock Shopping Center, Enock Smart
+  POS, Enock FreeNet, Enock Digital & Marketing Agency, and ETG Research &
+  Development.
+- Seeded operating expense categories covering operations, cloud/software,
+  connectivity, hardware, marketing, logistics, professional services,
+  staff costs, taxes/licences, utilities and other costs.
+- Added budget records with division, optional category, date range, amount,
+  currency, creator and approval evidence. Budgets begin as drafts and require
+  a separate staff member to approve them.
+- Added expense records with division, category, description, date, amount,
+  currency, submitter, reviewer, decision, payment reference and evidence.
+  Expense submission, review and payment are separate transitions.
+- Enforced dual control: a budget creator cannot approve that budget; an
+  expense submitter cannot review their own expense; and an expense reviewer
+  cannot settle that same expense. Paid expenses require both a payment
+  reference and an evidence reference.
+- Added append-only finance audit events for budget approval and expense
+  review/settlement. Budget and expense records cannot be altered or deleted
+  through Django admin; audit events are read-only.
+- Added staff-only endpoints under `/api/admin/group-finance/`:
+  - `GET /dashboard/` — division and currency budget/expense summary.
+  - `GET /divisions/` and `GET /categories/` — active classifications.
+  - `GET|POST /budgets/` and `POST /budgets/<id>/approve/`.
+  - `GET|POST /expenses/`, `POST /expenses/<id>/review/`, and
+    `POST /expenses/<id>/settle/`.
+  - `GET /audit-events/` — finance audit history.
+- Added validation for positive amounts, valid budget periods, active
+  divisions/categories and three-letter currency codes. The dashboard
+  reports separate totals per division and currency; it does not combine
+  UGX, USD or other currencies into a misleading single total.
+
+### Verification
+
+- GitHub Actions run
+  https://github.com/emagololo-spe/enoch-shopping/actions/runs/51793069445
+  completed successfully on commit
+  `8ca2e934954e24415c0ff4531d0d0bcecb2646af`.
+- Django system check passed; migration consistency check passed; all 65
+  automated tests passed, including seeded divisions, staff-only access,
+  budget approval, expense submission/review/payment, evidence requirements,
+  audit immutability and dual-control rules.
+- CI ran against a fresh in-memory SQLite database. PostgreSQL concurrency,
+  real bank/mobile-money settlement, tax, payroll, depreciation, inventory
+  valuation, income recognition and audited statements are not yet verified
+  or implemented.
+- No production database migration, merge to `main`, or Render deployment
+  was performed.
+
+### Next ETG finance work
+
+1. Add a controlled income/revenue register for non-marketplace divisions.
+2. Add an asset register and depreciation schedules for equipment and
+   infrastructure.
+3. Add bank/mobile-money reconciliation and a double-entry general ledger
+   before presenting consolidated profit or statutory financial statements.
+4. Add tax and payroll workflows only after jurisdiction-specific rules and
+   approvals are defined.
