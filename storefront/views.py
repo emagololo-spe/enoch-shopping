@@ -163,7 +163,7 @@ def business_os(request):
         expense_count=Count("expenses", distinct=True),
     ).order_by("name")
     access_groups = Group.objects.annotate(
-        member_count=Count("user", distinct=True),
+        member_count=Count("user_set", distinct=True),
         permission_count=Count("permissions", distinct=True),
     ).order_by("name")
 
