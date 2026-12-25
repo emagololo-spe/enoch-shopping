@@ -1585,3 +1585,23 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - This verifies application checks and automated tests, not production
   migration or live delivery-provider integration. No main merge, production
   migration or Render deployment has occurred.
+
+
+### Staff-attested proof of delivery — implementation awaiting CI — 2026-12-25
+
+- Added a one-to-one immutable `DeliveryProof` record for each shipment, recording
+  the recipient name, delivery method (customer, authorised person, or agreed
+  safe place), optional handover note, staff actor and timestamp.
+- The staff shipment transition API now requires delivery details before it
+  accepts the `delivered` state. Invalid or missing details leave the shipment
+  and order unchanged. A second proof cannot be recorded for the same shipment.
+- Successful delivery sends an in-app customer notification. Customer shipment
+  detail responses include the proof summary; public tracking remains coarse
+  and does not expose recipient details.
+- Delivery proof is read-only in Django admin and protected from normal model
+  edits/deletion. This is a staff attestation, not cryptographic or
+  photographically verified proof: controlled photo upload, recipient OTP or
+  signature capture, courier integration and tamper-evident external storage
+  remain future work.
+- Added migration `shipping.0007_deliveryproof` and API/service tests. CI is
+  pending; no production migration, main merge or Render deployment has run.
