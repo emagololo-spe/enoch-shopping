@@ -2184,3 +2184,21 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   exception counts, and privacy boundaries. No schema migration is required.
 - CI is pending. No production deployment, main-branch merge or production
   database change.
+
+
+## ETG staff logistics dashboard — implementation awaiting CI — 2026-12-25
+
+- Connected the staff fulfilment workspace to the staff-only aggregate operations
+  summary API. The dashboard now displays active shipments, seller handovers,
+  carrier-ready items, overdue deliveries, delivery exceptions, deliveries
+  completed today and this month, and a shipment lifecycle breakdown.
+- Existing shipment and seller-item lists remain available for authorised
+  fulfilment work. Summary figures come from the aggregate endpoint rather than
+  being inferred from the currently paginated shipment list.
+- The dashboard keeps the existing staff-only page protection. Summary API
+  access is independently staff-checked; customers cannot obtain the aggregate
+  report through the page or API.
+- Added page regression tests for the summary integration and staff access.
+  No database migration, production deployment, main-branch merge or provider
+  integration was performed.
+- CI pending.
