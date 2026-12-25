@@ -632,3 +632,62 @@ class ShipmentLocationAuditActorTests(APITestCase):
         self.assertEqual(event.actor, staff)
         self.assertEqual(event.location, "Dispatch hub")
         self.assertEqual(event.description, "Arrived at dispatch hub.")
+
+class LogisticsOperationsSummaryTests(APITestCase):
+    def setUp(self):
+        from datetime import timedelta
+        from django.contrib.auth import get_user_model
+        from django.utils import timezone
+        from orders.models import Order
+        from .models import Shipment, ShipmentEvent
+
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username="logistics-report-customer", email="logistics-report-customer@example.test"
+        )
+        self.staff = User.objects.create_user(
+            username="logistics-report-staff", email="logistics-report-staff@example.test", is_staff=True
+        )
+        today = timezone.localdate()
+        overdue_order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery",
+            status=Order.Status.PENDING, shipping_address="Secret customer address",
+        )
+        self.overdue = Shipment.objects.create(
+            order=overdue_order, estimated_delivery=today - timedelta(days=2),
+            destination_address="Secret customer address",
+        )
+        delivered_order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery",
+            status=Order.Status.DELIVERED,
+        )
+        self.delivered = Shipment.objects.create(
+            order=delivered_order, status=Shipment.Status.DELIVERED,
+            actual_delivery_date=today,
+        )
+        ShipmentEvent.objects.create(
+            shipment=self.overdue,
+            event_type=ShipmentEvent.EventType.ATTEMPTED_DELIVERY,
+            title="Delivery attempt recorded",
+            description="Private courier note",
+        )
+
+    def test_operations_summary_is_staff_only_and_contains_aggregates_only(self):
+        response = self.client.get("/api/shipping/shipments/operations-summary/")
+        self.assertEqual(response.status_code, 403)
+
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/shipping/shipments/operations-summary/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["shipments"]["total"], 2)
+        self.assertEqual(response.data["shipments"]["by_status"]["pending"], 1)
+        self.assertEqual(response.data["shipments"]["by_status"]["delivered"], 1)
+        self.assertEqual(response.data["shipments"]["overdue_active"], 1)
+        self.assertEqual(response.data["shipments"]["delivered_today"], 1)
+        self.assertEqual(response.data["shipments"]["delivered_this_month"], 1)
+        self.assertEqual(response.data["shipments"]["with_delivery_exceptions"], 1)
+        self.assertEqual(response.data["seller_handover"]["total_items"], 0)
+        self.assertNotIn("destination_address", response.data)
+        self.assertNotIn("customer", response.data)
+        self.assertNotIn("Private courier note", str(response.data))
+        self.assertNotIn("Secret customer address", str(response.data))
