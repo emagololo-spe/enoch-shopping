@@ -37,6 +37,13 @@ def transition_shipment(shipment_id, new_status, actor, note=""):
         raise ValueError(
             f"Invalid transition from {shipment.status} to {new_status}."
         )
+    if new_status == Shipment.Status.PICKED_UP:
+        from .models import SellerItemFulfilment
+        outstanding_seller_items = SellerItemFulfilment.objects.select_for_update().filter(
+            order_item__order=order
+        ).exclude(status=SellerItemFulfilment.Status.HANDED_OVER)
+        if outstanding_seller_items.exists():
+            raise ValueError("Every seller-owned order item must be handed over before carrier pickup.")
     if order.status in {Order.Status.CANCELLED, Order.Status.REFUND_REQUESTED, Order.Status.REFUNDED}:
         raise ValueError("Cancelled or refund-review orders cannot enter fulfilment.")
     if new_status == Shipment.Status.PROCESSING and order.status not in {
