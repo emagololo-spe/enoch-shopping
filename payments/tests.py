@@ -253,6 +253,13 @@ class PaymentSecurityTests(APITestCase):
         entry = CommissionEntry.objects.get()
         self.assertEqual(entry.gross_amount, Decimal("50000.00"))
         self.assertEqual(entry.commission_amount, Decimal("2500.00"))
+        from notifications.models import Notification
+        seller_notice = Notification.objects.get(user=seller_user, related_id=self.order.pk)
+        self.assertEqual(seller_notice.notification_type, "order")
+        self.assertEqual(seller_notice.related_type, "order")
+        self.assertIn("Payment for order", seller_notice.message)
+        self.assertIn("verified", seller_notice.message)
+        self.assertNotIn(self.order.shipping_address, seller_notice.message)
 
     @patch("payments.views.get_payment_provider")
     def test_uncertain_provider_failure_blocks_duplicate_collection_retry(self, get_provider):
