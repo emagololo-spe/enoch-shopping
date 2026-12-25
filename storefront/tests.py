@@ -471,6 +471,10 @@ class StaffFinancialControlCenterTests(TestCase):
         self.assertContains(response, "Register asset")
         self.assertContains(response, "Submit lifecycle event")
         self.assertContains(response, "Pending asset events")
+        self.assertContains(response, "ETG Financial Statements")
+        self.assertContains(response, "/api/admin/group-finance/ledger/profit-and-loss/")
+        self.assertContains(response, "/api/admin/group-finance/ledger/balance-sheet/")
+        self.assertContains(response, "Generate profit &amp; loss")
 
     def test_non_staff_cannot_open_financial_control_centre(self):
         User = get_user_model()
