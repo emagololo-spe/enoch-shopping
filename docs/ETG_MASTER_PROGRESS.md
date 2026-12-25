@@ -2761,3 +2761,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Campaign Centre now links each invoice to its printable detail page.
 - Added tests for authenticated owner access, cross-advertiser denial and anonymous redirection.
 - Payment instructions are intentionally not fabricated; advertisers must wait for official ETG finance instructions. Payment gateway connection remains outstanding.
+
+
+## Advertiser payment-reference workflow — 2026-12-26
+- Added owner-scoped payment reference submission from Campaign Centre and API. Supported declared methods: mobile money, bank transfer, card and cash.
+- Submission is an immutable audit event, not a payment. Invoice remains pending; duplicate reference submissions are blocked case-insensitively.
+- Staff finance queue displays submitted reference and actor/time; staff independently verifies actual receipt before paid status or campaign activation.
+- Regression tests cover successful submission and duplicate prevention. Latest CI for this change is pending; do not treat as passed until confirmed.
+- Real payment providers and webhooks remain pending; no fabricated payment instructions and no production rollout.
