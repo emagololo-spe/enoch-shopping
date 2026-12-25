@@ -406,3 +406,58 @@ class PaymentSerializerRedactionTests(TestCase):
         self.assertEqual(data["metadata"], {"client_secret": "pi_test_secret"})
         self.assertNotIn("private", str(data))
         self.assertNotIn("access_token", str(data))
+
+
+
+class PaymentStockReservationTests(APITestCase):
+    @patch("payments.views.get_payment_provider")
+    def test_verified_success_consumes_reservation_without_restoring_stock(self, get_provider):
+        from catalog.models import Category, Product
+        from orders.models import OrderItem, StockReservation, StockReservationEvent
+
+        user = User.objects.create_user(username="stock-payment-buyer")
+        self.client.force_authenticate(user)
+        category = Category.objects.create(name="Payment Stock", slug="payment-stock")
+        product = Product.objects.create(
+            name="Payment stock item", slug="payment-stock-item",
+            category=category, sku="PAYMENT-STOCK-001",
+            price=Decimal("50000.00"), currency="UGX", stock_quantity=1,
+            status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=user, currency="UGX", subtotal=Decimal("50000.00"),
+            total=Decimal("50000.00"), payment_method="mtn_momo",
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            unit_price=product.price, quantity=1,
+        )
+        reservation = StockReservation.objects.create(
+            order_item=item, quantity=1,
+        )
+        payment = Payment.objects.create(
+            order=order, user=user, provider="mtn_momo",
+            reference="mtn-stock-consume", amount=order.total, currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-STOCK-CONSUME"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "amount": "50000", "currency": "UGX",
+                "externalId": "ENOCK-STOCK-CONSUME",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+        self.assertEqual(response.status_code, 200)
+        reservation.refresh_from_db()
+        product.refresh_from_db()
+        self.assertEqual(reservation.state, StockReservation.State.CONSUMED)
+        self.assertEqual(product.stock_quantity, 1)
+        self.assertTrue(StockReservationEvent.objects.filter(
+            reservation=reservation,
+            event_type=StockReservationEvent.EventType.CONSUMED,
+        ).exists())
