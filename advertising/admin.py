@@ -11,6 +11,15 @@ class AdCampaignAdmin(admin.ModelAdmin):
     list_filter = ['status', 'created_at', 'target_country']
     search_fields = ['name', 'advertiser__username']
     readonly_fields = ['status', 'impressions', 'clicks', 'conversions', 'spent', 'ctr', 'conversion_rate', 'roi', 'created_at', 'updated_at']
+    
+    def get_readonly_fields(self, request, obj=None):
+        readonly = list(super().get_readonly_fields(request, obj))
+        if obj and obj.status not in {"draft", "rejected"}:
+            readonly.extend(
+                field.name for field in self.model._meta.fields
+                if field.name not in readonly
+            )
+        return tuple(dict.fromkeys(readonly))
     fieldsets = (
         ('Basic Info', {
             'fields': ('name', 'description', 'advertiser', 'status')
