@@ -2549,3 +2549,15 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added tests for driver assignment scoping, unlinked-account denial, location ownership, coordinate validation and portal access.
 - Fleet dispatch baseline CI run #854 passed after correcting unique test email fixtures. Driver portal changes are committed; full CI validation pending.
 - Migration shipping.0013_fleetdriver_user is committed but not applied to production. No production deployment or merge to main.
+
+
+## ETG driver shipment progress controls — 2026-12-25
+
+- Added driver-scoped POST /api/shipping/shipments/{id}/driver/progress/ to confirm only the next legal stage: processing → picked up → in transit → out for delivery.
+- The API verifies the signed-in user is the active driver on the active assignment and locks the assignment while checking the shipment.
+- Status changes reuse the existing transition_shipment state machine, preserving order synchronization, immutable shipment events, notifications, seller handover gate and existing controls.
+- Drivers cannot skip stages, change another driver's shipment, or mark a shipment delivered. Delivery still requires shipment-bound customer QR + OTP and staff-recorded delivery proof.
+- Added driver portal buttons for pickup, departure and out-for-delivery confirmation, with refresh after successful progress.
+- Added regression tests for legal progress, stage skipping and unassigned driver access.
+- Driver portal baseline system and migration checks passed in CI run #863; its full tests were running when this milestone was added. Progress API/UI test validation pending.
+- No production deployment, production migration or merge to main.
