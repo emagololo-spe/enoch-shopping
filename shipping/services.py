@@ -92,3 +92,53 @@ def transition_shipment(shipment_id, new_status, actor, note=""):
             )
 
     return shipment
+
+
+SELLER_ITEM_TRANSITIONS = {
+    "pending": {"accepted"},
+    "accepted": {"preparing"},
+    "preparing": {"ready"},
+    "ready": {"handed_over"},
+}
+
+
+@transaction.atomic
+def transition_seller_item_fulfilment(fulfilment_id, seller, new_status, actor, note=""):
+    """Let a verified seller advance only their own order item to handover."""
+    from sellers.models import SellerProfile
+    from .models import SellerItemFulfilment, SellerItemFulfilmentEvent
+
+    reference = SellerItemFulfilment.objects.only("order_item__order_id").get(pk=fulfilment_id)
+    order_id = reference.order_item.order_id
+    order = Order.objects.select_for_update().get(pk=order_id)
+    fulfilment = SellerItemFulfilment.objects.select_for_update().select_related(
+        "seller", "order_item__product"
+    ).get(pk=fulfilment_id)
+
+    if fulfilment.seller_id != seller.pk:
+        raise ValueError("This fulfilment item does not belong to your seller account.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise ValueError("Only verified sellers can update fulfilment items.")
+    if order.status in {Order.Status.CANCELLED, Order.Status.REFUND_REQUESTED, Order.Status.REFUNDED}:
+        raise ValueError("Cancelled or refund-review orders cannot be prepared.")
+    if order.status == Order.Status.PENDING and order.payment_method != "cash_on_delivery":
+        raise ValueError("An online order must be paid before seller preparation can start.")
+    if order.status not in {
+        Order.Status.PENDING, Order.Status.PAID, Order.Status.PROCESSING, Order.Status.SHIPPED
+    }:
+        raise ValueError("This order is not eligible for seller preparation.")
+
+    allowed = SELLER_ITEM_TRANSITIONS.get(fulfilment.status, set())
+    if new_status not in allowed:
+        raise ValueError(f"Invalid seller item transition from {fulfilment.status} to {new_status}.")
+    previous = fulfilment.status
+    fulfilment.status = new_status
+    fulfilment.save(update_fields=["status", "updated_at"])
+    SellerItemFulfilmentEvent.objects.create(
+        fulfilment=fulfilment,
+        previous_status=previous,
+        new_status=new_status,
+        actor=actor,
+        note=(note or "Seller fulfilment status updated.")[:500],
+    )
+    return fulfilment
