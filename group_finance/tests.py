@@ -1,7 +1,8 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from .models import BusinessDivision, Expense, ExpenseCategory, FinanceAuditEvent
+from .models import (BusinessDivision, Expense, ExpenseCategory, FinanceAuditEvent,
+                     LedgerAccount, LedgerPostingMap, JournalEntry, JournalLine)
 
 
 class GroupFinanceAPITests(APITestCase):
@@ -25,6 +26,9 @@ class GroupFinanceAPITests(APITestCase):
         )
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
         self.category = ExpenseCategory.objects.get(code="software-services")
+        cash = LedgerAccount.objects.create(code="TEST-CASH", name="Test cash", account_type="asset", normal_balance="debit")
+        expense_account = LedgerAccount.objects.create(code="TEST-EXP", name="Test expense", account_type="expense", normal_balance="debit")
+        LedgerPostingMap.objects.create(source_type="paid_expense", debit_account=expense_account, credit_account=cash)
 
     def create_expense(self):
         self.client.force_authenticate(self.staff)
@@ -190,6 +194,9 @@ class GroupFinanceIncomeTests(APITestCase):
             password="strong-test-password", is_staff=True,
         )
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
+        cash = LedgerAccount.objects.create(code="TEST-INCOME-CASH", name="Test receipts", account_type="asset", normal_balance="debit")
+        income_account = LedgerAccount.objects.create(code="TEST-INCOME", name="Test income", account_type="income", normal_balance="credit")
+        LedgerPostingMap.objects.create(source_type="verified_income", debit_account=cash, credit_account=income_account)
 
     def create_income(self, evidence="BANK-STATEMENT-008"):
         self.client.force_authenticate(self.recorder)
@@ -492,3 +499,57 @@ class GroupFinanceGeneralLedgerTests(APITestCase):
             "account_type": "expense", "normal_balance": "credit",
         }, format="json")
         self.assertEqual(response.status_code, 400)
+
+
+class AutomaticLedgerPostingTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.actor = User.objects.create_superuser(
+            username="ledger-auto-actor", email="ledger-auto@example.test",
+            password="strong-test-password",
+        )
+        self.cash = LedgerAccount.objects.create(
+            code="AUTO-CASH", name="Cash clearing", account_type="asset", normal_balance="debit"
+        )
+        self.income = LedgerAccount.objects.create(
+            code="AUTO-INCOME", name="Operating income", account_type="income", normal_balance="credit"
+        )
+        LedgerPostingMap.objects.create(
+            source_type="verified_income", debit_account=self.cash, credit_account=self.income
+        )
+
+    def test_verified_income_posts_one_balanced_journal_and_is_idempotent(self):
+        from .models import IncomeRecord
+        from .services import post_finance_source
+        from django.utils import timezone
+        division = BusinessDivision.objects.get(code="enock-shopping-center")
+        record = IncomeRecord.objects.create(
+            division=division, description="Verified contract receipt", amount="125000.00",
+            currency="UGX", income_date="2026-12-25", source_reference="AUTO-SRC-1",
+            evidence_reference="BANK-EVIDENCE-1", recorded_by=self.actor,
+        )
+        IncomeRecord.objects.filter(pk=record.pk).update(
+            status="verified", verified_by=self.actor, verified_at=timezone.now()
+        )
+        record.refresh_from_db()
+        first = post_finance_source("verified_income", record, self.actor)
+        second = post_finance_source("verified_income", record, self.actor)
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(JournalEntry.objects.filter(reference=f"AUTO-VERIFIED_INCOME-{record.pk}").count(), 1)
+        self.assertEqual(first.status, JournalEntry.Status.POSTED)
+        lines = list(JournalLine.objects.filter(journal=first))
+        self.assertEqual(sum((line.debit for line in lines)), sum((line.credit for line in lines)))
+        self.assertEqual(len(lines), 2)
+
+    def test_unverified_income_cannot_be_posted(self):
+        from .models import IncomeRecord
+        from .services import post_finance_source
+        from django.core.exceptions import ValidationError
+        division = BusinessDivision.objects.get(code="enock-shopping-center")
+        record = IncomeRecord.objects.create(
+            division=division, description="Unverified receipt", amount="500.00",
+            currency="UGX", income_date="2026-12-25", source_reference="AUTO-SRC-2",
+            evidence_reference="BANK-EVIDENCE-2", recorded_by=self.actor,
+        )
+        with self.assertRaises(ValidationError):
+            post_finance_source("verified_income", record, self.actor)
