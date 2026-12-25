@@ -1,0 +1,126 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Advertiser Campaign Centre | ETG{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="text-primary fw-bold small text-uppercase">ETG · Advertising & Marketing</span>
+      <h1 class="h3 mt-2 mb-1">Advertiser Campaign Centre</h1>
+      <p class="text-muted mb-0">Create campaigns, submit them for review and manage approved campaign invoices.</p>
+    </div>
+    <span class="badge text-bg-primary">{{ campaigns|length }} campaigns</span>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-12 col-lg-5">
+      <section class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+          <h2 class="h5 mb-1">Create an advertising campaign</h2>
+          <p class="small text-muted mb-4">New campaigns are saved as drafts. They are not published or charged automatically.</p>
+          <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create">
+            {% for field in form %}
+              <div class="mb-3">
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for error in field.errors %}<div class="small text-danger mt-1">{{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            {% if form.non_field_errors %}
+              {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+            {% endif %}
+            <button class="btn btn-primary w-100" type="submit"><i class="fa-solid fa-plus me-1"></i> Save campaign draft</button>
+          </form>
+        </div>
+      </section>
+      <div class="alert alert-info mt-3 small">
+        <strong>How it works:</strong> Create draft → prepare creative → submit for ETG review → receive approval → request invoice → pay using the instructed channel → ETG finance verifies receipt → authorised staff activates the campaign.
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+      <h2 class="h5 mb-3">Your campaigns</h2>
+      {% for campaign in campaigns %}
+        <section class="card border-0 shadow-sm rounded-4 mb-3">
+          <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+              <div>
+                <h3 class="h6 mb-1">{{ campaign.name }}</h3>
+                <p class="small text-muted mb-2">{{ campaign.target_country }} · {{ campaign.start_date|date:"d M Y" }} – {{ campaign.end_date|date:"d M Y" }}</p>
+              </div>
+              <span class="badge {% if campaign.status == 'active' %}text-bg-success{% elif campaign.status == 'rejected' %}text-bg-danger{% elif campaign.status == 'pending_review' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ campaign.get_status_display }}</span>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center border-top pt-3 mt-2 gap-2">
+              <div>
+                <strong>UGX {{ campaign.budget|floatformat:2 }}</strong>
+                <div class="small text-muted">Campaign budget</div>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                {% if campaign.status == "draft" or campaign.status == "rejected" %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="campaign_id" value="{{ campaign.pk }}">
+                    <input type="hidden" name="action" value="submit">
+                    <button class="btn btn-sm btn-outline-primary" type="submit">Submit for review</button>
+                  </form>
+                {% endif %}
+                {% if campaign.status == "approved" %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="campaign_id" value="{{ campaign.pk }}">
+                    <input type="hidden" name="action" value="invoice">
+                    <button class="btn btn-sm btn-primary" type="submit">Request invoice</button>
+                  </form>
+                {% endif %}
+                {% if campaign.status == "active" %}
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="campaign_id" value="{{ campaign.pk }}">
+                    <input type="hidden" name="action" value="pause">
+                    <button class="btn btn-sm btn-outline-warning" type="submit">Pause campaign</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+            {% if campaign.invoice %}
+              <div class="rounded-3 bg-light p-3 mt-3 small">
+                <div class="d-flex justify-content-between gap-2">
+                  <strong>Invoice #{{ campaign.invoice.pk }}</strong>
+                  <span class="badge {% if campaign.invoice.status == 'paid' %}text-bg-success{% else %}text-bg-warning{% endif %}">{{ campaign.invoice.get_status_display }}</span>
+                </div>
+                <div class="mt-1">{{ campaign.invoice.currency }} {{ campaign.invoice.amount|floatformat:2 }}</div>
+                {% if campaign.invoice.status == "pending" %}
+                  <p class="text-muted mb-0 mt-2">Await ETG payment instructions and pay through the confirmed channel. Your campaign will remain inactive until ETG finance verifies receipt and authorised staff activates it.</p>
+                {% else %}
+                  <p class="text-success mb-0 mt-2">Payment verification recorded on {{ campaign.invoice.verified_at|date:"d M Y H:i" }}. Campaign activation is handled by ETG staff.</p>
+                {% endif %}
+              </div>
+            {% endif %}
+            {% if campaign.status == "rejected" %}
+              <p class="small text-danger mt-2 mb-0">This campaign needs changes before it can be resubmitted. Contact ETG support for the reviewer’s reason.</p>
+            {% endif %}
+          </div>
+        </section>
+      {% empty %}
+        <div class="card border-0 shadow-sm rounded-4">
+          <div class="card-body text-center p-5">
+            <i class="fa-solid fa-bullhorn text-primary fs-2 mb-3"></i>
+            <h3 class="h6">No campaigns yet</h3>
+            <p class="small text-muted mb-0">Create your first draft using the form.</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
