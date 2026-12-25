@@ -2651,3 +2651,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Unpublished courses and lessons are excluded from public discovery and completion endpoints. Lesson content is hidden until a learner enrols; learner progress is scoped to the signed-in account.
 - Connected the ETG dashboard Education division to `/learn/`. Course publishing is currently staff-managed through Django Admin; no payment, certificate issuance, live classes, external LMS or content-hosting integration is claimed.
 - Added initial migration and regression tests for publication visibility, enrolment, access control and progress. CI pending. No production deployment, production database migration or merge to main.
+
+
+## ETG Digital Services portal foundation
+- Added the `digital_services` Django app with staff-managed service offerings and active/inactive publication control.
+- Public visitors can browse active services and view service descriptions and indicative starting prices (or quote-on-request when no price is configured). Inactive offerings and detail pages are not publicly exposed.
+- Authenticated customers can submit a project enquiry using a CSRF-protected POST form and view their own request history. Request ownership is enforced in the query; staff manage review status and internal notes through Django Admin.
+- Added database indexes, initial migration and regression tests for publication visibility, authenticated submission, POST-only behaviour and customer request privacy.
+- Connected the ETG Services division card and dashboard panel to `/digital-services/`.
+- This is an enquiry/workflow foundation only: no service fulfilment SLA, online service payment, contract, quotation acceptance, project workspace, or automatic customer support integration is claimed. CI pending. No production deployment, production database migration or merge to main.
