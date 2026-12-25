@@ -2470,3 +2470,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - The queue shows tracking reference, shipment state, exception type/title and review metadata only; it does not display customer addresses, private courier descriptions, GPS coordinates, QR tokens or OTPs.
 - Added a staff-page rendering regression test. Existing API tests cover staff-only access, privacy, note validation, resolution and immutable source events.
 - CI validation pending. No production deployment, production migration or merge to main.
+
+
+## Logistics exception ownership and review SLA — 2026-12-25
+
+- Escalating an exception now assigns the current authorised staff reviewer as accountable owner and starts a four-hour review SLA.
+- Open exceptions receive a due time four hours after the original exception event; escalated cases receive a fresh four-hour deadline when escalated.
+- Staff-only queue API reports owner, due time, overdue flag and aggregate overdue count. The fulfilment centre displays owner, due time and a prominent overdue status.
+- Added regression coverage for overdue detection, escalation ownership and the refreshed SLA deadline.
+- Assignment and SLA metadata are retained in the Django admin audit log; no shipment event mutation or schema migration is required.
+- CI validation pending. No production deployment, production migration or merge to main.
