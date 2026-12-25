@@ -75,3 +75,97 @@ class PublicTrackingPrivacyTests(APITestCase):
         self.assertNotIn("longitude", response.data["events"][0])
         self.assertNotIn("Private Home Address", str(response.data))
         self.assertNotIn("Private delivery gate", str(response.data))
+
+
+class ShipmentFulfilmentStateMachineTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order
+        from .models import Shipment
+
+        User = get_user_model()
+        self.customer = User.objects.create_user(username="fulfilment-customer")
+        self.staff = User.objects.create_user(username="fulfilment-staff", is_staff=True)
+        self.order = Order.objects.create(
+            user=self.customer,
+            payment_method="cash_on_delivery",
+            status=Order.Status.PENDING,
+            shipping_address="Private customer address",
+        )
+        self.shipment = Shipment.objects.create(order=self.order)
+        self.client.force_authenticate(self.staff)
+
+    def transition(self, new_status):
+        return self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/transition/",
+            {"status": new_status, "note": "Operational handoff"},
+            format="json",
+        )
+
+    def test_staff_must_follow_legal_fulfilment_transitions_and_order_syncs(self):
+        from orders.models import Order
+        from .models import Shipment, ShipmentEvent
+
+        self.assertEqual(self.transition(Shipment.Status.PICKED_UP).status_code, 409)
+        self.assertEqual(self.transition(Shipment.Status.PROCESSING).status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.PROCESSING)
+
+        self.assertEqual(self.transition(Shipment.Status.PICKED_UP).status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.SHIPPED)
+
+        self.assertEqual(self.transition(Shipment.Status.IN_TRANSIT).status_code, 200)
+        self.assertEqual(self.transition(Shipment.Status.OUT_FOR_DELIVERY).status_code, 200)
+        response = self.transition(Shipment.Status.DELIVERED)
+        self.assertEqual(response.status_code, 200)
+
+        self.order.refresh_from_db()
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.DELIVERED)
+        self.assertEqual(self.shipment.status, Shipment.Status.DELIVERED)
+        self.assertIsNotNone(self.shipment.actual_delivery_date)
+        self.assertEqual(
+            self.shipment.events.filter(actor=self.staff).count(), 5
+        )
+        self.assertEqual(
+            self.shipment.events.filter(
+                event_type=ShipmentEvent.EventType.DELIVERED
+            ).count(), 1
+        )
+
+    def test_customer_cannot_transition_shipment(self):
+        from .models import Shipment
+
+        self.client.force_authenticate(self.customer)
+        response = self.transition(Shipment.Status.PROCESSING)
+        self.assertEqual(response.status_code, 403)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
+
+    def test_location_update_cannot_skip_fulfilment_transitions(self):
+        from .models import Shipment
+
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/update-location/",
+            {
+                "latitude": 0.3476,
+                "longitude": 32.5825,
+                "status": Shipment.Status.DELIVERED,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
+
+    def test_cancelled_order_cannot_enter_fulfilment(self):
+        from orders.models import Order
+        from .models import Shipment
+
+        self.order.status = Order.Status.CANCELLED
+        self.order.save(update_fields=["status", "updated_at"])
+        response = self.transition(Shipment.Status.PROCESSING)
+        self.assertEqual(response.status_code, 409)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
