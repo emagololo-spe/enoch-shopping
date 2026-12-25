@@ -77,7 +77,7 @@ class OrderItemCommissionLedgerTests(TestCase):
             store_slug="ledger-store",
             status=SellerProfile.Status.VERIFIED,
             commission_rate=Decimal("7.50"),
-            commission_agreement_approved=True,
+            commission_agreement_approved=True,\n            commission_agreement_reference="AGREEMENT-LEDGER-001",
         )
         category = Category.objects.create(name="Ledger Category", slug="ledger-category")
         self.product = Product.objects.create(
