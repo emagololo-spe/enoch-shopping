@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Order, OrderItem, RefundRequest, OrderTaxSnapshot
+from .models import Order, OrderItem, RefundRequest, RefundRequestEvent, OrderTaxSnapshot
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
@@ -28,7 +28,17 @@ class OrderSerializer(serializers.ModelSerializer):
         ]
 
 
+class RefundRequestEventSerializer(serializers.ModelSerializer):
+    actor_username = serializers.CharField(source="actor.username", read_only=True, allow_null=True)
+
+    class Meta:
+        model = RefundRequestEvent
+        fields = ["id", "from_status", "to_status", "action", "actor_username", "note", "created_at"]
+        read_only_fields = fields
+
+
 class RefundRequestSerializer(serializers.ModelSerializer):
+    events = RefundRequestEventSerializer(many=True, read_only=True)
     order_id = serializers.IntegerField(source="order_item.order_id", read_only=True)
     product_name = serializers.CharField(source="order_item.product_name", read_only=True)
     currency = serializers.CharField(source="order_item.order.currency", read_only=True)
@@ -38,7 +48,7 @@ class RefundRequestSerializer(serializers.ModelSerializer):
         fields = [
             "id", "order_item", "order_id", "product_name", "currency",
             "requested_amount", "reason", "status", "review_note",
-            "reviewed_by", "reviewed_at", "created_at", "updated_at",
+            "reviewed_by", "reviewed_at", "created_at", "updated_at", "events",
         ]
         read_only_fields = [
             "id", "order_id", "product_name", "currency", "status",
