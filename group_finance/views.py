@@ -1,17 +1,18 @@
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Sum
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord
+from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent
 from .serializers import (
     BusinessDivisionSerializer, ExpenseCategorySerializer,
-    BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer, IncomeRecordSerializer, AssetRecordSerializer,
+    BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer, IncomeRecordSerializer, AssetRecordSerializer, AssetEventSerializer,
 )
-from .services import approve_budget, review_expense, settle_expense, review_income_record
+from .services import approve_budget, review_expense, settle_expense, review_income_record, review_asset_event
 
 
 ZERO = Decimal("0.00")
@@ -212,6 +213,7 @@ class AssetRecordListCreateView(generics.ListCreateAPIView):
                 queryset = queryset.filter(**{lookup: value.upper() if field == "currency" else value})
         return queryset
 
+    @transaction.atomic
     def perform_create(self, serializer):
         asset = serializer.save(recorded_by=self.request.user)
         FinanceAuditEvent.objects.create(
@@ -225,3 +227,39 @@ class AssetRecordListCreateView(generics.ListCreateAPIView):
                 "evidence_reference": asset.evidence_reference,
             },
         )
+
+class AssetEventListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = AssetEventSerializer
+    queryset = AssetEvent.objects.select_related("asset", "submitted_by", "reviewed_by")
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        for field in ("asset", "event_type", "status"):
+            value = self.request.query_params.get(field)
+            if value:
+                lookup = "asset_id" if field == "asset" else field
+                queryset = queryset.filter(**{lookup: value})
+        return queryset
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        event = serializer.save(submitted_by=self.request.user, status=AssetEvent.Status.PENDING)
+        FinanceAuditEvent.objects.create(
+            entity_type="asset_event", object_id=event.pk, action="recorded",
+            actor=self.request.user, note="Asset lifecycle event submitted for independent review.",
+            metadata={"asset_tag": event.asset.asset_tag, "event_type": event.event_type,
+                      "source_reference": event.source_reference, "evidence_reference": event.evidence_reference},
+        )
+
+
+class AssetEventReviewView(StaffAPIView):
+    def post(self, request, pk):
+        try:
+            event = review_asset_event(pk, request.user, request.data.get("decision", ""),
+                                       request.data.get("review_note", ""))
+        except AssetEvent.DoesNotExist:
+            return Response({"detail": "Asset event not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response(AssetEventSerializer(event).data)
