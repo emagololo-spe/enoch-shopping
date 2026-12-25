@@ -1446,3 +1446,24 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   history now keeps the cross-database-safe index name in 0006 and has no
   unnecessary rename step. Rerun CI and confirm the full suite before calling
   seller fulfilment verified.
+
+
+### Seller fulfilment workspace UI and security test corrections — 2026-12-25
+
+- Added a mobile-responsive seller fulfilment page at
+  `/seller-center/fulfilments/`, linked from the seller orders page. It reads
+  the seller-scoped API, displays item status/progress history, filters by
+  status, and allows the seller to advance only the next legal item state.
+- The page does not display customer contact details, delivery address or GPS.
+  It uses same-origin authenticated requests and CSRF protection for updates.
+- CI run 51812268984 passed Django system checks and migration consistency,
+  applied the shipping migrations in its disposable test database, and ran 137
+  tests. Two new seller tests failed: one assumed an unpaginated response and
+  one showed that the transition action returned 409 for another seller's item
+  instead of a non-disclosing 404.
+- Corrected the test to inspect paginated `results`, and made the transition
+  action resolve the object through the seller-scoped queryset before invoking
+  the service. The latest branch commit must pass a new CI run before this
+  milestone is considered verified.
+- All changes remain on `solid-invention`. No main merge, production migration
+  or Render deployment has occurred.
