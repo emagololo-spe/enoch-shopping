@@ -1115,6 +1115,8 @@ restored-database rehearsal, and separate approval.
 - Extended Business OS tests to assert the new queue section and labels.
 - This remains a staff-only overview. Review actions continue to use the
   existing dedicated staff APIs and independent-review rules.
-- CI run `51807855077` was queued for the Business OS changes; its final
-  result is pending. The prior payout audit implementation passed run
-  `51807749576`.
+- Payout admin now makes paid, failed and cancelled records fully read-only,
+  preventing edits to terminal settlement evidence or timestamps.
+- CI run `51807855077` completed the system check and migration consistency
+  steps and was running the full automated test step at last inspection.
+  The prior payout audit implementation passed run `51807749576`.
