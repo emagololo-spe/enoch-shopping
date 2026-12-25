@@ -4,7 +4,7 @@ from django.db.models import Count, Sum
 from django.shortcuts import render
 from django.views.decorators.csrf import ensure_csrf_cookie
 
-from group_finance.models import BusinessDivision, IncomeRecord, Expense
+from group_finance.models import BusinessDivision, IncomeRecord, Expense, AssetEvent, Budget
 
 
 # ============================================================
@@ -190,5 +190,9 @@ def business_os(request):
             "staff_group_count": access_groups.count(),
             "verified_income_rows": verified_income_rows,
             "paid_expense_rows": paid_expense_rows,
+            "pending_income_count": IncomeRecord.objects.filter(status=IncomeRecord.Status.RECORDED).count(),
+            "submitted_expense_count": Expense.objects.filter(status=Expense.Status.SUBMITTED).count(),
+            "pending_asset_event_count": AssetEvent.objects.filter(status=AssetEvent.Status.PENDING).count(),
+            "draft_budget_count": Budget.objects.filter(status=Budget.Status.DRAFT).count(),
         },
     )
