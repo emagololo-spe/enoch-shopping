@@ -23,11 +23,12 @@
     <div class="col-12 col-lg-5">
       <section class="card border-0 shadow-sm rounded-4">
         <div class="card-body p-4">
-          <h2 class="h5 mb-1">Create an advertising campaign</h2>
+          <h2 class="h5 mb-1">{% if editing_campaign %}Edit campaign draft{% else %}Create an advertising campaign{% endif %}</h2>
           <p class="small text-muted mb-4">New campaigns are saved as drafts. They are not published or charged automatically.</p>
           <form method="post" novalidate>
             {% csrf_token %}
-            <input type="hidden" name="action" value="create">
+            <input type="hidden" name="action" value="{% if editing_campaign %}save{% else %}create{% endif %}">
+            {% if editing_campaign %}<input type="hidden" name="campaign_id" value="{{ editing_campaign.pk }}">{% endif %}
             {% for field in form %}
               <div class="mb-3">
                 <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -39,7 +40,8 @@
             {% if form.non_field_errors %}
               {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
             {% endif %}
-            <button class="btn btn-primary w-100" type="submit"><i class="fa-solid fa-plus me-1"></i> Save campaign draft</button>
+            <button class="btn btn-primary w-100" type="submit"><i class="fa-solid fa-floppy-disk me-1"></i> {% if editing_campaign %}Update campaign draft{% else %}Save campaign draft{% endif %}</button>
+            {% if editing_campaign %}<a class="btn btn-link w-100 mt-2" href="/advertising/campaigns/">Cancel editing</a>{% endif %}
           </form>
         </div>
       </section>
@@ -88,6 +90,7 @@
               </div>
               <div class="d-flex flex-wrap gap-2">
                 {% if campaign.status == "draft" or campaign.status == "rejected" %}
+                  <a class="btn btn-sm btn-outline-secondary" href="/advertising/campaigns/?edit={{ campaign.pk }}">Edit draft</a>
                   <form method="post">
                     {% csrf_token %}
                     <input type="hidden" name="campaign_id" value="{{ campaign.pk }}">
