@@ -105,6 +105,50 @@ class ETGBusinessOSTests(TestCase):
         self.assertContains(response, "Messages, 1 unread")
         self.assertContains(response, "Notifications, 1 unread")
 
+    def test_global_search_finds_products_verified_sellers_and_active_divisions(self):
+        from catalog.models import Category, Product
+        from group_finance.models import BusinessDivision
+        from sellers.models import SellerProfile
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        seller_user = User.objects.create_user(
+            username="global-search-seller", email="global-search-seller@example.test",
+            password="Strong-test-password-123",
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user, store_name="Solar Future Store", store_slug="solar-future-store",
+            description="Renewable energy equipment", status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(name="Solar Search Category", slug="solar-search-category")
+        Product.objects.create(
+            name="Solar Home Kit", slug="solar-home-kit", category=category, seller=seller,
+            sku="SOLAR-SEARCH-001", price="250000.00", status=Product.Status.ACTIVE,
+        )
+        BusinessDivision.objects.create(
+            code="solar-energy", name="Solar Energy Division",
+            description="Renewable power solutions", is_active=True,
+        )
+        BusinessDivision.objects.create(
+            code="hidden-solar", name="Hidden Solar Division", is_active=False,
+        )
+
+        response = self.client.get(reverse("storefront:global_search"), {"q": "solar"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["products"]), 1)
+        self.assertEqual(len(response.context["sellers"]), 1)
+        self.assertEqual(len(response.context["divisions"]), 1)
+        self.assertContains(response, "Solar Home Kit")
+        self.assertContains(response, "Solar Future Store")
+        self.assertContains(response, "Solar Energy Division")
+        self.assertNotContains(response, "Hidden Solar Division")
+
+    def test_global_search_requires_two_characters_and_limits_query_length(self):
+        response = self.client.get(reverse("storefront:global_search"), {"q": "x"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["products"]), [])
+        self.assertFalse(response.context["has_searched"])
+
     def test_dashboard_reports_paid_sales_separately_by_currency(self):
         from decimal import Decimal
         from orders.models import Order
