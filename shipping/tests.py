@@ -919,3 +919,39 @@ class ShipmentVerificationConsoleAccessTests(APITestCase):
         self.assertContains(response, "Shipment QR & OTP Verification")
         self.assertContains(response, "Start camera scanner")
         self.assertContains(response, "Verify customer + shipment")
+
+
+    def test_wrong_otp_is_rejected_and_attempt_is_counted(self):
+        from .models import ShipmentVerificationChallenge, ShipmentVerificationEvent
+        self.client.force_authenticate(self.staff)
+        issued = self._issue()
+        self.assertEqual(issued.status_code, 201, issued.data)
+        challenge = ShipmentVerificationChallenge.objects.get(pk=issued.data["challenge_id"])
+        response = self.client.post(
+            self.url + "confirm/",
+            {"challenge_id": challenge.pk, "code": "000000", "qr_token": self.raw_qr},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        challenge.refresh_from_db()
+        self.assertEqual(challenge.attempts, 1)
+        self.assertEqual(
+            ShipmentVerificationEvent.objects.filter(challenge=challenge, result="rejected").count(), 1
+        )
+
+    def test_expired_challenge_cannot_be_confirmed(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        from .models import ShipmentVerificationChallenge
+        self.client.force_authenticate(self.staff)
+        issued = self._issue()
+        self.assertEqual(issued.status_code, 201, issued.data)
+        challenge = ShipmentVerificationChallenge.objects.get(pk=issued.data["challenge_id"])
+        challenge.expires_at = timezone.now() - timedelta(seconds=1)
+        challenge.save(update_fields=["expires_at"])
+        response = self.client.post(
+            self.url + "confirm/",
+            {"challenge_id": challenge.pk, "code": "123456", "qr_token": self.raw_qr},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 409)
