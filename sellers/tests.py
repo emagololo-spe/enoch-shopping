@@ -25,6 +25,7 @@ class SellerProfileSecurityTests(APITestCase):
                 "status": SellerProfile.Status.VERIFIED,
                 "commission_rate": "0.00",
                 "commission_agreement_approved": True,
+                "commission_agreement_reference": "FAKE-SELLER-REFERENCE",
             },
             format="json",
         )
