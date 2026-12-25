@@ -965,3 +965,23 @@ restored-database rehearsal, and separate approval.
   marked CI-verified.
 - No production migration, merge to main, live payment collection or
   Render deployment was performed.
+### Payment initialization retry protection — 2026-12-25
+
+- Provider configuration is checked before a collection reference is committed,
+  so missing credentials do not create a false attempted collection.
+- If a provider call fails after submission may have occurred, the payment
+  retains its stable reference, records a sanitised initialization-uncertain
+  audit event and blocks automatic retry. This avoids blindly creating a
+  duplicate mobile-money collection after an ambiguous timeout.
+- Terminal failed/refunded payment attempts are not silently reused for a new
+  collection. A new attempt requires separate review rather than automatic
+  reuse of the same order payment record.
+- Added regression coverage proving an uncertain provider failure is called
+  only once and the second initialization is rejected for manual review.
+- Commits: 5106fcc (retry guard) and fe7016e (regression tests).
+- CI run 51806141167 was queued when this progress note was written; verify
+  its final result before marking this milestone CI-passed.
+- This remains application-level protection. Provider-side idempotency and
+  reconciliation still need provider-specific official confirmation; Airtel
+  status refresh and live credentials/sandbox tests are not configured.
+- No production deployment, main-branch merge or production migration.
