@@ -194,3 +194,19 @@ class SellerPayoutRequestValidationTests(APITestCase):
                 response = self.post_payout("100.00", currency)
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("uppercase three-letter", response.data["detail"])
+
+
+    def test_idempotent_retry_does_not_normalize_lowercase_currency(self):
+        from .models import SellerPayout
+        SellerPayout.objects.create(
+            seller=self.seller, amount="100.00", currency="UGX",
+            idempotency_key="payout-replay-currency-check",
+        )
+        response = self.client.post(
+            "/api/sellers/payouts/",
+            {"amount": "100.00", "currency": "ugx"},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY="payout-replay-currency-check",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("uppercase three-letter", response.data["detail"])
