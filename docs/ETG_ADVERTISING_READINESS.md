@@ -109,3 +109,4 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Campaign submission now requires at least one banner, video ad or product promotion. Campaign activation retains its own independent payment, schedule and creative checks.
 - ETG dashboard now links directly to the advertiser campaign centre. Added form, ownership and workflow tests. Video creative upload, product promotion authoring and campaign editing remain future work.
 - Added advertiser editing for owned draft/rejected campaigns only; approved, submitted and active campaigns remain locked. Tests cover owner editing and cross-account/status isolation.
+- Added advertiser-only campaign summary cards for campaign count, active/review count, planned budget, recorded impressions, clicks and CTR. Totals are scoped to the logged-in advertiser; planned budget is explicitly not presented as money spent or paid.
