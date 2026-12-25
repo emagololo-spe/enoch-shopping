@@ -14,11 +14,13 @@ from .serializers import (
 
 
 class CountryViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [permissions.AllowAny]
     queryset = Country.objects.filter(active=True).order_by("name")
     serializer_class = CountrySerializer
 
 
 class CurrencyRateViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [permissions.AllowAny]
     queryset = CurrencyRate.objects.all().order_by("-updated_at")
     serializer_class = CurrencyRateSerializer
 
