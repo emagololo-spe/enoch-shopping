@@ -1,0 +1,138 @@
+from datetime import date
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from rest_framework.test import APITestCase
+
+from .models import BusinessDivision, Expense, ExpenseCategory, FinanceAuditEvent
+
+
+class GroupFinanceAPITests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_superuser(
+            username="etg-finance-staff", email="etg-finance@example.test",
+            password="strong-test-password",
+        )
+        self.user = User.objects.create_user(
+            username="etg-finance-user", email="etg-finance-user@example.test",
+            password="strong-test-password",
+        )
+        self.division = BusinessDivision.objects.get(code="enock-shopping-center")
+        self.category = ExpenseCategory.objects.get(code="software-services")
+
+    def create_expense(self):
+        self.client.force_authenticate(self.staff)
+        return self.client.post("/api/admin/group-finance/expenses/", {
+            "division": self.division.pk,
+            "category": self.category.pk,
+            "description": "Monthly hosting service",
+            "amount": "150000.00",
+            "currency": "UGX",
+            "expense_date": "2026-12-25",
+        }, format="json")
+
+    def test_group_finance_endpoints_are_staff_only(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get("/api/admin/group-finance/dashboard/")
+        self.assertEqual(response.status_code, 403)
+        response = self.client.get("/api/admin/group-finance/divisions/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_seeded_divisions_cover_etg_products(self):
+        codes = set(BusinessDivision.objects.values_list("code", flat=True))
+        self.assertTrue({
+            "etg-head-office", "enock-shopping-center", "enock-smart-pos",
+            "enock-freenet", "enock-digital-marketing",
+            "etg-research-development",
+        }.issubset(codes))
+
+    def test_expense_submission_ignores_client_status_and_creates_audit_on_review(self):
+        response = self.create_expense()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["status"], Expense.Status.SUBMITTED)
+        self.assertEqual(response.data["submitted_by"], self.staff.pk)
+        review = self.client.post(
+            f"/api/admin/group-finance/expenses/{response.data['id']}/review/",
+            {"decision": "approve", "review_note": "Invoice checked."},
+            format="json",
+        )
+        self.assertEqual(review.status_code, 200, review.data)
+        self.assertEqual(review.data["status"], Expense.Status.APPROVED)
+        self.assertEqual(FinanceAuditEvent.objects.filter(
+            entity_type="expense", object_id=response.data["id"], action="approved"
+        ).count(), 1)
+
+    def test_expense_must_be_approved_and_have_evidence_before_paid(self):
+        response = self.create_expense()
+        expense_id = response.data["id"]
+        denied = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/settle/",
+            {"payment_reference": "BANK-123", "evidence_reference": "RECEIPT-123"},
+            format="json",
+        )
+        self.assertEqual(denied.status_code, 400)
+        self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        missing = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/settle/",
+            {"payment_reference": "BANK-123"}, format="json",
+        )
+        self.assertEqual(missing.status_code, 400)
+        paid = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/settle/",
+            {"payment_reference": "BANK-123", "evidence_reference": "RECEIPT-123"},
+            format="json",
+        )
+        self.assertEqual(paid.status_code, 200, paid.data)
+        self.assertEqual(paid.data["status"], Expense.Status.PAID)
+        self.assertEqual(paid.data["paid_by"], self.staff.pk)
+
+    def test_rejected_expense_cannot_be_settled(self):
+        response = self.create_expense()
+        expense_id = response.data["id"]
+        rejected = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/review/",
+            {"decision": "reject", "review_note": "No supporting invoice."},
+            format="json",
+        )
+        self.assertEqual(rejected.data["status"], Expense.Status.REJECTED)
+        paid = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/settle/",
+            {"payment_reference": "BANK-124", "evidence_reference": "RECEIPT-124"},
+            format="json",
+        )
+        self.assertEqual(paid.status_code, 400)
+
+    def test_budget_requires_approval_before_dashboard_counts_it(self):
+        response = self.client.post("/api/admin/group-finance/budgets/", {
+            "division": self.division.pk,
+            "category": self.category.pk,
+            "period_start": "2026-12-01",
+            "period_end": "2026-12-31",
+            "amount": "1000000.00",
+            "currency": "UGX",
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["status"], "draft")
+        approved = self.client.post(
+            f"/api/admin/group-finance/budgets/{response.data['id']}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(approved.status_code, 200, approved.data)
+        self.assertEqual(approved.data["status"], "approved")
+        dashboard = self.client.get("/api/admin/group-finance/dashboard/")
+        row = next(item for item in dashboard.data["division_balances"] if item["division_code"] == self.division.code)
+        self.assertEqual(row["approved_budget"], "1000000.00")
+
+    def test_audit_events_are_read_only(self):
+        response = self.create_expense()
+        self.client.post(
+            f"/api/admin/group-finance/expenses/{response.data['id']}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        event = FinanceAuditEvent.objects.first()
+        with self.assertRaises(Exception):
+            event.delete()
