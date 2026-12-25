@@ -38,6 +38,7 @@
     <button id="confirmVerification">Verify customer + shipment</button>
     <div id="status" class="verify-status" role="status" aria-live="polite">Ready. Start by entering a shipment ID and requesting an OTP.</div>
   </div>
+  <div class="verify-card"><h2>Verification audit history</h2><button id="loadHistory" class="secondary" type="button">Refresh audit history</button><div id="history" class="verify-status">Enter a shipment ID and load its recent verification events.</div></div>
   <div class="verify-card hint"><strong>Security:</strong> Only staff can access this page. The QR token is sent only to the verification endpoint and is not saved by this page. A successful check does not mark the shipment delivered or create delivery proof; complete the authorised fulfilment workflow separately.</div>
 </main>
 {% endblock %}
@@ -55,14 +56,15 @@
    return body;
  }
  function shipmentUrl(suffix){const id=$('shipmentId').value.trim();if(!/^[1-9]\d*$/.test(id))throw new Error('Enter a valid shipment ID first.');return '/api/shipping/shipments/'+encodeURIComponent(id)+'/verification/'+suffix+'/';}
+ $('loadHistory').addEventListener('click',async()=>{try{await loadHistory();}catch(e){$('history').textContent=e.message;}});
  $('requestCode').addEventListener('click',async()=>{
-   try{$('requestCode').disabled=true;const data=await post(shipmentUrl('request'),{purpose:$('purpose').value});$('challengeId').value=data.challenge_id;status(data.detail+' Challenge #'+data.challenge_id+' expires '+data.expires_at+'. Destination: '+data.destination_hint,'ok');}
+   try{$('requestCode').disabled=true;const data=await post(shipmentUrl('request'),{purpose:$('purpose').value});$('challengeId').value=data.challenge_id;status(data.detail+' Challenge #'+data.challenge_id+' expires '+data.expires_at+'. Destination: '+data.destination_hint,'ok');await loadHistory();}
    catch(e){status(e.message,'error');}finally{$('requestCode').disabled=false;}
  });
  $('confirmVerification').addEventListener('click',async()=>{
    try{$('confirmVerification').disabled=true;const token=$('qrToken').value.trim();const payload=token.startsWith('ETG-CUSTOMER-V1:')?token.slice('ETG-CUSTOMER-V1:'.length):token;
      const data=await post(shipmentUrl('confirm'),{challenge_id:$('challengeId').value,code:$('otpCode').value.trim(),qr_token:payload});
-     status(data.detail+' Purpose: '+data.purpose+'. Shipment: '+data.tracking_number,'ok');$('otpCode').value='';$('qrToken').value='';
+     status(data.detail+' Purpose: '+data.purpose+'. Shipment: '+data.tracking_number,'ok');$('otpCode').value='';$('qrToken').value='';await loadHistory();
    }catch(e){status(e.message,'error');}finally{$('confirmVerification').disabled=false;}
  });
  async function stop(){scanning=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('camera').srcObject=null;$('camera').style.display='none';$('startCamera').disabled=false;$('stopCamera').disabled=true;}
