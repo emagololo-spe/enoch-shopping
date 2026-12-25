@@ -96,6 +96,31 @@ class RefundAdjustmentLedgerTests(TestCase):
         with self.assertRaises(ValidationError):
             adjustment.delete()
 
+    def test_confirmed_adjustment_is_linked_to_approved_customer_request(self):
+        from orders.models import RefundRequest
+        refund_request = RefundRequest.objects.create(
+            order_item=self.entry.order_item,
+            customer=self.buyer,
+            requested_amount=Decimal("100.00"),
+            reason="Item arrived damaged",
+            status=RefundRequest.Status.APPROVED,
+        )
+        adjustment, created = record_confirmed_refund(
+            commission_entry_id=self.entry.pk,
+            refunded_gross_amount="100.00",
+            refund_reference="REF-LINKED",
+            provider_reference="PROVIDER-LINKED",
+            evidence_reference="EVIDENCE-LINKED",
+            reason="Provider refund confirmed",
+            idempotency_key="refund-linked-request",
+            processed_by=self.staff,
+            refund_request_id=refund_request.pk,
+        )
+        refund_request.refresh_from_db()
+        self.assertTrue(created)
+        self.assertEqual(adjustment.refund_request_id, refund_request.pk)
+        self.assertEqual(refund_request.status, RefundRequest.Status.REFUNDED)
+
     def test_refund_requires_provider_and_evidence_references(self):
         with self.assertRaisesMessage(ValueError, "required"):
             record_confirmed_refund(
