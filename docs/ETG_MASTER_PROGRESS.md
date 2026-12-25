@@ -336,3 +336,42 @@ restored-database rehearsal, and separate approval.
   automated payouts until ledger reconciliation, approval controls,
   idempotency, and provider settlement evidence are tested.
 - No production deployment or production database migration was performed.
+
+
+## Payment and commission controls — 2026-12-25
+
+### Payment reconciliation hardening
+- Payment records are read-only through the public API; clients cannot change
+  payment amount, provider reference, metadata, or status.
+- Payment initialization now checks that the provider matches the order's
+  selected payment method and that the order is still pending.
+- Repeated initialization of an already-pending payment returns the existing
+  attempt instead of starting another provider collection request.
+- MTN MoMo status refresh now compares the provider-confirmed amount, currency,
+  and external order reference against the stored payment before it can mark
+  the payment successful and transition a pending order to paid.
+- A mismatch or incomplete provider response leaves the payment and order
+  pending for manual investigation.
+- Provider webhooks remain fail-closed; no unverified callback can mark an
+  order paid. Airtel and card status reconciliation are not yet implemented.
+
+### Commission settlement controls
+- Removed the admin shortcut that could mark commission entries paid without
+  proof of settlement.
+- Commission records are read-only in the admin change form; staff can approve
+  pending entries for later settlement, but cannot use this screen to record a
+  payout as completed.
+- Automated payout execution remains disabled. The existing SellerPayout model
+  still needs a reconciled ledger, settlement references, approval workflow,
+  idempotency, and provider-specific evidence before real payouts.
+
+### Tests added
+- Added payment tests for repeated-initialization idempotency, matching and
+  mismatched provider confirmations, fail-closed webhooks, and read-only API
+  behavior.
+- GitHub Actions run
+  https://github.com/emagololo-spe/enoch-shopping/actions/runs/51784530284
+  was started for the payment test change. Final result must be checked before
+  treating this change set as verified.
+- No live payment credentials, provider endpoints, production database, or
+  Render deployment were used.
