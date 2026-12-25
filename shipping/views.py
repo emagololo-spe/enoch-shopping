@@ -507,6 +507,48 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         shipment.save(update_fields=["current_latitude", "current_longitude", "last_location_update", "updated_at"])
         return Response({"recorded": True, "shipment_id": shipment.pk, "recorded_at": shipment.last_location_update})
 
+
+    @action(detail=True, methods=["post"], url_path="driver/progress")
+    @transaction.atomic
+    def driver_progress(self, request, pk=None):
+        """Allow the assigned driver to advance only the next safe delivery stage."""
+        driver = FleetDriver.objects.filter(user=request.user, active=True, partner__active=True).first()
+        if driver is None:
+            return Response({"detail": "This account is not linked to an active ETG driver profile."}, status=status.HTTP_403_FORBIDDEN)
+        assignment = ShipmentAssignment.objects.select_for_update().filter(
+            shipment_id=pk, driver=driver, active=True,
+            shipment__status__in=[Shipment.Status.PROCESSING, Shipment.Status.PICKED_UP, Shipment.Status.IN_TRANSIT],
+        ).select_related("shipment").first()
+        if assignment is None:
+            return Response({"detail": "No active shipment eligible for a driver progress update was found."}, status=status.HTTP_404_NOT_FOUND)
+        shipment = assignment.shipment
+        next_status = {
+            Shipment.Status.PROCESSING: Shipment.Status.PICKED_UP,
+            Shipment.Status.PICKED_UP: Shipment.Status.IN_TRANSIT,
+            Shipment.Status.IN_TRANSIT: Shipment.Status.OUT_FOR_DELIVERY,
+        }.get(shipment.status)
+        requested_status = str(request.data.get("status", "")).strip()
+        if requested_status != next_status:
+            return Response({
+                "detail": "Drivers may only confirm the next permitted stage. Delivery completion requires staff verification and proof.",
+                "current_status": shipment.status, "allowed_next_status": next_status,
+            }, status=status.HTTP_409_CONFLICT)
+        note = request.data.get("note", "")
+        if not isinstance(note, str) or len(note.strip()) > 500:
+            return Response({"detail": "note must be text no longer than 500 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            shipment = transition_shipment(
+                shipment_id=shipment.pk, new_status=next_status, actor=request.user,
+                note=("Driver update: " + note.strip())[:500] if note.strip() else "Progress confirmed by assigned driver.",
+            )
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        return Response({
+            "shipment_id": shipment.pk, "tracking_number": shipment.tracking_number,
+            "status": shipment.status, "status_display": shipment.get_status_display(),
+            "detail": "Shipment progress recorded.",
+        })
+
     @action(detail=False, methods=["get"], url_path="dispatch-board")
     def dispatch_board(self, request):
         """Staff-only dispatch queue with no customer address or GPS data."""
