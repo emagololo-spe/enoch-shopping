@@ -441,3 +441,128 @@ class DeliveryProofWorkflowTests(APITestCase):
                 self.shipment.pk, Shipment.Status.DELIVERED, self.staff,
                 delivery_proof={"recipient_name": "Someone", "method": "unknown"},
             )
+
+
+class ReturnCollectionInspectionWorkflowTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order
+        from shipping.models import ReturnRequest
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username="return-customer", email="return-customer@example.test"
+        )
+        self.other_customer = User.objects.create_user(
+            username="return-other", email="return-other@example.test"
+        )
+        self.staff = User.objects.create_user(
+            username="return-staff", email="return-staff@example.test", is_staff=True
+        )
+        self.order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            payment_method="cash_on_delivery", shipping_address="Private address",
+        )
+        self.other_order = Order.objects.create(
+            user=self.other_customer, status=Order.Status.DELIVERED,
+            payment_method="cash_on_delivery",
+        )
+        self.client.force_authenticate(self.customer)
+        self.ReturnRequest = ReturnRequest
+
+    def submit(self, order_id=None):
+        return self.client.post(
+            "/api/shipping/returns/",
+            {"order": order_id or self.order.pk, "reason": "The item arrived damaged and cannot be used."},
+            format="json",
+        )
+
+    def test_customer_can_request_return_only_for_own_delivered_order(self):
+        response = self.submit()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["status"], self.ReturnRequest.Status.REQUESTED)
+        self.assertEqual(response.data["user"], self.customer.pk)
+        self.assertEqual(self.submit(self.other_order.pk).status_code, 403)
+
+    def test_return_request_requires_delivered_order_and_prevents_duplicate_active_request(self):
+        from orders.models import Order
+        not_delivered = Order.objects.create(
+            user=self.customer, status=Order.Status.SHIPPED, payment_method="cash_on_delivery"
+        )
+        self.assertEqual(self.submit(not_delivered.pk).status_code, 400)
+        self.assertEqual(self.submit().status_code, 201)
+        duplicate = self.submit()
+        self.assertEqual(duplicate.status_code, 400)
+
+    def test_customer_cannot_edit_or_delete_return_request(self):
+        self.assertEqual(self.submit().status_code, 201)
+        request_id = self.ReturnRequest.objects.get(order=self.order).pk
+        self.assertEqual(self.client.patch(
+            f"/api/shipping/returns/{request_id}/", {"status": "refunded"}, format="json"
+        ).status_code, 405)
+        self.assertEqual(self.client.delete(f"/api/shipping/returns/{request_id}/").status_code, 405)
+
+    def test_staff_review_collection_and_inspection_are_separate_steps(self):
+        from notifications.models import Notification
+        self.assertEqual(self.submit().status_code, 201)
+        return_request = self.ReturnRequest.objects.get(order=self.order)
+        self.client.force_authenticate(self.staff)
+
+        response = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/review/",
+            {"decision": "approve", "staff_note": "Return approved for collection."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return_request.refresh_from_db()
+        self.assertEqual(return_request.status, self.ReturnRequest.Status.APPROVED)
+        self.assertEqual(return_request.reviewed_by, self.staff)
+        self.assertIsNotNone(return_request.reviewed_at)
+
+        response = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/mark-collected/",
+            {"staff_note": "Collected from customer at agreed location."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return_request.refresh_from_db()
+        self.assertEqual(return_request.status, self.ReturnRequest.Status.COLLECTED)
+        self.assertEqual(return_request.collected_by, self.staff)
+        self.assertIsNotNone(return_request.collected_at)
+
+        response = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/mark-received/",
+            {"inspection_note": "Package inspected; damage recorded."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return_request.refresh_from_db()
+        self.assertEqual(return_request.status, self.ReturnRequest.Status.RECEIVED)
+        self.assertEqual(return_request.received_by, self.staff)
+        self.assertIsNotNone(return_request.received_at)
+        self.assertNotEqual(return_request.status, self.ReturnRequest.Status.REFUNDED)
+        self.assertGreaterEqual(
+            Notification.objects.filter(user=self.customer, related_type="return_request").count(), 4
+        )
+
+    def test_customer_cannot_review_return_and_rejection_requires_explanation(self):
+        self.assertEqual(self.submit().status_code, 201)
+        return_request = self.ReturnRequest.objects.get(order=self.order)
+        response = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/review/",
+            {"decision": "reject", "staff_note": "No."}, format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        response = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/review/",
+            {"decision": "reject", "staff_note": "This item is outside the return policy."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        return_request.refresh_from_db()
+        self.assertEqual(return_request.status, self.ReturnRequest.Status.REJECTED)
