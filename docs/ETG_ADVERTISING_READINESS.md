@@ -120,3 +120,11 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Video thumbnails use the same image extension allowlist and 5 MB cap. Video files remain limited to MP4/WebM and 100 MB.
 - Added regression tests for unsupported SVG uploads and oversized banner images.
 - These extension and size checks are server-side validation, not malware scanning or deep file-signature verification. Production upload scanning and object-storage policy remain deployment controls; uploads are not treated as safe solely because a browser accept attribute is present.
+
+
+## Advertiser invoice presentation — 2026-12-26
+- Added an authenticated, owner-scoped invoice detail route at `/advertising/invoices/<id>/`.
+- Advertisers can print the invoice or use the browser's Save as PDF feature. The page shows invoice number, campaign, dates, billed account, amount, payment status and billing event history.
+- The invoice page is inaccessible to anonymous users and other advertisers (404 for non-owners).
+- Pending invoices explicitly say payment is not verified and direct advertisers to wait for official ETG payment instructions. No bank/mobile-money number or payment destination is fabricated.
+- The invoice remains a billing record, not proof of payment. Payment confirmation remains a separate staff-only workflow.
