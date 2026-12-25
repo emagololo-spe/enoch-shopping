@@ -2561,3 +2561,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added regression tests for legal progress, stage skipping and unassigned driver access.
 - Driver portal baseline system and migration checks passed in CI run #863; its full tests were running when this milestone was added. Progress API/UI test validation pending.
 - No production deployment, production migration or merge to main.
+
+
+## Automatic fleet release after verified delivery — 2026-12-25
+
+- Successful DELIVERED transitions now release every active ShipmentAssignment for that shipment inside the same database transaction.
+- Driver and vehicle availability is restored by marking the historical assignment inactive and recording released_at; the assignment record itself is retained.
+- An immutable ShipmentAssignmentEvent with action released records the staff actor and reason.
+- The release code runs only after the existing customer QR + shipment OTP, delivery-proof validation and order-state checks have succeeded; failed or rejected delivery attempts do not free fleet resources.
+- Regression coverage verifies assignment release, timestamp and append-only audit event as part of the verified delivery workflow.
+- CI validation pending. No production deployment, production migration or merge to main.
