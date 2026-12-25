@@ -1015,11 +1015,22 @@ class LogisticsOperationsSummaryTests(APITestCase):
             assigned_by=self.staff, assigned_at=now - timedelta(hours=5),
             released_at=now - timedelta(hours=1), active=False,
         )
-        ShipmentAssignment.objects.create(
+        first_completed = ShipmentAssignment.objects.create(
+            shipment=self.delivered, partner=partner, driver=driver, vehicle=vehicle,
+            assigned_by=self.staff, assigned_at=now - timedelta(hours=5),
+            released_at=now - timedelta(hours=1), active=False,
+        )
+        second_completed = ShipmentAssignment.objects.create(
             shipment=self.late_delivered, partner=partner, driver=driver, vehicle=vehicle,
             assigned_by=self.staff, assigned_at=now - timedelta(hours=9),
             released_at=now - timedelta(hours=2), active=False,
         )
+        from .models import ShipmentAssignmentEvent
+        for assignment in (first_completed, second_completed):
+            ShipmentAssignmentEvent.objects.create(
+                assignment=assignment, actor=self.staff, action="released",
+                detail="Fleet resources released after verified delivery completion.",
+            )
         ShipmentAssignment.objects.create(
             shipment=self.overdue, partner=partner, driver=driver, vehicle=vehicle,
             assigned_by=self.staff, active=True,
@@ -1045,7 +1056,7 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertEqual(metrics["on_time_deliveries"], 1)
         self.assertEqual(metrics["late_deliveries"], 1)
         self.assertEqual(metrics["on_time_rate_percent"], 50.0)
-        self.assertEqual(metrics["delivery_exceptions"], 1)
+        self.assertEqual(metrics["delivery_exceptions"], 2)
         self.assertEqual(metrics["completed_last_7_days"], 2)
         self.assertEqual(metrics["average_assignment_hours"], 5.5)
         self.assertNotIn("phone", str(report))
@@ -1570,6 +1581,11 @@ class ETGDriverOperationsPortalTests(APITestCase):
         self.assignment.assigned_at = now - timedelta(hours=3)
         self.assignment.released_at = now
         self.assignment.save(update_fields=["active", "assigned_at", "released_at"])
+        from .models import ShipmentAssignmentEvent
+        ShipmentAssignmentEvent.objects.create(
+            assignment=self.assignment, actor=self.staff, action="released",
+            detail="Fleet resources released after verified delivery completion.",
+        )
         self.client.force_authenticate(self.driver_user)
         response = self.client.get("/api/shipping/shipments/driver/history/")
         self.assertEqual(response.status_code, 200, response.data)
