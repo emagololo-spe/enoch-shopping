@@ -2343,3 +2343,17 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   configuration and next-stage controls in `docs/ETG_CUSTOMER_VERIFICATION.md`.
 - The corrected route commit passed Django system checks and migration-file
   checks in CI; its automated test job was still running at the last poll.
+
+## ETG Customer Security Centre UI — implementation awaiting CI — 2026-12-25
+
+- Added authenticated `/account/security/` page using the storefront base layout.
+- Customers can see email/phone verification status, request OTP by email or
+  SMS, confirm a six-digit code, display the newly issued QR, refresh/rotate it,
+  and revoke active QR credentials.
+- Added links from the ETG dashboard sidebar and Quick Actions.
+- Added page tests for login protection and authenticated rendering.
+- SMS remains unavailable until a real provider backend is configured. QR is a
+  private account credential only; transaction-specific collection/delivery
+  confirmation and camera scanning are separate future milestones.
+- CI system check, migration check and full tests for the newest commit are
+  pending. No production deployment or production database migration.
