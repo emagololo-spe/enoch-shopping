@@ -476,9 +476,11 @@ def staff_campaign_billing(request):
             | Q(campaign__advertiser__username__icontains=search_term)
             | Q(campaign__advertiser__email__icontains=search_term)
             | Q(payment_reference__icontains=search_term)
-            | Q(pk__icontains=search_term)
             | Q(events__note__icontains=search_term)
-        ).distinct()
+        )
+        if search_term.isdigit():
+            invoices = invoices.filter(Q(campaign__name__icontains=search_term) | Q(campaign__advertiser__username__icontains=search_term) | Q(campaign__advertiser__email__icontains=search_term) | Q(payment_reference__icontains=search_term) | Q(events__note__icontains=search_term) | Q(pk=int(search_term)))
+        invoices = invoices.distinct()
     invoices = invoices.order_by("status", "-issued_at")
     currency_totals = list(
         base_invoices.filter(status=AdCampaignInvoice.Status.PAID)
