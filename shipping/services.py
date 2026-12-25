@@ -25,7 +25,7 @@ EVENT_FOR_STATUS = {
 
 
 @transaction.atomic
-def transition_shipment(shipment_id, new_status, actor, note=""):
+def transition_shipment(shipment_id, new_status, actor, note="", delivery_proof=None):
     """Apply one legal staff fulfilment transition and synchronize the order."""
     shipment_ref = Shipment.objects.only("order_id").get(pk=shipment_id)
     order = Order.objects.select_for_update().get(pk=shipment_ref.order_id)
@@ -56,6 +56,21 @@ def transition_shipment(shipment_id, new_status, actor, note=""):
         and order.payment_method != "cash_on_delivery"
     ):
         raise ValueError("An online order must be paid before fulfilment can start.")
+    if new_status == Shipment.Status.DELIVERED:
+        if not isinstance(delivery_proof, dict):
+            raise ValueError("Delivery confirmation requires recipient_name and method.")
+        from .models import DeliveryProof
+        recipient_name = str(delivery_proof.get("recipient_name") or "").strip()
+        method = str(delivery_proof.get("method") or "").strip()
+        delivery_note = str(delivery_proof.get("delivery_note") or "").strip()
+        if not recipient_name or len(recipient_name) > 120:
+            raise ValueError("recipient_name must contain 1 to 120 characters.")
+        if method not in DeliveryProof.Method.values:
+            raise ValueError("A valid delivery method is required.")
+        if len(delivery_note) > 1000:
+            raise ValueError("delivery_note cannot exceed 1000 characters.")
+        if DeliveryProof.objects.filter(shipment=shipment).exists():
+            raise ValueError("Delivery proof has already been recorded.")
     if new_status == Shipment.Status.DELIVERED and order.status not in {
         Order.Status.PENDING, Order.Status.PAID, Order.Status.PROCESSING, Order.Status.SHIPPED
     }:
@@ -64,6 +79,13 @@ def transition_shipment(shipment_id, new_status, actor, note=""):
     shipment.status = new_status
     update_fields = ["status", "updated_at"]
     if new_status == Shipment.Status.DELIVERED:
+        DeliveryProof.objects.create(
+            shipment=shipment,
+            recipient_name=recipient_name,
+            method=method,
+            delivery_note=delivery_note,
+            recorded_by=actor,
+        )
         shipment.actual_delivery_date = timezone.localdate()
         update_fields.append("actual_delivery_date")
     shipment.save(update_fields=update_fields)
@@ -90,6 +112,13 @@ def transition_shipment(shipment_id, new_status, actor, note=""):
 
     if new_status == Shipment.Status.DELIVERED:
         consume_order_reservations(order)
+        from notifications.services import create_notification
+        create_notification(
+            order.user,
+            "Your order was delivered",
+            f"Order #{order.pk} has been marked delivered. Recipient: {recipient_name}.",
+            notification_type="order", related_id=order.pk, related_type="order",
+        )
         if order.payment_method == "cash_on_delivery":
             from commissions.models import CommissionEntry
             from commissions.services import record_order_commissions
