@@ -2336,3 +2336,10 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   route file has been corrected and the newest workflow must be checked.
 - No production migration, deployment, SMS-provider connection or merge to
   `main` was performed. Production DB remains untouched.
+
+- Follow-up hardening: profile email/phone changes now reset the corresponding
+  verification flag and revoke existing active QR credentials. Added a
+  regression test for this behaviour and documented API payloads, delivery
+  configuration and next-stage controls in `docs/ETG_CUSTOMER_VERIFICATION.md`.
+- The corrected route commit passed Django system checks and migration-file
+  checks in CI; its automated test job was still running at the last poll.
