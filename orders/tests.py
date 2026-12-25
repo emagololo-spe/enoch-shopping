@@ -254,3 +254,129 @@ class CustomerRefundRequestTests(APITestCase):
         self.assertEqual(response.data["status"], "approved")
         self.assertEqual(response.data["reviewed_by"], self.staff.pk)
         self.assertIsNotNone(response.data["reviewed_at"])
+
+
+
+class StockReservationLifecycleTests(APITestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        self.now = timezone.now()
+        self.user = User.objects.create_user(
+            username="reservation-buyer",
+            email="reservation-buyer@example.test",
+            password="Strong-test-password-123",
+        )
+        category = Category.objects.create(name="Reservation Goods", slug="reservation-goods")
+        self.product = Product.objects.create(
+            name="Reserved device", slug="reserved-device", category=category,
+            sku="RESERVED-DEVICE-001", price="100000.00", currency="UGX",
+            stock_quantity=5, status=Product.Status.ACTIVE,
+        )
+        self.client.force_authenticate(self.user)
+
+    def checkout(self, payment_method):
+        return self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 1}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+                "payment_method": payment_method,
+            },
+            format="json",
+        )
+
+    def test_online_checkout_creates_expiring_active_reservation(self):
+        from datetime import timedelta
+        from orders.models import StockReservation
+        response = self.checkout("mtn_momo")
+        self.assertEqual(response.status_code, 201)
+        reservation = StockReservation.objects.get(order_item__order_id=response.data["id"])
+        self.assertEqual(reservation.state, StockReservation.State.ACTIVE)
+        self.assertIsNotNone(reservation.expires_at)
+        self.assertGreater(reservation.expires_at, self.now)
+        self.assertLessEqual(reservation.expires_at, self.now + timedelta(minutes=31))
+
+    def test_cod_checkout_reservation_does_not_expire(self):
+        from orders.models import StockReservation
+        response = self.checkout("cash_on_delivery")
+        self.assertEqual(response.status_code, 201)
+        reservation = StockReservation.objects.get(order_item__order_id=response.data["id"])
+        self.assertIsNone(reservation.expires_at)
+
+    def test_expired_online_order_without_payment_releases_stock_once(self):
+        from datetime import timedelta
+        from orders.models import StockReservation, StockReservationEvent
+        from orders.stock import expire_stock_reservations
+        response = self.checkout("card")
+        order_id = response.data["id"]
+        reservation = StockReservation.objects.get(order_item__order_id=order_id)
+        reservation.expires_at = self.now - timedelta(minutes=1)
+        reservation.save(update_fields=["expires_at", "updated_at"])
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+        first = expire_stock_reservations(now=self.now)
+        second = expire_stock_reservations(now=self.now)
+        self.product.refresh_from_db()
+        reservation.refresh_from_db()
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(first, 1)
+        self.assertEqual(second, 0)
+        self.assertEqual(self.product.stock_quantity, 5)
+        self.assertEqual(reservation.state, StockReservation.State.RELEASED)
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(StockReservationEvent.objects.filter(
+            reservation=reservation, event_type=StockReservationEvent.EventType.RELEASED
+        ).count(), 1)
+
+    def test_created_or_pending_payment_is_never_auto_released(self):
+        from datetime import timedelta
+        from orders.models import StockReservation
+        from payments.models import Payment
+        from orders.stock import expire_stock_reservations
+        for status_value in (Payment.Status.CREATED, Payment.Status.PENDING):
+            with self.subTest(payment_status=status_value):
+                response = self.checkout("mtn_momo")
+                order = Order.objects.get(pk=response.data["id"])
+                reservation = StockReservation.objects.get(order_item__order=order)
+                reservation.expires_at = self.now - timedelta(minutes=1)
+                reservation.save(update_fields=["expires_at", "updated_at"])
+                Payment.objects.create(
+                    order=order, user=self.user, provider="mtn_momo",
+                    amount=order.total, currency=order.currency, status=status_value,
+                )
+                self.assertEqual(expire_stock_reservations(now=self.now), 0)
+                reservation.refresh_from_db()
+                self.assertEqual(reservation.state, StockReservation.State.ACTIVE)
+                self.assertEqual(order.status, Order.Status.PENDING)
+
+    def test_provider_confirmed_failed_payment_can_release_expired_stock(self):
+        from datetime import timedelta
+        from orders.models import StockReservation
+        from payments.models import Payment
+        from orders.stock import expire_stock_reservations
+        response = self.checkout("mtn_momo")
+        order = Order.objects.get(pk=response.data["id"])
+        reservation = StockReservation.objects.get(order_item__order=order)
+        reservation.expires_at = self.now - timedelta(minutes=1)
+        reservation.save(update_fields=["expires_at", "updated_at"])
+        Payment.objects.create(
+            order=order, user=self.user, provider="mtn_momo",
+            amount=order.total, currency=order.currency, status=Payment.Status.FAILED,
+        )
+        self.assertEqual(expire_stock_reservations(now=self.now), 1)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.state, StockReservation.State.RELEASED)
+
+    def test_cod_is_never_auto_expired(self):
+        from orders.models import StockReservation
+        from orders.stock import expire_stock_reservations
+        response = self.checkout("cash_on_delivery")
+        order = Order.objects.get(pk=response.data["id"])
+        reservation = StockReservation.objects.get(order_item__order=order)
+        self.assertIsNone(reservation.expires_at)
+        self.assertEqual(expire_stock_reservations(now=self.now), 0)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.state, StockReservation.State.ACTIVE)
