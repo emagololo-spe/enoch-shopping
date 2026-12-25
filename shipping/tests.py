@@ -818,6 +818,66 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertNotIn("Private courier note", str(response.data))
         self.assertNotIn("Secret customer address", str(response.data))
 
+    def test_seller_handover_performance_uses_immutable_event_timestamps(self):
+        from datetime import timedelta
+        from django.contrib.auth import get_user_model
+        from django.utils import timezone
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem
+        from sellers.models import SellerProfile
+        from .models import SellerItemFulfilment, SellerItemFulfilmentEvent
+
+        User = get_user_model()
+        seller_user = User.objects.create_user(
+            username="handover-metric-seller", email="handover-metric-seller@example.test"
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user, store_name="Handover Metric Store",
+            store_slug="handover-metric-store", status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(name="Handover Metric Goods", slug="handover-metric-goods")
+        product = Product.objects.create(
+            name="Handover Metric Item", slug="handover-metric-item",
+            category=category, seller=seller, sku="HANDOVER-METRIC-01",
+            price="10.00", currency="UGX", stock_quantity=2, status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery", status=Order.Status.PENDING,
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            seller_name=seller.store_name, unit_price="10.00", quantity=1,
+        )
+        fulfilment = SellerItemFulfilment.objects.create(
+            order_item=item, seller=seller, status=SellerItemFulfilment.Status.HANDED_OVER,
+        )
+        accepted = SellerItemFulfilmentEvent.objects.create(
+            fulfilment=fulfilment, previous_status=SellerItemFulfilment.Status.PENDING,
+            new_status=SellerItemFulfilment.Status.ACCEPTED, actor=seller_user,
+        )
+        handed = SellerItemFulfilmentEvent.objects.create(
+            fulfilment=fulfilment, previous_status=SellerItemFulfilment.Status.READY,
+            new_status=SellerItemFulfilment.Status.HANDED_OVER, actor=seller_user,
+        )
+        accepted_at = timezone.now() - timedelta(hours=30)
+        handed_at = timezone.now() - timedelta(hours=6)
+        SellerItemFulfilmentEvent.objects.filter(pk=accepted.pk).update(created_at=accepted_at)
+        SellerItemFulfilmentEvent.objects.filter(pk=handed.pk).update(created_at=handed_at)
+
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/shipping/shipments/operations-summary/")
+        self.assertEqual(response.status_code, 200, response.data)
+        performance = response.data["seller_handover_performance"]
+        self.assertEqual(performance["completed_with_timing"], 1)
+        self.assertEqual(performance["average_hours_to_handover"], 24.0)
+        self.assertEqual(performance["median_hours_to_handover"], 24.0)
+        self.assertEqual(performance["within_24_hours"], 1)
+        self.assertEqual(performance["within_24_hours_rate_percent"], 100.0)
+        self.assertEqual(performance["completed_without_acceptance_event"], 0)
+        self.assertEqual(len(performance["trend_last_7_days"]), 7)
+        self.assertNotIn("Handover Metric Store", str(response.data))
+        self.assertNotIn("customer", response.data)
+
     def test_summary_distinguishes_handover_carrier_readiness_and_customer_checkpoint(self):
         from datetime import timedelta
         from django.utils import timezone
