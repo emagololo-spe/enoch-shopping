@@ -1666,3 +1666,22 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   run `51816147850` passed Django system checks, migration consistency and
   all 157 automated tests.
 - No production migration, main merge or Render deployment occurred.
+
+
+### Shipment event immutability — CI verified — 2026-12-25
+
+- Shipment lifecycle events now reject ordinary model updates and deletion,
+  complementing their read-only Django admin and API representations.
+- Added an automated test proving that generated shipment transition events
+  cannot be edited or deleted through normal model operations.
+- The first test attempt exposed a test-method placement error (not an
+  application defect); the test was moved into the shipment workflow test
+  class. Corrected GitHub Actions run `51816351478` passed all 158 tests,
+  Django system checks and migration consistency.
+- Delivery evidence remains staff-attested only. No durable object storage,
+  customer OTP/signature capture or verified carrier evidence integration is
+  configured, so photo/file uploads are intentionally not enabled on the
+  current ephemeral media storage configuration.
+- These protections are application-level; database administrators with
+  direct SQL access can still alter records. No production migration, main
+  merge or Render deployment occurred.
