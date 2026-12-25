@@ -65,7 +65,7 @@ SMS requires an approved provider integration and protected API credentials. It 
 
 ## Next required milestones
 
-1. Add profile/security UI for request OTP, enter OTP, display/download QR, refresh and revoke.
+1. Security Centre UI now supports OTP request/confirmation, QR display, download/save, refresh and revoke.
 2. Add camera-based QR scanner UI for authorised staff/sellers, with explicit permission prompts.
 3. Tighten scanner permission to verified seller profiles or staff.
 4. Create transaction-bound one-time QR/OTP challenges for order pickup and delivery. Bind challenges to order/shipment, customer, authorised staff, purpose, expiry and one-time consumption.
