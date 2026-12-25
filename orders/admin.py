@@ -3,7 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied
 
-from .models import Order, OrderItem, OrderTaxSnapshot
+from .models import Order, OrderItem, OrderTaxSnapshot, StockReservation, StockReservationEvent
 
 
 @admin.register(Order)
@@ -26,6 +26,8 @@ class OrderAdmin(admin.ModelAdmin):
                 continue
             order.status = Order.Status.DELIVERED
             order.save(update_fields=["status", "updated_at"])
+            from .stock import consume_order_reservations
+            consume_order_reservations(order)
             record_order_commissions(
                 order=order,
                 eligibility_event=CommissionEntry.EligibilityEvent.COD_DELIVERED,
@@ -41,6 +43,41 @@ class OrderTaxSnapshotAdmin(admin.ModelAdmin):
     list_filter = ("status", "currency", "jurisdiction_country")
     search_fields = ("order__id", "jurisdiction_country", "rule_code")
     readonly_fields = tuple(field.name for field in OrderTaxSnapshot._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+
+@admin.register(StockReservation)
+class StockReservationAdmin(admin.ModelAdmin):
+    list_display = ("id", "order_item", "quantity", "state", "expires_at", "consumed_at", "released_at")
+    list_filter = ("state",)
+    search_fields = ("order_item__order__id", "order_item__product_name")
+    readonly_fields = tuple(field.name for field in StockReservation._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(StockReservationEvent)
+class StockReservationEventAdmin(admin.ModelAdmin):
+    list_display = ("id", "reservation", "event_type", "reason", "created_at")
+    list_filter = ("event_type",)
+    search_fields = ("reservation__order_item__order__id", "reason")
+    readonly_fields = tuple(field.name for field in StockReservationEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
