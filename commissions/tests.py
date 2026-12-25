@@ -433,3 +433,26 @@ class ConfirmedRefundAuditTests(TestCase):
         self.client.force_login(self.customer)
         response = self.client.get("/api/commissions/refund-reconciliation/")
         self.assertEqual(response.status_code, 403)
+
+
+    def test_staff_can_record_provider_confirmed_refund_through_finance_api(self):
+        self.client.force_login(self.finance_user)
+        response = self.client.post(
+            "/api/commissions/refund-adjustments/",
+            {
+                "commission_entry_id": self.entry.pk,
+                "refund_request_id": self.refund.pk,
+                "refunded_gross_amount": "40.00",
+                "refund_reference": "REFUND-API-001",
+                "provider_reference": "BANK-API-001",
+                "evidence_reference": "STATEMENT-ROW-API-001",
+                "reason": "Bank confirmation checked by finance.",
+            },
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="finance-api-idempotency-001",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.data["created"])
+        self.refund.refresh_from_db()
+        self.assertEqual(self.refund.status, "refunded")
+        self.assertEqual(response.data["refunded_gross_amount"], "40.00")
