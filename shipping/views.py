@@ -667,33 +667,97 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="dispatch-board")
     def dispatch_board(self, request):
-        """Staff-only dispatch queue with no customer address or GPS data."""
+        """Staff-only prioritised dispatch queue and live resource workload; no customer location data."""
         if not request.user.is_staff:
             return Response({"detail": "Only authorised staff can view the dispatch board."}, status=status.HTTP_403_FORBIDDEN)
+        today = timezone.localdate()
+        now = timezone.now()
+        trend_start = today - timedelta(days=6)
         shipments = Shipment.objects.filter(
             status__in=[Shipment.Status.PROCESSING, Shipment.Status.PICKED_UP]
-        ).select_related("order").prefetch_related("assignments__partner", "assignments__driver", "assignments__vehicle").order_by("created_at")
+        ).select_related("order").prefetch_related(
+            "assignments__partner", "assignments__driver", "assignments__vehicle"
+        ).order_by("created_at")
         results = []
         for shipment in shipments:
             assignment = shipment.assignments.filter(active=True).select_related("partner", "driver", "vehicle").first()
+            age_hours = max(0, round((now - shipment.created_at).total_seconds() / 3600, 1))
+            if shipment.estimated_delivery and shipment.estimated_delivery < today:
+                priority, priority_rank = "Overdue", 0
+            elif shipment.estimated_delivery == today:
+                priority, priority_rank = "Due today", 1
+            elif shipment.estimated_delivery is None:
+                priority, priority_rank = "Needs delivery estimate", 2
+            else:
+                priority, priority_rank = "Scheduled", 3
             results.append({
                 "shipment_id": shipment.pk,
                 "tracking_number": shipment.tracking_number,
                 "status": shipment.status,
                 "carrier": shipment.carrier,
+                "created_at": shipment.created_at,
+                "waiting_hours": age_hours,
+                "estimated_delivery": shipment.estimated_delivery,
+                "priority": priority,
                 "assigned": bool(assignment),
                 "assignment": ({
                     "id": assignment.pk,
                     "partner": assignment.partner.name,
                     "driver": assignment.driver.full_name,
+                    "driver_id": assignment.driver_id,
                     "vehicle": assignment.vehicle.registration_number,
+                    "vehicle_id": assignment.vehicle_id,
                     "assigned_at": assignment.assigned_at,
                 } if assignment else None),
+                "_priority_rank": priority_rank,
             })
+        results.sort(key=lambda row: (row["_priority_rank"], -row["waiting_hours"]))
+        for row in results:
+            row.pop("_priority_rank", None)
+        driver_qs = FleetDriver.objects.filter(active=True, partner__active=True).annotate(
+            active_assignment_count=Count("assignments", filter=Q(assignments__active=True), distinct=True),
+            active_shipment_id=F("assignments__shipment_id"),
+            completed_last_7_days=Count(
+                "assignments",
+                filter=Q(
+                    assignments__active=False,
+                    assignments__events__action="released",
+                    assignments__shipment__status=Shipment.Status.DELIVERED,
+                    assignments__released_at__date__gte=trend_start,
+                    assignments__released_at__date__lte=today,
+                ),
+                distinct=True,
+            ),
+        ).order_by("full_name")
+        drivers = [{
+            "id": driver.pk,
+            "partner_id": driver.partner_id,
+            "full_name": driver.full_name,
+            "active_assignment": driver.active_assignment_count > 0,
+            "active_shipment_id": driver.active_shipment_id if driver.active_assignment_count else None,
+            "completed_last_7_days": driver.completed_last_7_days,
+        } for driver in driver_qs]
+        vehicle_qs = FleetVehicle.objects.filter(active=True, partner__active=True).annotate(
+            active_assignment_count=Count("assignments", filter=Q(assignments__active=True), distinct=True),
+            active_shipment_id=F("assignments__shipment_id"),
+        ).order_by("registration_number")
+        vehicles = [{
+            "id": vehicle.pk,
+            "partner_id": vehicle.partner_id,
+            "registration_number": vehicle.registration_number,
+            "vehicle_type": vehicle.vehicle_type,
+            "active_assignment": vehicle.active_assignment_count > 0,
+            "active_shipment_id": vehicle.active_shipment_id if vehicle.active_assignment_count else None,
+        } for vehicle in vehicle_qs]
         partners = list(DeliveryPartner.objects.filter(active=True).values("id", "name").order_by("name"))
-        drivers = list(FleetDriver.objects.filter(active=True, partner__active=True).values("id", "partner_id", "full_name").order_by("full_name"))
-        vehicles = list(FleetVehicle.objects.filter(active=True, partner__active=True).values("id", "partner_id", "registration_number", "vehicle_type").order_by("registration_number"))
-        return Response({"count": len(results), "results": results, "partners": partners, "drivers": drivers, "vehicles": vehicles})
+        return Response({
+            "count": len(results),
+            "results": results,
+            "partners": partners,
+            "drivers": drivers,
+            "vehicles": vehicles,
+            "planning_note": "Queue priority uses recorded estimated delivery date, then longest waiting time. Driver and vehicle availability reflects active assignments only; route optimisation and live traffic feeds are not connected.",
+        })
 
     @action(detail=True, methods=["post"], url_path="assign")
     @transaction.atomic
