@@ -1467,3 +1467,20 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   milestone is considered verified.
 - All changes remain on `solid-invention`. No main merge, production migration
   or Render deployment has occurred.
+
+
+### Seller fulfilment workspace verification — 2026-12-25
+
+- Corrected seller API isolation: detail reads and transitions now resolve via
+  the seller-scoped queryset first, returning 404 for another seller's item.
+- Corrected queue regression coverage to read DRF's paginated `results` list.
+- GitHub Actions Django CI run `51812526740` completed successfully on the
+  seller-workspace implementation: Django system check passed, migration
+  consistency passed, and all 137 automated tests passed.
+- Follow-up CI run `51812565068` also completed its test step successfully
+  after the seller workspace CSRF cookie parsing correction. The latest
+  seller-specific backend, migration and UI changes are therefore CI-verified.
+- Seller workspace URL: `/seller-center/fulfilments/`; API list and transition
+  endpoints remain `/api/shipping/seller-fulfilments/` and
+  `/api/shipping/seller-fulfilments/{id}/transition/`.
+- No production migration, main merge or Render deployment has occurred.
