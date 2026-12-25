@@ -30,7 +30,10 @@ class SellerWalletStatementView(APIView):
             entries = entries.filter(currency=currency)
             adjustments = adjustments.filter(currency=currency)
             payouts = payouts.filter(currency=currency)
-        limit = min(max(int(request.query_params.get("limit", 50)), 1), 100)
+        try:
+            limit = min(max(int(request.query_params.get("limit", 50)), 1), 100)
+        except (TypeError, ValueError):
+            return Response({"detail": "limit must be a whole number from 1 to 100."}, status=400)
 
         balances = seller_wallet_balances(seller)
         if currency:
