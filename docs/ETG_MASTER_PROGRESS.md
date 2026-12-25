@@ -729,3 +729,11 @@ restored-database rehearsal, and separate approval.
    before presenting consolidated profit or statutory financial statements.
 4. Add tax and payroll workflows only after jurisdiction-specific rules and
    approvals are defined.
+
+
+### ETG Business OS permission-aware navigation — 2026-12-25
+
+- Updated the read-only Business OS overview so administration shortcuts are displayed only when the signed-in staff member has the corresponding Django model permission: division add/change, access-group change, or user view/change.
+- This is a user-interface safeguard only. Django admin remains responsible for enforcing permissions on every destination; hiding a link is not treated as an access-control boundary.
+- No database schema, financial record, or user/group assignment was changed.
+- Verification is pending on the next GitHub Actions run; no production migration, merge to main, or Render deployment was performed.
