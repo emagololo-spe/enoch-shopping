@@ -73,3 +73,9 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Added a DRF router for campaigns, video ads, banners, product promotions, sponsorships, advertiser requests and analytics. It is included only by config.test_urls for isolated test runs; production config.urls is unchanged.
 - Added API-level tests for owner submission, cross-advertiser isolation, staff approval and non-staff review denial. These supplement the moderation service tests.
 - Dedicated CI step now executes advertising tests with isolated settings. Awaiting the workflow result before claiming test success.
+
+## Initial migration and application integration — 2026-12-26
+- Added advertising/migrations/0001_initial.py for all seven advertising models, with swappable user and catalog migration dependencies and metrics indexes.
+- Registered advertising in production INSTALLED_APPS and mounted its authenticated DRF router at /api/advertising/.
+- Removed the temporary isolated-test CI step: advertising tests now run as part of the normal integrated Django suite, and migration consistency is checked by the normal makemigrations --check job.
+- This is source-code integration only. It does not apply migrations to a deployed database, enable any active creative, or enable paid ad delivery. CI verification is pending.
