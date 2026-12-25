@@ -93,20 +93,23 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 def provider_webhook(request, provider):
-    """Generic webhook receiver. Provider-specific signature verification can be enabled via gateway adapters."""
-    if provider not in {"mtn_momo", "airtel_money", "stripe", "card"}:
-        return Response({"detail": "Unsupported provider."}, status=404)
-    reference = request.data.get("reference") or request.data.get("externalId") or request.data.get("id")
-    if not reference:
-        return Response({"received": True, "detail": "No payment reference supplied."})
-    payment = Payment.objects.filter(reference=reference).first()
-    if not payment:
-        return Response({"received": True, "detail": "Payment not found."})
-    event_status = str(request.data.get("status") or request.data.get("payment_status") or "").lower()
-    if event_status in {"success", "successful", "succeeded", "paid"}:
-        payment.status = Payment.Status.SUCCEEDED
-    elif event_status in {"failed", "rejected", "cancelled", "canceled"}:
-        payment.status = Payment.Status.FAILED
-    payment.metadata = {"webhook": request.data}
-    payment.save()
-    return Response({"received": True})
+    """Fail closed until a provider-specific signature verifier is configured.
+
+    This endpoint must never trust an unauthenticated payload to mark an order paid.
+    Implement and test each provider's official signature/authentication scheme
+    before enabling payment-state changes from webhooks.
+    """
+    supported = {"mtn_momo", "airtel_money", "stripe", "card"}
+    if provider not in supported:
+        return Response({"detail": "Unsupported provider."}, status=status.HTTP_404_NOT_FOUND)
+
+    return Response(
+        {
+            "received": False,
+            "detail": (
+                "Webhook signature verification is not configured. "
+                "Payment status was not changed."
+            ),
+        },
+        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+    )
