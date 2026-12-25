@@ -190,3 +190,11 @@ from .models import LedgerPostingMap
 class LedgerPostingMapAdmin(admin.ModelAdmin):
     list_display = ("source_type", "debit_account", "credit_account", "is_active", "updated_at")
     list_filter = ("source_type", "is_active")
+
+
+from .models import MarketplaceCommissionPostingMap
+
+
+@admin.register(MarketplaceCommissionPostingMap)
+class MarketplaceCommissionPostingMapAdmin(admin.ModelAdmin):
+    list_display = ("clearing_asset_account", "commission_income_account", "seller_payable_account", "is_active", "updated_at")
