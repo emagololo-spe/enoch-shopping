@@ -280,3 +280,17 @@ restored-database rehearsal, and separate approval.
   planned history cleanup is approved and coordinated.
 - Shipping and tax calculation, provider payment verification, and the wider
   API permissions audit remain open.
+
+
+### Additional order integrity protection
+
+- Changed the order API to read-only for ordinary list/detail operations.
+  Customers cannot use generic update endpoints to change shipping addresses,
+  payment methods, or order status after checkout. Dedicated checkout and
+  refund-request actions remain available.
+- Added a regression test proving a customer cannot edit an order after
+  checkout.
+- GitHub Actions run
+  `51783595673` on commit `0d0dd6561a5c2a5be35f26521b14b9d71161bf02`
+  completed successfully: Django system check passed, migration consistency
+  check passed, and all 13 tests passed.
