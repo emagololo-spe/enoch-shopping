@@ -1,14 +1,42 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from rest_framework import permissions, viewsets
+from django.db.models import Sum
+from django.utils import timezone
+from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import Order, OrderItem
-from .serializers import OrderSerializer
 from catalog.models import Product
+from payments.models import Payment
 from shipping.models import Shipment, ShipmentEvent
+from commissions.models import RefundAdjustment
+from .models import Order, OrderItem, RefundRequest
+from .serializers import OrderSerializer, RefundRequestSerializer
+
+
+def refundable_amount(order_item):
+    gross = order_item.unit_price * order_item.quantity
+    confirmed = RefundAdjustment.objects.filter(
+        commission_entry__order_item=order_item
+    ).aggregate(total=Sum("refunded_gross_amount"))["total"] or Decimal("0.00")
+    reserved = RefundRequest.objects.filter(
+        order_item=order_item,
+        status__in=[RefundRequest.Status.PENDING, RefundRequest.Status.APPROVED],
+    ).aggregate(total=Sum("requested_amount"))["total"] or Decimal("0.00")
+    return gross - confirmed - reserved
+
+
+def order_is_refundable(order):
+    if order.payment_method == "cash_on_delivery":
+        return order.status == Order.Status.DELIVERED
+    return (
+        order.status in {
+            Order.Status.PAID, Order.Status.PROCESSING,
+            Order.Status.SHIPPED, Order.Status.DELIVERED,
+        }
+        and Payment.objects.filter(order=order, status=Payment.Status.SUCCEEDED).exists()
+    )
 
 
 class OrderViewSet(viewsets.ReadOnlyModelViewSet):
@@ -37,90 +65,112 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         currency = None
         subtotal = Decimal("0.00")
         prepared = []
-
         for raw in items:
             if not isinstance(raw, dict):
                 return Response({"detail": "Each cart item must be an object."}, status=400)
             try:
-                product_id = int(raw.get("product_id"))
-                quantity = int(raw.get("quantity", 1))
+                product_id, quantity = int(raw.get("product_id")), int(raw.get("quantity", 1))
             except (TypeError, ValueError):
                 return Response({"detail": "Invalid cart item."}, status=400)
-
             if quantity < 1:
                 return Response({"detail": "Quantity must be at least 1."}, status=400)
-
             try:
                 product = Product.objects.select_for_update().select_related("seller").get(
-                    pk=product_id,
-                    status=Product.Status.ACTIVE,
+                    pk=product_id, status=Product.Status.ACTIVE
                 )
             except Product.DoesNotExist:
                 return Response({"detail": f"Product {product_id} is unavailable."}, status=400)
-
             if product.stock_quantity < quantity:
                 return Response({"detail": f"Not enough stock for {product.name}."}, status=400)
             if currency and product.currency != currency:
                 return Response({"detail": "All checkout items must use the same currency."}, status=400)
-
             currency = product.currency
             subtotal += product.price * quantity
             prepared.append((product, quantity))
 
-        # Shipping and tax are server-owned values. Until ETG has configured
-        # server-side pricing rules, both remain zero; client-submitted amounts
-        # are deliberately ignored.
         shipping_fee = Decimal("0.00")
         tax = Decimal("0.00")
-        total = subtotal + shipping_fee + tax
-
         order = Order.objects.create(
-            user=request.user,
-            currency=currency or "UGX",
-            subtotal=subtotal,
-            shipping_fee=shipping_fee,
-            tax=tax,
-            total=total,
-            shipping_address=address,
-            shipping_country=country,
-            payment_method=payment_method,
-            notes=notes,
+            user=request.user, currency=currency or "UGX", subtotal=subtotal,
+            shipping_fee=shipping_fee, tax=tax, total=subtotal + shipping_fee + tax,
+            shipping_address=address, shipping_country=country,
+            payment_method=payment_method, notes=notes,
         )
-
         for product, quantity in prepared:
             OrderItem.objects.create(
-                order=order,
-                product=product,
-                product_name=product.name,
+                order=order, product=product, product_name=product.name,
                 seller_name=product.seller.store_name if product.seller_id else "Enock Shopping Center",
-                unit_price=product.price,
-                quantity=quantity,
+                unit_price=product.price, quantity=quantity,
             )
             product.stock_quantity -= quantity
             product.save(update_fields=["stock_quantity", "updated_at"])
-
         shipment = Shipment.objects.create(
-            order=order,
-            carrier="Local Courier",
-            status=Shipment.Status.PENDING,
+            order=order, carrier="Local Courier", status=Shipment.Status.PENDING,
             destination_address=address,
         )
         ShipmentEvent.objects.create(
-            shipment=shipment,
-            event_type=ShipmentEvent.EventType.CREATED,
+            shipment=shipment, event_type=ShipmentEvent.EventType.CREATED,
             title="Order placed",
             description="Your order has been created and is waiting for pickup.",
             location=country,
         )
-
         return Response(OrderSerializer(order).data, status=201)
 
-    @action(detail=True, methods=["post"], url_path="request-refund")
-    def request_refund(self, request, pk=None):
-        order = self.get_object()
-        if order.status in [Order.Status.CANCELLED, Order.Status.REFUNDED]:
-            return Response({"detail": "This order cannot be refunded."}, status=400)
-        order.status = Order.Status.REFUND_REQUESTED
-        order.notes = (order.notes + "\nRefund request: " + str(request.data.get("reason", ""))).strip()
-        order.save(update_fields=["status", "notes", "updated_at"])
-        return Response(OrderSerializer(order).data)
+
+class RefundRequestViewSet(viewsets.ModelViewSet):
+    serializer_class = RefundRequestSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        queryset = RefundRequest.objects.select_related(
+            "order_item", "order_item__order", "customer", "reviewed_by"
+        )
+        if self.request.user.is_staff:
+            return queryset
+        return queryset.filter(customer=self.request.user)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        item_id = serializer.validated_data["order_item"].pk
+        item = OrderItem.objects.select_for_update().select_related("order").get(pk=item_id)
+        if item.order.user_id != self.request.user.pk:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("You can request a refund only for your own order.")
+        if not order_is_refundable(item.order):
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError("The order must be paid, or a cash-on-delivery order delivered, before a refund can be requested.")
+        amount = serializer.validated_data["requested_amount"]
+        if amount > refundable_amount(item):
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"requested_amount": "This amount exceeds the remaining refundable value for this item."})
+        serializer.save(customer=self.request.user)
+
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAdminUser])
+    @transaction.atomic
+    def review(self, request, pk=None):
+        refund = RefundRequest.objects.select_for_update().select_related(
+            "order_item", "order_item__order"
+        ).get(pk=pk)
+        decision = str(request.data.get("decision", "")).strip().lower()
+        note = str(request.data.get("review_note", "")).strip()
+        if decision not in {"approve", "reject"}:
+            return Response({"detail": "decision must be approve or reject."}, status=400)
+        if refund.status != RefundRequest.Status.PENDING:
+            return Response({"detail": "Only pending requests can be reviewed."}, status=409)
+        item = OrderItem.objects.select_for_update().select_related("order").get(pk=refund.order_item_id)
+        if decision == "approve":
+            if not order_is_refundable(item.order):
+                return Response({"detail": "The order is no longer eligible for refund review."}, status=409)
+            if refund.requested_amount > refundable_amount(item) + refund.requested_amount:
+                return Response({"detail": "The remaining refundable value has changed; review requires finance reconciliation."}, status=409)
+            refund.status = RefundRequest.Status.APPROVED
+        else:
+            if len(note) < 5:
+                return Response({"detail": "A rejection note of at least five characters is required."}, status=400)
+            refund.status = RefundRequest.Status.REJECTED
+        refund.review_note = note
+        refund.reviewed_by = request.user
+        refund.reviewed_at = timezone.now()
+        refund.save(update_fields=["status", "review_note", "reviewed_by", "reviewed_at", "updated_at"])
+        return Response(self.get_serializer(refund).data)
