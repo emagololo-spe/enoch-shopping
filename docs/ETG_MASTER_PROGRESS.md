@@ -2202,3 +2202,20 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   No database migration, production deployment, main-branch merge or provider
   integration was performed.
 - CI pending.
+
+
+## ETG global dashboard — dedicated Logistics & Transport entry — 2026-12-25
+
+- Promoted Logistics & Transport from a planned, non-navigable tile to a
+  first-class dashboard destination, with a dedicated item in desktop and
+  mobile navigation.
+- Staff are directed to the protected fulfilment operations centre, which
+  includes shipment lifecycle and exception reporting. Non-staff customers are
+  directed to the existing delivery-tracking page and do not receive staff
+  operations access.
+- Updated dashboard regression tests for both navigation paths.
+- No new shipment provider, live fleet/GPS service, database migration,
+  production deployment or main-branch merge was introduced. Existing
+  logistics features are accurately represented as application capabilities,
+  not external integrations.
+- CI pending.
