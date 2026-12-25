@@ -864,6 +864,11 @@ class ShipmentBoundQrOtpVerificationTests(APITestCase):
         challenge.refresh_from_db()
         self.assertIsNotNone(challenge.consumed_at)
         self.assertEqual(ShipmentVerificationEvent.objects.filter(challenge=challenge, result="verified").count(), 1)
+        history = self.client.get(self.url + "history/")
+        self.assertEqual(history.status_code, 200, history.data)
+        self.assertEqual(len(history.data["results"]), 1)
+        self.assertEqual(history.data["results"][0]["result"], "verified")
+        self.assertEqual(history.data["results"][0]["performed_by"], self.staff.username)
         replay = self.client.post(
             self.url + "confirm/",
             {"challenge_id": challenge.pk, "code": code, "qr_token": self.raw_qr},
