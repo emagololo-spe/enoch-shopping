@@ -59,8 +59,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         from .verification import issue_shipment_challenge
         try:
             challenge = issue_shipment_challenge(shipment=shipment, purpose=purpose, actor=request.user)
-        except RuntimeError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except Exception:
+            return Response({"detail": "The verification email could not be delivered. Check the configured email service and try again."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
         return Response({
