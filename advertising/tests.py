@@ -460,6 +460,33 @@ class StaffCampaignBillingPageTests(TestCase):
         self.assertEqual(self.invoice.verified_by, self.staff)
 
 
+    def test_finance_dashboard_separates_verified_and_pending_totals(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["summary"]["pending_count"], 1)
+        self.assertEqual(response.context["summary"]["paid_count"], 0)
+        self.assertEqual(response.context["summary"]["pending_totals"][0]["total"], Decimal("45000"))
+        self.assertContains(response, "Outstanding invoices by currency")
+        self.assertContains(response, "Verified collections by currency")
+
+    def test_finance_dashboard_searches_submitted_payment_references(self):
+        self.client.force_login(self.staff)
+        AdBillingEvent.objects.create(
+            invoice=self.invoice, actor=self.advertiser,
+            event_type="payment_reference_submitted",
+            note="Advertiser payment reference submitted · method=mobile_money · reference=SEARCHABLE-MOMO-REF",
+        )
+        response = self.client.get(self.url, {"q": "SEARCHABLE-MOMO-REF"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["invoices"]), [self.invoice])
+
+    def test_finance_dashboard_filters_invoice_status(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(self.url, {"status": "pending"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["invoices"]), [self.invoice])
+
     def test_staff_verifies_payment_then_activates_campaign_through_api(self):
         invoice = issue_campaign_invoice(self.campaign, self.advertiser)
         Banner.objects.create(
