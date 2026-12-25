@@ -11,8 +11,9 @@ class CountryAdmin(admin.ModelAdmin):
 
 @admin.register(CurrencyRate)
 class CurrencyRateAdmin(admin.ModelAdmin):
-    list_display = ("base", "quote", "rate", "updated_at")
-    list_filter = ("base", "quote")
+    list_display = ("base", "quote", "rate", "source", "effective_at", "expires_at", "is_active")
+    list_filter = ("source", "is_active", "base", "quote")
+    search_fields = ("base", "quote", "source_reference")
 
 
 @admin.register(CountryMarketProfile)

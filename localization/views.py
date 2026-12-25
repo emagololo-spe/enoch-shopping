@@ -1,6 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -42,14 +43,24 @@ class CurrencyRateViewSet(viewsets.ReadOnlyModelViewSet):
                 "base": base, "quote": quote, "amount": str(amount),
                 "converted": str(amount), "rate": "1",
             })
-        rate = CurrencyRate.objects.filter(base=base, quote=quote).first()
-        if not rate or rate.rate <= 0:
-            return Response({"detail": "No valid configured exchange rate for this pair."},
+        now = timezone.now()
+        rate = CurrencyRate.objects.filter(
+            base=base,
+            quote=quote,
+            is_active=True,
+            effective_at__lte=now,
+        ).filter(
+            Q(expires_at__isnull=True) | Q(expires_at__gt=now)
+        ).order_by("-effective_at", "-updated_at").first()
+        if not rate:
+            return Response({"detail": "No current valid configured exchange rate for this pair."},
                             status=status.HTTP_404_NOT_FOUND)
         converted = amount * rate.rate
         return Response({
             "base": base, "quote": quote, "amount": str(amount),
             "converted": str(converted), "rate": str(rate.rate),
+            "source": rate.source, "source_reference": rate.source_reference,
+            "effective_at": rate.effective_at.isoformat(), "expires_at": rate.expires_at.isoformat() if rate.expires_at else None,
         })
 
 

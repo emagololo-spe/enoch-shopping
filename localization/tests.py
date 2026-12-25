@@ -33,6 +33,43 @@ class CountryMarketReadinessTests(APITestCase):
                 privacy_notice_url="https://example.test/privacy", support_email="help@example.test",
             )
 
+    def test_currency_conversion_uses_only_current_active_rates(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        now = timezone.now()
+        CurrencyRate.objects.create(base="UGX", quote="USD", rate="0.00010000",
+                                    effective_at=now - timedelta(days=1),
+                                    expires_at=now - timedelta(seconds=1))
+        CurrencyRate.objects.create(base="UGX", quote="USD", rate="0.00020000",
+                                    effective_at=now + timedelta(days=1))
+        CurrencyRate.objects.create(base="UGX", quote="USD", rate="0.00030000",
+                                    effective_at=now - timedelta(hours=1), is_active=False)
+        current = CurrencyRate.objects.create(
+            base="UGX", quote="USD", rate="0.00040000",
+            source=CurrencyRate.Source.MANUAL, source_reference="ETG treasury review",
+            effective_at=now - timedelta(minutes=5),
+        )
+        response = self.client.get("/api/localization/rates/convert/",
+                                   {"base": "UGX", "quote": "USD", "amount": "10000"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["rate"], str(current.rate))
+        self.assertEqual(response.data["source"], "manual")
+        self.assertEqual(response.data["source_reference"], "ETG treasury review")
+
+    def test_currency_rate_rejects_invalid_pair_and_validity_window(self):
+        with self.assertRaises(ValidationError):
+            CurrencyRate.objects.create(base="US", quote="UGX", rate="1.2")
+        with self.assertRaises(ValidationError):
+            CurrencyRate.objects.create(base="UGX", quote="USD", rate="0")
+        from datetime import timedelta
+        from django.utils import timezone
+        now = timezone.now()
+        with self.assertRaises(ValidationError):
+            CurrencyRate.objects.create(base="UGX", quote="USD", rate="1.2",
+                                        effective_at=now,
+                                        expires_at=now - timedelta(seconds=1))
+
     def test_currency_conversion_rejects_invalid_amounts(self):
         CurrencyRate.objects.create(base="UGX", quote="USD", rate="0.00027000")
         url = "/api/localization/rates/convert/"

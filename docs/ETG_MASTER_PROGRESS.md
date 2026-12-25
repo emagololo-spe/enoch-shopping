@@ -846,3 +846,24 @@ restored-database rehearsal, and separate approval.
 - Migration `localization.0003_taxrule` is pending CI verification. It has
   not been applied to production. No provider integration, main-branch merge
   or Render deployment was performed.
+
+
+### ETG currency-rate provenance and validity controls — 2026-12-25
+
+- Extended configured currency rates with a source classification, optional
+  source/evidence reference, effective timestamp, optional expiry and active
+  switch. Existing records receive safe defaults through the migration.
+- Currency codes are normalized to uppercase and validated as three-letter
+  alphabetic codes; rates must be positive and finite; expiry must be later
+  than the effective timestamp. Equal-currency pairs are not stored as rates.
+- Conversion now selects only active rates whose effective time has arrived
+  and whose expiry has not passed, preferring the newest effective quote.
+  The response returns rate provenance and validity timestamps.
+- Admin list filters and search expose rate source and active/validity metadata.
+- Automated tests cover expired, future, inactive and current quotes, invalid
+  currency pairs/rates and expiry windows.
+- This remains a manually/configurably maintained rate register. No central
+  bank, market-data provider, bank, mobile-money or trading feed is connected;
+  rate freshness and legal/financial suitability must be independently checked.
+- Migration `localization.0004_currencyrate_metadata` is required and has not
+  been applied to production. No merge to `main` or Render deployment was run.

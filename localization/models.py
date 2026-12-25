@@ -9,10 +9,55 @@ class Country(models.Model):
     tax_rate = models.DecimalField(max_digits=6, decimal_places=3, default=0)
 
 class CurrencyRate(models.Model):
+    """Configured FX quote with provenance and an explicit validity window."""
+
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Manual entry"
+        CENTRAL_BANK = "central_bank", "Central bank"
+        PROVIDER = "provider", "Exchange-rate provider"
+        PARTNER = "partner", "Financial partner"
+        IMPORTED = "imported", "Imported feed"
+
     base = models.CharField(max_length=10)
     quote = models.CharField(max_length=10)
     rate = models.DecimalField(max_digits=20, decimal_places=8)
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.MANUAL)
+    source_reference = models.CharField(max_length=240, blank=True)
+    effective_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["base", "quote", "-effective_at", "-updated_at"]
+        indexes = [
+            models.Index(fields=["base", "quote", "is_active", "effective_at"],
+                         name="etg_fx_pair_active_time_idx"),
+        ]
+
+    def clean(self):
+        errors = {}
+        for field in ("base", "quote"):
+            value = (getattr(self, field) or "").upper()
+            if len(value) != 3 or not value.isalpha():
+                errors[field] = "Use a three-letter alphabetic currency code."
+            else:
+                setattr(self, field, value)
+        if self.base and self.quote and self.base == self.quote:
+            errors["quote"] = "Base and quote currencies must be different."
+        if self.rate is None or not self.rate.is_finite() or self.rate <= 0:
+            errors["rate"] = "Exchange rate must be a positive finite number."
+        if self.expires_at and self.effective_at and self.expires_at <= self.effective_at:
+            errors["expires_at"] = "Expiry must be later than the effective timestamp."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.base}/{self.quote} — {self.rate}"
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
