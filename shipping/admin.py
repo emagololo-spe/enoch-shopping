@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent
 
 
 @admin.register(ShippingZone)
@@ -98,6 +98,23 @@ class DeliveryProofAdmin(admin.ModelAdmin):
     list_filter = ["method", "recorded_at"]
     search_fields = ["shipment__tracking_number", "recipient_name", "recorded_by__username"]
     readonly_fields = tuple(field.name for field in DeliveryProof._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ReturnRequestEvent)
+class ReturnRequestEventAdmin(admin.ModelAdmin):
+    list_display = ["return_request", "action", "from_status", "to_status", "actor", "created_at"]
+    list_filter = ["action", "to_status", "created_at"]
+    search_fields = ["return_request__order__id", "actor__username", "note"]
+    readonly_fields = tuple(field.name for field in ReturnRequestEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
