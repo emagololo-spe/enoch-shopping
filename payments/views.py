@@ -139,7 +139,12 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 order = Order.objects.select_for_update().get(pk=payment.order_id)
                 if order.status == Order.Status.PENDING:
                     order.status = Order.Status.PAID
-                    order.save(update_fields=["status", "updated_at"])\n                from commissions.services import record_order_commissions\n                record_order_commissions(\n                    order=order,\n                    eligibility_event="payment_confirmed",\n                )
+                    order.save(update_fields=["status", "updated_at"])
+                from commissions.services import record_order_commissions
+                record_order_commissions(
+                    order=order,
+                    eligibility_event="payment_confirmed",
+                )
             elif provider_status in {"FAILED", "REJECTED"}:
                 payment.status = Payment.Status.FAILED
                 payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
