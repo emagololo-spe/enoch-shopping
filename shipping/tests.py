@@ -1558,6 +1558,30 @@ class ETGDriverOperationsPortalTests(APITestCase):
         self.shipment.refresh_from_db()
         self.assertEqual(self.shipment.status, "in_transit")
 
+    def test_driver_history_returns_only_own_completed_assignments(self):
+        from django.utils import timezone
+        from .models import ShipmentAssignment
+        now = timezone.now()
+        self.shipment.status = "delivered"
+        self.shipment.actual_delivery_date = timezone.localdate()
+        self.shipment.save(update_fields=["status", "actual_delivery_date"])
+        self.assignment.active = False
+        self.assignment.assigned_at = now - timedelta(hours=3)
+        self.assignment.released_at = now
+        self.assignment.save(update_fields=["active", "assigned_at", "released_at"])
+        self.client.force_authenticate(self.driver_user)
+        response = self.client.get("/api/shipping/shipments/driver/history/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["count"], 1)
+        item = response.data["results"][0]
+        self.assertEqual(item["shipment_id"], self.shipment.pk)
+        self.assertEqual(item["assignment_hours"], 3.0)
+        self.assertNotIn("customer", str(response.data))
+        self.assertNotIn("destination_address", str(response.data))
+        self.client.force_authenticate(self.other_user)
+        denied = self.client.get("/api/shipping/shipments/driver/history/")
+        self.assertEqual(denied.status_code, 403)
+
     def test_unassigned_driver_cannot_change_shipment_progress(self):
         self.client.force_authenticate(self.other_user)
         response = self.client.post(
