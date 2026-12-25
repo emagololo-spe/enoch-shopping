@@ -97,3 +97,70 @@ def record_order_commissions(*, order, eligibility_event):
         if created:
             created_entries.append(entry)
     return created_entries
+
+
+@transaction.atomic
+def record_confirmed_refund(
+    *, commission_entry_id, refunded_gross_amount, refund_reference,
+    provider_reference, evidence_reference, reason, idempotency_key, processed_by,
+):
+    """Record a confirmed external refund and its proportional seller-ledger reversal.
+
+    This function records evidence only; it never initiates a customer refund.
+    """
+    from django.db.models import Sum
+    from .models import RefundAdjustment
+
+    entry = CommissionEntry.objects.select_for_update().get(pk=commission_entry_id)
+    key = str(idempotency_key or "").strip()
+    if not key or len(key) > 100:
+        raise ValueError("A valid idempotency key is required.")
+    existing = RefundAdjustment.objects.filter(idempotency_key=key).first()
+    if existing:
+        if existing.commission_entry_id != entry.pk:
+            raise ValueError("Idempotency key belongs to another commission entry.")
+        requested = money(refunded_gross_amount)
+        if (
+            existing.refunded_gross_amount != requested
+            or existing.refund_reference != str(refund_reference).strip()
+            or existing.provider_reference != str(provider_reference).strip()
+            or existing.evidence_reference != str(evidence_reference).strip()
+        ):
+            raise ValueError("Idempotency key was reused with different refund details.")
+        return existing, False
+
+    try:
+        gross_refund = money(refunded_gross_amount)
+    except Exception as exc:
+        raise ValueError("Refund amount must be a valid monetary amount.") from exc
+    if gross_refund <= 0:
+        raise ValueError("Refund amount must be greater than zero.")
+    refund_reference = str(refund_reference or "").strip()
+    provider_reference = str(provider_reference or "").strip()
+    evidence_reference = str(evidence_reference or "").strip()
+    reason = str(reason or "").strip()
+    if not all((refund_reference, provider_reference, evidence_reference, reason)):
+        raise ValueError("Refund reference, provider reference, evidence and reason are required.")
+
+    prior = RefundAdjustment.objects.filter(
+        commission_entry=entry
+    ).aggregate(total=Sum("refunded_gross_amount"))["total"] or Decimal("0.00")
+    if prior + gross_refund > entry.gross_amount:
+        raise ValueError("Cumulative refunds cannot exceed the original order-item gross amount.")
+
+    commission_reversal = money(gross_refund * entry.commission_rate / Decimal("100"))
+    seller_reversal = money(gross_refund - commission_reversal)
+    adjustment = RefundAdjustment.objects.create(
+        commission_entry=entry,
+        refund_reference=refund_reference,
+        provider_reference=provider_reference,
+        evidence_reference=evidence_reference,
+        reason=reason,
+        currency=entry.currency,
+        refunded_gross_amount=gross_refund,
+        commission_reversal_amount=commission_reversal,
+        seller_net_reversal_amount=seller_reversal,
+        idempotency_key=key,
+        processed_by=processed_by,
+    )
+    return adjustment, True
