@@ -10,7 +10,7 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 from .services import transition_shipment
 from .serializers import (
     ShippingZoneSerializer,
@@ -456,6 +456,84 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 ),
             },
         })
+
+    @action(detail=False, methods=["get"], url_path="dispatch-board")
+    def dispatch_board(self, request):
+        """Staff-only dispatch queue with no customer address or GPS data."""
+        if not request.user.is_staff:
+            return Response({"detail": "Only authorised staff can view the dispatch board."}, status=status.HTTP_403_FORBIDDEN)
+        shipments = Shipment.objects.filter(
+            status__in=[Shipment.Status.PROCESSING, Shipment.Status.PICKED_UP]
+        ).select_related("order").prefetch_related("assignments__partner", "assignments__driver", "assignments__vehicle").order_by("created_at")
+        results = []
+        for shipment in shipments:
+            assignment = shipment.assignments.filter(active=True).select_related("partner", "driver", "vehicle").first()
+            results.append({
+                "shipment_id": shipment.pk,
+                "tracking_number": shipment.tracking_number,
+                "status": shipment.status,
+                "carrier": shipment.carrier,
+                "assigned": bool(assignment),
+                "assignment": ({
+                    "id": assignment.pk,
+                    "partner": assignment.partner.name,
+                    "driver": assignment.driver.full_name,
+                    "vehicle": assignment.vehicle.registration_number,
+                    "assigned_at": assignment.assigned_at,
+                } if assignment else None),
+            })
+        return Response({"count": len(results), "results": results})
+
+    @action(detail=True, methods=["post"], url_path="assign")
+    @transaction.atomic
+    def assign_dispatch(self, request, pk=None):
+        """Assign or reassign one eligible shipment to an available partner, driver and vehicle."""
+        if not request.user.is_staff:
+            return Response({"detail": "Only authorised staff can assign dispatch resources."}, status=status.HTTP_403_FORBIDDEN)
+        shipment = Shipment.objects.select_for_update().filter(pk=pk).first()
+        if shipment is None:
+            return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
+        if shipment.status not in {Shipment.Status.PROCESSING, Shipment.Status.PICKED_UP}:
+            return Response({"detail": "Dispatch assignment is allowed only for processing or picked-up shipments."}, status=status.HTTP_409_CONFLICT)
+        try:
+            partner = DeliveryPartner.objects.select_for_update().get(pk=request.data.get("partner_id"), active=True)
+            driver = FleetDriver.objects.select_for_update().get(pk=request.data.get("driver_id"), active=True)
+            vehicle = FleetVehicle.objects.select_for_update().get(pk=request.data.get("vehicle_id"), active=True)
+        except (DeliveryPartner.DoesNotExist, FleetDriver.DoesNotExist, FleetVehicle.DoesNotExist, TypeError, ValueError):
+            return Response({"detail": "Select an existing active partner, driver and vehicle."}, status=status.HTTP_400_BAD_REQUEST)
+        if driver.partner_id != partner.pk or vehicle.partner_id != partner.pk:
+            return Response({"detail": "The selected driver and vehicle must belong to the selected delivery partner."}, status=status.HTTP_400_BAD_REQUEST)
+        note = request.data.get("note", "")
+        if not isinstance(note, str) or len(note) > 500:
+            return Response({"detail": "note must be text no longer than 500 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        if ShipmentAssignment.objects.filter(driver=driver, active=True).exclude(shipment=shipment).exists():
+            return Response({"detail": "The selected driver is already assigned to another active shipment."}, status=status.HTTP_409_CONFLICT)
+        if ShipmentAssignment.objects.filter(vehicle=vehicle, active=True).exclude(shipment=shipment).exists():
+            return Response({"detail": "The selected vehicle is already assigned to another active shipment."}, status=status.HTTP_409_CONFLICT)
+        previous = ShipmentAssignment.objects.select_for_update().filter(shipment=shipment, active=True).first()
+        action_name = "reassigned" if previous else "assigned"
+        if previous:
+            previous.active = False
+            previous.released_at = timezone.now()
+            previous.save(update_fields=["active", "released_at"])
+        assignment = ShipmentAssignment.objects.create(
+            shipment=shipment, partner=partner, driver=driver, vehicle=vehicle,
+            assigned_by=request.user, note=note.strip(),
+        )
+        ShipmentAssignmentEvent.objects.create(
+            assignment=assignment, actor=request.user, action=action_name,
+            detail=note.strip() or f"{action_name.title()} to {partner.name}.",
+        )
+        return Response({
+            "assignment_id": assignment.pk,
+            "shipment_id": shipment.pk,
+            "tracking_number": shipment.tracking_number,
+            "partner": partner.name,
+            "driver": driver.full_name,
+            "vehicle": vehicle.registration_number,
+            "assigned_at": assignment.assigned_at,
+            "action": action_name,
+        }, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"], url_path="transition")
     @transaction.atomic
