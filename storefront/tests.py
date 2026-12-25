@@ -60,3 +60,8 @@ class ETGBusinessOSTests(TestCase):
         self.assertContains(response, "Verified finance registers")
         self.assertContains(response, "No verified income records are available yet")
         self.assertContains(response, "No paid expense records are available yet")
+        self.assertContains(response, "Operational review queues")
+        self.assertContains(response, "Income awaiting verification")
+        self.assertContains(response, "Expenses awaiting review")
+        self.assertContains(response, "Asset events awaiting review")
+        self.assertContains(response, "Draft budgets")
