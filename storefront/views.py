@@ -417,33 +417,52 @@ def page(request, template):
 @ensure_csrf_cookie
 def etg_dashboard(request):
     """
-    ETG group landing dashboard.
-
-    The dashboard deliberately uses honest empty/planned states until
-    verified group metrics and authorised external integrations are wired.
-    The existing Enock Shopping Center homepage remains available at
-    /marketplace/.
+    ETG group landing dashboard with real, permission-scoped marketplace metrics.
     """
-    # Only completed/paid marketplace orders contribute to reported sales.
-    # Group by currency so UGX, USD and other currencies are never combined.
     paid_sales_rows = list(
         Order.objects.filter(status=Order.Status.PAID)
-        .values("currency")
-        .annotate(total=Sum("total"))
-        .order_by("currency")
+        .values("currency").annotate(total=Sum("total")).order_by("currency")
     )
     paid_order_customers = Order.objects.filter(
         status=Order.Status.PAID
     ).values("user_id").distinct().count()
 
-    # Notification previews are scoped to the signed-in account only.
     user_notifications = (
         Notification.objects.filter(user=request.user)
-        if request.user.is_authenticated
-        else Notification.objects.none()
+        if request.user.is_authenticated else Notification.objects.none()
     )
     unread_notification_count = user_notifications.filter(is_read=False).count()
     latest_notifications = user_notifications.order_by("-created_at")[:5]
+
+    # Seller commission snapshots are shown only to their owning verified seller.
+    # Refund reversals remain separate and payout is never inferred from eligibility.
+    commission_rows = []
+    refund_rows = []
+    seller_profile = None
+    if request.user.is_authenticated:
+        seller_profile = SellerProfile.objects.filter(
+            user=request.user, status=SellerProfile.Status.VERIFIED
+        ).first()
+    if seller_profile:
+        commission_rows = list(
+            CommissionEntry.objects.filter(seller=seller_profile)
+            .values("currency", "status")
+            .annotate(
+                entry_count=Count("id"),
+                gross_total=Sum("gross_amount"),
+                commission_total=Sum("commission_amount"),
+                seller_net_total=Sum("seller_net_amount"),
+            ).order_by("currency", "status")
+        )
+        refund_rows = list(
+            RefundAdjustment.objects.filter(commission_entry__seller=seller_profile)
+            .values("currency")
+            .annotate(
+                refund_count=Count("id"),
+                commission_reversal_total=Sum("commission_reversal_amount"),
+                seller_net_reversal_total=Sum("seller_net_reversal_amount"),
+            ).order_by("currency")
+        )
 
     return render(
         request,
@@ -461,9 +480,11 @@ def etg_dashboard(request):
             ).count(),
             "unread_notification_count": unread_notification_count,
             "latest_notifications": latest_notifications,
+            "commission_rows": commission_rows,
+            "refund_rows": refund_rows,
+            "commission_seller_profile": seller_profile,
         },
     )
-
 
 
 @staff_member_required
