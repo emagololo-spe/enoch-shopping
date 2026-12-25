@@ -153,7 +153,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        from .models import SellerItemFulfilment
+        from .models import SellerItemFulfilment, SellerItemFulfilmentEvent
 
         today = timezone.localdate()
         month_start = today.replace(day=1)
@@ -286,6 +286,55 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             for offset in range(7)
         ]
 
+        # Measure seller preparation from the first accepted event to handover.
+        # Event timestamps are append-only; current updated_at is not a historical metric.
+        handover_events = SellerItemFulfilmentEvent.objects.filter(
+            new_status__in=[
+                SellerItemFulfilment.Status.ACCEPTED,
+                SellerItemFulfilment.Status.HANDED_OVER,
+            ]
+        ).order_by("created_at", "pk").values(
+            "fulfilment_id", "new_status", "created_at"
+        )
+        handover_timestamps = {}
+        for event in handover_events:
+            state = handover_timestamps.setdefault(event["fulfilment_id"], {})
+            state.setdefault(event["new_status"], event["created_at"])
+        handover_durations = []
+        handover_completed_at = []
+        completed_without_acceptance = 0
+        for state in handover_timestamps.values():
+            handed_over_at = state.get(SellerItemFulfilment.Status.HANDED_OVER)
+            if not handed_over_at:
+                continue
+            accepted_at = state.get(SellerItemFulfilment.Status.ACCEPTED)
+            if not accepted_at or handed_over_at < accepted_at:
+                completed_without_acceptance += 1
+                continue
+            handover_durations.append((handed_over_at - accepted_at).total_seconds() / 3600)
+            handover_completed_at.append(handed_over_at)
+        sorted_handover_hours = sorted(handover_durations)
+        completed_timed = len(sorted_handover_hours)
+        median_handover_hours = (
+            sorted_handover_hours[completed_timed // 2]
+            if completed_timed and completed_timed % 2
+            else (
+                (sorted_handover_hours[completed_timed // 2 - 1] + sorted_handover_hours[completed_timed // 2]) / 2
+                if completed_timed else None
+            )
+        )
+        within_24_hours = sum(hours <= 24 for hours in sorted_handover_hours)
+        handover_trend = [
+            {
+                "date": (trend_start + timedelta(days=offset)).isoformat(),
+                "handed_over": sum(
+                    completed_at.date() == trend_start + timedelta(days=offset)
+                    for completed_at in handover_completed_at
+                ),
+            }
+            for offset in range(7)
+        ]
+
         return Response({
             "as_of": timezone.now(),
             "delivery_performance": {
@@ -328,6 +377,16 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 "resolved_today": exception_resolved_today,
                 "resolved_this_month": exception_resolved_month,
                 "review_sla_hours": 4,
+            },
+            "seller_handover_performance": {
+                "completed_with_timing": completed_timed,
+                "average_hours_to_handover": round(sum(sorted_handover_hours) / completed_timed, 1) if completed_timed else None,
+                "median_hours_to_handover": round(median_handover_hours, 1) if median_handover_hours is not None else None,
+                "within_24_hours": within_24_hours,
+                "within_24_hours_rate_percent": round((within_24_hours / completed_timed) * 100, 1) if completed_timed else None,
+                "completed_without_acceptance_event": completed_without_acceptance,
+                "trend_last_7_days": handover_trend,
+                "measurement_note": "Elapsed time is measured from the first accepted event to the first handover event; records without both valid timestamps are excluded.",
             },
             "seller_handover": {
                 "total_items": SellerItemFulfilment.objects.count(),
