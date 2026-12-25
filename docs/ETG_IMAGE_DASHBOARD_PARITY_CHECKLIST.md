@@ -7,7 +7,7 @@
 This checklist describes the target product, not a claim that every pictured capability is currently live.
 
 ## 1. Global shell and identity
-| Customer identity verification | Automatic QR credential, email/SMS OTP, revocation, scanner permissions and audit trail | Partial (QR/email OTP APIs, authenticated customer Security Centre, dashboard links and one-time QR download implemented; SMS provider, camera scanner UI and transaction-bound verification still pending; latest CI rerun queued) |
+| Customer identity verification | Automatic QR credential, email/SMS OTP, revocation, scanner permissions and audit trail | Partial (QR/email OTP APIs, Security Centre, QR download, and shipment-bound collection/delivery OTP + customer QR verification API implemented; camera scanner UI, verified-seller access, provider readiness and CI confirmation remain pending) |
 
 
 | Reference element | Required behaviour | Status |
