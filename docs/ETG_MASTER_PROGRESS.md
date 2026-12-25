@@ -1832,3 +1832,42 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   This changes test setup only; the dashboard implementation is unchanged.
 - Follow-up CI for commit `11ab09d2ba3dffe9157b412398ec4205072e513a`
   must pass before the financial control centre is marked fully verified.
+
+## General ledger foundation — 2026-12-25
+
+Implemented on `solid-invention` as a new, separate accounting layer:
+
+- Added a chart-of-accounts model with asset, liability, equity, income and
+  expense account types, and enforced debit/credit normal-balance rules.
+- Added draft journal entries and journal lines with positive one-sided debit
+  or credit amounts, a single currency per journal, and database constraints.
+- Added a transactional posting service. It rejects journals with fewer than
+  two lines, zero totals, or unequal debit and credit totals.
+- Posted journals and their lines cannot be edited or deleted through model
+  operations; posting writes an append-only finance audit event.
+- Added staff-only API routes:
+  - `GET/POST /api/admin/group-finance/ledger/accounts/`
+  - `GET/POST /api/admin/group-finance/ledger/journals/`
+  - `POST /api/admin/group-finance/ledger/journals/<id>/post/`
+  - `GET /api/admin/group-finance/ledger/trial-balance/`
+- Trial balance includes posted journals only and reports totals separately
+  by currency; it does not combine UGX, USD or other currencies.
+- Added read-only Django admin views and API tests for staff access, account
+  normal balances, one-sided lines, balanced posting, rejected unbalanced
+  posting, audit events, trial-balance totals and posted-entry immutability.
+- Migration `group_finance.0005_general_ledger` creates the new tables. It
+  does not rewrite or automatically post legacy income, expense, commission,
+  refund, payment or payout records.
+
+### Current boundaries / next work
+
+- The new ledger is not yet the source of truth for existing operational
+  finance workflows. No automatic journal posting from income, expenses,
+  commissions, refunds, marketplace orders or payouts has been enabled.
+- No opening balances have been imported. The chart of accounts is not yet
+  populated with a reviewed ETG account mapping.
+- No foreign-exchange translation, bank/mobile-money statement import,
+  reconciliation, tax, payroll, depreciation or statutory reporting is claimed.
+- Run CI against the latest commit before marking this milestone verified.
+  Do not apply the migration to production or merge to `main` without explicit
+  approval and a verified database backup/migration plan.
