@@ -294,3 +294,15 @@ This checklist describes the target product, not a claim that every pictured cap
 | Video creative upload | Owner-scoped MP4/WebM upload, thumbnail and duration constraints | Partial (100 MB video, 5 MB thumbnail, 1–600 second duration checks; storage scanning/transcoding/CDN delivery pending) |
 | Product promotion | Promote only active products in own verified store | Partial (form/API owner and verified-store validation; no paid delivery until campaign activation) |
 | Campaign creative counts | Show creative inventory on advertiser campaign cards | Implemented (banner, video and product promotion counts displayed) |
+
+
+## Dashboard parity — finance workspaces
+- [x] Staff desktop navigation links to ETG Financial Control Centre.
+- [x] Staff mobile navigation links to ETG Financial Control Centre.
+- [x] Staff navigation links to ledger reconciliation/audit, refund reconciliation and advertising billing.
+- [x] Staff Quick Actions link to group finance and ledger audit.
+- [x] Dashboard Finance & Commissions panel exposes staff finance workspace links.
+- [x] Customer dashboard does not expose staff finance workspace links.
+- [x] Existing group finance UI supports income recording/verification, expense submission/review/settlement, budget creation/approval, division financial summaries and commission snapshots.
+- [x] Existing ledger reconciliation centre is read-only and reports source-to-journal discrepancies.
+- [ ] Bank/mobile-money provider feeds, external statement matching, audited statutory reporting and company-wide tax/payroll/depreciation are not yet implemented.
