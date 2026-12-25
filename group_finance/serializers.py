@@ -30,6 +30,19 @@ class BudgetSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "status", "created_by", "approved_by", "approved_at", "created_at"]
 
+    def validate(self, attrs):
+        start = attrs.get("period_start", getattr(self.instance, "period_start", None))
+        end = attrs.get("period_end", getattr(self.instance, "period_end", None))
+        if start and end and end < start:
+            raise serializers.ValidationError({"period_end": "The budget end date cannot be earlier than its start date."})
+        division = attrs.get("division", getattr(self.instance, "division", None))
+        category = attrs.get("category", getattr(self.instance, "category", None))
+        if division and not division.is_active:
+            raise serializers.ValidationError({"division": "Select an active business division."})
+        if category and not category.is_active:
+            raise serializers.ValidationError({"category": "Select an active expense category."})
+        return attrs
+
 
 class ExpenseSerializer(serializers.ModelSerializer):
     division_name = serializers.CharField(source="division.name", read_only=True)
@@ -58,6 +71,15 @@ class ExpenseSerializer(serializers.ModelSerializer):
         if len(value) != 3 or not value.isalpha():
             raise serializers.ValidationError("Use a three-letter currency code.")
         return value
+
+    def validate(self, attrs):
+        division = attrs.get("division")
+        category = attrs.get("category")
+        if division and not division.is_active:
+            raise serializers.ValidationError({"division": "Select an active business division."})
+        if category and not category.is_active:
+            raise serializers.ValidationError({"category": "Select an active expense category."})
+        return attrs
 
 
 class FinanceAuditEventSerializer(serializers.ModelSerializer):
