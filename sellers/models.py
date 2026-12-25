@@ -106,6 +106,19 @@ class SellerPayout(models.Model):
     paid_at = models.DateTimeField(null=True, blank=True)
 
     def save(self, *args, **kwargs):
+        # Enforce core payout invariants for API, admin and internal callers.
+        # API validation alone is insufficient because staff tools can write
+        # model instances directly.
+        if not self.amount.is_finite() or self.amount <= 0:
+            raise ValueError("A seller payout amount must be a finite positive value.")
+        if (
+            len(self.currency) != 3
+            or not self.currency.isascii()
+            or not self.currency.isalpha()
+            or self.currency != self.currency.upper()
+        ):
+            raise ValueError("Payout currency must be an uppercase three-letter code.")
+
         if self.status == self.Status.PAID:
             if not self.provider_reference.strip() or not self.settlement_evidence_reference.strip():
                 raise ValueError("A payout cannot be marked paid without settlement and evidence references.")
