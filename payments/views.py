@@ -62,8 +62,31 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
         if payment.status == Payment.Status.PENDING:
             # Never create a second provider transaction for the same order.
             return Response(PaymentSerializer(payment).data, status=200)
+        if payment.status in {Payment.Status.FAILED, Payment.Status.REFUNDED}:
+            return Response({
+                "detail": "This payment attempt is terminal. Create a separately reviewed payment attempt before collecting again."
+            }, status=409)
         if payment.provider != provider_name:
             return Response({"detail": "A payment attempt already exists with another provider."}, status=409)
+        if not created and payment.status == Payment.Status.CREATED and payment.reference:
+            return Response({
+                "detail": "A previous provider request may have been submitted. Automatic retry is blocked pending payment review."
+            }, status=409)
+
+        try:
+            provider = get_payment_provider(provider_name)
+            if not provider.configured():
+                return Response({
+                    "payment": PaymentSerializer(payment).data,
+                    "integration_status": "configuration_required",
+                    "detail": "Payment provider is not configured. No collection request was sent.",
+                }, status=503)
+        except ProviderError:
+            return Response({
+                "payment": PaymentSerializer(payment).data,
+                "integration_status": "configuration_required",
+                "detail": "Payment provider is unavailable or not configured.",
+            }, status=503)
 
         if not payment.reference:
             payment.reference = f"ENOCK-{order.pk}-{get_random_string(10).upper()}"
@@ -72,7 +95,6 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
         payment.save(update_fields=["reference", "customer_phone", "metadata", "updated_at"])
 
         try:
-            provider = get_payment_provider(provider_name)
             if provider_name in {"mtn_momo", "airtel_money"}:
                 if not phone:
                     return Response({"detail": "A valid mobile money phone number is required."}, status=400)
@@ -98,11 +120,20 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             payment.status = Payment.Status.PENDING
             payment.save(update_fields=["reference", "metadata", "status", "updated_at"])
             return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
-        except ProviderError as exc:
+        except ProviderError:
+            PaymentEvent.objects.create(
+                payment=payment,
+                event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+                previous_status=Payment.Status.CREATED,
+                current_status=payment.status,
+                provider_reference=payment.reference,
+                note="Provider request outcome is uncertain; automatic retry is blocked pending reconciliation.",
+                safe_metadata={"verification_result": "initialization_uncertain"},
+            )
             return Response({
                 "payment": PaymentSerializer(payment).data,
-                "integration_status": "configuration_required",
-                "detail": "Payment provider is unavailable or not configured. No payment confirmation was recorded.",
+                "integration_status": "manual_review_required",
+                "detail": "The provider request could not be confirmed. Automatic retry is blocked to prevent duplicate collection.",
             }, status=503)
 
     @action(detail=True, methods=["post"], url_path="refresh-status")
