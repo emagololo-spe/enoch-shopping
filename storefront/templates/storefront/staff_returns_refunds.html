@@ -1,0 +1,133 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2563eb">
+<title>ETG Returns &amp; Refunds Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f5f7fc}*{box-sizing:border-box}body{margin:0;font-size:14px}
+a{color:#2563eb;text-decoration:none}header{background:#fff;border-bottom:1px solid #e7ebf3;padding:15px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-weight:800;display:flex;align-items:center;gap:10px}.mark{background:linear-gradient(135deg,#2563eb,#7c3aed);color:white;border-radius:12px;padding:12px}
+main{max-width:1250px;margin:auto;padding:28px 20px 50px}.eyebrow{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:#2563eb;font-weight:800}
+h1{font-size:clamp(25px,4vw,34px);margin:8px 0}.intro{color:#667085;line-height:1.7;max-width:850px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.stat,.panel,.record{background:white;border:1px solid #e7ebf3;border-radius:15px;padding:16px}.stat small{color:#667085}.stat strong{display:block;font-size:25px;margin-top:6px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tab,.btn{border:1px solid #dce3ee;border-radius:9px;padding:9px 13px;background:white;color:#344054;font-weight:700;cursor:pointer}.tab.active,.btn.primary{background:#2563eb;border-color:#2563eb;color:white}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 16px}.toolbar input,.toolbar select{padding:10px 12px;border:1px solid #dce3ee;border-radius:9px;background:#fff;min-width:150px}
+.records{display:grid;gap:12px}.record-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.record h3{margin:0 0 5px;font-size:15px}.muted{color:#667085;font-size:12px;line-height:1.6}.pill{display:inline-block;border-radius:20px;background:#eef3ff;color:#2454bd;padding:5px 9px;font-size:10px;font-weight:800}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.btn{font-size:12px}.btn.danger{color:#b42318}.btn:disabled{opacity:.5;cursor:not-allowed}
+.history{margin-top:12px;border-top:1px solid #edf0f5;padding-top:10px}.history summary{cursor:pointer;color:#344054;font-weight:700;font-size:12px}.event{padding:8px 0;border-bottom:1px solid #f0f2f6}.event:last-child{border:0}
+.note{width:100%;margin-top:9px;padding:10px;border:1px solid #dce3ee;border-radius:8px;font:inherit;font-size:12px;min-height:62px}
+.empty,.notice{padding:15px;border-radius:11px;background:#fff;border:1px dashed #d5ddea;color:#667085;line-height:1.7}.notice{background:#f4f0ff;border:1px solid #e6ddff;color:#57418b;margin:16px 0}
+#message{margin:12px 0;font-size:12px;color:#344054;min-height:18px}.hidden{display:none!important}
+@media(max-width:760px){header{padding:13px 16px}main{padding:22px 14px 36px}.stats{grid-template-columns:repeat(2,1fr)}.record-head{display:block}.record-head .pill{margin-top:8px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="mark">ETG</span><span>ENOCK TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">RETURNS &amp; REFUNDS CONTROL</small></span></div><a href="/business-os/">← Business OS</a></header>
+<main>
+<div class="eyebrow">Staff operations · controlled actions</div>
+<h1>Returns &amp; Refunds Management</h1>
+<p class="intro">Review customer return requests, record collection and inspection, and review refund requests. Every action is checked by the server and recorded in the audit history.</p>
+<div class="stats">
+<div class="stat"><small>Return requests</small><strong id="returnCount">—</strong></div>
+<div class="stat"><small>Awaiting return review</small><strong id="returnPending">—</strong></div>
+<div class="stat"><small>Refund requests</small><strong id="refundCount">—</strong></div>
+<div class="stat"><small>Awaiting refund review</small><strong id="refundPending">—</strong></div>
+</div>
+<div class="notice"><strong>Finance control:</strong> approving a refund request does not send money. Provider settlement remains a separate finance evidence-recording process after an actual refund has been confirmed externally.</div>
+<div class="tabs">
+<button class="tab active" data-tab="returns">Returns</button>
+<button class="tab" data-tab="refunds">Refund requests</button>
+</div>
+<div class="toolbar">
+<input id="search" type="search" placeholder="Search order, item or customer">
+<select id="statusFilter"><option value="">All statuses</option></select>
+<button class="btn" id="refresh">Refresh records</button>
+</div>
+<div id="message" role="status" aria-live="polite"></div>
+<section id="returnsPanel"><div class="records" id="returnsList"><div class="empty">Loading return requests…</div></div></section>
+<section id="refundsPanel" class="hidden"><div class="records" id="refundsList"><div class="empty">Loading refund requests…</div></div></section>
+</main>
+<script>
+(function(){
+const state={tab:"returns",returns:[],refunds:[]};
+const $=id=>document.getElementById(id);
+function csrf(){const part=document.cookie.split("; ").find(x=>x.startsWith("csrftoken="));return part?decodeURIComponent(part.split("=")[1]):""}
+function message(text,error){$("message").textContent=text||"";$("message").style.color=error?"#b42318":"#344054"}
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function api(url,options){
+ const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Accept":"application/json","Content-Type":"application/json","X-CSRFToken":csrf(),...(options&&options.headers||{})}});
+ let data={};try{data=await response.json()}catch(e){}
+ if(!response.ok){let detail=data.detail||data.non_field_errors?.join(" ")||JSON.stringify(data);throw new Error(detail||("Request failed ("+response.status+")"))}
+ return data;
+}
+async function list(url){
+ const data=await api(url,{method:"GET"});
+ return Array.isArray(data)?data:(data.results||[]);
+}
+function eventsMarkup(events){
+ if(!events||!events.length)return "<p class='muted'>No audit events available.</p>";
+ return events.map(e=>"<div class='event'><strong>"+escapeHtml(e.action||e.to_status||"Event")+"</strong><div class='muted'>"+escapeHtml(e.from_status||"—")+" → "+escapeHtml(e.to_status||"—")+" · "+escapeHtml(e.actor_username||"System")+" · "+escapeHtml(e.created_at||"")+"</div><div class='muted'>"+escapeHtml(e.note||"")+"</div></div>").join("");
+}
+function returnCard(r){
+ const item=r.order_item?"Item #"+r.order_item:"Whole order";
+ let actions="";
+ if(r.status==="requested") actions="<button class='btn primary' data-action='return-review' data-id='"+r.id+"' data-decision='approve'>Approve</button><button class='btn danger' data-action='return-review' data-id='"+r.id+"' data-decision='reject'>Reject</button>";
+ if(r.status==="approved") actions="<button class='btn primary' data-action='return-collected' data-id='"+r.id+"'>Record collection</button>";
+ if(r.status==="collected") actions="<button class='btn primary' data-action='return-received' data-id='"+r.id+"'>Record receipt &amp; inspection</button>";
+ return "<article class='record'><div class='record-head'><div><h3>Return #"+r.id+" · Order #"+r.order+" · "+escapeHtml(item)+"</h3><div class='muted'>Customer: "+escapeHtml(r.user||"—")+" · Submitted: "+escapeHtml(r.created_at||"")+"</div></div><span class='pill'>"+escapeHtml(r.status_display||r.status)+"</span></div><p>"+escapeHtml(r.reason||"")+"</p><div class='muted'>Staff note: "+escapeHtml(r.staff_note||"No staff note")+"</div>"+(actions?"<textarea class='note' id='note-return-"+r.id+"' placeholder='Required review, collection or inspection note'></textarea><div class='actions'>"+actions+"</div>":"") +"<details class='history'><summary>Audit history ("+(r.events||[]).length+")</summary>"+eventsMarkup(r.events)+"</details></article>";
+}
+function refundCard(r){
+ let actions="";
+ if(r.status==="pending") actions="<button class='btn primary' data-action='refund-review' data-id='"+r.id+"' data-decision='approve'>Approve request</button><button class='btn danger' data-action='refund-review' data-id='"+r.id+"' data-decision='reject'>Reject request</button>";
+ return "<article class='record'><div class='record-head'><div><h3>Refund #"+r.id+" · Order #"+r.order_id+" · "+escapeHtml(r.product_name||"Order item")+"</h3><div class='muted'>Customer: "+escapeHtml(r.customer||"—")+" · Return link: "+escapeHtml(r.return_request||"Not linked")+"</div></div><span class='pill'>"+escapeHtml(r.status_display||r.status)+"</span></div><p><strong>"+escapeHtml(r.currency||"")+" "+escapeHtml(r.requested_amount)+"</strong> requested</p><p class='muted'>Reason: "+escapeHtml(r.reason||"")+"</p><div class='muted'>Review note: "+escapeHtml(r.review_note||"No review note")+"</div>"+(actions?"<textarea class='note' id='note-refund-"+r.id+"' placeholder='Required explanation when rejecting; optional when approving'></textarea><div class='actions'>"+actions+"</div>":"") +"<details class='history'><summary>Audit history ("+(r.events||[]).length+")</summary>"+eventsMarkup(r.events)+"</details></article>";
+}
+function render(){
+ const term=$("search").value.trim().toLowerCase(),filter=$("statusFilter").value;
+ const rows=state.tab==="returns"?state.returns:state.refunds;
+ const html=rows.filter(r=>(!filter||r.status===filter)&&JSON.stringify(r).toLowerCase().includes(term)).map(state.tab==="returns"?returnCard:refundCard).join("");
+ $(state.tab==="returns"?"returnsList":"refundsList").innerHTML=html||"<div class='empty'>No matching records.</div>";
+}
+function updateFilter(){
+ const rows=state.tab==="returns"?state.returns:state.refunds;
+ const statuses=[...new Set(rows.map(x=>x.status))];
+ $("statusFilter").innerHTML="<option value=''>All statuses</option>"+statuses.map(x=>"<option value='"+escapeHtml(x)+"'>"+escapeHtml(x.replaceAll("_"," "))+"</option>").join("");
+}
+async function load(){
+ message("Loading operational records…");
+ try{
+  const [returns,refunds]=await Promise.all([list("/api/shipping/returns/"),list("/api/orders/refund-requests/")]);
+  state.returns=returns;state.refunds=refunds;
+  $("returnCount").textContent=returns.length;$("returnPending").textContent=returns.filter(x=>x.status==="requested").length;
+  $("refundCount").textContent=refunds.length;$("refundPending").textContent=refunds.filter(x=>x.status==="pending").length;
+  updateFilter();render();message("Records refreshed.");
+ }catch(e){message("Could not load records: "+e.message,true)}
+}
+async function act(button){
+ const id=button.dataset.id,kind=button.dataset.action,decision=button.dataset.decision;
+ const isReturn=kind.startsWith("return-"),note=$("note-"+(isReturn?"return-":"refund-")+id)?.value.trim()||"";
+ let url="",body={};
+ if(kind==="return-review"){url="/api/shipping/returns/"+id+"/review/";body={decision,staff_note:note}}
+ if(kind==="return-collected"){url="/api/shipping/returns/"+id+"/mark-collected/";body={staff_note:note}}
+ if(kind==="return-received"){url="/api/shipping/returns/"+id+"/mark-received/";body={inspection_note:note}}
+ if(kind==="refund-review"){url="/api/orders/refund-requests/"+id+"/review/";body={decision,review_note:note}}
+ if(kind==="return-review"&&decision==="reject"&&note.length<5){message("A rejection explanation of at least five characters is required.",true);return}
+ if((kind==="return-collected"||kind==="return-received")&&note.length<5){message("Please enter a note of at least five characters.",true);return}
+ if(kind==="refund-review"&&decision==="reject"&&note.length<5){message("A rejection explanation of at least five characters is required.",true);return}
+ button.disabled=true;message("Saving action…");
+ try{await api(url,{method:"POST",body:JSON.stringify(body)});message("Action recorded.");await load()}
+ catch(e){message("Action not completed: "+e.message,true);button.disabled=false}
+}
+document.addEventListener("click",e=>{
+ const tab=e.target.closest("[data-tab]");if(tab){state.tab=tab.dataset.tab;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===tab));$("returnsPanel").classList.toggle("hidden",state.tab!=="returns");$("refundsPanel").classList.toggle("hidden",state.tab!=="refunds");updateFilter();render();return}
+ const button=e.target.closest("[data-action]");if(button)act(button);
+});
+$("search").addEventListener("input",render);$("statusFilter").addEventListener("change",render);$("refresh").addEventListener("click",load);
+load();
+})();
+</script>
+</body>
+</html>
