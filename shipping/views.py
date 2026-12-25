@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -262,8 +262,45 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             except (TypeError, ValueError):
                 exception_overdue += int(now > event.timestamp + timedelta(hours=4))
 
+        delivered_scored = Shipment.objects.filter(
+            status=Shipment.Status.DELIVERED,
+            actual_delivery_date__isnull=False,
+            estimated_delivery__isnull=False,
+        )
+        delivery_score = delivered_scored.aggregate(
+            total=Count("pk"),
+            on_time=Count("pk", filter=Q(actual_delivery_date__lte=F("estimated_delivery"))),
+            late=Count("pk", filter=Q(actual_delivery_date__gt=F("estimated_delivery"))),
+        )
+        scored_total = delivery_score["total"] or 0
+        on_time_total = delivery_score["on_time"] or 0
+        trend_start = today - timedelta(days=6)
+        delivery_trend = [
+            {
+                "date": (trend_start + timedelta(days=offset)).isoformat(),
+                "delivered": Shipment.objects.filter(
+                    status=Shipment.Status.DELIVERED,
+                    actual_delivery_date=trend_start + timedelta(days=offset),
+                ).count(),
+            }
+            for offset in range(7)
+        ]
+
         return Response({
             "as_of": timezone.now(),
+            "delivery_performance": {
+                "delivered_with_estimate": scored_total,
+                "on_time": on_time_total,
+                "late": delivery_score["late"] or 0,
+                "without_estimate": Shipment.objects.filter(
+                    status=Shipment.Status.DELIVERED,
+                    actual_delivery_date__isnull=False,
+                    estimated_delivery__isnull=True,
+                ).count(),
+                "on_time_rate_percent": round((on_time_total / scored_total) * 100, 1) if scored_total else None,
+                "trend_last_7_days": delivery_trend,
+                "measurement_note": "On-time rate uses delivered shipments with both estimated and actual delivery dates. Shipments without an estimate are reported separately.",
+            },
             "shipments": {
                 "total": Shipment.objects.count(),
                 "by_status": status_counts,
