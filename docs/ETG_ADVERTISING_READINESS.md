@@ -102,3 +102,9 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Latest integrated CI and migration check are pending for these changes.
 
 - Additional hardening: verified payment references are protected by a conditional database uniqueness constraint and concurrent duplicate receipt verification is converted to a validation error. Added an end-to-end staff API test that verifies payment then activates the campaign and creative.
+
+## Advertiser self-service centre and creative preparation — 2026-12-26
+- Added authenticated advertiser workspace at /advertising/campaigns/ with draft campaign creation, campaign status, invoice summary, invoice request, submit-for-review and pause actions.
+- Added banner creative upload to an advertiser-owned draft/rejected campaign. Campaign selector is scoped to the signed-in advertiser and draft/rejected campaigns; uploaded banners remain inactive.
+- Campaign submission now requires at least one banner, video ad or product promotion. Campaign activation retains its own independent payment, schedule and creative checks.
+- ETG dashboard now links directly to the advertiser campaign centre. Added form, ownership and workflow tests. Video creative upload, product promotion authoring and campaign editing remain future work.
