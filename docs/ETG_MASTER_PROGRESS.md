@@ -1769,3 +1769,15 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - Added a regression test for a linked return whose status changes before
   settlement. CI has not yet reported a run for these latest commits. No
   production migration, main merge or Render deployment occurred.
+
+
+### Staff Returns and Refunds Control Centre — implementation awaiting CI — 2026-12-25
+
+- Added a staff-only Business OS route and interface for return review,
+  collection, inspection, refund review, event history and status filtering.
+- The interface uses existing authenticated APIs. It does not bypass the
+  server-side staff permissions or return/refund state machines.
+- Finance provider settlement remains an evidence-recording API workflow and
+  is not presented as an automatic payment action in this interface.
+- No new database migration. CI pending. No production deployment or main
+  branch merge.
