@@ -9,6 +9,7 @@ from orders.models import Order
 from catalog.models import Product
 from sellers.models import SellerProfile
 from commissions.models import CommissionEntry, RefundAdjustment
+from notifications.models import Notification
 
 
 # ============================================================
@@ -155,6 +156,15 @@ def etg_dashboard(request):
         status=Order.Status.PAID
     ).values("user_id").distinct().count()
 
+    # Notification previews are scoped to the signed-in account only.
+    user_notifications = (
+        Notification.objects.filter(user=request.user)
+        if request.user.is_authenticated
+        else Notification.objects.none()
+    )
+    unread_notification_count = user_notifications.filter(is_read=False).count()
+    latest_notifications = user_notifications.order_by("-created_at")[:5]
+
     return render(
         request,
         "storefront/etg_dashboard.html",
@@ -169,6 +179,8 @@ def etg_dashboard(request):
             "active_product_count": Product.objects.filter(
                 status=Product.Status.ACTIVE
             ).count(),
+            "unread_notification_count": unread_notification_count,
+            "latest_notifications": latest_notifications,
         },
     )
 
