@@ -1,0 +1,74 @@
+{% extends 'storefront/base.html' %}
+{% load static %}
+{% block title %}ETG Staff Fulfilment Control{% endblock %}
+{% block content %}
+<section class="container py-4" style="max-width:1180px">
+  <div class="p-4 p-md-5 rounded-4 text-white mb-4" style="background:linear-gradient(135deg,#172554,#2563eb)">
+    <div class="small fw-bold text-uppercase mb-2" style="letter-spacing:.12em">ETG BUSINESS OS · AUTHORISED STAFF</div>
+    <h1 class="fw-bold mb-2">Fulfilment control centre</h1>
+    <p class="mb-3 opacity-90">Review seller handovers and advance central shipments through the authorised delivery lifecycle.</p>
+    <div class="d-flex flex-wrap gap-2"><a class="btn btn-light fw-semibold" href="{% url 'storefront:business_os' %}">Business OS</a><button id="refreshStaffFulfilment" class="btn btn-outline-light" type="button">Refresh operations</button></div>
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Active shipments</div><div id="staffShipmentCount" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Awaiting seller handover</div><div id="staffAwaitingCount" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Ready for carrier</div><div id="staffReadyCount" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered</div><div id="staffDeliveredCount" class="fs-3 fw-bold">—</div></div></div></div>
+  </div>
+  <div id="staffFulfilmentMessage" class="alert alert-info" role="status">Loading shipment operations…</div>
+  <div id="staffShipmentList" class="d-grid gap-3"></div>
+  <div id="staffShipmentEmpty" class="text-center py-5" hidden><div class="fs-1 mb-2">🚚</div><h2 class="h5">No shipments found</h2><p class="text-secondary">New marketplace orders will appear here when checkout creates a shipment.</p></div>
+</section>
+<style>
+.staff-shipment{border:1px solid #e5e7eb;border-radius:17px;padding:18px;background:#fff}
+.staff-status{display:inline-flex;padding:5px 10px;border-radius:30px;background:#eff6ff;color:#1d4ed8;font-size:.75rem;font-weight:800}
+.staff-task{padding:10px 12px;border-radius:11px;background:#f8fafc;border:1px solid #edf0f5}
+.staff-task small{display:block;color:#64748b}
+.staff-task.done{background:#f0fdf4;border-color:#bbf7d0}
+</style>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'storefront/js/app.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+  const shipmentsUrl="/api/shipping/shipments/",tasksUrl="/api/shipping/seller-fulfilments/";
+  const list=document.getElementById("staffShipmentList"),message=document.getElementById("staffFulfilmentMessage"),empty=document.getElementById("staffShipmentEmpty");
+  let shipments=[],tasks=[];
+  const labels={pending:"Pending",processing:"Processing",picked_up:"Picked up",in_transit:"In transit",out_for_delivery:"Out for delivery",delivered:"Delivered",cancelled:"Cancelled",returned:"Returned"};
+  const next={pending:"processing",processing:"picked_up",picked_up:"in_transit",in_transit:"out_for_delivery",out_for_delivery:"delivered"};
+  const safe=v=>window.esc?window.esc(v):String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+  const csrf=()=>{const p=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("csrftoken="));return p?decodeURIComponent(p.slice(10)):"";};
+  async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":csrf()}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Operation failed.");return data;}
+  function render(){
+    const active=shipments.filter(s=>!["delivered","cancelled","returned"].includes(s.status));
+    document.getElementById("staffShipmentCount").textContent=active.length;
+    document.getElementById("staffAwaitingCount").textContent=tasks.filter(t=>t.status!=="handed_over").length;
+    document.getElementById("staffReadyCount").textContent=tasks.filter(t=>t.status==="handed_over").length;
+    document.getElementById("staffDeliveredCount").textContent=shipments.filter(s=>s.status==="delivered").length;
+    list.innerHTML=shipments.map(s=>{
+      const orderTasks=tasks.filter(t=>Number(t.order_id)===Number(s.order));
+      const taskMarkup=orderTasks.length?orderTasks.map(t=>'<div class="staff-task '+(t.status==="handed_over"?"done":"")+'"><div class="d-flex justify-content-between gap-2"><strong>'+safe(t.product_name)+'</strong><span class="small fw-semibold">'+safe(t.status.replaceAll("_"," "))+'</span></div><small>Seller: '+safe(t.seller_name||"Marketplace seller")+' · Qty '+safe(t.quantity)+'</small></div>').join(""):'<div class="small text-secondary">No seller-owned item tasks are recorded for this order.</div>';
+      const target=next[s.status];
+      const action=target?'<button class="btn btn-primary btn-sm" data-shipment="'+Number(s.id)+'" data-next="'+target+'">Advance to '+safe(labels[target])+'</button>':'<span class="small text-success fw-semibold">'+(s.status==="delivered"?"Delivery completed":"No further transition available")+'</span>';
+      return '<article class="staff-shipment"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><div><div class="fw-bold">Order #'+safe(s.order)+' · Shipment '+safe(s.tracking_number)+'</div><div class="small text-secondary mt-1">'+safe(s.carrier||"Carrier not assigned")+' · '+safe(s.destination_address||"Destination not recorded")+'</div></div><span class="staff-status">'+safe(labels[s.status]||s.status)+'</span></div><div class="mt-3"><div class="small fw-bold text-uppercase text-secondary mb-2">Seller item handovers</div><div class="d-grid gap-2">'+taskMarkup+'</div></div><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"><span class="small text-secondary">Tracking reference: '+safe(s.tracking_number)+'</span>'+action+'</div></article>';
+    }).join("");
+    empty.hidden=shipments.length>0;
+    message.hidden=shipments.length>0;
+    if(!shipments.length){message.textContent="No shipments are currently recorded.";}
+  }
+  async function load(){
+    message.hidden=false;message.className="alert alert-info";message.textContent="Loading shipment operations…";
+    try{const result=await Promise.all([api(shipmentsUrl),api(tasksUrl)]);const a=result[0],b=result[1];shipments=Array.isArray(a)?a:(a.results||[]);tasks=Array.isArray(b)?b:(b.results||[]);render();}
+    catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;list.innerHTML="";empty.hidden=true;}
+  }
+  list.addEventListener("click",async event=>{
+    const button=event.target.closest("button[data-shipment]");if(!button)return;
+    const shipmentId=button.dataset.shipment,target=button.dataset.next;
+    button.disabled=true;button.textContent="Updating…";
+    try{await api(shipmentsUrl+shipmentId+"/transition/",{method:"POST",body:JSON.stringify({status:target,note:"Updated by authorised ETG staff through the fulfilment control centre."})});await load();}
+    catch(error){button.disabled=false;button.textContent="Retry transition";message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}
+  });
+  document.getElementById("refreshStaffFulfilment").addEventListener("click",load);load();
+});
+</script>
+{% endblock %}
