@@ -8,8 +8,8 @@ from .models import Course, Enrollment, Lesson, LessonProgress
 class EducationLearningTests(TestCase):
     def setUp(self):
         User = get_user_model()
-        self.student = User.objects.create_user(username="learner-one", password="strong-pass-123")
-        self.other = User.objects.create_user(username="learner-two", password="strong-pass-123")
+        self.student = User.objects.create_user(username="learner-one", email="learner-one@education.test", password="strong-pass-123")
+        self.other = User.objects.create_user(username="learner-two", email="learner-two@education.test", password="strong-pass-123")
         self.course = Course.objects.create(
             title="Digital Foundations", slug="digital-foundations",
             summary="Learn essential digital skills.", is_published=True,
