@@ -681,6 +681,29 @@ class AdvertiserCampaignCentreTests(TestCase):
         with self.assertRaises(ValidationError):
             form.clean_video_file()
 
+    def test_banner_image_rejects_unsupported_extension_and_oversize_files(self):
+        unsupported = SimpleUploadedFile("banner.svg", b"<svg></svg>", content_type="image/svg+xml")
+        form = AdvertiserBannerForm(user=self.advertiser)
+        form.cleaned_data = {"image": unsupported}
+        with self.assertRaises(ValidationError):
+            form.clean_image()
+
+        oversized = SimpleUploadedFile(
+            "banner.png", b"x" * (5 * 1024 * 1024 + 1), content_type="image/png",
+        )
+        form.cleaned_data = {"image": oversized}
+        with self.assertRaises(ValidationError):
+            form.clean_image()
+
+    def test_video_thumbnail_rejects_unsupported_extension(self):
+        thumbnail = SimpleUploadedFile(
+            "thumbnail.svg", b"<svg></svg>", content_type="image/svg+xml",
+        )
+        form = AdvertiserVideoAdForm(user=self.advertiser)
+        form.cleaned_data = {"thumbnail": thumbnail}
+        with self.assertRaises(ValidationError):
+            form.clean_thumbnail()
+
     def test_banner_form_only_offers_owned_draft_campaigns(self):
         own_draft = AdCampaign.objects.create(
             name="My draft creative", advertiser=self.advertiser,
