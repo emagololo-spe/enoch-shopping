@@ -37,9 +37,15 @@
   <h1>ETG Business OS</h1>
   <p class="intro">A central workspace for company divisions and staff access governance. This first release is read-only: it displays existing registered divisions and Django access groups without changing financial records or granting permissions.</p>
   <div class="actions">
-    <a class="btn" href="/admin/group_finance/businessdivision/">Manage division records</a>
-    <a class="btn alt" href="/admin/auth/group/">Manage access groups</a>
-    <a class="btn alt" href="/admin/auth/user/">Manage user accounts</a>
+    {% if perms.group_finance.add_businessdivision or perms.group_finance.change_businessdivision %}
+      <a class="btn" href="/admin/group_finance/businessdivision/">Manage division records</a>
+    {% endif %}
+    {% if perms.auth.change_group %}
+      <a class="btn alt" href="/admin/auth/group/">Manage access groups</a>
+    {% endif %}
+    {% if perms.auth.view_user or perms.auth.change_user %}
+      <a class="btn alt" href="/admin/auth/user/">Manage user accounts</a>
+    {% endif %}
   </div>
   <section class="stats">
     <div class="stat"><small>Registered divisions</small><strong>{{ divisions|length }}</strong></div>
@@ -55,7 +61,7 @@
           <span class="pill">{% if division.is_active %}Active{% else %}Inactive{% endif %}</span>
         </div>
       {% empty %}
-        <div class="empty">No divisions have been registered yet. Add verified operating divisions through the administration link above.</div>
+        <div class="empty">No divisions have been registered yet. An authorised administrator can register verified operating divisions.</div>
       {% endfor %}
     </section>
     <section class="panel">
