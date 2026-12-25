@@ -98,7 +98,7 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
     def transition(self, new_status):
         return self.client.post(
             f"/api/shipping/shipments/{self.shipment.pk}/transition/",
-            {"status": new_status, "note": "Operational handoff"},
+            {"status": new_status, "note": "Operational handoff", **({"delivery_proof": {"recipient_name": "Test Recipient", "method": "recipient", "delivery_note": "Handed over in person."}} if new_status == "delivered" else {})},
             format="json",
         )
 
@@ -367,3 +367,77 @@ class SellerHandoverShipmentGateTests(APITestCase):
             self.transition_shipment(self.shipment.pk, "picked_up", self.staff)
         self.shipment.refresh_from_db()
         self.assertEqual(self.shipment.status, "processing")
+
+
+class DeliveryProofWorkflowTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order
+        from shipping.models import Shipment
+        User = get_user_model()
+        self.customer = User.objects.create_user(username="pod-customer")
+        self.staff = User.objects.create_user(username="pod-staff", is_staff=True)
+        self.order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery",
+            status=Order.Status.PENDING, shipping_address="Private delivery address",
+        )
+        self.shipment = Shipment.objects.create(order=self.order)
+        self.client.force_authenticate(self.staff)
+
+    def advance_to_out_for_delivery(self):
+        from shipping.models import Shipment
+        from shipping.services import transition_shipment
+        for state in [
+            Shipment.Status.PROCESSING, Shipment.Status.PICKED_UP,
+            Shipment.Status.IN_TRANSIT, Shipment.Status.OUT_FOR_DELIVERY,
+        ]:
+            transition_shipment(self.shipment.pk, state, self.staff)
+
+    def test_delivery_requires_recipient_and_method_before_state_changes(self):
+        from shipping.models import Shipment, DeliveryProof
+        from shipping.services import transition_shipment
+        self.advance_to_out_for_delivery()
+        with self.assertRaisesMessage(ValueError, "Delivery confirmation requires"):
+            transition_shipment(self.shipment.pk, Shipment.Status.DELIVERED, self.staff)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.OUT_FOR_DELIVERY)
+        self.assertFalse(DeliveryProof.objects.filter(shipment=self.shipment).exists())
+
+    def test_staff_delivery_records_immutable_proof_and_notifies_customer(self):
+        from shipping.models import Shipment, DeliveryProof
+        from notifications.models import Notification
+        self.advance_to_out_for_delivery()
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/transition/",
+            {
+                "status": Shipment.Status.DELIVERED,
+                "delivery_proof": {
+                    "recipient_name": "Customer at address",
+                    "method": "recipient",
+                    "delivery_note": "Package handed to recipient.",
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.shipment.refresh_from_db()
+        proof = DeliveryProof.objects.get(shipment=self.shipment)
+        self.assertEqual(proof.recorded_by, self.staff)
+        self.assertEqual(proof.recipient_name, "Customer at address")
+        self.assertEqual(response.data["delivery_proof"]["method"], "recipient")
+        self.assertEqual(
+            Notification.objects.filter(user=self.customer, related_type="order", related_id=self.order.pk).count(),
+            1,
+        )
+        with self.assertRaisesMessage(ValueError, "cannot be deleted"):
+            proof.delete()
+
+    def test_invalid_delivery_method_is_rejected(self):
+        from shipping.models import Shipment
+        from shipping.services import transition_shipment
+        self.advance_to_out_for_delivery()
+        with self.assertRaisesMessage(ValueError, "valid delivery method"):
+            transition_shipment(
+                self.shipment.pk, Shipment.Status.DELIVERED, self.staff,
+                delivery_proof={"recipient_name": "Someone", "method": "unknown"},
+            )
