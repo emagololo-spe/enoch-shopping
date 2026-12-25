@@ -134,6 +134,9 @@ def confirm_verification_code(request):
     record = consume_code(user=request.user, code=request.data.get("code"), purpose=purpose)
     if not record:
         return Response({"detail": "Invalid, expired or already-used code."}, status=400)
+    expected_destination = request.user.email if purpose == OneTimeCode.Purpose.VERIFY_EMAIL else request.user.phone
+    if record.destination != expected_destination:
+        return Response({"detail": "The verified contact no longer matches this account. Request a new code."}, status=400)
     if purpose == OneTimeCode.Purpose.VERIFY_EMAIL:
         request.user.email_verified = True
         request.user.save(update_fields=["email_verified"])
