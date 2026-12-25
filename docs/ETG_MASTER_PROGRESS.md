@@ -1120,3 +1120,26 @@ restored-database rehearsal, and separate approval.
 - CI run `51807855077` completed the system check and migration consistency
   steps and was running the full automated test step at last inspection.
   The prior payout audit implementation passed run `51807749576`.
+
+
+### API default-permission hardening — 2026-12-25
+
+- Changed Django REST Framework's default permission from `AllowAny` to
+  `IsAuthenticated`. Newly added API views now fail closed unless their
+  public access is explicitly declared.
+- Preserved intended public read endpoints explicitly: catalogue/category
+  reads, reviews, shipping-zone lookup, public shipment tracking, country and
+  currency-rate lookup. Registration, login, CSRF bootstrap and the currently
+  fail-closed payment webhook retain their explicit public access declarations.
+- Audited the current API view modules for explicit permission declarations:
+  account, seller, cart, order, payment, messaging, notification, shipping
+  shipment/return, commission, tax/market governance and group-finance
+  endpoints have explicit authentication or staff controls.
+- Added regression tests for anonymous shipping-zone lookup, protected shipment
+  listing, public tracking not-found behavior, and public country/rate lookup.
+- CI run `51807855077` passed the Business OS operational queue tests;
+  run `51807912512` passed after terminal payout admin locking. Both completed
+  system checks, migration consistency and automated test steps.
+- CI run `51808094781` was queued for the new default-permission hardening and
+  public/private endpoint tests. Await its final result before calling this
+  change verified.
