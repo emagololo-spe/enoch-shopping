@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -67,6 +69,7 @@ def transition_shipment(shipment_id, new_status, actor, note="", delivery_proof=
             challenge__purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
             challenge__consumed_at__isnull=False,
             result="verified",
+            created_at__gte=timezone.now() - timedelta(minutes=15),
         ).exists()
         if not verified_customer_checkpoint:
             raise ValueError(
