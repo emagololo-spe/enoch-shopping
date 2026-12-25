@@ -2508,3 +2508,19 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Reports average and median elapsed time, handovers completed within 24 hours and the corresponding rate, plus a seven-day handover-volume trend.
 - Added staff fulfilment dashboard cards and regression coverage for the event-based calculation and aggregate-only privacy boundary.
 - Metrics do not infer historical timing from mutable `updated_at` values. CI validation pending; no production deployment, production migration or merge to main.
+
+## Staff carrier performance reporting — 2026-12-25
+
+- Added a staff-only aggregate carrier report to the logistics operations summary.
+- Groups shipments by the recorded carrier label (blank labels appear as
+  "Unassigned") and reports total, active, delivered, scored, on-time, late,
+  missing-estimate and exception counts, plus on-time rate where measurable.
+- Uses distinct shipment counts so multiple exception events do not inflate
+  shipment totals.
+- Added a carrier performance table to the staff fulfilment workspace and
+  regression coverage for multiple carriers, missing carrier labels, delivery
+  estimates, exceptions and private-data exclusion.
+- This is internal reporting over recorded shipment data only. No external
+  carrier API, live tracking feed, fleet telematics or carrier account
+  connection is claimed. CI validation is pending on the latest commit.
+- No production deployment, production database migration or merge to main.
