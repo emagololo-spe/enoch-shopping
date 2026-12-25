@@ -367,3 +367,41 @@ class CampaignBillingApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.status, "approved")
+
+
+
+class StaffCampaignBillingPageTests(TestCase):
+    def setUp(self):
+        self.advertiser = User.objects.create_user(
+            username="billing-page-owner", email="billing-page-owner@example.com",
+            password="Strong-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="billing-page-staff", email="billing-page-staff@example.com",
+            password="Strong-password-123", is_staff=True,
+        )
+        self.campaign = AdCampaign.objects.create(
+            name="Finance queue campaign", advertiser=self.advertiser,
+            budget=Decimal("45000"), status="approved",
+            start_date=timezone.now() - timedelta(hours=1),
+            end_date=timezone.now() + timedelta(days=2),
+        )
+        self.invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        self.url = reverse("advertising_staff_billing")
+
+    def test_customer_cannot_open_finance_queue(self):
+        self.client.force_login(self.advertiser)
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_staff_can_verify_payment_from_finance_queue(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(self.url, {
+            "invoice_id": self.invoice.pk,
+            "billing_action": "verify",
+            "payment_method": "mobile_money",
+            "payment_reference": "FINANCE-PAGE-REF-001",
+        })
+        self.assertRedirects(response, self.url)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, "paid")
+        self.assertEqual(self.invoice.verified_by, self.staff)
