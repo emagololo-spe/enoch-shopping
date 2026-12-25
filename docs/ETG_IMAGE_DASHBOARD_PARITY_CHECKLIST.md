@@ -264,3 +264,7 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Staff-only advertising moderation queue page with approve/reject forms, mandatory rejection reason, dashboard staff link and access/approval regression tests.
 - [x] Reviewed campaigns are fully read-only in Django admin, not just their status field.
 - [ ] Confirm latest integrated CI run after migration index-name correction and staff page changes.
+
+- [x] Staff moderation page routed under Business OS, separate from the API router; dashboard links updated.
+- [x] Initial migration consistency confirmed by CI's makemigrations check; corrected duplicate test email fixtures and removed temporary isolated settings.
+- [ ] Awaiting fresh full CI confirmation for final advertising API and staff moderation tests.
