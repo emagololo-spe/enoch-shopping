@@ -140,13 +140,30 @@ class ReturnRequest(models.Model):
         REQUESTED = "requested", "Requested"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
-        RECEIVED = "received", "Received"
-        REFUNDED = "refunded", "Refunded"
+        COLLECTED = "collected", "Collected from customer"
+        RECEIVED = "received", "Received and inspected"
+        REFUNDED = "refunded", "Refunded (legacy; use finance refund workflow)"
 
     order = models.ForeignKey("orders.Order", on_delete=models.CASCADE, related_name="returns")
     user = models.ForeignKey("users.User", on_delete=models.CASCADE)
     reason = models.TextField()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REQUESTED)
+    staff_note = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="reviewed_return_requests",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    collected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="collected_return_requests",
+    )
+    collected_at = models.DateTimeField(null=True, blank=True)
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="received_return_requests",
+    )
+    received_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
