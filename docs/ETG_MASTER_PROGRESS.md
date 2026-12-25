@@ -1724,3 +1724,18 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   policy is still required before enforcing a time window.
 - CI is pending. No production migration, main merge or Render deployment
   occurred.
+
+
+### Return-to-refund linkage — implementation awaiting CI — 2026-12-25
+
+- Refund requests can optionally link to one specific customer return request.
+  The link is one-to-one, so a single return cannot be used to create multiple
+  refund requests.
+- A linked return must belong to the same customer, order and exact order item,
+  and must have reached the received-and-inspected state before the refund
+  request is accepted.
+- Existing refund requests without a return link remain supported. The finance
+  workflow still records externally confirmed provider refunds only; it does
+  not initiate payment-provider refunds.
+- Migration and regression tests added; CI pending. No production migration,
+  main merge or Render deployment occurred.
