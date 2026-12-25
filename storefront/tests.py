@@ -69,6 +69,42 @@ class ETGBusinessOSTests(TestCase):
         self.assertContains(response, "Draft budgets")
 
 
+    def test_dashboard_shows_only_the_signed_in_users_unread_message_count(self):
+        from django.contrib.auth import get_user_model
+        from messaging.models import Conversation, Message
+        from sellers.models import SellerProfile
+        from notifications.models import Notification
+
+        User = get_user_model()
+        current = User.objects.create_user(
+            username="dashboard-inbox-owner", email="dashboard-inbox-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        other = User.objects.create_user(
+            username="dashboard-inbox-other", email="dashboard-inbox-other@example.test",
+            password="Strong-test-password-123",
+        )
+        seller = SellerProfile.objects.create(
+            user=current, store_name="Dashboard Inbox Store", store_slug="dashboard-inbox-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        conversation = Conversation.objects.create(buyer=other, seller=seller)
+        Message.objects.create(conversation=conversation, sender=other, body="Unread incoming")
+        Message.objects.create(conversation=conversation, sender=current, body="My sent reply")
+        read_message = Message.objects.create(conversation=conversation, sender=other, body="Already read")
+        from django.utils import timezone
+        read_message.read_at = timezone.now()
+        read_message.save(update_fields=["read_at"])
+        Notification.objects.create(user=current, title="Unread alert", message="Test notification")
+        self.client.force_login(current)
+
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["unread_message_count"], 1)
+        self.assertEqual(response.context["unread_notification_count"], 1)
+        self.assertContains(response, "Messages, 1 unread")
+        self.assertContains(response, "Notifications, 1 unread")
+
     def test_dashboard_reports_paid_sales_separately_by_currency(self):
         from decimal import Decimal
         from orders.models import Order
