@@ -942,3 +942,26 @@ restored-database rehearsal, and separate approval.
   ensures processor secrets in exception text are not returned to clients.
   Latest full CI run for the serializer changes is still being checked; the
   provider-error hardening commit has its own CI run pending.
+
+### Payment confirmation guard for cancelled orders — 2026-12-25
+
+- Strengthened MTN payment status verification so a provider-reported success
+  cannot automatically mark a cancelled, refunded, processing or otherwise
+  non-payable order as paid, and cannot create seller commission entries for
+  that order.
+- The order row is locked and checked before the payment transitions to
+  succeeded. Only pending orders and already-paid orders are accepted by this
+  automatic success path. A late success against any other order state leaves
+  the payment pending, records a sanitised verification-mismatch event and
+  returns a manual-review response.
+- Added a regression test for a provider success arriving after order
+  cancellation. The test verifies that the payment and cancelled order remain
+  unchanged and that the mismatch is audited.
+- The preceding payment hardening baseline passed GitHub Actions run
+  51804419675 (system check, migration consistency and automated tests).
+- The new late-payment guard and regression test are committed on
+  solid-invention; a workflow result for those new commits has not yet been
+  returned by the connected GitHub run lookup, so this change is not yet
+  marked CI-verified.
+- No production migration, merge to main, live payment collection or
+  Render deployment was performed.
