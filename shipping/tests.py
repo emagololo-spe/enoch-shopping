@@ -84,8 +84,8 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
         from .models import Shipment
 
         User = get_user_model()
-        self.customer = User.objects.create_user(username="fulfilment-customer")
-        self.staff = User.objects.create_user(username="fulfilment-staff", is_staff=True)
+        self.customer = User.objects.create_user(username="fulfilment-customer", email="fulfilment-customer@example.test")
+        self.staff = User.objects.create_user(username="fulfilment-staff", email="fulfilment-staff@example.test", is_staff=True)
         self.order = Order.objects.create(
             user=self.customer,
             payment_method="cash_on_delivery",
