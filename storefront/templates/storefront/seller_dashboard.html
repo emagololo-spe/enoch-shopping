@@ -32,4 +32,47 @@
 {% if payout_rows %}<div class="table-responsive"><table class="table"><thead><tr><th>Currency</th><th>Status</th><th>Records</th><th>Amount</th></tr></thead><tbody>{% for row in payout_rows %}<tr><td>{{ row.currency }}</td><td>{{ row.status }}</td><td>{{ row.count }}</td><td>{{ row.total|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No payout records yet.</p>{% endif %}</section>
 <nav class="seller-tool-grid" aria-label="Seller tools"><a class="seller-tool" href="{% url 'storefront:seller_products' %}"><strong>Products</strong><small>Add and update listings</small></a><a class="seller-tool" href="{% url 'storefront:seller_orders' %}"><strong>Orders</strong><small>Review your order lines</small></a><a class="seller-tool" href="{% url 'storefront:notifications' %}"><strong>Notifications</strong><small>Read account updates</small></a></nav>
 </section>
+{% block extra_js %}
+<script>
+(function () {
+  const form = document.getElementById("seller-payout-request");
+  if (!form) return;
+  const result = document.getElementById("payout-result");
+  const submit = document.getElementById("payout-submit");
+  function cookie(name) {
+    const item = document.cookie.split("; ").find(row => row.startsWith(name + "="));
+    return item ? decodeURIComponent(item.split("=").slice(1).join("=")) : "";
+  }
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    submit.disabled = true;
+    result.textContent = "Submitting your request securely…";
+    const payload = Object.fromEntries(new FormData(form).entries());
+    const key = window.crypto && window.crypto.randomUUID
+      ? window.crypto.randomUUID()
+      : "etg-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+    try {
+      const response = await fetch("/api/sellers/payouts/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": cookie("csrftoken"),
+          "Idempotency-Key": key
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "The payout request could not be submitted.");
+      result.textContent = "Payout request #" + data.id + " submitted. Status: " + data.status + ". Refreshing your reserved balance…";
+      window.setTimeout(function () { window.location.reload(); }, 1200);
+    } catch (error) {
+      result.textContent = error.message || "Unable to submit the payout request. Please try again.";
+      submit.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}
 {% endblock %}
