@@ -471,7 +471,7 @@ def staff_campaign_billing(request):
     if status_filter in ("pending", "paid", "void"):
         invoices = invoices.filter(status=status_filter)
     if search_term:
-        invoices = invoices.filter(
+        search_filter = (
             Q(campaign__name__icontains=search_term)
             | Q(campaign__advertiser__username__icontains=search_term)
             | Q(campaign__advertiser__email__icontains=search_term)
@@ -479,8 +479,8 @@ def staff_campaign_billing(request):
             | Q(events__note__icontains=search_term)
         )
         if search_term.isdigit():
-            invoices = invoices.filter(Q(campaign__name__icontains=search_term) | Q(campaign__advertiser__username__icontains=search_term) | Q(campaign__advertiser__email__icontains=search_term) | Q(payment_reference__icontains=search_term) | Q(events__note__icontains=search_term) | Q(pk=int(search_term)))
-        invoices = invoices.distinct()
+            search_filter |= Q(pk=int(search_term))
+        invoices = invoices.filter(search_filter).distinct()
     invoices = invoices.order_by("status", "-issued_at")
     currency_totals = list(
         base_invoices.filter(status=AdCampaignInvoice.Status.PAID)
