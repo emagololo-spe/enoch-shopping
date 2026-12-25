@@ -1,3 +1,7 @@
+import json
+
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
@@ -128,6 +132,99 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(ShipmentSerializer(shipment).data)
+
+    @action(detail=False, methods=["get"], url_path="exceptions")
+    def exceptions(self, request):
+        """Staff-only exception queue; internal review notes never enter customer tracking."""
+        if not request.user.is_staff:
+            return Response({"detail": "Only authorised staff can review delivery exceptions."}, status=status.HTTP_403_FORBIDDEN)
+
+        content_type = ContentType.objects.get_for_model(ShipmentEvent)
+        events = ShipmentEvent.objects.filter(
+            event_type__in=[ShipmentEvent.EventType.EXCEPTION, ShipmentEvent.EventType.ATTEMPTED_DELIVERY, ShipmentEvent.EventType.LOST]
+        ).select_related("shipment").order_by("-timestamp")
+        results = []
+        for event in events:
+            logs = LogEntry.objects.filter(
+                content_type=content_type, object_id=str(event.pk), action_flag=CHANGE
+            ).order_by("-action_time")
+            latest = None
+            if logs:
+                try:
+                    payload = json.loads(logs[0].change_message)
+                    latest = payload[0] if payload else None
+                except (TypeError, ValueError, IndexError):
+                    latest = None
+            if latest and latest.get("decision") == "resolved":
+                continue
+            results.append({
+                "event_id": event.pk,
+                "shipment_id": event.shipment_id,
+                "tracking_number": event.shipment.tracking_number,
+                "shipment_status": event.shipment.status,
+                "event_type": event.event_type,
+                "title": event.title,
+                "occurred_at": event.timestamp,
+                "review_status": latest.get("decision") if latest else "open",
+                "review_note": latest.get("note", "") if latest else "",
+                "reviewed_at": logs[0].action_time if latest else None,
+                "reviewed_by": logs[0].user.username if latest and logs[0].user_id else None,
+            })
+        return Response({"count": len(results), "results": results})
+
+    @action(detail=True, methods=["post"], url_path="resolve-exception")
+    @transaction.atomic
+    def resolve_exception(self, request, pk=None):
+        """Append a staff review record without editing/deleting the original shipment event."""
+        if not request.user.is_staff:
+            return Response({"detail": "Only authorised staff can resolve delivery exceptions."}, status=status.HTTP_403_FORBIDDEN)
+        shipment = Shipment.objects.select_for_update().filter(pk=pk).first()
+        if shipment is None:
+            return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
+        event_id = request.data.get("event_id")
+        decision = str(request.data.get("decision", "")).strip().lower()
+        note = request.data.get("note", "")
+        if decision not in {"resolved", "escalated"}:
+            return Response({"detail": "decision must be resolved or escalated."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(note, str) or len(note.strip()) < 5 or len(note) > 2000:
+            return Response({"detail": "A review note of 5 to 2000 characters is required."}, status=status.HTTP_400_BAD_REQUEST)
+        event = ShipmentEvent.objects.select_for_update().filter(
+            pk=event_id, shipment=shipment,
+            event_type__in=[ShipmentEvent.EventType.EXCEPTION, ShipmentEvent.EventType.ATTEMPTED_DELIVERY, ShipmentEvent.EventType.LOST],
+        ).first()
+        if event is None:
+            return Response({"detail": "Delivery exception event not found for this shipment."}, status=status.HTTP_404_NOT_FOUND)
+        content_type = ContentType.objects.get_for_model(ShipmentEvent)
+        prior = LogEntry.objects.filter(
+            content_type=content_type, object_id=str(event.pk), action_flag=CHANGE
+        ).order_by("-action_time").first()
+        if prior:
+            try:
+                prior_payload = json.loads(prior.change_message)
+            except (TypeError, ValueError):
+                prior_payload = []
+            if prior_payload and prior_payload[0].get("decision") == "resolved":
+                return Response({"detail": "This exception has already been resolved."}, status=status.HTTP_409_CONFLICT)
+        LogEntry.objects.log_action(
+            user_id=request.user.pk,
+            content_type_id=content_type.pk,
+            object_id=event.pk,
+            object_repr=str(event)[:200],
+            action_flag=CHANGE,
+            change_message=json.dumps([{
+                "decision": decision,
+                "note": note.strip(),
+                "event_id": event.pk,
+                "shipment_id": shipment.pk,
+            }]),
+        )
+        return Response({
+            "event_id": event.pk,
+            "shipment_id": shipment.pk,
+            "decision": decision,
+            "note": note.strip(),
+            "reviewed_at": timezone.now(),
+        }, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["get"], url_path="track")
     def track(self, request, pk=None):
