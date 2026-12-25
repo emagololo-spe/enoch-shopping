@@ -29,6 +29,8 @@
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Overdue exception reviews</div><div id="staffExceptionOverdue" class="fs-3 fw-bold text-danger">—</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Exceptions resolved today</div><div id="staffExceptionResolvedToday" class="fs-3 fw-bold">—</div></div></div></div>
   </div>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Fleet dispatch board</h2><p class="small text-secondary mb-0">Assign active delivery partners, drivers and vehicles to eligible shipments. A driver and vehicle can each serve only one active shipment.</p></div><button id="refreshDispatchBoard" class="btn btn-outline-primary btn-sm" type="button">Refresh dispatch</button></div><div id="staffDispatchMessage" class="small text-secondary mb-2" role="status">Loading dispatch board…</div><div id="staffDispatchBoard" class="d-grid gap-3"></div><div class="small text-secondary mt-3">Register and maintain partner, driver and vehicle records in <a href="/admin/shipping/deliverypartner/">ETG delivery administration</a>. External carrier feeds and GPS telemetry are not connected.</div></div></section>
+
   <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Delivery exception review</h2><p class="small text-secondary mb-0">Review failed attempts, shipment exceptions and lost-shipment alerts. Original shipment events remain immutable.</p></div><button id="refreshExceptionQueue" class="btn btn-outline-primary btn-sm" type="button">Refresh queue</button></div><div id="staffExceptionQueueMessage" class="small text-secondary mb-2" role="status">Loading exception queue…</div><div id="staffExceptionQueue" class="d-grid gap-3"><div class="text-secondary small">Loading…</div></div></div></section>
 
   <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Delivery performance</h2><p class="small text-secondary mb-0">On-time rate is calculated only where both promised and actual delivery dates exist.</p></div><span id="staffDeliveryScoreCoverage" class="small text-secondary">Awaiting data</span></div><div class="row g-3 mb-3"><div class="col-6 col-lg-3"><div class="small text-secondary">On-time delivery rate</div><div id="staffOnTimeRate" class="fs-3 fw-bold">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">On-time deliveries</div><div id="staffOnTimeCount" class="fs-3 fw-bold">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">Late deliveries</div><div id="staffLateCount" class="fs-3 fw-bold text-danger">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">Missing delivery estimates</div><div id="staffUnscoredCount" class="fs-3 fw-bold">—</div></div></div><div class="small fw-semibold mb-2">Delivered per day · last 7 days</div><div id="staffDeliveryTrend" class="d-flex flex-wrap gap-2"></div></div></section>
@@ -122,7 +124,51 @@ document.addEventListener("DOMContentLoaded",()=>{
       box.innerHTML=Object.entries(counts).map(([key,value])=>'<span class="badge rounded-pill text-bg-light border px-3 py-2">'+safe(labels[key]||key.replaceAll("_"," "))+' · '+Number(value)+'</span>').join("");
     }catch(error){box.textContent="Summary unavailable: "+error.message;}
   }
-  const exceptionUrl="/api/shipping/shipments/exceptions/";
+  const dispatchUrl="/api/shipping/shipments/dispatch-board/";
+  const dispatchBox=document.getElementById("staffDispatchBoard");
+  const dispatchMessage=document.getElementById("staffDispatchMessage");
+  let dispatchResources={partners:[],drivers:[],vehicles:[]};
+  function resourceOptions(items,label,idKey="id",partnerKey=null){
+    return '<option value="">Select '+label+'</option>'+items.map(item=>'<option value="'+Number(item[idKey])+'" '+(partnerKey?'data-partner="'+Number(item[partnerKey])+'"':'')+'>'+safe(item.name||item.full_name||item.registration_number)+'</option>').join("");
+  }
+  function filterDispatchResources(form){
+    const partner=form.elements.partner_id.value;
+    ["driver_id","vehicle_id"].forEach(name=>{
+      const select=form.elements[name];
+      Array.from(select.options).forEach(option=>{if(option.value)option.hidden=option.dataset.partner!==partner;});
+      if(select.selectedOptions[0]?.hidden)select.value="";
+    });
+  }
+  async function loadDispatch(){
+    dispatchMessage.textContent="Loading dispatch board…";
+    try{
+      const data=await api(dispatchUrl);
+      dispatchResources={partners:data.partners||[],drivers:data.drivers||[],vehicles:data.vehicles||[]};
+      dispatchMessage.textContent=(data.count||0)+" shipment(s) eligible for dispatch · "+dispatchResources.partners.length+" active partner(s) · "+dispatchResources.drivers.length+" driver(s) · "+dispatchResources.vehicles.length+" vehicle(s).";
+      dispatchBox.innerHTML=(data.results||[]).length?(data.results||[]).map(item=>{
+        const current=item.assignment?'<div class="small text-success mb-2">Assigned: '+safe(item.assignment.partner)+' · '+safe(item.assignment.driver)+' · '+safe(item.assignment.vehicle)+'</div>':'<div class="small text-warning mb-2">Awaiting dispatch assignment</div>';
+        return '<article class="staff-shipment"><div class="d-flex flex-wrap justify-content-between gap-2"><div class="fw-bold">'+safe(item.tracking_number)+'</div><span class="staff-status">'+safe(item.status.replaceAll("_"," "))+'</span></div>'+current+
+        '<form class="dispatch-assignment-form mt-3" data-shipment="'+Number(item.shipment_id)+'"><div class="row g-2">'+
+        '<div class="col-12 col-md-4"><label class="form-label small" >Delivery partner</label><select class="form-select form-select-sm" name="partner_id" required>'+resourceOptions(dispatchResources.partners,"partner")+'</select></div>'+
+        '<div class="col-12 col-md-4"><label class="form-label small">Driver</label><select class="form-select form-select-sm" name="driver_id" required>'+resourceOptions(dispatchResources.drivers,"driver","id","partner_id")+'</select></div>'+
+        '<div class="col-12 col-md-4"><label class="form-label small">Vehicle</label><select class="form-select form-select-sm" name="vehicle_id" required>'+resourceOptions(dispatchResources.vehicles,"vehicle","id","partner_id")+'</select></div>'+
+        '<div class="col-12"><input class="form-control form-control-sm" name="note" maxlength="500" placeholder="Dispatch note (optional)"></div></div><button class="btn btn-primary btn-sm mt-2" type="submit">'+(item.assigned?"Reassign shipment":"Assign shipment")+'</button></form></article>';
+      }).join(""):'<div class="alert alert-success mb-0">No processing or picked-up shipments are waiting for dispatch.</div>';
+    }catch(error){dispatchMessage.textContent="Dispatch board unavailable: "+error.message;dispatchBox.innerHTML="";}
+  }
+  dispatchBox.addEventListener("change",event=>{
+    const form=event.target.closest(".dispatch-assignment-form");if(form&&event.target.name==="partner_id")filterDispatchResources(form);
+  });
+  dispatchBox.addEventListener("submit",async event=>{
+    const form=event.target.closest(".dispatch-assignment-form");if(!form)return;
+    event.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Assigning…";
+    try{
+      await api("/api/shipping/shipments/"+Number(form.dataset.shipment)+"/assign/",{method:"POST",body:JSON.stringify({partner_id:Number(form.elements.partner_id.value),driver_id:Number(form.elements.driver_id.value),vehicle_id:Number(form.elements.vehicle_id.value),note:form.elements.note.value})});
+      await loadDispatch();loadSummary();
+    }catch(error){dispatchMessage.textContent=error.message;button.disabled=false;button.textContent="Retry assignment";}
+  });
+  document.getElementById("refreshDispatchBoard").addEventListener("click",loadDispatch);
+    const exceptionUrl="/api/shipping/shipments/exceptions/";
   const exceptionBox=document.getElementById("staffExceptionQueue");
   const exceptionMessage=document.getElementById("staffExceptionQueueMessage");
   async function loadExceptions(){
@@ -149,7 +195,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("refreshExceptionQueue").addEventListener("click",loadExceptions);
   async function load(){
     message.hidden=false;message.className="alert alert-info";message.textContent="Loading shipment operations…";
-    try{const result=await Promise.all([api(shipmentsUrl),api(tasksUrl)]);const a=result[0],b=result[1];shipments=Array.isArray(a)?a:(a.results||[]);tasks=Array.isArray(b)?b:(b.results||[]);render();loadSummary();loadExceptions();}
+    try{const result=await Promise.all([api(shipmentsUrl),api(tasksUrl)]);const a=result[0],b=result[1];shipments=Array.isArray(a)?a:(a.results||[]);tasks=Array.isArray(b)?b:(b.results||[]);render();loadSummary();loadExceptions();loadDispatch();}
     catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;list.innerHTML="";empty.hidden=true;}
   }
   list.addEventListener("click",async event=>{
