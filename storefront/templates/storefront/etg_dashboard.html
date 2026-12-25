@@ -53,7 +53,7 @@
       <div class="side-label">WORKSPACE</div>
       <a class="side-link active" href="/"><i class="fa-solid fa-grid-2"></i> Global Overview</a>
       <a class="side-link" href="/marketplace/"><i class="fa-solid fa-store"></i> Marketplace</a>
-      <a class="side-link" href="#business-os"><i class="fa-solid fa-building"></i> Business OS</a>
+      {% if request.user.is_staff %}<a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a>{% endif %}
       <a class="side-link" href="#finance"><i class="fa-solid fa-wallet"></i> Finance & Commissions</a>
       <div class="side-label">ETG DIVISIONS</div>
       <a class="side-link" href="#modules"><i class="fa-solid fa-layer-group"></i> All divisions</a>
@@ -68,7 +68,7 @@
     <main>
       <details class="module-list" id="mobile-modules">
         <summary>Open ETG navigation and divisions</summary>
-        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a><a class="side-link" href="#business-os">Business OS</a><a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a>
+        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/">Business OS</a>{% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a>
       </details>
       <section class="welcome">
         <div><div class="eyebrow">Partner · Invest · Innovate · Grow</div><h1>Welcome to ETG Global Workspace</h1><p>One connected platform for business, technology, innovation and opportunity.</p></div>
@@ -88,7 +88,7 @@
         <div class="section-head"><div><h2>ETG Products & Workspaces</h2><p>Explore the ecosystem through focused product workspaces.</p></div><span class="section-link">14 strategic divisions</span></div>
         <div class="products">
           <a class="product" href="/marketplace/"><span class="product-icon"><i class="fa-solid fa-bag-shopping"></i></span><strong>ETG Marketplace</strong><small>Shop, sell and discover across Uganda and beyond.</small><span class="status">Enock Shopping Center</span></a>
-          <a class="product" id="business-os" href="#business-os"><span class="product-icon"><i class="fa-solid fa-building"></i></span><strong>ETG Business OS</strong><small>Group administration and division workspaces.</small><span class="status">Core workspace</span></a>
+          <a class="product" id="business-os" href="{% if request.user.is_staff %}/business-os/{% else %}#business-os{% endif %}"><span class="product-icon"><i class="fa-solid fa-building"></i></span><strong>ETG Business OS</strong><small>Group administration and division workspaces.</small><span class="status">Core workspace</span></a>
           <a class="product" href="#education"><span class="product-icon"><i class="fa-solid fa-graduation-cap"></i></span><strong>ETG Education</strong><small>Digital learning, skills and knowledge.</small><span class="status">Planned workspace</span></a>
           <a class="product" href="#services"><span class="product-icon"><i class="fa-solid fa-laptop-code"></i></span><strong>ETG Services</strong><small>Digital products and professional services.</small><span class="status">Planned workspace</span></a>
           <a class="product" href="#media"><span class="product-icon"><i class="fa-solid fa-photo-film"></i></span><strong>Media & Entertainment</strong><small>Creative content and digital experiences.</small><span class="status">Planned workspace</span></a>
