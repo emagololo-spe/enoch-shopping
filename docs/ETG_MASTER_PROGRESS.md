@@ -2138,3 +2138,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   protection, seller-only subtotals, empty states and unverified/non-seller access.
 - No schema migration or payment/shipping provider integration. CI pending;
   no production deployment, main-branch merge or production database change.
+
+
+## Seller performance and settlement overview — 2026-12-25
+
+- Replaced the seller-centre placeholder route with a verified-seller-only dashboard at /seller-center/.
+- Product and order counts are calculated from the authenticated seller's own inventory and order lines.
+- Sales reporting reads immutable CommissionEntry snapshots, groups totals by currency, and subtracts only provider-confirmed RefundAdjustment seller-net reversals. Commission snapshots are not presented as cash settlement.
+- Payout status and totals are read only from the current seller's SellerPayout records; other sellers' ledgers and payouts are excluded.
+- Added tests for login and verification requirements, seller-owned metrics and ledger visibility. No schema migration or payment-provider action was introduced.
+- CI is pending. No production deployment, main-branch merge or production database change.
