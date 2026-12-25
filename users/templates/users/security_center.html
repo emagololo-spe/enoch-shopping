@@ -30,6 +30,7 @@
       <h2>My customer QR</h2>
       <p class="hint">Your QR is a private account credential. It does not prove payment or authorise order handover by itself.</p>
       <img id="qrImage" alt="Your private ETG customer QR code">
+      <a id="downloadQr" class="secondary" href="#" download="etg-customer-qr.png" style="display:none;padding:10px 13px;border-radius:9px;text-decoration:none;font-weight:650;background:#eef2ff;color:#3730a3">Download / save my QR</a>
       <p id="qrExpiry" class="hint"></p>
       <button id="refreshQr" class="secondary">Generate / refresh QR</button>
       <button id="revokeQr" class="secondary">Revoke my QR</button>
@@ -50,11 +51,11 @@
    return body;
  }
  function show(message,kind){feedback.textContent=message;feedback.style.background=kind==="error"?"#fee2e2":kind==="success"?"#dcfce7":"#f1f5f9";}
- function showQr(qr){if(!qr||!qr.image)return;const img=document.getElementById("qrImage");img.src=qr.image;img.style.display="block";document.getElementById("qrExpiry").textContent="Expires: "+new Date(qr.expires_at).toLocaleString()+" · Credential hint: "+qr.hint;}
+ function showQr(qr){if(!qr||!qr.image)return;const img=document.getElementById("qrImage");img.src=qr.image;img.style.display="block";const download=document.getElementById("downloadQr");download.href=qr.image;download.style.display="inline-block";document.getElementById("qrExpiry").textContent="Expires: "+new Date(qr.expires_at).toLocaleString()+" · Credential hint: "+qr.hint;}
  document.getElementById("sendOtp").addEventListener("click",async()=>{try{const channel=document.getElementById("channel").value;const r=await post("/api/users/verification/request-otp/",{channel});show(r.detail+" Destination: "+r.destination_hint,"success");}catch(e){show(e.message,"error");}});
  document.getElementById("confirmOtp").addEventListener("click",async()=>{try{const channel=document.getElementById("channel").value;const r=await post("/api/users/verification/confirm-otp/",{purpose:channel==="email"?"verify_email":"verify_phone",code:document.getElementById("otp").value.trim()});showQr(r.customer_qr);if(channel==="email"){document.getElementById("emailStatus").textContent="Verified";document.getElementById("emailStatus").className="status good";}else{document.getElementById("phoneStatus").textContent="Verified";document.getElementById("phoneStatus").className="status good";}show(r.detail+" Keep the QR private. The image will disappear if you leave this page, so save it securely now.","success");}catch(e){show(e.message,"error");}});
  document.getElementById("refreshQr").addEventListener("click",async()=>{try{const r=await post("/api/users/verification/qr/refresh/");showQr(r.customer_qr);show(r.detail,"success");}catch(e){show(e.message,"error");}});
- document.getElementById("revokeQr").addEventListener("click",async()=>{if(!confirm("Revoke all active ETG customer QR credentials? You will need to generate a new one."))return;try{const r=await post("/api/users/verification/qr/revoke/");document.getElementById("qrImage").style.display="none";document.getElementById("qrExpiry").textContent="QR credential revoked.";show("QR revoked. "+r.revoked_credentials+" credential(s) disabled.","success");}catch(e){show(e.message,"error");}});
+ document.getElementById("revokeQr").addEventListener("click",async()=>{if(!confirm("Revoke all active ETG customer QR credentials? You will need to generate a new one."))return;try{const r=await post("/api/users/verification/qr/revoke/");document.getElementById("qrImage").style.display="none";document.getElementById("downloadQr").style.display="none";document.getElementById("qrExpiry").textContent="QR credential revoked.";show("QR revoked. "+r.revoked_credentials+" credential(s) disabled.","success");}catch(e){show(e.message,"error");}});
 })();
 </script>
 {% endblock %}
