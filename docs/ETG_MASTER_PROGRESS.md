@@ -1010,3 +1010,17 @@ restored-database rehearsal, and separate approval.
 - Production `main`, existing Render service and production data remain
   untouched. Staging deployment remains blocked until Render billing
   verification permits creation of the separate staging resources.
+
+
+### Seller payout input hardening — 2026-12-25
+
+- Added model-level validation so seller payout amounts must be finite and
+  strictly positive, and payout currencies must be uppercase three-letter
+  ASCII alphabetic codes.
+- This closes a gap where API validation existed but admin or internal model
+  callers could still attempt zero-value payouts or malformed currency codes.
+- Added regression tests for zero, negative and non-finite amounts and
+  malformed/lowercase currency codes.
+- Code and tests are committed on `solid-invention`. A new GitHub Actions run
+  has not yet been returned for these commits; this change remains pending
+  CI verification. No database migration is required.
