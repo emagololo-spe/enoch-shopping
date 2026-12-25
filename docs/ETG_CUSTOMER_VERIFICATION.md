@@ -82,3 +82,8 @@ Staff-only API endpoints:
 A challenge is bound to one shipment, its order's customer and a purpose. It expires after five minutes, allows at most five OTP attempts, and issuance is limited per shipment/purpose. The OTP is delivered only to the customer's verified email; SMS is not used for this workflow. Confirmation requires both the active customer QR credential and the matching OTP. Raw OTP and QR tokens are never stored in the challenge or audit event. Staff identity and verification outcomes are recorded in append-only events. Replays, expired challenges, cross-shipment challenge IDs and non-staff access are rejected.
 
 Important: this verifies identity for the selected shipment but does not itself change shipment/order status or create delivery proof. Staff must still use the existing authorised fulfilment transition and delivery-proof workflow. Collection and delivery verification are separate purposes. The customer must have a verified email and an active account. Camera scanner UI and real-world staff device rollout remain pending.
+
+
+## Staff scanner console
+
+Staff access: `/business-os/shipment-verification/`. The console supports shipment ID selection, collection/delivery purpose selection, email OTP issuance, challenge ID display, QR scanning with the browser BarcodeDetector API when available, manual QR payload entry as a fallback, and OTP + QR confirmation. It calls the staff-only shipment verification API. The scanner requires camera permission and a browser that supports BarcodeDetector; camera access is normally restricted to secure contexts (HTTPS). This UI does not change fulfilment status or create delivery proof. Non-staff users are redirected away from the console.
