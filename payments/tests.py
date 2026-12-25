@@ -276,3 +276,51 @@ class PaymentEventImmutabilityTests(TestCase):
                 event_type=PaymentEvent.EventType.INITIALIZED,
                 safe_metadata={"access_token": "must-not-be-stored"},
             )
+
+
+class PaymentSerializerRedactionTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(username="payment-serializer-user")
+        order = Order.objects.create(
+            user=user,
+            currency="UGX",
+            subtotal=Decimal("2500.00"),
+            total=Decimal("2500.00"),
+            shipping_address="Nabiganda",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+        self.payment = Payment.objects.create(
+            order=order, user=user, provider="mtn_momo",
+            amount=Decimal("2500.00"), currency="UGX",
+            metadata={
+                "provider_response": {"payer": "private-data"},
+                "external_id": "private-reference",
+                "access_token": "must-never-be-returned",
+                "verified_provider_status": {"raw": "sensitive"},
+            },
+        )
+
+    def test_non_card_provider_metadata_is_not_exposed(self):
+        from .serializers import PaymentSerializer
+
+        data = PaymentSerializer(self.payment).data
+        self.assertEqual(data["metadata"], {})
+        self.assertNotIn("access_token", str(data))
+        self.assertNotIn("provider_response", str(data))
+        self.assertNotIn("private-reference", str(data))
+
+    def test_card_exposes_only_checkout_client_secret(self):
+        from .serializers import PaymentSerializer
+
+        self.payment.provider = "card"
+        self.payment.metadata = {
+            "client_secret": "pi_test_secret",
+            "provider_response": {"customer": "private"},
+            "access_token": "never-return",
+        }
+        self.payment.save(update_fields=["provider", "metadata", "updated_at"])
+        data = PaymentSerializer(self.payment).data
+        self.assertEqual(data["metadata"], {"client_secret": "pi_test_secret"})
+        self.assertNotIn("private", str(data))
+        self.assertNotIn("access_token", str(data))
