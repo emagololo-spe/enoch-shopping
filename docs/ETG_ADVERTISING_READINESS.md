@@ -63,3 +63,8 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Campaign pause now uses a transactional service: only the campaign owner or staff can pause a currently active campaign, and the action is written to the admin audit log. Draft, pending-review and approved campaigns cannot be paused through this endpoint.
 - Added regression tests for inactive pause rejection, ownership enforcement and pause audit history.
 - Still pending: generate/verify initial migration, register app and routes, run integrated CI, add a staff review screen and billing-backed activation. No paid placement is live.
+
+## Isolated CI coverage — 2026-12-26
+- Added config.test_settings, which includes advertising only for an isolated test run and disables its migration module for test-database sync. Production settings and production INSTALLED_APPS remain unchanged.
+- Added a dedicated CI step to execute the advertising moderation tests independently. This allows service tests to run before the production app is registered or its initial migration is accepted.
+- This is test-only coverage, not production activation. The production migration, URL integration, staff UI and billing-controlled activation remain pending.
