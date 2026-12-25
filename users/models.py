@@ -12,6 +12,8 @@ class User(AbstractUser):
     phone = models.CharField(max_length=30, blank=True)
     country = models.CharField(max_length=80, default="Uganda")
     currency = models.CharField(max_length=10, default="UGX")
+    email_verified = models.BooleanField(default=False)
+    phone_verified = models.BooleanField(default=False)
 
     def __str__(self):
         return self.username
