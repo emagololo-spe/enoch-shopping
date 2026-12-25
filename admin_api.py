@@ -52,7 +52,10 @@ def finance_dashboard(request):
         entries = CommissionEntry.objects.filter(
             currency=currency, status=CommissionEntry.Status.APPROVED
         )
-        refunds = RefundAdjustment.objects.filter(currency=currency)
+        refunds = RefundAdjustment.objects.filter(
+            currency=currency,
+            commission_entry__status=CommissionEntry.Status.APPROVED,
+        )
         payouts = SellerPayout.objects.filter(currency=currency)
         sales = orders.aggregate(total=Sum("total"))["total"] or ZERO
         commission = entries.aggregate(total=Sum("commission_amount"))["total"] or ZERO
