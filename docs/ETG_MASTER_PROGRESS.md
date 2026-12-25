@@ -2797,3 +2797,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added proposed asset lifecycle events for custody transfers, maintenance, condition reviews and disposal requests. Each event is submitted pending review and requires a different staff member to approve or reject it; rejection requires a reason.
 - Asset acquisition records and lifecycle events remain immutable append-only source records. Reviews are separate workflow state changes with audit events.
 - Added asset counts and pending lifecycle review metrics. No asset disposal, depreciation or accounting valuation is automated by this UI.
+
+
+## ETG ledger financial statements — 2026-12-26
+- Added staff-only Profit & Loss and Balance Sheet API reports derived only from posted double-entry journals.
+- Profit & Loss supports a date range and reports revenue, expenses and net profit/loss by currency and account.
+- Balance Sheet supports an as-at date and reports assets, liabilities, recorded equity and unclosed accumulated earnings by currency, with an accounting equation balance indicator.
+- Added statement controls and report tables to the staff ETG Financial Control Centre.
+- Draft journals are excluded; amounts are never converted or combined across currencies. No missing opening balances or transactions are fabricated.
+- Reports explicitly disclose that formal period close, tax, depreciation, retained-earnings transfer and audited statutory statements remain future work.
