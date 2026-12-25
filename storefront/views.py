@@ -1,10 +1,12 @@
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.contrib import messages
 from django.utils.text import slugify
 import uuid
 from django.contrib.auth.models import Group
+from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from django.db.models import Count, Sum, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -509,6 +511,30 @@ def staff_product_moderation(request):
                 messages.error(request, "Choose a valid moderation decision.")
                 return redirect("storefront:staff_product_moderation")
             product.save(update_fields=["status", "updated_at"])
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(Product).pk,
+                object_id=str(product.pk),
+                object_repr=str(product)[:200],
+                action_flag=CHANGE,
+                change_message=f"Product moderation: {decision} by {request.user.get_username()}",
+            )
+            if product.seller_id:
+                from notifications.services import create_notification
+
+                notification_message = (
+                    f'Your listing "{product.name}" has been approved and is now visible in the marketplace.'
+                    if decision == "approve"
+                    else f'Your listing "{product.name}" was not approved and is not visible in the marketplace. Please review the listing details and contact support if you need help.'
+                )
+                create_notification(
+                    product.seller.user,
+                    "Product listing approved" if decision == "approve" else "Product listing not approved",
+                    notification_message,
+                    notification_type="system",
+                    related_id=product.pk,
+                    related_type="product",
+                )
         messages.success(request, message)
         return redirect("storefront:staff_product_moderation")
 
