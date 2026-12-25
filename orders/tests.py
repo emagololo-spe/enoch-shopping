@@ -441,8 +441,8 @@ class CustomerOrderCancellationTests(APITestCase):
     def setUp(self):
         from decimal import Decimal
         from catalog.models import Category, Product
-        self.user = User.objects.create_user(username="order-cancel-customer")
-        self.other = User.objects.create_user(username="other-order-cancel-customer")
+        self.user = User.objects.create_user(username="order-cancel-customer", email="order-cancel-customer@example.test")
+        self.other = User.objects.create_user(username="other-order-cancel-customer", email="other-order-cancel-customer@example.test")
         self.category = Category.objects.create(name="Cancel Goods", slug="cancel-goods")
         self.product = Product.objects.create(
             name="Cancel phone", slug="cancel-phone", category=self.category,
