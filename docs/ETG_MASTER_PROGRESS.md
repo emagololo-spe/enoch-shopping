@@ -2247,3 +2247,26 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - The Logistics & Transport destination is available in desktop and mobile navigation. Staff are routed to the staff-protected fulfilment workspace; customers are routed to shipment tracking.
 - The image-parity checklist remains the release acceptance source. Logistics is still partial overall: fleet management, live GPS, carrier integrations and full international supply-chain workflows are not implemented or verified.
 - No production deployment, production database migration or merge to `main` was performed.
+
+## User-confirmed exact ETG reference image inventory — 2026-12-25
+
+- The user explicitly confirmed that the uploaded ETG dashboard image is the
+  complete design/feature reference and instructed that everything visible in
+  it must be used.
+- Added `docs/ETG_REFERENCE_IMAGE_EXACT_INVENTORY.md` as a detailed companion
+  inventory covering the complete header, ordered sidebar, all five top summary
+  cards, hero banner, ten pictured division tiles, TV/Radio and commission
+  right-rail panels, every named Global Connect provider, all six quick actions,
+  AI Assistant, news cards, worldwide vision panel and footer commitments.
+- The inventory distinguishes the ten cards pictured in the screenshot from
+  ETG's wider 14-division strategy. It also records the exact labels and sample
+  status claims so they are not silently lost or falsely presented as live.
+- The reference's displayed amounts, growth rates, unread counts, date, live
+  labels, connection status, commission agreement/rate, news and user identity
+  are design examples, not verified production data. Implementation must use
+  authoritative data or honest empty/unavailable states.
+- The companion `docs/ETG_IMAGE_DASHBOARD_PARITY_CHECKLIST.md` remains the
+  feature status/release checklist. Every visible element must be implemented,
+  explicitly deferred by product decision, or accurately labelled as an
+  external dependency. No production deployment, production database change or
+  merge to `main` was performed.
