@@ -700,6 +700,32 @@ class SellerProductManagementWorkflowTests(TestCase):
         self.assertTrue(created.sku.startswith("ETG-"))
         self.assertTrue(created.slug.startswith("new-seller-laptop-"))
 
+    def test_inventory_shows_listing_status_counts_and_next_steps(self):
+        from decimal import Decimal
+        from catalog.models import Product
+        Product.objects.create(
+            name="Pending Seller Listing", slug="pending-seller-listing",
+            category=self.category, seller=self.seller,
+            sku="SELLER-MANAGE-PENDING", price=Decimal("120000.00"),
+            currency="UGX", status=Product.Status.PENDING,
+        )
+        Product.objects.create(
+            name="Rejected Seller Listing", slug="rejected-seller-listing",
+            category=self.category, seller=self.seller,
+            sku="SELLER-MANAGE-REJECTED", price=Decimal("90000.00"),
+            currency="UGX", status=Product.Status.REJECTED,
+        )
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("storefront:seller_products"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["active_product_count"], 1)
+        self.assertEqual(response.context["pending_product_count"], 1)
+        self.assertEqual(response.context["rejected_product_count"], 1)
+        self.assertContains(response, "Visible to marketplace customers.")
+        self.assertContains(response, "Waiting for staff approval.")
+        self.assertContains(response, "request another review")
+        self.assertContains(response, reverse("storefront:notifications"))
+
     def test_seller_can_edit_own_product_and_edit_requires_reapproval(self):
         from catalog.models import Product
         self.client.force_login(self.owner)
