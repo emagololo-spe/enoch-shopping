@@ -182,6 +182,7 @@ def post_finance_source(source_type, source, actor):
     source_model = allowed.get(source_type)
     if source_model is None or not isinstance(source, source_model):
         raise ValidationError("Unsupported finance source for automatic ledger posting.")
+    source = source_model.objects.select_for_update().get(pk=source.pk)
     if source_type == LedgerPostingMap.SourceType.VERIFIED_INCOME:
         if source.status != IncomeRecord.Status.VERIFIED or not source.evidence_reference.strip():
             raise ValidationError("Only independently verified, evidenced income can be posted.")
@@ -201,7 +202,7 @@ def post_finance_source(source_type, source, actor):
         return existing
 
     try:
-        mapping = LedgerPostingMap.objects.select_related("debit_account", "credit_account").get(
+        mapping = LedgerPostingMap.objects.select_for_update().select_related("debit_account", "credit_account").get(
             source_type=source_type, is_active=True
         )
     except LedgerPostingMap.DoesNotExist:
