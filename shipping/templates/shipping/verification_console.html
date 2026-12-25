@@ -56,6 +56,15 @@
    return body;
  }
  function shipmentUrl(suffix){const id=$('shipmentId').value.trim();if(!/^[1-9]\d*$/.test(id))throw new Error('Enter a valid shipment ID first.');return '/api/shipping/shipments/'+encodeURIComponent(id)+'/verification/'+suffix+'/';}
+ async function loadHistory(){
+   const id=$('shipmentId').value.trim();
+   if(!/^[1-9]\\d*$/.test(id))throw new Error('Enter a valid shipment ID first.');
+   const response=await fetch('/api/shipping/shipments/'+encodeURIComponent(id)+'/verification/history/',{credentials:'same-origin'});
+   const data=await response.json().catch(()=>({detail:'Unable to read audit history.'}));
+   if(!response.ok)throw new Error(data.detail||'Unable to load audit history.');
+   const rows=data.results||[];
+   $('history').textContent=rows.length?rows.map(x=>new Date(x.timestamp).toLocaleString()+' · '+x.purpose+' · '+x.result+' · '+x.performed_by+' · '+x.detail).join('\\n'):'No verification events recorded for this shipment.';
+ }
  $('loadHistory').addEventListener('click',async()=>{try{await loadHistory();}catch(e){$('history').textContent=e.message;}});
  $('requestCode').addEventListener('click',async()=>{
    try{$('requestCode').disabled=true;const data=await post(shipmentUrl('request'),{purpose:$('purpose').value});$('challengeId').value=data.challenge_id;status(data.detail+' Challenge #'+data.challenge_id+' expires '+data.expires_at+'. Destination: '+data.destination_hint,'ok');await loadHistory();}
