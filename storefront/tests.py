@@ -253,3 +253,29 @@ class StaffReturnsRefundsCenterTests(TestCase):
         self.client.force_login(customer)
         response = self.client.get("/business-os/returns-refunds/")
         self.assertEqual(response.status_code, 302)
+
+
+class StaffFinanceReconciliationCenterTests(TestCase):
+    def setUp(self):
+        self.User = get_user_model()
+
+    def test_staff_can_open_finance_reconciliation_centre(self):
+        staff = self.User.objects.create_user(
+            username="finance-reconciliation-staff", email="finance-reconciliation-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/finance-reconciliation/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Refund Reconciliation Centre")
+        self.assertContains(response, "/api/commissions/refund-reconciliation/")
+        self.assertContains(response, "/api/commissions/refund-adjustments/")
+
+    def test_non_staff_cannot_open_finance_reconciliation_centre(self):
+        customer = self.User.objects.create_user(
+            username="finance-reconciliation-customer", email="finance-reconciliation-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get("/business-os/finance-reconciliation/")
+        self.assertEqual(response.status_code, 302)
