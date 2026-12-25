@@ -100,7 +100,7 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = ReturnRequest
         fields = [
-            "id", "order", "user", "reason", "status", "staff_note",
+            "id", "order", "order_item", "user", "reason", "status", "staff_note",
             "reviewed_by", "reviewed_at", "collected_by", "collected_at",
             "received_by", "received_at", "created_at", "updated_at", "events",
         ]
@@ -109,6 +109,13 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
             "collected_by", "collected_at", "received_by", "received_at",
             "created_at", "updated_at",
         ]
+
+    def validate(self, attrs):
+        order = attrs.get("order")
+        order_item = attrs.get("order_item")
+        if order_item is not None and order is not None and order_item.order_id != order.pk:
+            raise serializers.ValidationError({"order_item": "The selected item must belong to the selected order."})
+        return attrs
 
     def validate_reason(self, value):
         value = str(value or "").strip()
