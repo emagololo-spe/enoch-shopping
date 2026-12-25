@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .models import AdCampaign
+from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner, VideoAd, ProductPromotion
 
 
 @transaction.atomic
@@ -74,5 +74,111 @@ def pause_campaign(campaign, actor):
         object_repr=str(locked)[:200],
         action_flag=CHANGE,
         change_message="Advertising campaign paused by authorised operator.",
+    )
+    return locked
+
+
+
+@transaction.atomic
+def issue_campaign_invoice(campaign, advertiser):
+    """Create one UGX invoice for an approved campaign, without claiming payment."""
+    locked = AdCampaign.objects.select_for_update().get(pk=campaign.pk)
+    if locked.advertiser_id != advertiser.pk:
+        raise PermissionDenied("You do not own this campaign.")
+    if locked.status != "approved":
+        raise ValidationError("Only approved campaigns can be invoiced.")
+    if locked.budget <= 0:
+        raise ValidationError("Campaign budget must be greater than zero.")
+    invoice, created = AdCampaignInvoice.objects.get_or_create(
+        campaign=locked,
+        defaults={
+            "amount": locked.budget,
+            "currency": "UGX",
+            "issued_by": advertiser,
+        },
+    )
+    if created:
+        AdBillingEvent.objects.create(
+            invoice=invoice, actor=advertiser, event_type="invoice_issued",
+            note="UGX campaign invoice issued; payment is not yet verified.",
+        )
+    elif invoice.amount != locked.budget or invoice.currency != "UGX":
+        raise ValidationError("Existing invoice does not match the campaign budget.")
+    return invoice
+
+
+@transaction.atomic
+def verify_campaign_payment(invoice, reviewer, payment_method, payment_reference):
+    """Staff records an independently confirmed receipt; no client can self-mark paid."""
+    if not reviewer.is_authenticated or not reviewer.is_staff:
+        raise PermissionDenied("Only authorised finance staff may verify payment.")
+    method = (payment_method or "").strip().lower()
+    reference = (payment_reference or "").strip()
+    allowed_methods = {"mobile_money", "bank_transfer", "card", "cash"}
+    if method not in allowed_methods:
+        raise ValidationError("Choose a supported payment method.")
+    if not reference or len(reference) > 160:
+        raise ValidationError("A valid payment reference is required.")
+    locked = AdCampaignInvoice.objects.select_for_update().select_related("campaign").get(pk=invoice.pk)
+    if locked.status != AdCampaignInvoice.Status.PENDING:
+        raise ValidationError("Only unpaid invoices can be verified.")
+    if locked.campaign.status != "approved":
+        raise ValidationError("The campaign must remain approved before payment verification.")
+    locked.status = AdCampaignInvoice.Status.PAID
+    locked.payment_method = method
+    locked.payment_reference = reference
+    locked.verified_by = reviewer
+    locked.verified_at = timezone.now()
+    locked.save(update_fields=[
+        "status", "payment_method", "payment_reference",
+        "verified_by", "verified_at",
+    ])
+    AdBillingEvent.objects.create(
+        invoice=locked, actor=reviewer, event_type="payment_verified",
+        note=f"Finance staff verified {method} receipt reference {reference}.",
+    )
+    return locked
+
+
+@transaction.atomic
+def activate_paid_campaign(campaign, reviewer):
+    """Activate only an approved, paid and currently schedulable campaign."""
+    if not reviewer.is_authenticated or not reviewer.is_staff:
+        raise PermissionDenied("Only authorised staff may activate campaigns.")
+    locked = AdCampaign.objects.select_for_update().get(pk=campaign.pk)
+    if locked.status != "approved":
+        raise ValidationError("Only approved campaigns can be activated.")
+    try:
+        invoice = AdCampaignInvoice.objects.select_for_update().get(campaign=locked)
+    except AdCampaignInvoice.DoesNotExist:
+        raise ValidationError("A campaign invoice is required before activation.")
+    if invoice.status != AdCampaignInvoice.Status.PAID or not invoice.verified_at:
+        raise ValidationError("Verified campaign payment is required before activation.")
+    now = timezone.now()
+    if locked.end_date <= now or locked.start_date > now:
+        raise ValidationError("Campaign is outside its active schedule.")
+    creatives = (
+        Banner.objects.filter(campaign=locked).count()
+        + VideoAd.objects.filter(campaign=locked).count()
+        + ProductPromotion.objects.filter(campaign=locked).count()
+    )
+    if creatives == 0:
+        raise ValidationError("Add at least one campaign creative before activation.")
+    locked.status = "active"
+    locked.save(update_fields=["status", "updated_at"])
+    Banner.objects.filter(campaign=locked).update(active=True)
+    VideoAd.objects.filter(campaign=locked).update(active=True)
+    ProductPromotion.objects.filter(campaign=locked).update(active=True)
+    AdBillingEvent.objects.create(
+        invoice=invoice, actor=reviewer, event_type="campaign_activated",
+        note="Campaign activated after staff payment verification and schedule checks.",
+    )
+    LogEntry.objects.create(
+        user_id=reviewer.pk,
+        content_type=ContentType.objects.get_for_model(locked),
+        object_id=str(locked.pk),
+        object_repr=str(locked)[:200],
+        action_flag=CHANGE,
+        change_message="Campaign activated after verified billing.",
     )
     return locked
