@@ -12,7 +12,7 @@ from catalog.models import Product
 from payments.models import Payment
 from shipping.models import Shipment, ShipmentEvent, SellerItemFulfilment, SellerItemFulfilmentEvent
 from commissions.models import RefundAdjustment
-from .models import Order, OrderItem, RefundRequest, OrderTaxSnapshot, StockReservation
+from .models import Order, OrderItem, RefundRequest, RefundRequestEvent, OrderTaxSnapshot, StockReservation
 from .serializers import OrderSerializer, RefundRequestSerializer
 from .stock import cancel_pending_order
 
@@ -187,7 +187,7 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = RefundRequest.objects.select_related(
             "order_item", "order_item__order", "customer", "reviewed_by"
-        )
+        ).prefetch_related("events")
         if self.request.user.is_staff:
             return queryset
         return queryset.filter(customer=self.request.user)
@@ -206,7 +206,12 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         if amount > refundable_amount(item):
             from rest_framework.exceptions import ValidationError
             raise ValidationError({"requested_amount": "This amount exceeds the remaining refundable value for this item."})
-        serializer.save(customer=self.request.user)
+        refund = serializer.save(customer=self.request.user)
+        RefundRequestEvent.objects.create(
+            refund_request=refund, from_status="",
+            to_status=RefundRequest.Status.PENDING, action="customer_submitted",
+            actor=self.request.user, note="Customer submitted a refund request.",
+        )
 
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAdminUser])
     @transaction.atomic
@@ -220,6 +225,7 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
             return Response({"detail": "decision must be approve or reject."}, status=400)
         if refund.status != RefundRequest.Status.PENDING:
             return Response({"detail": "Only pending requests can be reviewed."}, status=409)
+        previous_status = refund.status
         item = OrderItem.objects.select_for_update().select_related("order").get(pk=refund.order_item_id)
         if decision == "approve":
             if not order_is_refundable(item.order):
@@ -235,4 +241,9 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         refund.reviewed_by = request.user
         refund.reviewed_at = timezone.now()
         refund.save(update_fields=["status", "review_note", "reviewed_by", "reviewed_at", "updated_at"])
+        RefundRequestEvent.objects.create(
+            refund_request=refund, from_status=previous_status,
+            to_status=refund.status, action="staff_review",
+            actor=request.user, note=note or "Refund request approved.",
+        )
         return Response(self.get_serializer(refund).data)
