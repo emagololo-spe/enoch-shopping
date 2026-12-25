@@ -1,6 +1,10 @@
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from datetime import timedelta
 from django.views.decorators.http import require_POST
 
 from .models import ServiceOffering, ServiceRequest
@@ -32,6 +36,18 @@ def submit_service_request(request, slug):
         return redirect("digital_services:detail", slug=slug)
     if not contact_email:
         contact_email = request.user.email
+    if contact_email:
+        try:
+            validate_email(contact_email)
+        except ValidationError:
+            messages.error(request, "Enter a valid contact email address.")
+            return redirect("digital_services:detail", slug=slug)
+    recent_requests = ServiceRequest.objects.filter(
+        customer=request.user, created_at__gte=timezone.now() - timedelta(hours=1)
+    ).count()
+    if recent_requests >= 5:
+        messages.error(request, "You have reached the service enquiry limit. Please try again later.")
+        return redirect("digital_services:detail", slug=slug)
     ServiceRequest.objects.create(
         customer=request.user, offering=offering, project_title=project_title,
         requirements=requirements, contact_email=contact_email, contact_phone=contact_phone,
