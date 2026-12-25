@@ -1288,3 +1288,103 @@ class ShipmentVerificationConsoleAccessTests(APITestCase):
         self.assertContains(response, "Complete verified delivery")
         self.assertContains(response, "Record proof & mark delivered")
         self.assertContains(response, "/transition/")
+
+class ETGFleetDispatchAssignmentTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order
+        from shipping.models import DeliveryPartner, FleetDriver, FleetVehicle, Shipment
+        User = get_user_model()
+        self.staff = User.objects.create_user(username="dispatch-staff", is_staff=True)
+        self.customer = User.objects.create_user(username="dispatch-customer")
+        self.partner = DeliveryPartner.objects.create(name="ETG Local Delivery", code="etg-local")
+        self.driver = FleetDriver.objects.create(
+            partner=self.partner, full_name="Driver One", phone="+256700000001",
+            licence_number="UG-DRIVER-001",
+        )
+        self.vehicle = FleetVehicle.objects.create(
+            partner=self.partner, registration_number="UAX 001A",
+            vehicle_type="Motorcycle", capacity_kg="80.00",
+        )
+        self.order = Order.objects.create(user=self.customer, payment_method="cash_on_delivery")
+        self.shipment = Shipment.objects.create(order=self.order, status=Shipment.Status.PROCESSING)
+        self.client.force_authenticate(self.staff)
+
+    def assign(self, shipment=None, **overrides):
+        payload = {
+            "partner_id": self.partner.pk,
+            "driver_id": self.driver.pk,
+            "vehicle_id": self.vehicle.pk,
+            "note": "Dispatch allocation for local delivery.",
+        }
+        payload.update(overrides)
+        return self.client.post(
+            f"/api/shipping/shipments/{(shipment or self.shipment).pk}/assign/",
+            payload, format="json",
+        )
+
+    def test_staff_can_assign_partner_driver_and_vehicle_and_view_dispatch_board(self):
+        from shipping.models import ShipmentAssignment, ShipmentAssignmentEvent
+        response = self.assign()
+        self.assertEqual(response.status_code, 201, response.data)
+        assignment = ShipmentAssignment.objects.get(shipment=self.shipment, active=True)
+        self.assertEqual(assignment.driver, self.driver)
+        self.assertEqual(assignment.vehicle, self.vehicle)
+        self.assertEqual(ShipmentAssignmentEvent.objects.filter(assignment=assignment, action="assigned").count(), 1)
+        board = self.client.get("/api/shipping/shipments/dispatch-board/")
+        self.assertEqual(board.status_code, 200)
+        row = next(item for item in board.data["results"] if item["shipment_id"] == self.shipment.pk)
+        self.assertTrue(row["assigned"])
+        self.assertEqual(row["assignment"]["partner"], self.partner.name)
+        self.assertNotIn("destination_address", str(board.data))
+        self.assertNotIn("customer", str(board.data))
+
+    def test_driver_and_vehicle_cannot_be_double_booked(self):
+        from orders.models import Order
+        from shipping.models import Shipment
+        self.assertEqual(self.assign().status_code, 201)
+        other_order = Order.objects.create(user=self.customer, payment_method="cash_on_delivery")
+        other_shipment = Shipment.objects.create(order=other_order, status=Shipment.Status.PROCESSING)
+        response = self.assign(shipment=other_shipment)
+        self.assertEqual(response.status_code, 409, response.data)
+        self.assertEqual(response.data["detail"], "The selected driver is already assigned to another active shipment.")
+
+    def test_reassignment_releases_previous_driver_and_vehicle(self):
+        from shipping.models import FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
+        self.assertEqual(self.assign().status_code, 201)
+        replacement_driver = FleetDriver.objects.create(
+            partner=self.partner, full_name="Driver Two", phone="+256700000002",
+            licence_number="UG-DRIVER-002",
+        )
+        replacement_vehicle = FleetVehicle.objects.create(
+            partner=self.partner, registration_number="UAX 002A", vehicle_type="Van",
+        )
+        response = self.assign(driver_id=replacement_driver.pk, vehicle_id=replacement_vehicle.pk)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["action"], "reassigned")
+        self.assertEqual(ShipmentAssignment.objects.filter(shipment=self.shipment, active=True).count(), 1)
+        self.assertEqual(ShipmentAssignment.objects.filter(shipment=self.shipment, active=False).count(), 1)
+        self.assertTrue(ShipmentAssignmentEvent.objects.filter(action="reassigned").exists())
+
+    def test_resources_must_belong_to_the_same_partner(self):
+        from shipping.models import DeliveryPartner, FleetDriver
+        other = DeliveryPartner.objects.create(name="Other Courier", code="other-courier")
+        other_driver = FleetDriver.objects.create(
+            partner=other, full_name="Other Driver", phone="+256700000003",
+            licence_number="UG-DRIVER-003",
+        )
+        response = self.assign(driver_id=other_driver.pk)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("must belong", response.data["detail"])
+
+    def test_only_staff_can_access_dispatch_board_and_assignment(self):
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.get("/api/shipping/shipments/dispatch-board/").status_code, 403)
+        self.assertEqual(self.assign().status_code, 403)
+
+    def test_only_processing_or_picked_up_shipments_can_be_assigned(self):
+        from shipping.models import Shipment
+        self.shipment.status = Shipment.Status.IN_TRANSIT
+        self.shipment.save(update_fields=["status"])
+        response = self.assign()
+        self.assertEqual(response.status_code, 409)
