@@ -11,6 +11,7 @@ urlpatterns = [
     path("health/", health),
     path("api/admin/dashboard/", dashboard),
     path("api/admin/finance/", finance_dashboard),
+    path("api/admin/group-finance/", include("group_finance.urls")),
     path("api/users/", include("users.urls")),
     path("api/sellers/", include("sellers.urls")),
     path("api/catalog/", include("catalog.urls")),
