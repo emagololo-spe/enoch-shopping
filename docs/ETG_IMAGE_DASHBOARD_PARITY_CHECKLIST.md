@@ -221,3 +221,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Driver performance: staff-only report and fulfilment dashboard table cover assignment history, completed/active jobs, completion and on-time rates, late deliveries, delivery exceptions, seven-day completed jobs and average assignment-to-release hours. Customer-private fields remain excluded. CI pending.
 
 - Driver history: driver-only endpoint and portal panel show up to 50 completed assigned deliveries with assignment/release timing and vehicle/partner references. No customer contact, destination or GPS data exposed. CI validation pending.
+
+- Logistics dispatch planning: dispatch board prioritises overdue/due-today/missing-estimate/future shipments and oldest waiters, shows waiting hours, and identifies currently occupied driver/vehicle resources. Busy resources are filtered from other shipment forms; backend booking constraints remain enforced. Automated route optimisation/traffic feeds remain pending. CI pending.
