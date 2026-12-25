@@ -371,3 +371,110 @@ class LedgerTrialBalanceView(StaffAPIView):
             "balances": balances,
             "totals_by_currency": totals_by_currency,
         })
+
+
+
+class LedgerReconciliationView(StaffAPIView):
+    """Read-only source-to-ledger checks for marketplace financial events."""
+
+    def get(self, request):
+        from sellers.models import SellerPayout
+
+        checks = []
+        expected_refs = set()
+        source_totals = {}
+
+        def inspect_source(kind, source_id, reference, currency, amount, expected_side):
+            journal = JournalEntry.objects.filter(reference=reference).prefetch_related("lines").first()
+            expected_refs.add(reference)
+            key = (currency, kind)
+            bucket = source_totals.setdefault(key, {"records": 0, "source_amount": ZERO, "posted_amount": ZERO})
+            bucket["records"] += 1
+            bucket["source_amount"] += amount
+            issues = []
+            if journal is None:
+                issues.append("missing_journal")
+                journal_status = "missing"
+            else:
+                journal_status = journal.status
+                if journal.status != JournalEntry.Status.POSTED:
+                    issues.append("journal_not_posted")
+                if journal.currency != currency:
+                    issues.append("currency_mismatch")
+                lines = list(journal.lines.all())
+                debits = sum((line.debit for line in lines), ZERO)
+                credits = sum((line.credit for line in lines), ZERO)
+                if debits != credits:
+                    issues.append("journal_unbalanced")
+                observed = debits if expected_side == "debit" else credits
+                if observed != amount:
+                    issues.append("amount_mismatch")
+                if journal.status == JournalEntry.Status.POSTED and not issues:
+                    bucket["posted_amount"] += observed
+            if issues:
+                checks.append({
+                    "source_type": kind, "source_id": source_id,
+                    "source_reference": reference, "currency": currency,
+                    "source_amount": format(amount, ".2f"),
+                    "journal_status": journal_status, "issues": issues,
+                })
+
+        for entry in CommissionEntry.objects.all().only("id", "currency", "gross_amount").iterator():
+            inspect_source(
+                "commission", entry.pk, f"AUTO-MARKETPLACE-COMMISSION-{entry.pk}",
+                entry.currency, entry.gross_amount, "debit",
+            )
+        for adjustment in RefundAdjustment.objects.all().only("id", "currency", "refunded_gross_amount").iterator():
+            inspect_source(
+                "refund", adjustment.pk, f"AUTO-MARKETPLACE-REFUND-{adjustment.pk}",
+                adjustment.currency, adjustment.refunded_gross_amount, "credit",
+            )
+        for payout in SellerPayout.objects.filter(status=SellerPayout.Status.PAID).only("id", "currency", "amount").iterator():
+            inspect_source(
+                "seller_payout", payout.pk, f"AUTO-SELLER-PAYOUT-{payout.pk}",
+                payout.currency, payout.amount, "debit",
+            )
+
+        orphan_journals = []
+        prefixes = (
+            "AUTO-MARKETPLACE-COMMISSION-",
+            "AUTO-MARKETPLACE-REFUND-",
+            "AUTO-SELLER-PAYOUT-",
+        )
+        for journal in JournalEntry.objects.filter(reference__startswith="AUTO-").only("reference", "status", "currency").iterator():
+            if not journal.reference.startswith(prefixes):
+                continue
+            if journal.reference not in expected_refs and journal.status == JournalEntry.Status.POSTED:
+                orphan_journals.append({
+                    "reference": journal.reference, "currency": journal.currency,
+                    "status": journal.status, "issue": "source_record_not_found",
+                })
+
+        totals = [
+            {
+                "currency": currency, "source_type": kind,
+                "records": values["records"],
+                "source_amount": format(values["source_amount"], ".2f"),
+                "amount_in_clean_posted_journals": format(values["posted_amount"], ".2f"),
+            }
+            for (currency, kind), values in sorted(source_totals.items())
+        ]
+        return Response({
+            "basis": "Read-only comparison of marketplace source records with deterministic posted journal references.",
+            "read_only": True,
+            "summary": {
+                "source_records_checked": sum(row["records"] for row in totals),
+                "discrepancy_count": len(checks) + len(orphan_journals),
+                "missing_or_invalid_source_journals": len(checks),
+                "orphan_posted_journals": len(orphan_journals),
+            },
+            "totals_by_currency_and_source": totals,
+            "discrepancies": checks,
+            "orphan_journals": orphan_journals,
+            "limitations": [
+                "This report does not verify bank or mobile-money statements and does not prove cash settlement.",
+                "It does not compare individual seller wallet balances; seller-level wallet-to-ledger allocation is not yet available in the ledger structure.",
+                "It does not create, repair, backfill or post journals. Review every discrepancy before any separately approved correction.",
+                "Historical source records without deterministic journals are reported; no opening balances or missing entries are invented.",
+            ],
+        })
