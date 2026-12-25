@@ -1155,7 +1155,8 @@ class EtgDashboardCommissionOverviewTests(TestCase):
         row = response.context["commission_rows"][0]
         self.assertEqual(row["currency"], "UGX")
         self.assertEqual(str(row["commission_total"]), "5000")
-        self.assertContains(response, "5,000.00")
+        self.assertContains(response, "5000.00")
+        self.assertContains(response, "95000.00")
         self.assertNotContains(response, "Other Commission Store")
         self.assertNotContains(response, "46.00 USD")
 
