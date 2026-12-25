@@ -1,4 +1,5 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
+
 from django.db import transaction
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
@@ -23,32 +24,40 @@ class OrderViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["post"], url_path="checkout")
     @transaction.atomic
     def checkout(self, request):
-        items = request.data.get("items") or []
+        items = request.data.get("items")
         address = (request.data.get("shipping_address") or "").strip()
         country = (request.data.get("shipping_country") or "").strip()
-        payment_method = (request.data.get("payment_method") or "cash_on_delivery").strip()
+        payment_method = (request.data.get("payment_method") or "cash_on_delivery").strip().lower()
         notes = (request.data.get("notes") or "").strip()
 
-        if not items:
-            return Response({"detail": "Your cart is empty."}, status=400)
+        if not isinstance(items, list) or not items:
+            return Response({"detail": "Your cart must contain at least one item."}, status=400)
         if not address or not country:
             return Response({"detail": "Shipping address and country are required."}, status=400)
+        if payment_method not in {"cash_on_delivery", "mtn_momo", "airtel_money", "card"}:
+            return Response({"detail": "Unsupported payment method."}, status=400)
 
         currency = None
-        subtotal = Decimal("0")
+        subtotal = Decimal("0.00")
         prepared = []
 
         for raw in items:
+            if not isinstance(raw, dict):
+                return Response({"detail": "Each cart item must be an object."}, status=400)
             try:
                 product_id = int(raw.get("product_id"))
                 quantity = int(raw.get("quantity", 1))
             except (TypeError, ValueError):
                 return Response({"detail": "Invalid cart item."}, status=400)
+
             if quantity < 1:
                 return Response({"detail": "Quantity must be at least 1."}, status=400)
 
             try:
-                product = Product.objects.select_for_update().select_related("seller").get(pk=product_id, active=True)
+                product = Product.objects.select_for_update().select_related("seller").get(
+                    pk=product_id,
+                    status=Product.Status.ACTIVE,
+                )
             except Product.DoesNotExist:
                 return Response({"detail": f"Product {product_id} is unavailable."}, status=400)
 
@@ -61,8 +70,11 @@ class OrderViewSet(viewsets.ModelViewSet):
             subtotal += product.price * quantity
             prepared.append((product, quantity))
 
-        shipping_fee = Decimal(str(request.data.get("shipping_fee", "0") or "0"))
-        tax = Decimal(str(request.data.get("tax", "0") or "0"))
+        # Shipping and tax are server-owned values. Until ETG has configured
+        # server-side pricing rules, both remain zero; client-submitted amounts
+        # are deliberately ignored.
+        shipping_fee = Decimal("0.00")
+        tax = Decimal("0.00")
         total = subtotal + shipping_fee + tax
 
         order = Order.objects.create(
@@ -83,7 +95,7 @@ class OrderViewSet(viewsets.ModelViewSet):
                 order=order,
                 product=product,
                 product_name=product.name,
-                seller_name=product.seller.store_name,
+                seller_name=product.seller.store_name if product.seller_id else "Enock Shopping Center",
                 unit_price=product.price,
                 quantity=quantity,
             )
@@ -92,10 +104,9 @@ class OrderViewSet(viewsets.ModelViewSet):
 
         shipment = Shipment.objects.create(
             order=order,
-            carrier=request.data.get("carrier", "Local Courier"),
+            carrier="Local Courier",
             status=Shipment.Status.PENDING,
             destination_address=address,
-            estimated_delivery=request.data.get("estimated_delivery"),
         )
         ShipmentEvent.objects.create(
             shipment=shipment,
