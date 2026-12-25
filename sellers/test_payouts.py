@@ -142,3 +142,34 @@ class SellerPayoutAPITests(APITestCase):
             format="json", HTTP_IDEMPOTENCY_KEY="after-refund-valid",
         )
         self.assertEqual(valid.status_code, 201)
+
+
+    def test_wallet_statement_reconciles_earnings_refunds_and_payout_reservations(self):
+        staff = get_user_model().objects.create_superuser(
+            username="wallet-audit-staff", email="wallet-audit@example.test",
+            password="test-password",
+        )
+        RefundAdjustment.objects.create(
+            commission_entry=self.entry,
+            refund_reference="WALLET-REFUND-001",
+            provider_reference="WALLET-PROVIDER-001",
+            evidence_reference="WALLET-EVIDENCE-001",
+            reason="Confirmed partial refund",
+            currency="UGX",
+            refunded_gross_amount=Decimal("250.00"),
+            commission_reversal_amount=Decimal("12.50"),
+            seller_net_reversal_amount=Decimal("237.50"),
+            idempotency_key="wallet-refund-001",
+            processed_by=staff,
+        )
+        SellerPayout.objects.create(
+            seller=self.seller, amount=Decimal("100.00"), currency="UGX",
+            idempotency_key="wallet-pending-001",
+        )
+        response = self.client.get("/api/sellers/wallet/")
+        self.assertEqual(response.status_code, 200)
+        balance = response.data["balances"][0]
+        self.assertEqual(balance["approved_seller_earnings"], "950.00")
+        self.assertEqual(balance["refund_reversals"], "237.50")
+        self.assertEqual(balance["pending_payouts"], "100.00")
+        self.assertEqual(balance["available_balance"], "612.50")
