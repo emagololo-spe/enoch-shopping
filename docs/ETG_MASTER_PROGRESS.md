@@ -1685,3 +1685,26 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - These protections are application-level; database administrators with
   direct SQL access can still alter records. No production migration, main
   merge or Render deployment occurred.
+
+
+### Refund request audit and provider-confirmed settlement history — CI verified — 2026-12-25
+
+- Added append-only `RefundRequestEvent` records for customer submission,
+  staff approval/rejection and finance-confirmed provider settlement. Each
+  event records the prior/new status, action, actor, note and timestamp.
+- Refund API responses include read-only event history. Refund requests and
+  audit events are read-only in Django admin; normal model updates/deletes of
+  events are rejected.
+- Provider-confirmed refund reconciliation now creates the refund event and
+  customer in-app notification in the same transaction as the commission
+  reversal and refund-request status update. The service still records an
+  externally confirmed refund; it does not call a payment provider.
+- Corrected idempotency ordering so a retry using the same key and identical
+  confirmed provider evidence returns the original adjustment even though the
+  refund request is already marked refunded. It does not create duplicate
+  ledger adjustments, audit events or notifications.
+- Added migration `orders.0006_refundrequestevent` and coverage for customer
+  submission, staff review, finance settlement, immutability and idempotent
+  retry. GitHub Actions run `51816766016` passed Django system checks,
+  migration consistency and all 160 automated tests.
+- No production migration, main merge or Render deployment occurred.
