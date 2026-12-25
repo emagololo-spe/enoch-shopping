@@ -30,3 +30,9 @@ The current code is not ready to expose as a customer-facing campaign workspace:
 ## Release boundary
 
 No advertising provider, paid campaign, ad placement, spend tracking, billing, or ROI is considered live by this audit. Do not enable the app or run production migrations until the above work is completed and CI passes.
+
+
+## Model-source correction completed
+- Updated `ProductPromotion.product` to reference `catalog.Product` and `Sponsorship.sponsor` to use `settings.AUTH_USER_MODEL`.
+- Removed the assumed UGX 50,000 conversion-value ROI estimate. The model now returns no ROI value until verified order attribution is available.
+- These changes do not activate the app. The migration and test plan remains a release blocker.
