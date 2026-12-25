@@ -66,3 +66,53 @@ class ConfirmedRefundAdjustmentView(APIView):
             "created": created,
             "created_at": adjustment.created_at,
         }, status=201 if created else 200)
+
+
+class FinanceRefundReconciliationView(APIView):
+    """Staff-only read model for approved and provider-confirmed refunds."""
+
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request):
+        from orders.models import RefundRequest
+
+        records = RefundRequest.objects.filter(
+            status__in=[RefundRequest.Status.APPROVED, RefundRequest.Status.REFUNDED]
+        ).select_related(
+            "customer", "order_item", "order_item__order",
+            "order_item__commission_entry",
+        ).order_by("-updated_at", "-pk")
+
+        results = []
+        for refund in records:
+            entry = getattr(refund.order_item, "commission_entry", None)
+            adjustment = getattr(refund, "confirmed_adjustment", None)
+            results.append({
+                "refund_request_id": refund.pk,
+                "order_id": refund.order_item.order_id,
+                "order_item_id": refund.order_item_id,
+                "customer_username": refund.customer.username,
+                "product_name": refund.order_item.product_name,
+                "currency": refund.order_item.order.currency,
+                "requested_amount": str(refund.requested_amount),
+                "reason": refund.reason,
+                "status": refund.status,
+                "review_note": refund.review_note,
+                "return_request_id": refund.return_request_id,
+                "commission_entry_id": entry.pk if entry else None,
+                "seller_name": entry.seller.store_name if entry else None,
+                "commission_gross_amount": str(entry.gross_amount) if entry else None,
+                "adjustment": ({
+                    "id": adjustment.pk,
+                    "refund_reference": adjustment.refund_reference,
+                    "provider_reference": adjustment.provider_reference,
+                    "evidence_reference": adjustment.evidence_reference,
+                    "refunded_gross_amount": str(adjustment.refunded_gross_amount),
+                    "commission_reversal_amount": str(adjustment.commission_reversal_amount),
+                    "seller_net_reversal_amount": str(adjustment.seller_net_reversal_amount),
+                    "created_at": adjustment.created_at,
+                } if adjustment else None),
+                "created_at": refund.created_at,
+                "updated_at": refund.updated_at,
+            })
+        return Response({"count": len(results), "results": results})
