@@ -35,6 +35,7 @@ class ConversationAccessTests(APITestCase):
             seller=self.seller,
             sku="MSG-TEST-001",
             price="1000.00",
+            status=Product.Status.ACTIVE,
         )
         self.conversation = Conversation.objects.create(
             buyer=self.buyer,
@@ -108,3 +109,59 @@ class ConversationAccessTests(APITestCase):
         self.assertEqual(response.status_code, 404)
         self.message.refresh_from_db()
         self.assertIsNone(self.message.read_at)
+
+    def test_buyer_can_start_a_new_product_conversation(self):
+        product = Product.objects.create(
+            name="Second Messaging Product",
+            slug="second-messaging-product",
+            category=self.category,
+            seller=self.seller,
+            sku="MSG-TEST-002",
+            price="2500.00",
+            status=Product.Status.ACTIVE,
+        )
+        self.client.force_authenticate(user=self.buyer)
+        response = self.client.post(
+            reverse("conversation-start"), {"product": product.pk}, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+        created = Conversation.objects.get(pk=response.data["id"])
+        self.assertEqual(created.buyer_id, self.buyer.pk)
+        self.assertEqual(created.seller_id, self.seller.pk)
+        self.assertEqual(created.product_id, product.pk)
+
+    def test_start_reuses_existing_buyer_product_conversation(self):
+        self.client.force_authenticate(user=self.buyer)
+        response = self.client.post(
+            reverse("conversation-start"), {"product": self.product.pk}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["id"], self.conversation.pk)
+        self.assertEqual(
+            Conversation.objects.filter(
+                buyer=self.buyer, seller=self.seller, product=self.product
+            ).count(),
+            1,
+        )
+
+    def test_start_rejects_inactive_product_and_seller_self_contact(self):
+        self.client.force_authenticate(user=self.other_user)
+        inactive = Product.objects.create(
+            name="Inactive Messaging Product",
+            slug="inactive-messaging-product",
+            category=self.category,
+            seller=self.seller,
+            sku="MSG-TEST-003",
+            price="1000.00",
+            status=Product.Status.DRAFT,
+        )
+        inactive_response = self.client.post(
+            reverse("conversation-start"), {"product": inactive.pk}, format="json"
+        )
+        self.assertEqual(inactive_response.status_code, 404)
+
+        self.client.force_authenticate(user=self.seller_user)
+        own_product_response = self.client.post(
+            reverse("conversation-start"), {"product": self.product.pk}, format="json"
+        )
+        self.assertEqual(own_product_response.status_code, 400)
