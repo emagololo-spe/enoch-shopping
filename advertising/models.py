@@ -10,7 +10,7 @@ class AdCampaign(models.Model):
         ('paused', 'Paused'),
         ('ended', 'Ended'),
     ]
-    
+
     name = models.CharField(max_length=255, verbose_name="Campaign Name")
     description = models.TextField(blank=True, verbose_name="Campaign Description")
     advertiser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ad_campaigns", verbose_name="Advertiser")
@@ -46,8 +46,8 @@ class AdCampaign(models.Model):
 
     @property
     def roi(self):
-        """Return on investment"""
-        return None  # Verified order attribution is not implemented; never estimate ROI.
+        """Return on investment is unavailable without verified order attribution."""
+        return None
 
 
 class VideoAd(models.Model):
@@ -74,7 +74,7 @@ class VideoAd(models.Model):
     priority = models.PositiveIntegerField(default=1, verbose_name="Priority (1=highest)")
     views = models.PositiveIntegerField(default=0, verbose_name="View Count")
     clicks = models.PositiveIntegerField(default=0, verbose_name="Click Count")
-    active = models.BooleanField(default=True, verbose_name="Active")
+    active = models.BooleanField(default=False, verbose_name="Active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -122,7 +122,7 @@ class Banner(models.Model):
     priority = models.PositiveIntegerField(default=1, verbose_name="Priority")
     impressions = models.PositiveIntegerField(default=0, verbose_name="Impressions")
     clicks = models.PositiveIntegerField(default=0, verbose_name="Clicks")
-    active = models.BooleanField(default=True, verbose_name="Active")
+    active = models.BooleanField(default=False, verbose_name="Active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -158,7 +158,7 @@ class ProductPromotion(models.Model):
     priority = models.PositiveIntegerField(default=1, verbose_name="Priority")
     impressions = models.PositiveIntegerField(default=0, verbose_name="Times Shown")
     conversions = models.PositiveIntegerField(default=0, verbose_name="Conversions")
-    active = models.BooleanField(default=True, verbose_name="Active")
+    active = models.BooleanField(default=False, verbose_name="Active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -195,8 +195,8 @@ class AdMetrics(models.Model):
     session_id = models.CharField(max_length=100, blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     country = models.CharField(max_length=100, default="Uganda")
-    device_type = models.CharField(max_length=50, blank=True)  # mobile, desktop, tablet
-    custom_data = models.JSONField(default=dict, blank=True)  # For additional tracking data
+    device_type = models.CharField(max_length=50, blank=True)
+    custom_data = models.JSONField(default=dict, blank=True)
 
     class Meta:
         verbose_name = "Ad Metric"
@@ -232,7 +232,7 @@ class Sponsorship(models.Model):
     end_date = models.DateTimeField(verbose_name="End Date")
     impressions = models.PositiveIntegerField(default=0, verbose_name="Impressions")
     clicks = models.PositiveIntegerField(default=0, verbose_name="Clicks")
-    active = models.BooleanField(default=True, verbose_name="Active")
+    active = models.BooleanField(default=False, verbose_name="Active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -258,13 +258,13 @@ class AdRequest(models.Model):
         ('rejected', 'Rejected'),
     ]
 
-    advertiser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ad_requests")
-    title = models.CharField(max_length=255)
-    description = models.TextField()
-    budget = models.DecimalField(max_digits=12, decimal_places=2)
-    duration_days = models.PositiveIntegerField()
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
-    rejection_reason = models.TextField(blank=True)
+    advertiser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ad_requests", verbose_name="Advertiser")
+    title = models.CharField(max_length=255, verbose_name="Request Title")
+    description = models.TextField(verbose_name="Request Description")
+    budget = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Requested Budget (UGX)")
+    duration_days = models.PositiveIntegerField(verbose_name="Campaign Duration (days)")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', verbose_name="Status")
+    rejection_reason = models.TextField(blank=True, verbose_name="Rejection Reason")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -274,4 +274,4 @@ class AdRequest(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.advertiser.username} - {self.title}"
+        return f"{self.title} - {self.advertiser.username}"
