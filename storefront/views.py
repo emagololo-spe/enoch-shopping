@@ -394,6 +394,7 @@ def seller_dashboard(request):
         "pending_order_count": seller_orders.filter(status=Order.Status.PENDING).count(),
         "performance_rows": performance_rows,
         "payout_rows": payout_rows,
+        "wallet_balances": seller_wallet_balances(seller),
         "commission_pending_count": entries.filter(status=CommissionEntry.Status.PENDING).count(),
         "commission_approved_count": entries.filter(status=CommissionEntry.Status.APPROVED).count(),
     })
