@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.utils.text import slugify
 import uuid
 from django.contrib.auth.models import Group
+from django.db import transaction
 from django.db.models import Count, Sum, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -483,3 +484,38 @@ def product_detail(request, slug):
         "storefront/product_detail.html",
         {"site_name": "Enock Shopping Center", "product": product},
     )
+
+
+@login_required
+@staff_member_required
+def staff_product_moderation(request):
+    """Review pending marketplace listings; only staff can publish them."""
+    if request.method == "POST":
+        product_id = request.POST.get("product_id")
+        decision = request.POST.get("decision")
+        with transaction.atomic():
+            product = get_object_or_404(
+                Product.objects.select_for_update(),
+                pk=product_id,
+                status=Product.Status.PENDING,
+            )
+            if decision == "approve":
+                product.status = Product.Status.ACTIVE
+                message = f'"{product.name}" was approved and published.'
+            elif decision == "reject":
+                product.status = Product.Status.REJECTED
+                message = f'"{product.name}" was rejected.'
+            else:
+                messages.error(request, "Choose a valid moderation decision.")
+                return redirect("storefront:staff_product_moderation")
+            product.save(update_fields=["status", "updated_at"])
+        messages.success(request, message)
+        return redirect("storefront:staff_product_moderation")
+
+    pending_products = Product.objects.filter(
+        status=Product.Status.PENDING
+    ).select_related("category", "seller", "seller__user").order_by("created_at", "pk")
+    return render(request, "storefront/staff_product_moderation.html", {
+        "site_name": "Product moderation",
+        "pending_products": pending_products,
+    })
