@@ -119,6 +119,9 @@ class SellerPayoutAdmin(admin.ModelAdmin):
             obj.settled_by = request.user
             obj.settled_at = timezone.now()
         super().save_model(request, obj, form, change)
+        if change and previous_status != obj.status and obj.status == SellerPayout.Status.PAID:
+            from group_finance.services import settle_seller_payout
+            settle_seller_payout(obj.pk, request.user)
         if change and previous_status != obj.status:
             note = obj.rejection_reason.strip() if obj.status in (
                 SellerPayout.Status.FAILED,
