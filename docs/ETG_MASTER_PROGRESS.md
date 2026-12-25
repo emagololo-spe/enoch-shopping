@@ -2270,3 +2270,24 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   explicitly deferred by product decision, or accurately labelled as an
   external dependency. No production deployment, production database change or
   merge to `main` was performed.
+
+## Staff delivery exception review — implementation awaiting CI — 2026-12-25
+
+- Added staff-only `GET /api/shipping/shipments/exceptions/` to list delivery
+  exception, attempted-delivery and lost events with their latest review state.
+  The response omits customer names, destination addresses, courier notes and
+  coordinates.
+- Added staff-only `POST /api/shipping/shipments/{id}/resolve-exception/`.
+  Staff must submit a valid event belonging to that shipment, choose
+  `resolved` or `escalated`, and provide a review note of 5–2000 characters.
+- The original ShipmentEvent is not edited or deleted. Each review is appended
+  as a separate Django admin audit-log entry attributed to the acting staff
+  account. Resolved exceptions leave the open queue; escalated exceptions stay
+  visible with their latest review note. Duplicate resolution is rejected.
+- Added tests for staff-only access, customer-data privacy, note validation,
+  audit attribution, immutable source event, queue closure, duplicate
+  resolution and shipment/event ownership.
+- CI for the API commit is queued; the test commit is now the branch head and
+  its workflow result must be checked before this milestone is marked verified.
+  No database migration, production deployment, main-branch merge or external
+  carrier integration was performed.
