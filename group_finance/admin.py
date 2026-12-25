@@ -21,7 +21,13 @@ class ExpenseCategoryAdmin(admin.ModelAdmin):
 class BudgetAdmin(admin.ModelAdmin):
     list_display = ("division", "category", "period_start", "period_end", "amount", "currency", "status")
     list_filter = ("status", "currency", "division")
-    readonly_fields = ("created_by", "approved_by", "approved_at", "created_at")
+    readonly_fields = ("division", "category", "period_start", "period_end", "amount", "currency", "status", "created_by", "approved_by", "approved_at", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Expense)
@@ -30,10 +36,17 @@ class ExpenseAdmin(admin.ModelAdmin):
     list_filter = ("status", "currency", "division", "category")
     search_fields = ("description", "payment_reference", "evidence_reference")
     readonly_fields = (
-        "status", "submitted_by", "reviewed_by", "reviewed_at",
-        "review_note", "paid_by", "paid_at", "payment_reference",
-        "evidence_reference", "created_at", "updated_at",
+        "division", "category", "description", "amount", "currency", "expense_date",
+        "status", "submitted_by", "reviewed_by", "reviewed_at", "review_note",
+        "paid_by", "paid_at", "payment_reference", "evidence_reference",
+        "created_at", "updated_at",
     )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(FinanceAuditEvent)
