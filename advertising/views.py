@@ -13,7 +13,8 @@ from .models import (
     AdCampaign, VideoAd, Banner, ProductPromotion,
     AdMetrics, Sponsorship, AdRequest
 )
-from .services import submit_campaign, review_campaign, pause_campaign
+from .services import (submit_campaign, review_campaign, pause_campaign, issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign)
+from .models import AdCampaignInvoice
 from .serializers import (
     AdCampaignSerializer, VideoAdSerializer, BannerSerializer,
     ProductPromotionSerializer, AdMetricsSerializer, SponsorshipSerializer,
@@ -82,16 +83,56 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
         return Response({'status': campaign.status})
     
     @action(detail=True, methods=['post'])
+    def invoice(self, request, pk=None):
+        campaign = self.get_object()
+        try:
+            invoice = issue_campaign_invoice(campaign, request.user)
+        except PermissionDenied as exc:
+            raise ApiPermissionDenied(str(exc))
+        except ValidationError as exc:
+            raise ApiValidationError(exc.messages)
+        return Response({
+            "invoice_id": invoice.pk, "campaign_id": campaign.pk,
+            "amount": str(invoice.amount), "currency": invoice.currency,
+            "status": invoice.status, "issued_at": invoice.issued_at,
+            "detail": "Invoice created. Payment must be made and independently verified by ETG finance staff.",
+        })
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser], url_path="verify-payment")
+    def verify_payment(self, request, pk=None):
+        campaign = self.get_object()
+        try:
+            invoice = AdCampaignInvoice.objects.get(campaign=campaign)
+            invoice = verify_campaign_payment(
+                invoice, request.user, request.data.get("payment_method"),
+                request.data.get("payment_reference"),
+            )
+        except AdCampaignInvoice.DoesNotExist:
+            raise ApiValidationError("Campaign invoice does not exist.")
+        except PermissionDenied as exc:
+            raise ApiPermissionDenied(str(exc))
+        except ValidationError as exc:
+            raise ApiValidationError(exc.messages)
+        return Response({
+            "invoice_id": invoice.pk, "status": invoice.status,
+            "verified_at": invoice.verified_at,
+            "detail": "Payment recorded as verified by staff. Campaign activation remains separate.",
+        })
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser])
     def activate(self, request, pk=None):
-        """Activate a campaign"""
-        # Self-service advertisers cannot publish paid placements. Campaign
-        # activation remains a staff moderation + billing-gate operation and
-        # is deliberately unavailable until those workflows are implemented.
-        return Response(
-            {'detail': 'Campaign activation is not available until staff approval and billing verification are implemented.'},
-            status=status.HTTP_403_FORBIDDEN,
-        )
-    
+        campaign = self.get_object()
+        try:
+            campaign = activate_paid_campaign(campaign, request.user)
+        except PermissionDenied as exc:
+            raise ApiPermissionDenied(str(exc))
+        except ValidationError as exc:
+            raise ApiValidationError(exc.messages)
+        return Response({
+            "status": campaign.status,
+            "detail": "Campaign activated after payment verification and schedule checks.",
+        })
+
     @action(detail=True, methods=['get'])
     def metrics(self, request, pk=None):
         """Get campaign metrics"""
