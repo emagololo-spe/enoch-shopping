@@ -2709,3 +2709,8 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Prepared API router registrations and test-only URL inclusion, without exposing advertising endpoints in production.
 - Added API tests for campaign submission, advertiser isolation, staff-only review and the guarantee that approval does not activate delivery.
 - Dedicated CI execution is pending; initial migration and production app/route registration remain deliberately separate.
+
+## Advertising app integration milestone — 2026-12-26
+- Added the initial advertising schema migration covering campaigns, requests, banners, video ads, product promotions, sponsorships and metrics.
+- Registered the app and authenticated API routes in the main Django settings and URL configuration. Its tests are now part of the standard CI test suite and its migration is included in the standard migration consistency check.
+- Production database migration and deployment have not been run. Campaign activation and paid placement remain disabled pending billing controls and staff activation UI.
