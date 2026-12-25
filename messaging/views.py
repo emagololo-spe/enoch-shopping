@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Count, Q
 from rest_framework import mixins, permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -24,7 +24,13 @@ class ConversationViewSet(
                 Q(buyer=user) | Q(seller__user=user)
             )
             .select_related("buyer", "seller", "product")
-            .prefetch_related("messages")
+            .annotate(
+                unread_count=Count(
+                    "messages",
+                    filter=Q(messages__read_at__isnull=True)
+                    & ~Q(messages__sender=user),
+                )
+            )
             .distinct()
         )
 
@@ -51,13 +57,17 @@ class MessageViewSet(
 
     def get_queryset(self):
         user = self.request.user
-        return (
+        queryset = (
             Message.objects.filter(
                 Q(conversation__buyer=user) | Q(conversation__seller__user=user)
             )
             .select_related("conversation", "sender")
             .distinct()
         )
+        conversation_id = self.request.query_params.get("conversation")
+        if conversation_id:
+            queryset = queryset.filter(conversation_id=conversation_id)
+        return queryset
 
     def perform_create(self, serializer):
         serializer.save(sender=self.request.user)
