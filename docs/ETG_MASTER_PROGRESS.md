@@ -1502,3 +1502,16 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   customer fulfilment progress notices.
 - CI for the notification milestone is pending; do not consider it verified
   until Django checks, migration consistency and all tests pass.
+
+
+### In-app order notifications verification — 2026-12-25
+
+- GitHub Actions Django CI run `51812864745` completed successfully.
+  Django system check passed, migration consistency reported no changes, and
+  all 146 automated tests passed.
+- Coverage includes authenticated notification ownership, non-disclosing
+  cross-account reads, mark-read/mark-all-read, disabled client-created notices,
+  seller checkout notifications, and buyer updates across seller item states.
+- Notification delivery is in-app/database-backed only. SMS, email, push and
+  third-party provider delivery are not configured or claimed.
+- No production database migration, main merge or Render deployment occurred.
