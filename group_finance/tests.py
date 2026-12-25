@@ -286,7 +286,7 @@ class GroupFinanceAssetRegisterTests(APITestCase):
         self.assertTrue(FinanceAuditEvent.objects.filter(entity_type="asset", object_id=created.data["id"], action="recorded").exists())
         listed = self.client.get("/api/admin/group-finance/assets/?division="+str(self.division.pk))
         self.assertEqual(listed.status_code, 200)
-        self.assertEqual(len(listed.data), 1)
+        self.assertEqual(len(listed.data["results"]), 1)
 
     def test_asset_records_require_evidence_and_are_immutable(self):
         self.client.force_authenticate(self.staff)
