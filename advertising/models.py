@@ -1,6 +1,5 @@
 from django.db import models
 from django.conf import settings
-from decimal import Decimal
 
 
 class AdCampaign(models.Model):
@@ -50,8 +49,7 @@ class AdCampaign(models.Model):
         """Return on investment"""
         if self.spent == 0:
             return 0
-        revenue = self.conversions * 50000  # Approximate average order value
-        return round(((revenue - float(self.spent)) / float(self.spent)) * 100, 2)
+        return None  # Verified order attribution is not implemented; never estimate ROI.
 
 
 class VideoAd(models.Model):
@@ -224,7 +222,7 @@ class Sponsorship(models.Model):
         ('channel', 'Channel'),
     ]
 
-    sponsor = models.ForeignKey('shop.User', on_delete=models.CASCADE, related_name="sponsorships", verbose_name="Sponsor")
+    sponsor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sponsorships", verbose_name="Sponsor")
     content_type = models.CharField(max_length=20, choices=CONTENT_TYPES, verbose_name="Sponsored Content Type")
     content_id = models.PositiveIntegerField(verbose_name="Content ID")
     title = models.CharField(max_length=255, verbose_name="Sponsorship Title")
