@@ -1,0 +1,168 @@
+# ETG Master Dashboard Image-to-Product Checklist
+
+**Reference:** user-provided ETG Global Dashboard image shared 2026-12-25.  
+**Rule:** This image is the visual and feature acceptance reference. Do not silently omit visible elements. Update this checklist as implementation changes.  
+**Status meanings:** `Implemented` = working and verified in this repository; `Partial` = a related route/component exists but the pictured experience is incomplete; `Planned` = not yet implemented; `External dependency` = requires a provider, credentials, content rights, or live integration before it can honestly be marked live.
+
+This checklist describes the target product, not a claim that every pictured capability is currently live.
+
+## 1. Global shell and identity
+
+| Reference element | Required behaviour | Status |
+|---|---|---|
+| ETG globe/logo and wordmark | Consistent ETG identity in header and responsive navigation | Partial |
+| Company name and tagline | “ENOCK TECHNOLOGIES GROUP (ETG)” and “Building Technology. Connecting Africa. Empowering the World.” | Partial |
+| Global search | Search across services/divisions, with useful results and permissions | Partial (marketplace search exists; cross-division search planned) |
+| Notification bell and unread badge | Authenticated notification centre and accurate unread count | Partial |
+| Messages icon and unread badge | Secure messaging workspace and unread count | Partial |
+| User avatar/profile menu | Account identity, profile, account actions and session-safe access | Partial |
+| Premium Partner / membership label | Real membership tier and benefits, not a decorative claim | Planned |
+| Responsive desktop/mobile shell | Usable navigation and content at phone, tablet and desktop sizes | Partial |
+
+## 2. Sidebar navigation — every pictured entry
+
+| Reference entry | Required destination/capability | Status |
+|---|---|---|
+| Dashboard | ETG global home | Implemented (base dashboard) |
+| Marketplace | Buy, sell, discover products and verified sellers | Partial (marketplace core exists) |
+| Business OS | Business operations, sellers, finance and administration | Partial (several staff/seller workspaces exist) |
+| Global TV & Radio (LIVE) | Licensed/live channels, schedules, player and availability state | External dependency |
+| Live Streaming | Creator broadcasts, stream scheduling, moderation and playback | Planned |
+| Education | Courses, learning progress, certification and instructor tools | Planned |
+| Services | Discover/book ETG and partner services | Planned |
+| International Trade | Import/export discovery, compliance and trade workflows | Partial (trade division tile only) |
+| ETG Global Connect | Integration directory, OAuth connections, connection health and permissions | Partial (directory concept; providers not all connected) |
+| AI Assistant | Permission-aware assistant with useful actions and transparent availability | Planned |
+| Finance & Payments | Wallet, payments, commissions, payouts, reconciliation and statements | Partial (payment/commission/payout foundations exist) |
+| Orders & Delivery | Customer orders, order status and tracking | Partial (orders and tracking foundations exist) |
+| Messages | Buyer/seller and platform messaging, unread counts | Partial (messaging workspace exists) |
+| Notifications | Notification centre, unread count and preferences | Partial |
+| Settings | Profile, security, privacy, language, region and preferences | Partial |
+| Help & Support | Help centre, contact, tickets and escalation | Planned |
+| Join ETG Premium | Membership plans, benefits, checkout and cancellation controls | Planned |
+
+## 3. KPI cards at the top
+
+| Reference card | Required behaviour | Status |
+|---|---|---|
+| Total Sales | Correct authorised sales aggregate, currency-aware and time-filtered | Planned |
+| Total Customers | Distinct customer count with privacy-safe aggregation | Planned |
+| Active Partners | Verified/active partner count with clear definition | Planned |
+| Available Balance + Withdraw | Reconciled withdrawable balance; withdrawal eligibility, confirmation, audit and payout status | Partial (financial ledgers/payout foundations; global KPI card not built) |
+| Growth percentages | Computed against a disclosed comparison period; never invented/static | Planned |
+| Date and local time | Accurate user/business timezone and accessible date display | Partial |
+
+**Important:** never insert sample monetary values, customer totals, partner counts, growth percentages or balances as if they were real account data. Show empty/loading states until authoritative data exists.
+
+## 4. Hero banner and division tiles
+
+| Reference element | Required behaviour | Status |
+|---|---|---|
+| “A Global Digital Ecosystem” hero | ETG mission, clear value proposition and accessible CTA | Partial |
+| “Shop • Trade • Learn • Watch • Earn • Innovate” | Each promise resolves to a real destination or is labelled planned | Partial |
+| Explore ETG Universe CTA | Opens division directory/experience | Partial |
+| Global reach / smart solutions / real opportunities / together stronger | Brand statements, accessible layout | Partial |
+| ETG Marketplace tile | Buy, sell and trade | Partial (marketplace core exists) |
+| ETG Business OS tile | Manage, grow and scale | Partial |
+| ETG Education tile | Learn, certify and advance | Planned |
+| ETG Services tile | Hire and get services | Planned |
+| ETG Media & Entertainment tile | Watch, listen and enjoy | Partial (division placeholder) |
+| ETG Global TV & Radio tile | Broadcast and radio | External dependency |
+| ETG Music & Video tile | Creator uploads, rights, playback and sharing | Planned |
+| ETG Global Connect tile | Link, integrate and share | Partial |
+| Partner Network tile | Partner onboarding, collaboration and earnings | Planned |
+| ETG Global Trade tile | Import, export and expansion | Planned |
+| ETG Logistics & Transport tile | Shipment operations, seller handovers, tracking and supply chain | Partial (staff fulfilment, tracking and reporting foundations; dedicated dashboard link added) |
+
+## 5. Right-side dashboard panels
+
+| Reference panel | Required behaviour | Status |
+|---|---|---|
+| Global TV & Radio — LIVE | Channel guide, authorised stream player, live indicator only when actually live | External dependency |
+| BBC/CNN/Al Jazeera/DW/France 24 and other station shortcuts | Only use lawful embeds/links and respect territory/content restrictions | External dependency |
+| View All TV Stations | Channel directory | Planned |
+| Commission Overview | Authenticated user's earned, pending, approved and paid commission, currency-aware | Partial (commission ledger exists; pictured overview card pending) |
+| View Details | Opens commission statement/ledger | Partial |
+
+## 6. Global Connect integration hub
+
+| Reference provider/category | Required behaviour | Status |
+|---|---|---|
+| LinkedIn, Facebook, Instagram, YouTube, TikTok, X | Secure provider authorisation, scoped permissions, disconnect/revoke | External dependency |
+| WhatsApp, Telegram | Supported business messaging integration with consent and provider rules | External dependency |
+| Zoom, Microsoft Teams | Meeting authorisation and meeting actions | External dependency |
+| Google, Microsoft | Identity/productivity integrations with minimum scopes | External dependency |
+| Shopify, WooCommerce, Salesforce | Commerce/CRM sync with explicit field mapping and audit | External dependency |
+| PayPal, Stripe | Payment provider setup, webhook/signature verification and reconciliation | Partial (payment foundations exist; provider-specific live status must be verified separately) |
+| GitHub | Repository connection with scoped permissions | External dependency |
+| More… | Extensible reviewed integration catalogue | Planned |
+| All Connected / connection health | Must reflect actual provider connection state; never a hard-coded success badge | Planned |
+| Manage Your Connections | Consent, scopes, tokens, status, revoke and audit screen | Planned |
+
+## 7. Quick Actions
+
+| Reference action | Required behaviour | Status |
+|---|---|---|
+| Create Store | Verified seller onboarding/store creation | Partial |
+| Post Content | Create/publish content with moderation and rights checks | Planned |
+| Start Live | Stream setup and go-live only when streaming service is configured | Planned |
+| Join Meeting | Join authorised meeting | External dependency |
+| Check Orders | Open user's order list | Partial |
+| View Reports | Role-scoped analytics/report centre | Partial (seller and logistics reports foundations exist) |
+
+## 8. ETG AI Assistant panel
+
+| Reference element | Required behaviour | Status |
+|---|---|---|
+| Online/offline indicator | Reflect actual assistant service health | Planned |
+| Welcome greeting | Context-aware, safe welcome | Planned |
+| Find products | Search marketplace with user-authorised context | Partial (marketplace search exists) |
+| Business advice | Explain capabilities; avoid fabricated financial/legal certainty | Planned |
+| Watch TV | Navigate to lawful TV directory | Planned |
+| Learn skills | Navigate to education catalogue | Planned |
+| Message input and send | Authenticated, rate-limited, abuse-protected assistant interaction | Planned |
+| Assistant avatar | Accessible brand artwork | Planned |
+
+## 9. News, vision and conversion panels
+
+| Reference element | Required behaviour | Status |
+|---|---|---|
+| Latest News & Updates / View All | Editorial feed with dated, attributable content | Planned |
+| ETG expands global partnerships | Only publish verified company announcements | Planned |
+| Learn with ETG Education | Link to learning catalogue | Planned |
+| Grow Your Business | Link to business tools/onboarding | Partial |
+| ETG Worldwide Vision | “A smarter, connected and prosperous world” brand panel | Partial |
+| Join ETG Today | Registration/onboarding CTA | Partial |
+
+## 10. Footer trust strip
+
+| Reference element | Required behaviour | Status |
+|---|---|---|
+| Secure & Reliable / Your data is protected | Accurate security claims supported by controls and policies | Partial |
+| Global Reach / Local to Worldwide | Localisation, country/currency support and international readiness | Partial |
+| 24/7 Support / We are here to help | Only promise staffed support if service coverage exists; otherwise state support hours | Planned |
+| Trusted Partners / Grow together | Verified partner directory and consent-based logos | Planned |
+| ETG — Building a Smarter, Connected and Prosperous World | Consistent company tagline | Partial |
+
+## 11. Global acceptance requirements not visible as a single card
+
+- Mobile-first, accessible, responsive layout; keyboard navigation and screen-reader labels.
+- Role-based access for customer, seller, staff, partner, creator and administrator.
+- Uganda-first localisation (UGX, EAT, local payment/delivery realities), with multi-country currencies, timezones, tax and language support designed for expansion.
+- Security: secure sessions, CSRF protection, least-privilege permissions, encrypted secrets, audit logs, rate limits, privacy controls and account recovery.
+- Financial correctness: immutable ledger entries, reconciliation, clear pending/available balances, idempotent payouts and provider-verified webhooks.
+- Operational reliability: health checks, error states, monitoring, backups, recovery and clear service availability.
+- Integration truthfulness: provider tiles must show disconnected, pending setup, connected or error based on real verified state. Never claim a provider, live stream, 24/7 support, GPS feed or AI service is active without evidence.
+- Each visible button/link must perform its labelled action; no dead buttons or decorative fake controls.
+- Tests for permissions, privacy, ownership, currency handling, empty/loading/error states and responsive navigation.
+
+## 12. Implementation sequence
+
+1. Complete visual/dashboard parity: all navigation, section layout, tile destinations, KPI placeholders with honest empty states, right rail, quick actions, news/vision and footer.
+2. Complete core business operations: marketplace, Business OS, orders, finance, logistics, messaging and notifications.
+3. Build education, services, media/TV, streaming, music/video and partner network.
+4. Build Global Connect provider catalogue, OAuth lifecycle and secure integration management.
+5. Build AI assistant and cross-division search.
+6. Add international readiness, operational monitoring, security review and end-to-end acceptance tests.
+
+**Release gate:** mark the reference dashboard complete only when every row above is implemented or has an explicitly approved product decision, all actions work, tests pass, and external dependencies are clearly labelled. Do not merge to `main` or deploy production without the user's explicit approval.
