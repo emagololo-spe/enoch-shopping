@@ -202,3 +202,10 @@ This checklist describes the target product, not a claim that every pictured cap
 
 
 - Seller handover performance: Implemented in staff operations summary and fulfilment dashboard (event-based average/median handover time, within-24-hour rate, and seven-day volume; CI validation pending).
+
+- Carrier performance reporting: Implemented as staff-only aggregates grouped
+  by the recorded shipment carrier label, with shipment totals, active and
+  delivered counts, scored on-time rate, late deliveries, missing estimates
+  and delivery exceptions. Staff fulfilment table and privacy regression tests
+  added. External carrier feeds, carrier account integrations and live fleet
+  tracking remain outstanding; CI validation pending.
