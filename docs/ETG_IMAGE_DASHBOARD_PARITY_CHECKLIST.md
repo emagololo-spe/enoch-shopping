@@ -217,3 +217,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Driver shipment progress: Initial driver-scoped next-stage controls implemented through the existing shipment state machine (pickup, in-transit and out-for-delivery); driver delivery completion remains prohibited and requires customer QR + OTP plus staff proof. CI validation pending.
 
 - Fleet lifecycle: active driver/vehicle assignment is automatically released after a verified delivery transition, retaining historical allocation and an immutable release audit event. Failed delivery cannot release resources. CI validation pending.
+
+- Driver performance: staff-only report and fulfilment dashboard table cover assignment history, completed/active jobs, completion and on-time rates, late deliveries, delivery exceptions, seven-day completed jobs and average assignment-to-release hours. Customer-private fields remain excluded. CI pending.
