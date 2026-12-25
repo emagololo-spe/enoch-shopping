@@ -227,3 +227,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Driver performance and driver history now require the immutable `released` assignment audit event, so reassignment alone cannot be misreported as a completed delivery. Dispatch resource aggregation uses the active assignment only. Full CI run #896 passed on corrected baseline `32223594`.
 
 - Global shell unread indicators: notification and messaging icons show the authenticated user's actual unread counts with accessible labels; unread messages are scoped to conversations the user participates in and exclude their own sent messages. Regression tests added; CI pending.
+
+- Global search: dashboard search now opens `/search/`, which searches active products, verified seller storefronts and active ETG divisions with bounded result counts and public-data filters. Full search across private business workspaces and all future ETG products remains planned. Tests added; CI pending.
