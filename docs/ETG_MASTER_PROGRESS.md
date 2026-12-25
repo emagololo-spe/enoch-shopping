@@ -2433,3 +2433,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added a state-machine regression test proving that delivery proof alone is rejected, and that delivery succeeds only after a verified shipment checkpoint exists.
 - Fixed the customer My Orders page script block to use the base template's actual `extra_js` block; this addressed the latest CI failure where `initPage('orders')` was absent from rendered HTML.
 - Awaiting CI on the newest commit; no production deployment, production migration, main merge or provider activation.
+
+## Staff scanner → delivery completion workflow — 2026-12-25
+
+- Extended the staff QR scanner console with a delivery-proof form for recipient name, receipt method and optional handover note.
+- The completion control unlocks only after a successful delivery-purpose QR + OTP check for the current shipment; changing shipment or purpose clears the unlock.
+- The console submits the existing staff-only shipment transition endpoint. The backend independently enforces the consumed verified checkpoint and separate delivery proof.
+- Successful completion updates shipment and order through the existing state machine, creates immutable delivery proof/event records, consumes order reservations and triggers the existing customer delivery notification/COD commission workflow.
+- Added staff console rendering assertions. CI is pending on the latest commits.
