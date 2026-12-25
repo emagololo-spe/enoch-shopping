@@ -115,6 +115,31 @@ def issue_campaign_invoice(campaign, advertiser):
 
 
 @transaction.atomic
+def submit_campaign_payment_reference(invoice, advertiser, payment_method, payment_reference):
+    """Record an advertiser's claimed payment reference; this never marks an invoice paid."""
+    method = (payment_method or "").strip().lower()
+    reference = (payment_reference or "").strip()
+    allowed_methods = {"mobile_money", "bank_transfer", "card", "cash"}
+    if method not in allowed_methods:
+        raise ValidationError("Choose a supported payment method.")
+    if not reference or len(reference) > 160:
+        raise ValidationError("Enter a valid payment reference (maximum 160 characters).")
+    locked = AdCampaignInvoice.objects.select_for_update().select_related("campaign").get(pk=invoice.pk)
+    if locked.campaign.advertiser_id != advertiser.pk:
+        raise PermissionDenied("You do not own this invoice.")
+    if locked.status != AdCampaignInvoice.Status.PENDING:
+        raise ValidationError("Only pending invoices can receive a payment reference.")
+    note = f"Advertiser payment reference submitted · method={method} · reference={reference}"
+    if AdBillingEvent.objects.filter(event_type="payment_reference_submitted", note=note).exists():
+        raise ValidationError("This payment reference has already been submitted.")
+    AdBillingEvent.objects.create(
+        invoice=locked, actor=advertiser,
+        event_type="payment_reference_submitted", note=note,
+    )
+    return locked
+
+
+@transaction.atomic
 def verify_campaign_payment(invoice, reviewer, payment_method, payment_reference):
     """Staff records an independently confirmed receipt; no client can self-mark paid."""
     if not reviewer.is_authenticated or not reviewer.is_staff:
