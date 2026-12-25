@@ -9,7 +9,7 @@ from .models import (
     AdCampaign, VideoAd, Banner, ProductPromotion,
     AdMetrics, Sponsorship, AdRequest
 )
-from .services import submit_campaign, review_campaign
+from .services import submit_campaign, review_campaign, pause_campaign
 from .serializers import (
     AdCampaignSerializer, VideoAdSerializer, BannerSerializer,
     ProductPromotionSerializer, AdMetricsSerializer, SponsorshipSerializer,
@@ -69,9 +69,13 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
     def pause(self, request, pk=None):
         """Pause a campaign"""
         campaign = self.get_object()
-        campaign.status = 'paused'
-        campaign.save()
-        return Response({'status': 'campaign paused'})
+        try:
+            campaign = pause_campaign(campaign, request.user)
+        except PermissionDenied as exc:
+            raise ApiPermissionDenied(str(exc))
+        except ValidationError as exc:
+            raise ApiValidationError(exc.messages)
+        return Response({'status': campaign.status})
     
     @action(detail=True, methods=['post'])
     def activate(self, request, pk=None):
