@@ -2608,3 +2608,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Dispatch workload query aggregates the active shipment identifier without splitting a driver's workload into multiple grouped rows.
 - CI run #896 (commit `32223594`) completed successfully, including the full automated test suite. Earlier intermediate runs on incomplete commits failed; #896 is the verified corrected baseline.
 - No production deployment, production DB migration or merge to `main`.
+
+
+## ETG dashboard inbox indicators — 2026-12-25
+
+- Added a privacy-scoped unread message count to the global dashboard for the authenticated user only. It counts incoming messages in buyer/seller conversations where read_at is still empty, excluding messages sent by the current user.
+- Dashboard notification and message icons now display accessible numeric unread badges and include unread counts in their accessible labels; anonymous visitors see no private counts.
+- Added regression coverage for incoming, sent and already-read messages plus the user's unread notification count.
+- CI validation pending. No production deployment, production database migration or merge to main.
