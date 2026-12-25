@@ -595,3 +595,78 @@ class CustomerOrderCancellationTests(APITestCase):
         self.assertEqual(response.status_code, 409)
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock_quantity, 2)
+
+
+class ReturnLinkedRefundRequestTests(APITestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from orders.models import OrderItem
+        from shipping.models import ReturnRequest
+        self.customer = User.objects.create_user(username="return-linked-refund-customer")
+        self.category = Category.objects.create(name="Linked Refund", slug="linked-refund")
+        self.product = Product.objects.create(
+            name="Linked refund item", slug="linked-refund-item", category=self.category,
+            sku="LINKED-REFUND-001", price=Decimal("100.00"), currency="UGX",
+            stock_quantity=3, status=Product.Status.ACTIVE,
+        )
+        self.order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            currency="UGX", subtotal=Decimal("100.00"), total=Decimal("100.00"),
+            payment_method="cash_on_delivery",
+        )
+        self.item = OrderItem.objects.create(
+            order=self.order, product=self.product, product_name=self.product.name,
+            unit_price=Decimal("100.00"), quantity=1,
+        )
+        self.return_request = ReturnRequest.objects.create(
+            order=self.order, order_item=self.item, user=self.customer,
+            reason="Item arrived damaged and unusable.",
+            status=ReturnRequest.Status.RECEIVED,
+        )
+        self.client.force_authenticate(self.customer)
+
+    def request_refund(self, item=None, return_request=None):
+        payload = {
+            "order_item": (item or self.item).pk,
+            "requested_amount": "50.00",
+            "reason": "The returned item was damaged.",
+        }
+        if return_request is not None:
+            payload["return_request"] = return_request.pk
+        return self.client.post(reverse("refund-requests-list"), payload, format="json")
+
+    def test_refund_can_link_to_received_return_for_exact_item(self):
+        response = self.request_refund(return_request=self.return_request)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["return_request"], self.return_request.pk)
+
+    def test_refund_cannot_link_to_return_before_inspection(self):
+        from shipping.models import ReturnRequest
+        self.return_request.status = ReturnRequest.Status.APPROVED
+        self.return_request.save(update_fields=["status"])
+        response = self.request_refund(return_request=self.return_request)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("return_request", response.data)
+
+    def test_refund_cannot_link_to_another_order_item_return(self):
+        from decimal import Decimal
+        from orders.models import OrderItem
+        other_item = OrderItem.objects.create(
+            order=self.order, product=self.product, product_name="Different item",
+            unit_price=Decimal("50.00"), quantity=1,
+        )
+        response = self.request_refund(item=other_item, return_request=self.return_request)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("return_request", response.data)
+
+    def test_return_request_can_be_linked_to_only_one_refund(self):
+        first = self.request_refund(return_request=self.return_request)
+        second = self.request_refund(return_request=self.return_request)
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(second.status_code, 400)
+
+    def test_refund_without_return_link_remains_supported(self):
+        response = self.request_refund()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIsNone(response.data["return_request"])
