@@ -139,6 +139,42 @@ def home(request):
     )
 
 
+
+@ensure_csrf_cookie
+def seller_directory(request):
+    """Public directory of verified seller storefronts."""
+    sellers = SellerProfile.objects.filter(
+        status=SellerProfile.Status.VERIFIED
+    ).order_by("store_name")
+    query = request.GET.get("q", "").strip()
+    if query:
+        sellers = sellers.filter(
+            Q(store_name__icontains=query) | Q(description__icontains=query)
+        )
+    return render(request, "storefront/seller_directory.html", {
+        "site_name": "Discover ETG Sellers",
+        "sellers": sellers,
+        "search_query": query,
+    })
+
+
+@ensure_csrf_cookie
+def seller_storefront(request, store_slug):
+    """Public storefront for a verified seller; only active products appear."""
+    seller = get_object_or_404(
+        SellerProfile.objects.filter(status=SellerProfile.Status.VERIFIED),
+        store_slug=store_slug,
+    )
+    products = Product.objects.filter(
+        seller=seller, status=Product.Status.ACTIVE
+    ).select_related("category").order_by("-is_featured", "-created_at", "-pk")
+    return render(request, "storefront/seller_storefront.html", {
+        "site_name": seller.store_name,
+        "seller": seller,
+        "products": products,
+    })
+
+
 def page(request, template):
     """
     Generic storefront page renderer.
