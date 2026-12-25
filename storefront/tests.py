@@ -385,3 +385,22 @@ class ETGDashboardNotificationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Sign in to view your private notifications.")
         self.assertNotContains(response, "Private notification body.")
+
+
+class ETGMessagingWorkspacePageTests(TestCase):
+    def test_authenticated_user_can_open_messaging_workspace(self):
+        user = get_user_model().objects.create_user(
+            username="etg-messaging-page-user",
+            email="etg-messaging-page-user@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(user)
+        response = self.client.get("/messages/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ETG Messages")
+        self.assertContains(response, "/api/messages/conversations/")
+
+    def test_anonymous_user_is_redirected_from_messaging_workspace(self):
+        response = self.client.get("/messages/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
