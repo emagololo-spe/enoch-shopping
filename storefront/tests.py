@@ -990,9 +990,9 @@ class SellerDashboardTests(TestCase):
         from catalog.models import Category, Product
         from sellers.models import SellerProfile
         User = get_user_model()
-        self.owner = User.objects.create_user(username="seller-dashboard-owner", password="test-password-123")
-        self.other_owner = User.objects.create_user(username="seller-dashboard-other", password="test-password-123")
-        self.buyer = User.objects.create_user(username="seller-dashboard-buyer", password="test-password-123")
+        self.owner = User.objects.create_user(username="seller-dashboard-owner", email="seller-dashboard-owner@example.test", password="test-password-123")
+        self.other_owner = User.objects.create_user(username="seller-dashboard-other", email="seller-dashboard-other@example.test", password="test-password-123")
+        self.buyer = User.objects.create_user(username="seller-dashboard-buyer", email="seller-dashboard-buyer@example.test", password="test-password-123")
         self.seller = SellerProfile.objects.create(user=self.owner, store_name="Dashboard Store", store_slug="dashboard-store", status=SellerProfile.Status.VERIFIED)
         self.other_seller = SellerProfile.objects.create(user=self.other_owner, store_name="Other Dashboard Store", store_slug="other-dashboard-store", status=SellerProfile.Status.VERIFIED)
         category = Category.objects.create(name="Dashboard Goods", slug="dashboard-goods")
