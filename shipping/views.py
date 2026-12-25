@@ -236,6 +236,9 @@ class SellerItemFulfilmentViewSet(viewsets.ReadOnlyModelViewSet):
             seller = request.user.seller_profile
         except Exception:
             return Response({"detail": "A seller profile is required."}, status=status.HTTP_403_FORBIDDEN)
+        # Resolve through the seller-scoped queryset first so another seller's
+        # item is indistinguishable from a missing item (404).
+        self.get_object()
         new_status = request.data.get("status")
         note = request.data.get("note", "")
         if not isinstance(note, str) or len(note) > 500:
