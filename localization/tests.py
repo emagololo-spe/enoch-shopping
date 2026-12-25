@@ -83,3 +83,7 @@ class TaxRuleGovernanceTests(APITestCase):
         payload["rate"] = "101.0000"
         response = self.client.post(self.url, payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        payload = self.payload()
+        payload["effective_until"] = "2025-12-31"
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
