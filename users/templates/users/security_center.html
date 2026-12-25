@@ -12,8 +12,8 @@
   <div class="grid">
     <article class="panel">
       <h2>Verification status</h2>
-      <p>Email <span class="status {% if email_verified %}good{% else %}warn{% endif %}">{% if email_verified %}Verified{% else %}Not verified{% endif %}</span></p>
-      <p>Phone <span class="status {% if phone_verified %}good{% else %}warn{% endif %}">{% if phone_verified %}Verified{% else %}Not verified{% endif %}</span></p>
+      <p>Email <span id="emailStatus" class="status {% if email_verified %}good{% else %}warn{% endif %}">{% if email_verified %}Verified{% else %}Not verified{% endif %}</span></p>
+      <p>Phone <span id="phoneStatus" class="status {% if phone_verified %}good{% else %}warn{% endif %}">{% if phone_verified %}Verified{% else %}Not verified{% endif %}</span></p>
       <p class="hint">Changing your email or phone resets its verification status and revokes your existing QR credential.</p>
     </article>
     <article class="panel">
@@ -52,7 +52,7 @@
  function show(message,kind){feedback.textContent=message;feedback.style.background=kind==="error"?"#fee2e2":kind==="success"?"#dcfce7":"#f1f5f9";}
  function showQr(qr){if(!qr||!qr.image)return;const img=document.getElementById("qrImage");img.src=qr.image;img.style.display="block";document.getElementById("qrExpiry").textContent="Expires: "+new Date(qr.expires_at).toLocaleString()+" · Credential hint: "+qr.hint;}
  document.getElementById("sendOtp").addEventListener("click",async()=>{try{const channel=document.getElementById("channel").value;const r=await post("/api/users/verification/request-otp/",{channel});show(r.detail+" Destination: "+r.destination_hint,"success");}catch(e){show(e.message,"error");}});
- document.getElementById("confirmOtp").addEventListener("click",async()=>{try{const channel=document.getElementById("channel").value;const r=await post("/api/users/verification/confirm-otp/",{purpose:channel==="email"?"verify_email":"verify_phone",code:document.getElementById("otp").value.trim()});showQr(r.customer_qr);show(r.detail+" Keep the QR private.","success");setTimeout(()=>location.reload(),1200);}catch(e){show(e.message,"error");}});
+ document.getElementById("confirmOtp").addEventListener("click",async()=>{try{const channel=document.getElementById("channel").value;const r=await post("/api/users/verification/confirm-otp/",{purpose:channel==="email"?"verify_email":"verify_phone",code:document.getElementById("otp").value.trim()});showQr(r.customer_qr);if(channel==="email"){document.getElementById("emailStatus").textContent="Verified";document.getElementById("emailStatus").className="status good";}else{document.getElementById("phoneStatus").textContent="Verified";document.getElementById("phoneStatus").className="status good";}show(r.detail+" Keep the QR private. The image will disappear if you leave this page, so save it securely now.","success");}catch(e){show(e.message,"error");}});
  document.getElementById("refreshQr").addEventListener("click",async()=>{try{const r=await post("/api/users/verification/qr/refresh/");showQr(r.customer_qr);show(r.detail,"success");}catch(e){show(e.message,"error");}});
  document.getElementById("revokeQr").addEventListener("click",async()=>{if(!confirm("Revoke all active ETG customer QR credentials? You will need to generate a new one."))return;try{const r=await post("/api/users/verification/qr/revoke/");document.getElementById("qrImage").style.display="none";document.getElementById("qrExpiry").textContent="QR credential revoked.";show("QR revoked. "+r.revoked_credentials+" credential(s) disabled.","success");}catch(e){show(e.message,"error");}});
 })();
