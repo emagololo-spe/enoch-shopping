@@ -1,5 +1,6 @@
+from decimal import Decimal, InvalidOperation
+
 from django.db import transaction
-from django.utils.crypto import get_random_string
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
@@ -15,20 +16,28 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Payment.objects.filter(user=self.request.user).order_by("-created_at")
+        return Payment.objects.filter(user=self.request.user).select_related("order").order_by("-created_at")
 
     @action(detail=False, methods=["post"], url_path="initialize")
     @transaction.atomic
     def initialize(self, request):
         order_id = request.data.get("order_id")
-        provider_name = (request.data.get("provider") or "card").strip().lower()
-        phone = (request.data.get("phone") or request.user.phone or "").strip()
+        provider_name = str(request.data.get("provider") or "card").strip().lower()
+        phone = str(request.data.get("phone") or getattr(request.user, "phone", "") or "").strip()
+        if provider_name not in {"mtn_momo", "airtel_money", "card"}:
+            return Response({"detail": "Unsupported payment provider."}, status=400)
+
         try:
-            order = Order.objects.get(pk=order_id, user=request.user)
-        except Order.DoesNotExist:
+            order = Order.objects.select_for_update().get(pk=order_id, user=request.user)
+        except (Order.DoesNotExist, ValueError, TypeError):
             return Response({"detail": "Order not found."}, status=404)
 
-        payment, _ = Payment.objects.get_or_create(
+        if order.payment_method != provider_name:
+            return Response({"detail": "Selected provider does not match the order payment method."}, status=400)
+        if order.status != Order.Status.PENDING:
+            return Response({"detail": "Only pending orders can start payment."}, status=400)
+
+        payment, created = Payment.objects.get_or_create(
             order=order,
             defaults={
                 "user": request.user,
@@ -37,32 +46,48 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 "currency": order.currency,
                 "customer_phone": phone,
                 "status": Payment.Status.CREATED,
-                "reference": f"ENOCK-{order.id}-{get_random_string(10).upper()}",
             },
         )
         if payment.status == Payment.Status.SUCCEEDED:
             return Response(PaymentSerializer(payment).data)
+        if payment.status == Payment.Status.PENDING:
+            # Never create a second provider transaction for the same order.
+            return Response(PaymentSerializer(payment).data, status=200)
+        if payment.provider != provider_name:
+            return Response({"detail": "A payment attempt already exists with another provider."}, status=409)
 
-        payment.provider = provider_name
+        if not payment.reference:
+            payment.reference = f"ENOCK-{order.pk}-{get_random_string(10).upper()}"
         payment.customer_phone = phone
-        payment.save(update_fields=["provider", "customer_phone", "updated_at"])
+        payment.metadata = {**(payment.metadata or {}), "external_id": payment.reference}
+        payment.save(update_fields=["reference", "customer_phone", "metadata", "updated_at"])
+
         try:
             provider = get_payment_provider(provider_name)
-            if provider_name == "mtn_momo":
-                result = provider.collect(amount=order.total, currency=order.currency, phone=phone, reference=payment.reference)
-                payment.reference = result["reference"]
-                payment.metadata = result
-            elif provider_name == "airtel_money":
-                result = provider.collect(amount=order.total, currency=order.currency, phone=phone, reference=payment.reference)
-                payment.metadata = result
-            elif provider_name == "card":
-                result = provider.create_intent(amount=order.total, currency=order.currency, reference=payment.reference)
-                payment.reference = result["reference"]
-                payment.metadata = result
+            if provider_name in {"mtn_momo", "airtel_money"}:
+                if not phone:
+                    return Response({"detail": "A valid mobile money phone number is required."}, status=400)
+                result = provider.collect(
+                    amount=order.total,
+                    currency=order.currency,
+                    phone=phone,
+                    reference=payment.reference,
+                )
             else:
-                return Response({"detail": "Unsupported payment provider."}, status=400)
+                result = provider.create_intent(
+                    amount=order.total,
+                    currency=order.currency,
+                    reference=payment.reference,
+                )
+
+            payment.reference = result.get("reference", payment.reference)
+            payment.metadata = {
+                **(payment.metadata or {}),
+                **result,
+                "external_id": (payment.metadata or {}).get("external_id", payment.reference),
+            }
             payment.status = Payment.Status.PENDING
-            payment.save()
+            payment.save(update_fields=["reference", "metadata", "status", "updated_at"])
             return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
         except ProviderError as exc:
             return Response({
@@ -72,19 +97,52 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             }, status=503)
 
     @action(detail=True, methods=["post"], url_path="refresh-status")
+    @transaction.atomic
     def refresh_status(self, request, pk=None):
-        payment = self.get_object()
-        if payment.provider not in {"mtn_momo"} or not payment.reference:
-            return Response({"payment": PaymentSerializer(payment).data, "detail": "Provider status refresh is not configured for this provider."})
+        payment = Payment.objects.select_for_update().select_related("order").filter(
+            user=request.user
+        ).filter(pk=pk).first()
+        if payment is None:
+            return Response({"detail": "Payment not found."}, status=404)
+        if payment.status in {Payment.Status.SUCCEEDED, Payment.Status.FAILED, Payment.Status.REFUNDED}:
+            return Response(PaymentSerializer(payment).data)
+        if payment.provider != "mtn_momo" or not payment.reference:
+            return Response({
+                "payment": PaymentSerializer(payment).data,
+                "detail": "Provider status refresh is not configured for this provider.",
+            }, status=400)
+
         try:
             result = get_payment_provider(payment.provider).status(payment.reference)
-            provider_status = (result.get("provider_status") or "").upper()
+            provider_data = result.get("provider_response") or {}
+            provider_status = str(result.get("provider_status") or "").upper()
             if provider_status == "SUCCESSFUL":
+                expected_external_id = (payment.metadata or {}).get("external_id")
+                try:
+                    confirmed_amount = Decimal(str(provider_data.get("amount")))
+                except (InvalidOperation, TypeError, ValueError):
+                    return Response({"detail": "Provider response is missing a valid amount; payment remains pending."}, status=409)
+                if (
+                    not expected_external_id
+                    or str(provider_data.get("externalId", "")) != str(expected_external_id)
+                    or confirmed_amount != payment.amount
+                    or str(provider_data.get("currency", "")).upper() != payment.currency.upper()
+                ):
+                    return Response({
+                        "detail": "Provider transaction details do not match this order. Payment remains pending for manual review."
+                    }, status=409)
+
                 payment.status = Payment.Status.SUCCEEDED
+                payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
+                payment.save(update_fields=["status", "metadata", "updated_at"])
+                order = Order.objects.select_for_update().get(pk=payment.order_id)
+                if order.status == Order.Status.PENDING:
+                    order.status = Order.Status.PAID
+                    order.save(update_fields=["status", "updated_at"])
             elif provider_status in {"FAILED", "REJECTED"}:
                 payment.status = Payment.Status.FAILED
-            payment.metadata = result
-            payment.save()
+                payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
+                payment.save(update_fields=["status", "metadata", "updated_at"])
             return Response(PaymentSerializer(payment).data)
         except ProviderError as exc:
             return Response({"detail": str(exc)}, status=503)
@@ -93,16 +151,10 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 def provider_webhook(request, provider):
-    """Fail closed until a provider-specific signature verifier is configured.
-
-    This endpoint must never trust an unauthenticated payload to mark an order paid.
-    Implement and test each provider's official signature/authentication scheme
-    before enabling payment-state changes from webhooks.
-    """
+    """Fail closed until official provider-specific authentication is implemented."""
     supported = {"mtn_momo", "airtel_money", "stripe", "card"}
     if provider not in supported:
         return Response({"detail": "Unsupported provider."}, status=status.HTTP_404_NOT_FOUND)
-
     return Response(
         {
             "received": False,
