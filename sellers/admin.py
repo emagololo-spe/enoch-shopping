@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.utils import timezone
 
-from .models import SellerProfile, SellerPayout
+from .models import SellerProfile, SellerPayout, SellerPayoutEvent
 
 
 @admin.register(SellerProfile)
@@ -60,6 +60,30 @@ class SellerPayoutAdmin(admin.ModelAdmin):
     )
 
     def save_model(self, request, obj, form, change):
+        previous_status = None
+        if change:
+            previous_status = SellerPayout.objects.only("status").get(pk=obj.pk).status
+            allowed_transitions = {
+                SellerPayout.Status.PENDING: {
+                    SellerPayout.Status.PROCESSING,
+                    SellerPayout.Status.CANCELLED,
+                },
+                SellerPayout.Status.PROCESSING: {
+                    SellerPayout.Status.PAID,
+                    SellerPayout.Status.FAILED,
+                    SellerPayout.Status.CANCELLED,
+                },
+                SellerPayout.Status.PAID: set(),
+                SellerPayout.Status.FAILED: set(),
+                SellerPayout.Status.CANCELLED: set(),
+            }
+            if obj.status != previous_status and obj.status not in allowed_transitions[previous_status]:
+                self.message_user(
+                    request,
+                    "Invalid payout transition. Paid, failed and cancelled payouts are terminal.",
+                    level=messages.ERROR,
+                )
+                return
         if obj.status in (
             SellerPayout.Status.PROCESSING,
             SellerPayout.Status.FAILED,
@@ -85,3 +109,36 @@ class SellerPayoutAdmin(admin.ModelAdmin):
             obj.settled_by = request.user
             obj.settled_at = timezone.now()
         super().save_model(request, obj, form, change)
+        if change and previous_status != obj.status:
+            note = obj.rejection_reason.strip() if obj.status in (
+                SellerPayout.Status.FAILED,
+                SellerPayout.Status.CANCELLED,
+            ) else ""
+            SellerPayoutEvent.objects.create(
+                payout=obj,
+                event_type=SellerPayoutEvent.EventType.STATUS_CHANGED,
+                previous_status=previous_status,
+                new_status=obj.status,
+                actor=request.user,
+                note=note[:500],
+            )
+
+
+@admin.register(SellerPayoutEvent)
+class SellerPayoutEventAdmin(admin.ModelAdmin):
+    list_display = ("payout", "event_type", "previous_status", "new_status", "actor", "created_at")
+    list_filter = ("event_type", "new_status", "created_at")
+    search_fields = ("payout__seller__store_name", "actor__username", "note")
+    readonly_fields = (
+        "payout", "event_type", "previous_status", "new_status",
+        "actor", "note", "created_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
