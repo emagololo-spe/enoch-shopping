@@ -416,6 +416,7 @@ class CashOnDeliveryReservationCompletionTests(APITestCase):
         from decimal import Decimal
         from django.contrib import admin
         from django.test import RequestFactory
+        from django.contrib.messages.storage.fallback import FallbackStorage
         from orders.admin import OrderAdmin
         from orders.models import OrderItem, StockReservation, StockReservationEvent
 
@@ -453,6 +454,8 @@ class CashOnDeliveryReservationCompletionTests(APITestCase):
         shipment.save(update_fields=["status", "updated_at"])
         request = RequestFactory().post("/admin/orders/order/")
         request.user = staff
+        request.session = {}
+        request._messages = FallbackStorage(request)
         model_admin = OrderAdmin(Order, admin.site)
 
         # The legacy admin action must not bypass the customer identity checkpoint.
