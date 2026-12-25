@@ -41,7 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let records=[];
   const labels={pending:"Pending",accepted:"Accepted",preparing:"Preparing",ready:"Ready for handover",handed_over:"Handed over"};
   const next={pending:"accepted",accepted:"preparing",preparing:"ready",ready:"handed_over"};
-  const csrfToken=()=>document.cookie.match(/(?:^|;\\s*)csrftoken=([^;]+)/)?.[1]||"";
+  const csrfToken=()=>{const part=document.cookie.split(";").map(value=>value.trim()).find(value=>value.startsWith("csrftoken="));return part?part.slice("csrftoken=".length):"";};
   const safe=value=>window.esc?window.esc(value):String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
   async function request(url,options={}) {
     const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":decodeURIComponent(csrfToken())}:{}),...(options.headers||{})}});
