@@ -898,3 +898,27 @@ restored-database rehearsal, and separate approval.
 - Previous run: Django system check and migration consistency passed; the
   automated suite reported five errors at order serialization. The correction
   is committed separately and awaits a complete CI rerun.
+
+
+### Payment lifecycle audit trail — 2026-12-25
+
+- Added an append-only `PaymentEvent` record linked to each payment. It records
+  initialization, verified success/failure and provider-detail mismatches.
+- Events retain status transitions, provider reference and a short explanatory
+  note. Event metadata accepts only allowlisted diagnostic keys; raw provider
+  payloads, access tokens, card details, OTPs and credentials are not stored.
+- Payment event records reject model-level updates and deletion. Django admin
+  exposes them read-only and prevents manual creation, editing and deletion.
+- A provider amount/currency/external-reference mismatch is recorded while the
+  payment remains pending; it does not mark the order paid.
+- Migration `payments.0002_paymentevent` is required. It has not been applied
+  to any existing or production database.
+- Automated coverage was added for event immutability, metadata allowlisting,
+  successful verification and mismatch recording. GitHub Actions run
+  `51804123456` was queued at the time of this update; final CI status must be
+  checked before treating this milestone as verified.
+- This is an application-level audit foundation, not a bank-grade immutable
+  ledger or cryptographically signed event store. QuerySet bulk operations and
+  direct database access remain outside the model-level guard. Provider
+  webhooks remain disabled until signature verification and replay protection
+  are implemented and tested.
