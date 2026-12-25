@@ -1605,3 +1605,18 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   remain future work.
 - Added migration `shipping.0007_deliveryproof` and API/service tests. CI is
   pending; no production migration, main merge or Render deployment has run.
+
+
+### Staff-attested proof of delivery — CI verified — 2026-12-25
+
+- The first test run exposed two integration issues: the existing Django admin
+  COD-delivery action did not yet submit proof details, and the new test users
+  used duplicate blank email values. Both were corrected.
+- Follow-up GitHub Actions run `51814759887` passed Django system checks,
+  migration consistency and all 152 automated tests.
+- The COD admin action now records the staff-attested recipient details as part
+  of the same delivery transition. This remains an operational attestation,
+  not an independent customer signature or photo verification.
+- Migration `shipping.0007_deliveryproof` was applied successfully to the
+  isolated CI test database only. No production database migration, main merge
+  or Render deployment occurred.
