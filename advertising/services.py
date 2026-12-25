@@ -17,6 +17,13 @@ def submit_campaign(campaign, advertiser):
         raise ValidationError("Only draft or rejected campaigns can be submitted.")
     if locked.budget <= 0:
         raise ValidationError("Campaign budget must be greater than zero.")
+    creative_count = (
+        Banner.objects.filter(campaign=locked).count()
+        + VideoAd.objects.filter(campaign=locked).count()
+        + ProductPromotion.objects.filter(campaign=locked).count()
+    )
+    if creative_count == 0:
+        raise ValidationError("Add at least one banner, video ad or product promotion before submitting.")
     now = timezone.now()
     if locked.end_date <= now or locked.end_date <= locked.start_date:
         raise ValidationError("Campaign dates must define a valid future campaign period.")
