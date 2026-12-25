@@ -89,3 +89,22 @@ class ConversationAccessTests(APITestCase):
         created = Message.objects.get(pk=response.data["id"])
         self.assertEqual(created.sender_id, self.buyer.pk)
         self.assertIsNone(created.read_at)
+
+    def test_seller_can_mark_buyer_messages_read_but_not_change_sender(self):
+        self.client.force_authenticate(user=self.seller_user)
+        response = self.client.post(
+            reverse("conversation-mark-read", args=[self.conversation.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["updated_count"], 1)
+        self.message.refresh_from_db()
+        self.assertIsNotNone(self.message.read_at)
+
+    def test_outsider_cannot_mark_private_conversation_read(self):
+        self.client.force_authenticate(user=self.other_user)
+        response = self.client.post(
+            reverse("conversation-mark-read", args=[self.conversation.pk])
+        )
+        self.assertEqual(response.status_code, 404)
+        self.message.refresh_from_db()
+        self.assertIsNone(self.message.read_at)
