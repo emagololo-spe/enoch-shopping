@@ -2524,3 +2524,16 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   carrier API, live tracking feed, fleet telematics or carrier account
   connection is claimed. CI validation is pending on the latest commit.
 - No production deployment, production database migration or merge to main.
+
+## ETG fleet and dispatch foundation — 2026-12-25
+
+- Added managed delivery-partner records with unique codes and contact/activation fields.
+- Added partner-linked driver records (unique licence number) and vehicle records (unique registration number, vehicle type and optional carrying capacity).
+- Added shipment assignment history with one-active-assignment constraints for each shipment, driver and vehicle.
+- Added immutable assignment audit events for initial allocation and reassignment.
+- Added staff-only `GET /api/shipping/shipments/dispatch-board/` and `POST /api/shipping/shipments/{id}/assign/`.
+- Assignment validates shipment stage, active partner/driver/vehicle, common partner ownership, and driver/vehicle availability. Reassignment releases the prior allocation while preserving history.
+- Fleet resources are currently managed through Django admin; no external carrier API, GPS telematics, driver mobile app or automated dispatch optimiser is connected.
+- Added API tests for assignment, resource double-booking, reassignment, partner mismatch, role permissions, and shipment-stage restrictions.
+- Migration `shipping.0012_etg_fleet_dispatch` added. CI verification pending.
+- No production deployment, production migration, or merge to `main`.
