@@ -1438,6 +1438,31 @@ class ETGFleetDispatchAssignmentTests(APITestCase):
         self.assertNotIn("destination_address", str(board.data))
         self.assertNotIn("customer", str(board.data))
 
+    def test_dispatch_board_prioritises_overdue_shipments_before_future_jobs(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from orders.models import Order
+        from shipping.models import Shipment
+        today = timezone.localdate()
+        self.shipment.estimated_delivery = today - timedelta(days=1)
+        self.shipment.save(update_fields=["estimated_delivery"])
+        future_order = Order.objects.create(user=self.customer, payment_method="cash_on_delivery")
+        future_shipment = Shipment.objects.create(
+            order=future_order, status=Shipment.Status.PROCESSING,
+            estimated_delivery=today + timedelta(days=2),
+        )
+        self.assertEqual(self.assign().status_code, 201)
+        response = self.client.get("/api/shipping/shipments/dispatch-board/")
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = response.data["results"]
+        self.assertEqual(rows[0]["shipment_id"], self.shipment.pk)
+        self.assertEqual(rows[0]["priority"], "Overdue")
+        self.assertEqual(rows[1]["shipment_id"], future_shipment.pk)
+        self.assertEqual(rows[1]["priority"], "Scheduled")
+        driver = next(item for item in response.data["drivers"] if item["id"] == self.driver.pk)
+        self.assertTrue(driver["active_assignment"])
+        self.assertEqual(driver["active_shipment_id"], self.shipment.pk)
+
     def test_driver_and_vehicle_cannot_be_double_booked(self):
         from orders.models import Order
         from shipping.models import Shipment
