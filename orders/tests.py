@@ -380,3 +380,53 @@ class StockReservationLifecycleTests(APITestCase):
         self.assertEqual(expire_stock_reservations(now=self.now), 0)
         reservation.refresh_from_db()
         self.assertEqual(reservation.state, StockReservation.State.ACTIVE)
+
+
+
+class CashOnDeliveryReservationCompletionTests(APITestCase):
+    def test_admin_delivery_confirmation_consumes_cod_reservation(self):
+        from decimal import Decimal
+        from django.contrib import admin
+        from django.test import RequestFactory
+        from orders.admin import OrderAdmin
+        from orders.models import OrderItem, StockReservation, StockReservationEvent
+
+        staff = User.objects.create_superuser(
+            username="cod-reservation-admin",
+            email="cod-reservation-admin@example.test",
+            password="Strong-test-password-123",
+        )
+        buyer = User.objects.create_user(username="cod-reservation-buyer")
+        category = Category.objects.create(name="COD Reserve", slug="cod-reserve")
+        product = Product.objects.create(
+            name="COD reserved item", slug="cod-reserved-item",
+            category=category, sku="COD-RESERVED-001",
+            price=Decimal("20000.00"), currency="UGX",
+            stock_quantity=2, status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=buyer, status=Order.Status.PENDING, currency="UGX",
+            subtotal=Decimal("20000.00"), total=Decimal("20000.00"),
+            payment_method="cash_on_delivery",
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            unit_price=product.price, quantity=1,
+        )
+        reservation = StockReservation.objects.create(
+            order_item=item, quantity=1, expires_at=None,
+        )
+        request = RequestFactory().post("/admin/orders/order/")
+        request.user = staff
+        model_admin = OrderAdmin(Order, admin.site)
+
+        model_admin.confirm_cod_delivery(request, Order.objects.filter(pk=order.pk))
+
+        order.refresh_from_db()
+        reservation.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.DELIVERED)
+        self.assertEqual(reservation.state, StockReservation.State.CONSUMED)
+        self.assertTrue(StockReservationEvent.objects.filter(
+            reservation=reservation,
+            event_type=StockReservationEvent.EventType.CONSUMED,
+        ).exists())
