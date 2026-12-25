@@ -155,10 +155,10 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="admetrics",
-            index=models.Index(fields=["campaign", "timestamp"], name="advertising_campaign_timestamp_idx"),
+            index=models.Index(fields=["campaign", "timestamp"], name="advertising_campaig_adc4fa_idx"),
         ),
         migrations.AddIndex(
             model_name="admetrics",
-            index=models.Index(fields=["metric_type", "timestamp"], name="advertising_metric_type_timestamp_idx"),
+            index=models.Index(fields=["metric_type", "timestamp"], name="advertising_metric__acfb63_idx"),
         ),
     ]
