@@ -310,8 +310,19 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 "review_note": latest.get("note", "") if latest else "",
                 "reviewed_at": logs[0].action_time if latest else None,
                 "reviewed_by": logs[0].user.username if latest and logs[0].user_id else None,
+                "assigned_to": latest.get("assigned_to") if latest else None,
+                "due_at": latest.get("due_at") if latest and latest.get("due_at") else (event.timestamp + timedelta(hours=4)),
+                "overdue": (
+                    timezone.now() > timezone.datetime.fromisoformat(latest["due_at"])
+                    if latest and latest.get("due_at")
+                    else timezone.now() > event.timestamp + timedelta(hours=4)
+                ),
             })
-        return Response({"count": len(results), "results": results})
+        return Response({
+            "count": len(results),
+            "overdue_count": sum(1 for item in results if item["overdue"]),
+            "results": results,
+        })
 
     @action(detail=True, methods=["post"], url_path="resolve-exception")
     @transaction.atomic
@@ -357,6 +368,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 "note": note.strip(),
                 "event_id": event.pk,
                 "shipment_id": shipment.pk,
+                "assigned_to": request.user.get_username() if decision == "escalated" else None,
+                "due_at": (timezone.now() + timedelta(hours=4)).isoformat() if decision == "escalated" else None,
             }]),
         )
         return Response({
@@ -365,6 +378,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             "decision": decision,
             "note": note.strip(),
             "reviewed_at": timezone.now(),
+            "assigned_to": request.user.get_username() if decision == "escalated" else None,
+            "due_at": timezone.now() + timedelta(hours=4) if decision == "escalated" else None,
         }, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["get"], url_path="track")
