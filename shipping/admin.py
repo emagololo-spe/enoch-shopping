@@ -13,7 +13,7 @@ class ShipmentAdmin(admin.ModelAdmin):
     list_display = ["tracking_number", "order", "carrier", "status", "estimated_delivery", "last_location_update"]
     list_filter = ["status", "carrier", "created_at"]
     search_fields = ["tracking_number", "order__id"]
-    readonly_fields = ["created_at", "updated_at", "last_location_update", "tracking_number"]
+    readonly_fields = ["created_at", "updated_at", "last_location_update", "tracking_number", "status", "actual_delivery_date"]
 
 
 @admin.register(ShipmentLocation)
@@ -21,7 +21,7 @@ class ShipmentLocationAdmin(admin.ModelAdmin):
     list_display = ["shipment", "address", "latitude", "longitude", "status", "timestamp"]
     list_filter = ["status", "timestamp"]
     search_fields = ["shipment__tracking_number", "address"]
-    readonly_fields = ["timestamp"]
+    readonly_fields = ["timestamp", "actor"]
 
 
 @admin.register(ShipmentEvent)
