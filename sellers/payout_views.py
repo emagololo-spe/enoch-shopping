@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from commissions.models import CommissionEntry
-from .models import SellerProfile, SellerPayout
+from .models import SellerProfile, SellerPayout, SellerPayoutEvent
 from .payout_serializers import SellerPayoutSerializer
 
 
@@ -25,7 +25,7 @@ class SellerPayoutListCreateView(APIView):
         seller = self.get_seller()
         if seller is None:
             return Response({"detail": "Create a seller profile first."}, status=400)
-        records = SellerPayout.objects.filter(seller=seller).order_by("-created_at")
+        records = SellerPayout.objects.filter(seller=seller).prefetch_related("events").order_by("-created_at")
         return Response(SellerPayoutSerializer(records, many=True).data)
 
     @transaction.atomic
@@ -125,5 +125,12 @@ class SellerPayoutListCreateView(APIView):
             seller=seller, amount=amount, currency=currency,
             payout_method=method, destination_reference=destination,
             idempotency_key=key,
+        )
+        SellerPayoutEvent.objects.create(
+            payout=payout,
+            event_type=SellerPayoutEvent.EventType.REQUESTED,
+            new_status=SellerPayout.Status.PENDING,
+            actor=request.user,
+            note="Seller payout request submitted.",
         )
         return Response(SellerPayoutSerializer(payout).data, status=status.HTTP_201_CREATED)
