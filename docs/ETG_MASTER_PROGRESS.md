@@ -2714,3 +2714,9 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added the initial advertising schema migration covering campaigns, requests, banners, video ads, product promotions, sponsorships and metrics.
 - Registered the app and authenticated API routes in the main Django settings and URL configuration. Its tests are now part of the standard CI test suite and its migration is included in the standard migration consistency check.
 - Production database migration and deployment have not been run. Campaign activation and paid placement remain disabled pending billing controls and staff activation UI.
+
+## Advertising staff review UI — 2026-12-26
+- Implemented staff-only moderation queue page and dashboard link. It displays submitted campaign details and supports approve/reject with the same audited review service used by the API.
+- Added access and approval tests. Approval stays in approved-awaiting-billing status and never activates delivery.
+- Locked all campaign fields in Django admin after submission/review; only draft/rejected campaigns remain editable there.
+- Corrected initial migration index names to Django's generated state; integrated CI for the latest migration and UI commits is pending.
