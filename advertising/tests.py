@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from users.models import User
 from .models import AdCampaign
-from .services import review_campaign, submit_campaign
+from .services import pause_campaign, review_campaign, submit_campaign
 
 
 class CampaignModerationServiceTests(TestCase):
@@ -66,6 +66,27 @@ class CampaignModerationServiceTests(TestCase):
         review_campaign(self.campaign, self.staff, "approved")
         with self.assertRaises(ValidationError):
             review_campaign(self.campaign, self.staff, "rejected", "Changed decision")
+
+    def test_campaign_cannot_be_paused_before_activation(self):
+        with self.assertRaises(ValidationError):
+            pause_campaign(self.campaign, self.advertiser)
+
+    def test_only_owner_or_staff_can_pause_active_campaign(self):
+        self.campaign.status = "active"
+        self.campaign.save(update_fields=["status"])
+        other = User.objects.create_user(username="unrelated", password="Strong-password-123")
+        with self.assertRaises(PermissionDenied):
+            pause_campaign(self.campaign, other)
+
+    def test_owner_can_pause_active_campaign_and_action_is_audited(self):
+        self.campaign.status = "active"
+        self.campaign.save(update_fields=["status"])
+        result = pause_campaign(self.campaign, self.advertiser)
+        self.assertEqual(result.status, "paused")
+        self.assertTrue(LogEntry.objects.filter(
+            object_id=str(result.pk),
+            change_message__contains="paused",
+        ).exists())
 
     def test_expired_campaign_cannot_be_submitted(self):
         self.campaign.end_date = timezone.now() - timedelta(days=1)
