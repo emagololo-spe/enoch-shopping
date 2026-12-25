@@ -2444,3 +2444,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 
 - Added a 15-minute freshness window to the delivery checkpoint; old verification cannot be reused to complete a later handover. A regression test covers stale-check rejection.
 - Latest branch validation: GitHub Actions run #797 passed (265 tests); the run SHA matches the branch head.
+
+## Seller preparation payment-integrity gate — 2026-12-25
+
+- Strengthened seller item fulfilment: non-COD seller preparation now requires the order to be marked paid AND a matching succeeded Payment record for the same order/customer/provider, exact total and currency.
+- A manually changed PAID order status alone cannot unlock seller preparation. A succeeded record with a mismatched amount or provider/currency also cannot unlock it.
+- COD preparation remains available under the existing COD workflow; seller handover still cannot advance the shipment itself.
+- Added regression coverage for a paid-status-only order, a mismatched succeeded payment, and a fully matching verified payment.
+- CI validation is running on the latest branch commits; no production deployment, production migration or merge to main.
