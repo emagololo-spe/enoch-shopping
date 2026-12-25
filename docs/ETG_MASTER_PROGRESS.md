@@ -1047,3 +1047,18 @@ restored-database rehearsal, and separate approval.
   considering this sprint verified.
 - No production database migration, main-branch merge, live payment transfer
   or Render deployment was performed.
+
+
+### Payout validation CI follow-up — 2026-12-25
+
+- GitHub Actions run 51807088956 tested the preceding commit and failed three
+  payout request edge cases: lowercase currency was normalised before strict
+  validation, and infinity values were quantized before the finite-number
+  check. Django system checks and migration consistency passed; 98 tests ran.
+- Corrected the request path to reject non-finite values before quantization
+  and to validate the supplied currency string without silently uppercasing
+  invalid lowercase input. These corrections are committed after the failed
+  run on `solid-invention`.
+- The failed run does not include the final correction commit. A CI run for the
+  final commit has not yet been confirmed, so payout request edge-case tests
+  remain pending verification. Do not treat the sprint as fully green yet.
