@@ -167,7 +167,7 @@ class DeliveryPartnerAdmin(admin.ModelAdmin):
 
 @admin.register(FleetDriver)
 class FleetDriverAdmin(admin.ModelAdmin):
-    list_display = ["full_name", "partner", "phone", "licence_number", "active"]
+    list_display = ["full_name", "partner", "user", "phone", "licence_number", "active"]
     list_filter = ["partner", "active"]
     search_fields = ["full_name", "phone", "licence_number"]
 
