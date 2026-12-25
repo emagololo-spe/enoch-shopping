@@ -1484,3 +1484,21 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   endpoints remain `/api/shipping/seller-fulfilments/` and
   `/api/shipping/seller-fulfilments/{id}/transition/`.
 - No production migration, main merge or Render deployment has occurred.
+
+
+### In-app order notifications — implementation awaiting CI — 2026-12-25
+
+- Added a validated internal notification creation service. Seller-owned items
+  created at checkout notify the seller; COD items can proceed to preparation,
+  while online items are clearly marked as awaiting verified payment.
+- Seller transitions (accepted, preparing, ready, handed over) create in-app
+  order notifications for the customer who placed the order. No external SMS,
+  email, push provider or paid integration is claimed or invoked.
+- Exposed the existing notifications app at `/api/notifications/`.
+  Notifications are read-only to clients except for explicit mark-read and
+  mark-all-read actions. All reads are restricted to the authenticated owner.
+- Added tests for notification ownership, cross-user 404, read-state updates,
+  prevention of client-created notifications, seller checkout notices and
+  customer fulfilment progress notices.
+- CI for the notification milestone is pending; do not consider it verified
+  until Django checks, migration consistency and all tests pass.
