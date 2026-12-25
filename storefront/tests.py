@@ -404,3 +404,55 @@ class ETGMessagingWorkspacePageTests(TestCase):
         response = self.client.get("/messages/")
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login/", response.url)
+
+
+
+class MarketplaceProductDetailTests(TestCase):
+    def setUp(self):
+        from catalog.models import Category, Product
+        from sellers.models import SellerProfile
+
+        self.User = get_user_model()
+        self.seller_user = self.User.objects.create_user(
+            username="product-detail-seller",
+            email="product-detail-seller@example.test",
+            password="Strong-test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.seller_user,
+            store_name="Product Detail Store",
+            store_slug="product-detail-store",
+        )
+        self.category = Category.objects.create(
+            name="Product Detail Category",
+            slug="product-detail-category",
+        )
+        self.product = Product.objects.create(
+            name="Product Detail Phone",
+            slug="product-detail-phone",
+            category=self.category,
+            seller=self.seller,
+            sku="PRODUCT-DETAIL-001",
+            price="500000.00",
+            currency="UGX",
+            stock_quantity=3,
+            status=Product.Status.ACTIVE,
+        )
+
+    def test_active_product_detail_shows_seller_contact_action(self):
+        response = self.client.get(
+            reverse("storefront:product_detail", args=[self.product.slug])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Product Detail Phone")
+        self.assertContains(response, "Product Detail Store")
+        self.assertContains(response, "/api/messages/conversations/start/")
+        self.assertContains(response, "Sign in to message this seller")
+
+    def test_inactive_product_is_not_publicly_accessible(self):
+        self.product.status = "draft"
+        self.product.save(update_fields=["status"])
+        response = self.client.get(
+            reverse("storefront:product_detail", args=[self.product.slug])
+        )
+        self.assertEqual(response.status_code, 404)
