@@ -468,6 +468,9 @@ class StaffFinancialControlCenterTests(TestCase):
         self.assertContains(response, "Asset lifecycle &amp; custody")
         self.assertContains(response, "/api/admin/group-finance/assets/")
         self.assertContains(response, "/api/admin/group-finance/asset-events/")
+        self.assertContains(response, "Register asset")
+        self.assertContains(response, "Submit lifecycle event")
+        self.assertContains(response, "Pending asset events")
 
     def test_non_staff_cannot_open_financial_control_centre(self):
         User = get_user_model()
