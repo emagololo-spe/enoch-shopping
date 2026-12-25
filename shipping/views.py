@@ -457,6 +457,56 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             },
         })
 
+
+    @action(detail=False, methods=["get"], url_path="driver/assignments")
+    def driver_assignments(self, request):
+        driver = FleetDriver.objects.filter(user=request.user, active=True, partner__active=True).first()
+        if driver is None:
+            return Response({"detail": "This account is not linked to an active ETG driver profile."}, status=status.HTTP_403_FORBIDDEN)
+        assignments = ShipmentAssignment.objects.filter(
+            driver=driver, active=True, shipment__status__in=[
+                Shipment.Status.PROCESSING, Shipment.Status.PICKED_UP,
+                Shipment.Status.IN_TRANSIT, Shipment.Status.OUT_FOR_DELIVERY,
+            ],
+        ).select_related("shipment", "partner", "vehicle").order_by("-assigned_at")
+        return Response({"driver": {"name": driver.full_name, "partner": driver.partner.name},
+            "results": [{"assignment_id": item.pk, "shipment_id": item.shipment_id,
+                "tracking_number": item.shipment.tracking_number, "status": item.shipment.status,
+                "status_display": item.shipment.get_status_display(),
+                "vehicle": item.vehicle.registration_number, "vehicle_type": item.vehicle.vehicle_type,
+                "assigned_at": item.assigned_at} for item in assignments]})
+
+    @action(detail=True, methods=["post"], url_path="driver/location")
+    @transaction.atomic
+    def driver_location(self, request, pk=None):
+        driver = FleetDriver.objects.filter(user=request.user, active=True, partner__active=True).first()
+        if driver is None:
+            return Response({"detail": "This account is not linked to an active ETG driver profile."}, status=status.HTTP_403_FORBIDDEN)
+        assignment = ShipmentAssignment.objects.select_for_update().filter(
+            shipment_id=pk, driver=driver, active=True,
+            shipment__status__in=[Shipment.Status.PICKED_UP, Shipment.Status.IN_TRANSIT, Shipment.Status.OUT_FOR_DELIVERY],
+        ).select_related("shipment").first()
+        if assignment is None:
+            return Response({"detail": "No active delivery assignment was found for this account."}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            latitude = float(request.data.get("latitude"))
+            longitude = float(request.data.get("longitude"))
+            accuracy = float(request.data.get("accuracy")) if request.data.get("accuracy") not in (None, "") else None
+        except (TypeError, ValueError):
+            return Response({"detail": "Valid latitude and longitude are required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+            return Response({"detail": "Coordinates are outside valid geographic ranges."}, status=status.HTTP_400_BAD_REQUEST)
+        if accuracy is not None and not (0 <= accuracy <= 10000):
+            return Response({"detail": "Accuracy must be between 0 and 10000 metres."}, status=status.HTTP_400_BAD_REQUEST)
+        shipment = assignment.shipment
+        ShipmentLocation.objects.create(shipment=shipment, latitude=latitude, longitude=longitude,
+            accuracy=accuracy, status=shipment.status,
+            status_note="Driver location shared voluntarily from the ETG driver portal.")
+        shipment.current_latitude, shipment.current_longitude = latitude, longitude
+        shipment.last_location_update = timezone.now()
+        shipment.save(update_fields=["current_latitude", "current_longitude", "last_location_update", "updated_at"])
+        return Response({"recorded": True, "shipment_id": shipment.pk, "recorded_at": shipment.last_location_update})
+
     @action(detail=False, methods=["get"], url_path="dispatch-board")
     def dispatch_board(self, request):
         """Staff-only dispatch queue with no customer address or GPS data."""
@@ -1027,3 +1077,10 @@ from django.shortcuts import render
 def shipment_verification_console(request):
     """Staff-only QR scanner and shipment OTP verification console."""
     return render(request, "shipping/verification_console.html")
+
+@login_required
+def driver_operations_portal(request):
+    if not FleetDriver.objects.filter(user=request.user, active=True, partner__active=True).exists():
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("This account is not linked to an active ETG driver profile.")
+    return render(request, "shipping/driver_portal.html")
