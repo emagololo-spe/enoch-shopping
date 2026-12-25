@@ -482,7 +482,10 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                     "assigned_at": assignment.assigned_at,
                 } if assignment else None),
             })
-        return Response({"count": len(results), "results": results})
+        partners = list(DeliveryPartner.objects.filter(active=True).values("id", "name").order_by("name"))
+        drivers = list(FleetDriver.objects.filter(active=True, partner__active=True).values("id", "partner_id", "full_name").order_by("full_name"))
+        vehicles = list(FleetVehicle.objects.filter(active=True, partner__active=True).values("id", "partner_id", "registration_number", "vehicle_type").order_by("registration_number"))
+        return Response({"count": len(results), "results": results, "partners": partners, "drivers": drivers, "vehicles": vehicles})
 
     @action(detail=True, methods=["post"], url_path="assign")
     @transaction.atomic
