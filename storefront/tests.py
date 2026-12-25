@@ -535,3 +535,101 @@ class MarketplaceProductDiscoveryTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Discovery Shirt")
         self.assertNotContains(response, "Discovery Smartphone")
+
+
+class PublicSellerStorefrontTests(TestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from sellers.models import SellerProfile
+
+        User = get_user_model()
+        self.seller_user = User.objects.create_user(
+            username="public-store-owner",
+            email="public-store-owner@example.test",
+            password="test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.seller_user,
+            store_name="Verified Global Store",
+            store_slug="verified-global-store",
+            description="Quality electronics and accessories.",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        self.pending_user = User.objects.create_user(
+            username="pending-store-owner",
+            email="pending-store-owner@example.test",
+            password="test-password-123",
+        )
+        self.pending_seller = SellerProfile.objects.create(
+            user=self.pending_user,
+            store_name="Pending Store",
+            store_slug="pending-store",
+        )
+        category = Category.objects.create(
+            name="Storefront Electronics",
+            slug="storefront-electronics",
+        )
+        self.active_product = Product.objects.create(
+            name="Storefront Active Phone",
+            slug="storefront-active-phone",
+            category=category,
+            seller=self.seller,
+            sku="STOREFRONT-ACTIVE-001",
+            price=Decimal("350000.00"),
+            currency="UGX",
+            stock_quantity=3,
+            status=Product.Status.ACTIVE,
+        )
+        Product.objects.create(
+            name="Storefront Draft Phone",
+            slug="storefront-draft-phone",
+            category=category,
+            seller=self.seller,
+            sku="STOREFRONT-DRAFT-001",
+            price=Decimal("200000.00"),
+            currency="UGX",
+            stock_quantity=2,
+            status=Product.Status.DRAFT,
+        )
+        Product.objects.create(
+            name="Pending Seller Phone",
+            slug="pending-seller-phone",
+            category=category,
+            seller=self.pending_seller,
+            sku="STOREFRONT-PENDING-001",
+            price=Decimal("100000.00"),
+            currency="UGX",
+            stock_quantity=1,
+            status=Product.Status.ACTIVE,
+        )
+
+    def test_seller_directory_lists_verified_stores_only(self):
+        response = self.client.get(reverse("storefront:sellers"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Verified Global Store")
+        self.assertNotContains(response, "Pending Store")
+        self.assertContains(
+            response,
+            reverse("storefront:seller_storefront", args=[self.seller.store_slug]),
+        )
+
+    def test_public_storefront_shows_active_products_only(self):
+        response = self.client.get(
+            reverse("storefront:seller_storefront", args=[self.seller.store_slug])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Verified Global Store")
+        self.assertContains(response, "Storefront Active Phone")
+        self.assertNotContains(response, "Storefront Draft Phone")
+        self.assertNotContains(response, "Pending Seller Phone")
+        self.assertContains(
+            response,
+            reverse("storefront:product_detail", args=[self.active_product.slug]),
+        )
+
+    def test_unverified_storefront_is_not_public(self):
+        response = self.client.get(
+            reverse("storefront:seller_storefront", args=[self.pending_seller.store_slug])
+        )
+        self.assertEqual(response.status_code, 404)
