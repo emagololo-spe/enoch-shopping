@@ -270,3 +270,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - [ ] Awaiting fresh full CI confirmation for final advertising API and staff moderation tests.
 
 - [x] Advertising billing schema, advertiser invoice request, staff-only receipt verification, staff finance queue, and guarded campaign activation added. Payment gateway is not yet connected; manual staff verification only. CI verification pending.
+
+- Additional hardening: verified payment references are protected by a conditional database uniqueness constraint and concurrent duplicate receipt verification is converted to a validation error. Added an end-to-end staff API test that verifies payment then activates the campaign and creative.
