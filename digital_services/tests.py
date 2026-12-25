@@ -42,6 +42,29 @@ class DigitalServicesTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(ServiceRequest.objects.filter(customer=self.customer, offering=self.active).count(), 1)
 
+    def test_invalid_contact_email_is_rejected(self):
+        self.client.force_login(self.customer)
+        response = self.client.post(
+            reverse("digital_services:request", args=[self.active.slug]),
+            {"project_title": "My site", "requirements": "Build a site", "contact_email": "not-an-email"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(ServiceRequest.objects.count(), 0)
+
+    def test_customer_enquiry_rate_limit(self):
+        self.client.force_login(self.customer)
+        for number in range(5):
+            ServiceRequest.objects.create(
+                customer=self.customer, offering=self.active,
+                project_title=f"Project {number}", requirements="Test request",
+            )
+        response = self.client.post(
+            reverse("digital_services:request", args=[self.active.slug]),
+            {"project_title": "Sixth project", "requirements": "Test request"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(ServiceRequest.objects.filter(customer=self.customer).count(), 5)
+
     def test_customer_requests_are_private_and_status_is_staff_managed(self):
         own = ServiceRequest.objects.create(
             customer=self.customer, offering=self.active, project_title="My website", requirements="Build a shop"
