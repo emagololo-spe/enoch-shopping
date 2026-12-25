@@ -10,6 +10,7 @@ urlpatterns = [
     # ETG is the group-level landing page. The original shopping homepage
     # remains available as the Marketplace division.
     path("", views.etg_dashboard, name="etg_dashboard"),
+    path("business-os/", views.business_os, name="business_os"),
     path("marketplace/", views.home, name="home"),
     # Backwards-compatible route name referenced by the marketplace template.
     path("marketplace/", views.home, name="marketplace"),
