@@ -19,6 +19,7 @@ class SellerProfileSerializer(serializers.ModelSerializer):
             "default_currency",
             "status",
             "commission_rate",
+            "commission_agreement_approved",
             "created_at",
             "updated_at",
         ]
@@ -28,6 +29,7 @@ class SellerProfileSerializer(serializers.ModelSerializer):
             "user_name",
             "status",
             "commission_rate",
+            "commission_agreement_approved",
             "created_at",
             "updated_at",
         ]
