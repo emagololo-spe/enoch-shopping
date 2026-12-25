@@ -122,3 +122,24 @@ def page(request, template):
         template,
         context,
     )
+
+
+
+@ensure_csrf_cookie
+def etg_dashboard(request):
+    """
+    ETG group landing dashboard.
+
+    The dashboard deliberately uses honest empty/planned states until
+    verified group metrics and authorised external integrations are wired.
+    The existing Enock Shopping Center homepage remains available at
+    /marketplace/.
+    """
+    return render(
+        request,
+        "storefront/etg_dashboard.html",
+        {
+            "site_name": "ENOCK TECHNOLOGIES GROUP",
+            "currency": "UGX",
+        },
+    )
