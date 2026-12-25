@@ -2291,3 +2291,20 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   its workflow result must be checked before this milestone is marked verified.
   No database migration, production deployment, main-branch merge or external
   carrier integration was performed.
+
+## ETG dashboard commission overview — implementation awaiting CI — 2026-12-25
+
+- Connected the dashboard Finance & Commission Overview to the immutable
+  CommissionEntry ledger for the signed-in user's own verified seller profile.
+- Entries are grouped by currency and status and show eligible item count,
+  recorded commission and seller net before payout. Provider-confirmed refund
+  reversals are displayed separately and grouped by currency.
+- Unverified sellers and anonymous visitors receive explanatory/sign-in states;
+  they cannot see another seller's financial records.
+- The dashboard explicitly states that ledger eligibility is not proof of cash
+  settlement. Payout status remains in the seller centre and no withdrawal
+  action is enabled from this overview.
+- Added regression tests for owner-only access, currency isolation, unverified
+  seller handling and anonymous visitors. Updated the image-parity checklist.
+- CI must pass before this feature is marked verified. No schema migration,
+  provider payout action, production deployment or merge to `main`.
