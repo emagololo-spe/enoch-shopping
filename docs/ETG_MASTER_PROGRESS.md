@@ -2685,3 +2685,8 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Campaign owner, lifecycle status, spend, counters and timestamps are read-only in the relevant API serializers. Ad metrics are entirely read-only through the API.
 - Blocked advertiser self-service campaign activation with HTTP 403 pending staff moderation and verified billing. Public creative queries now also require the parent campaign to be active and within its date window.
 - These are dormant code foundations only: advertising is still not in `INSTALLED_APPS` or URL routing. Migrations, integrated endpoints, staff approval/billing gates, consent-aware event collection, rate limits, idempotency and automated tests remain outstanding. No paid ad delivery or production changes.
+
+## Advertising default-off safety hardening — 2026-12-26
+- Changed VideoAd, Banner, ProductPromotion and Sponsorship model defaults from active to inactive. Advertiser serializers keep active flags read-only, preventing API submissions from self-publishing creative or sponsorship content.
+- Hardened ProductPromotionSerializer so a missing/anonymous request context is rejected safely.
+- Migration generation and integrated app tests remain pending because advertising is intentionally not registered in INSTALLED_APPS or URL routing. No production migration, deployment, paid ad delivery or billing activation.
