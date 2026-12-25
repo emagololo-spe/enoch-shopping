@@ -24,8 +24,8 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "No paid orders recorded yet")
         self.assertContains(response, "Distinct customers with paid orders")
-        self.assertContains(response, "Verified sellers")
-        self.assertContains(response, "Active products")
+        self.assertContains(response, "Active delivery organisations registered with ETG")
+        self.assertContains(response, "Available balance")
 
 
 
