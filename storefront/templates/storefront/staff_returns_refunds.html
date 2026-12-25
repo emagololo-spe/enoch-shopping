@@ -65,8 +65,18 @@ async function api(url,options){
  return data;
 }
 async function list(url){
- const data=await api(url,{method:"GET"});
- return Array.isArray(data)?data:(data.results||[]);
+ let next=url,all=[];
+ while(next){
+  const data=await api(next,{method:"GET"});
+  if(Array.isArray(data)){all=all.concat(data);break}
+  all=all.concat(data.results||[]);
+  if(data.next){
+   const parsed=new URL(data.next,window.location.origin);
+   if(parsed.origin!==window.location.origin)throw new Error("The API returned an unsafe pagination link.");
+   next=parsed.pathname+parsed.search;
+  }else next=null;
+ }
+ return all;
 }
 function eventsMarkup(events){
  if(!events||!events.length)return "<p class='muted'>No audit events available.</p>";
