@@ -59,6 +59,16 @@ class SellerPayoutAdmin(admin.ModelAdmin):
         "settled_by", "settled_at", "created_at", "paid_at",
     )
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if obj and obj.status in (
+            SellerPayout.Status.PAID,
+            SellerPayout.Status.FAILED,
+            SellerPayout.Status.CANCELLED,
+        ):
+            return tuple(field.name for field in self.model._meta.fields)
+        return tuple(fields)
+
     def save_model(self, request, obj, form, change):
         previous_status = None
         if change:
