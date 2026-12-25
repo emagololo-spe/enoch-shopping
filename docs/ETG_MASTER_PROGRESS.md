@@ -887,3 +887,14 @@ restored-database rehearsal, and separate approval.
   until reviewed and implemented. The existing checkout total is unchanged.
 - Migration `orders.0004_ordertaxsnapshot` is required. It has not been
   applied to production. CI verification is pending.
+
+
+### Order tax snapshot CI correction — 2026-12-25
+
+- CI identified a serializer configuration error: the model serializer's
+  read-only field list was derived from the literal `"__all__"` value rather
+  than the model's actual fields. Corrected it to enumerate
+  `OrderTaxSnapshot._meta.fields`.
+- Previous run: Django system check and migration consistency passed; the
+  automated suite reported five errors at order serialization. The correction
+  is committed separately and awaits a complete CI rerun.
