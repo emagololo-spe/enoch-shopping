@@ -1055,3 +1055,24 @@ class StaffFulfilmentDashboardSummaryTests(TestCase):
         self.client.force_login(customer)
         response = self.client.get("/business-os/fulfilment/")
         self.assertEqual(response.status_code, 302)
+
+
+class EtgDashboardLogisticsNavigationTests(TestCase):
+    def test_dashboard_exposes_logistics_division_and_customer_tracking_link(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ETG Logistics")
+        self.assertContains(response, "/tracking/")
+
+    def test_staff_dashboard_links_logistics_to_staff_fulfilment_workspace(self):
+        staff = get_user_model().objects.create_user(
+            username="etg-logistics-nav-staff",
+            email="etg-logistics-nav-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "/business-os/fulfilment/")
+        self.assertContains(response, "Open staff operations")
