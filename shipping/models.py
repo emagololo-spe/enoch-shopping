@@ -20,6 +20,7 @@ class Shipment(models.Model):
         OUT_FOR_DELIVERY = "out_for_delivery", "Out for delivery"
         DELIVERED = "delivered", "Delivered"
         RETURNED = "returned", "Returned"
+        CANCELLED = "cancelled", "Cancelled"
 
     order = models.OneToOneField("orders.Order", on_delete=models.CASCADE, related_name="shipment")
     carrier = models.CharField(max_length=120, blank=True, default="Local Courier")
@@ -81,6 +82,7 @@ class ShipmentEvent(models.Model):
         EXCEPTION = "exception", "Exception"
         RETURNED = "returned", "Returned"
         LOST = "lost", "Lost"
+        CANCELLED = "cancelled", "Cancelled"
 
     shipment = models.ForeignKey(Shipment, on_delete=models.CASCADE, related_name="events")
     event_type = models.CharField(max_length=30, choices=EventType.choices)
