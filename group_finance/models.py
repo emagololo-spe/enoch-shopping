@@ -475,3 +475,30 @@ class LedgerPostingMap(models.Model):
 
     def __str__(self):
         return f"{self.get_source_type_display()}: {self.debit_account.code} / {self.credit_account.code}"
+
+
+class MarketplaceCommissionPostingMap(models.Model):
+    """Account mapping for gross marketplace proceeds and seller liabilities."""
+    clearing_asset_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="marketplace_clearing_maps")
+    commission_income_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="marketplace_income_maps")
+    seller_payable_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="marketplace_seller_payable_maps")
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        accounts = [self.clearing_asset_account, self.commission_income_account, self.seller_payable_account]
+        if any(account is None for account in accounts):
+            return
+        if len({account.pk for account in accounts}) != 3:
+            raise ValidationError("Marketplace clearing, commission income and seller payable accounts must be different.")
+        if any(not account.is_active for account in accounts):
+            raise ValidationError("Marketplace posting maps require active accounts.")
+        if [account.account_type for account in accounts] != ["asset", "income", "liability"]:
+            raise ValidationError("Marketplace posting accounts must be asset, income and liability respectively.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return "Marketplace commission and seller liability posting map"
