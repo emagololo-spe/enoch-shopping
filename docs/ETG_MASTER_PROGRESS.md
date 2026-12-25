@@ -1024,3 +1024,26 @@ restored-database rehearsal, and separate approval.
 - Code and tests are committed on `solid-invention`. A new GitHub Actions run
   has not yet been returned for these commits; this change remains pending
   CI verification. No database migration is required.
+
+
+### Accelerated payout and Business OS hardening — 2026-12-25
+
+- Hardened the seller payout API against non-finite decimal values before
+  quantization, including NaN and positive/negative infinity. Malformed,
+  lowercase, non-ASCII and non-alphabetic currency codes are rejected.
+- Added API regression tests for non-finite amounts and invalid currency codes.
+  The payout model independently enforces positive finite amounts and strict
+  currency formatting as a second validation boundary.
+- Connected the staff-only Business OS page to verified income and paid
+  expense registers. Results are grouped by division and currency; currencies
+  are never combined. Unverified income is excluded.
+- Added template regression checks for the finance register and honest empty
+  states. This report is operational visibility only, not audited profit,
+  statutory reporting or double-entry accounting.
+- Relevant commits: payout API validation and tests, plus Business OS finance
+  integration and view tests, are on `solid-invention`. GitHub Actions run
+  51807088956 was in progress for the Business OS changes at the time of this
+  update. Verify the latest full run after all sequential commits before
+  considering this sprint verified.
+- No production database migration, main-branch merge, live payment transfer
+  or Render deployment was performed.
