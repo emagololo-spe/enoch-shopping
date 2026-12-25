@@ -33,6 +33,10 @@ class CountryMarketReadinessTests(APITestCase):
                 privacy_notice_url="https://example.test/privacy", support_email="help@example.test",
             )
 
+    def test_public_country_and_currency_rate_lookups_remain_available(self):
+        self.assertEqual(self.client.get("/api/localization/countries/").status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.get("/api/localization/rates/").status_code, status.HTTP_200_OK)
+
     def test_currency_conversion_uses_only_current_active_rates(self):
         from datetime import timedelta
         from django.utils import timezone
