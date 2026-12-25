@@ -418,6 +418,11 @@ class MarketplaceProductDetailTests(TestCase):
             email="product-detail-seller@example.test",
             password="Strong-test-password-123",
         )
+        self.buyer_user = self.User.objects.create_user(
+            username="product-detail-buyer",
+            email="product-detail-buyer@example.test",
+            password="Strong-test-password-123",
+        )
         self.seller = SellerProfile.objects.create(
             user=self.seller_user,
             store_name="Product Detail Store",
@@ -439,7 +444,8 @@ class MarketplaceProductDetailTests(TestCase):
             status=Product.Status.ACTIVE,
         )
 
-    def test_active_product_detail_shows_seller_contact_action(self):
+    def test_active_product_detail_shows_buyer_contact_action(self):
+        self.client.force_login(self.buyer_user)
         response = self.client.get(
             reverse("storefront:product_detail", args=[self.product.slug])
         )
@@ -447,7 +453,15 @@ class MarketplaceProductDetailTests(TestCase):
         self.assertContains(response, "Product Detail Phone")
         self.assertContains(response, "Product Detail Store")
         self.assertContains(response, "/api/messages/conversations/start/")
+        self.assertContains(response, "Message seller")
+
+    def test_anonymous_product_visitor_is_prompted_to_sign_in(self):
+        response = self.client.get(
+            reverse("storefront:product_detail", args=[self.product.slug])
+        )
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Sign in to message this seller")
+        self.assertNotContains(response, "/api/messages/conversations/start/")
 
     def test_inactive_product_is_not_publicly_accessible(self):
         self.product.status = "draft"
