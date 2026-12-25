@@ -57,3 +57,9 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Added advertiser submit_for_review and staff-only review API actions in the dormant viewset. Staff can query all campaigns; advertisers remain limited to their own campaigns.
 - Rejected campaigns can be edited and resubmitted. Approval does not activate delivery or verify payment. Campaigns remain absent from public placements unless separately activated through a future billing-controlled process.
 - Added moderation service tests. They are not yet runnable through the project's normal test command because advertising remains intentionally absent from INSTALLED_APPS and has no initial migration or URL registration.
+
+## Moderation bypass hardening — 2026-12-26
+- Django admin can no longer directly edit campaign status or creative/sponsorship active flags. These fields are read-only pending dedicated audited approval/activation services.
+- Campaign pause now uses a transactional service: only the campaign owner or staff can pause a currently active campaign, and the action is written to the admin audit log. Draft, pending-review and approved campaigns cannot be paused through this endpoint.
+- Added regression tests for inactive pause rejection, ownership enforcement and pause audit history.
+- Still pending: generate/verify initial migration, register app and routes, run integrated CI, add a staff review screen and billing-backed activation. No paid placement is live.
