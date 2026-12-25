@@ -32,7 +32,7 @@ class OrderSerializer(serializers.ModelSerializer):
         """Expose customer-safe shipment progress without addresses or GPS."""
         try:
             shipment = obj.shipment
-        except Exception:
+        except AttributeError:
             return None
         latest_event = shipment.events.order_by("-timestamp", "-pk").first()
         return {
