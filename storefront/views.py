@@ -528,7 +528,7 @@ def global_search(request):
         "products": products,
         "sellers": sellers,
         "divisions": divisions,
-        "has_searched": bool(query),
+        "has_searched": len(query) >= 2,
     })
 
 
