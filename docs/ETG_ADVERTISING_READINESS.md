@@ -81,7 +81,7 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - This is source-code integration only. It does not apply migrations to a deployed database, enable any active creative, or enable paid ad delivery. CI verification is pending.
 
 ## Staff campaign moderation workspace — 2026-12-26
-- Added a staff-only web moderation queue at /api/advertising/staff/moderation/ with campaign advertiser, description, requested budget, targeting and schedule details.
+- Added a staff-only web moderation queue at /business-os/advertising/moderation/ with campaign advertiser, description, requested budget, targeting and schedule details.
 - Staff can approve or reject pending campaigns from the page. Rejections require a reason through the shared moderation service; decisions are audited. Approval still does not activate ads or charge advertisers.
 - Added a staff-only ETG dashboard navigation link and page access/approval tests.
 - Reviewed campaign fields become read-only in Django admin once a campaign leaves draft/rejected, preventing edits after submission or approval.
