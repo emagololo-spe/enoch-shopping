@@ -90,7 +90,7 @@ class NotificationServiceTests(APITestCase):
         self.assertIsNone(create_notification(AnonymousUser(), "Title", "Message"))
 
     def test_authenticated_notification_center_page_renders(self):
-        self.client.force_login(self.owner)
+        self.client.force_login(self.user)
         response = self.client.get("/notifications/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Notifications")
