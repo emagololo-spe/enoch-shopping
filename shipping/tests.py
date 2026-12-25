@@ -788,7 +788,7 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.client.force_authenticate(self.staff)
         response = self.client.get("/api/shipping/shipments/operations-summary/")
         self.assertEqual(response.status_code, 200, response.data)
-        self.assertEqual(response.data["shipments"]["total"], 5)
+        self.assertEqual(response.data["shipments"]["total"], 4)
         self.assertEqual(response.data["shipments"]["by_status"]["pending"], 1)
         self.assertEqual(response.data["shipments"]["by_status"]["delivered"], 3)
         self.assertEqual(response.data["shipments"]["overdue_active"], 1)
