@@ -988,3 +988,6 @@ class ShipmentVerificationConsoleAccessTests(APITestCase):
         self.assertContains(response, "Shipment QR & OTP Verification")
         self.assertContains(response, "Start camera scanner")
         self.assertContains(response, "Verify customer + shipment")
+        self.assertContains(response, "Complete verified delivery")
+        self.assertContains(response, "Record proof &amp; mark delivered")
+        self.assertContains(response, "/transition/")
