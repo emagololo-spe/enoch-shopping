@@ -1430,3 +1430,37 @@ class CustomerOrdersPageIntegrationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "My Orders")
         self.assertContains(response, "initPage('orders')")
+
+
+class EtgDashboardFinanceNavigationTests(TestCase):
+    def test_staff_dashboard_links_all_group_finance_workspaces(self):
+        staff = get_user_model().objects.create_user(
+            username="etg-finance-navigation-staff",
+            email="etg-finance-navigation@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        for path in (
+            "/business-os/financial-control/",
+            "/business-os/ledger-reconciliation/",
+            "/business-os/finance-reconciliation/",
+            "/business-os/advertising/billing/",
+        ):
+            self.assertContains(response, path)
+
+    def test_customer_dashboard_does_not_expose_staff_finance_links(self):
+        customer = get_user_model().objects.create_user(
+            username="etg-finance-navigation-customer",
+            email="etg-finance-navigation-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "/business-os/financial-control/")
+        self.assertNotContains(response, "/business-os/ledger-reconciliation/")
+        self.assertNotContains(response, "/business-os/finance-reconciliation/")
+        self.assertNotContains(response, "/business-os/advertising/billing/")
