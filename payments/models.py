@@ -21,3 +21,46 @@ class Payment(models.Model):
     metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+
+class PaymentEvent(models.Model):
+    """Append-only, sanitised audit record for a payment lifecycle event."""
+
+    class EventType(models.TextChoices):
+        INITIALIZED = "initialized", "Initialized"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+        VERIFICATION_MISMATCH = "verification_mismatch", "Verification mismatch"
+
+    payment = models.ForeignKey(
+        Payment, on_delete=models.PROTECT, related_name="events"
+    )
+    event_type = models.CharField(max_length=32, choices=EventType.choices)
+    previous_status = models.CharField(max_length=20, blank=True)
+    current_status = models.CharField(max_length=20, blank=True)
+    provider_reference = models.CharField(max_length=160, blank=True)
+    note = models.CharField(max_length=500, blank=True)
+    # Only allowlisted, non-secret diagnostic values belong here. Never store
+    # provider payloads, access tokens, card details, OTPs or credentials.
+    safe_metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        indexes = [
+            models.Index(fields=["payment", "created_at"]),
+            models.Index(fields=["event_type", "created_at"]),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValueError("Payment events are immutable.")
+        if not isinstance(self.safe_metadata, dict):
+            raise ValueError("Payment event metadata must be an object.")
+        allowed = {"provider_status", "http_status", "verification_result"}
+        if set(self.safe_metadata) - allowed:
+            raise ValueError("Payment event metadata contains unsupported fields.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Payment events cannot be deleted.")
