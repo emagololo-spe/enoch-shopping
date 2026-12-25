@@ -149,6 +149,94 @@ class ETGBusinessOSTests(TestCase):
         self.assertEqual(list(response.context["products"]), [])
         self.assertFalse(response.context["has_searched"])
 
+    def test_dashboard_counts_active_delivery_partners_only(self):
+        from shipping.models import DeliveryPartner
+        DeliveryPartner.objects.create(name="Active ETG Courier", code="active-etg-courier", active=True)
+        DeliveryPartner.objects.create(name="Inactive ETG Courier", code="inactive-etg-courier", active=False)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["active_partner_count"], 1)
+        self.assertContains(response, "Active delivery organisations registered with ETG")
+
+    def test_dashboard_shows_verified_sellers_only_their_reconciled_available_balance(self):
+        from decimal import Decimal
+        from django.contrib.auth import get_user_model
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem
+        from sellers.models import SellerProfile, SellerPayout
+        from commissions.models import CommissionEntry, RefundAdjustment
+
+        User = get_user_model()
+        seller_user = User.objects.create_user(
+            username="kpi-wallet-owner", email="kpi-wallet-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        buyer = User.objects.create_user(
+            username="kpi-wallet-buyer", email="kpi-wallet-buyer@example.test",
+            password="Strong-test-password-123",
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user, store_name="KPI Wallet Store", store_slug="kpi-wallet-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(name="KPI Wallet Category", slug="kpi-wallet-category")
+        product = Product.objects.create(
+            name="KPI Wallet Product", slug="kpi-wallet-product", category=category,
+            seller=seller, sku="KPI-WALLET-001", price=Decimal("1000.00"),
+            currency="UGX", status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=buyer, status=Order.Status.PAID, currency="UGX",
+            subtotal=Decimal("1000.00"), total=Decimal("1000.00"),
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            seller_name=seller.store_name, unit_price=Decimal("1000.00"), quantity=1,
+        )
+        entry = CommissionEntry.objects.create(
+            order_item=item, seller=seller, buyer=buyer, order_reference="KPI-WALLET-ORDER",
+            currency="UGX", gross_amount=Decimal("1000.00"),
+            commission_rate=Decimal("5.00"), commission_amount=Decimal("50.00"),
+            seller_net_amount=Decimal("950.00"),
+            eligibility_event=CommissionEntry.EligibilityEvent.PAYMENT_CONFIRMED,
+            idempotency_key="kpi-wallet-entry",
+            status=CommissionEntry.Status.APPROVED,
+        )
+        RefundAdjustment.objects.create(
+            commission_entry=entry, refund_reference="KPI-WALLET-REFUND",
+            provider_reference="KPI-WALLET-PROVIDER-REFUND",
+            evidence_reference="KPI-WALLET-EVIDENCE", reason="Test confirmed refund",
+            currency="UGX", refunded_gross_amount=Decimal("100.00"),
+            commission_reversal_amount=Decimal("5.00"),
+            seller_net_reversal_amount=Decimal("95.00"),
+            idempotency_key="kpi-wallet-adjustment", processed_by=buyer,
+        )
+        SellerPayout.objects.create(
+            seller=seller, amount=Decimal("100.00"), currency="UGX",
+            status=SellerPayout.Status.PENDING, idempotency_key="kpi-wallet-pending",
+        )
+        SellerPayout.objects.create(
+            seller=seller, amount=Decimal("50.00"), currency="UGX",
+            status=SellerPayout.Status.PROCESSING, idempotency_key="kpi-wallet-processing",
+        )
+
+        self.client.force_login(seller_user)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["seller_wallet_balances"][0]["available_balance"], "705.00")
+        self.assertContains(response, "UGX 705.00")
+        self.assertContains(response, "Open Seller Centre")
+
+        other = User.objects.create_user(
+            username="kpi-wallet-outsider", email="kpi-wallet-outsider@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(other)
+        other_response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(other_response.status_code, 200)
+        self.assertEqual(other_response.context["seller_wallet_balances"], [])
+        self.assertNotContains(other_response, "UGX 705.00")
+
     def test_dashboard_reports_paid_sales_separately_by_currency(self):
         from decimal import Decimal
         from orders.models import Order
