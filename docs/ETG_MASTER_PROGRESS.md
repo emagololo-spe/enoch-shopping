@@ -2103,3 +2103,18 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Product status change, audit entry and seller notification are written inside the same database transaction to avoid partial moderation outcomes.
 - Expanded workflow tests to verify notification recipient/content and staff audit entries for approvals and rejections.
 - No new database model or migration required. CI pending; no production deployment or main-branch merge.
+
+
+## Seller listing status and action guidance — 2026-12-25
+
+- Seller inventory now reports live, pending-review and rejected listing counts,
+  calculated from the signed-in verified seller's own products.
+- Each listing explains its current visibility and next step: live products are
+  public, pending products await staff review, and rejected products can be
+  corrected and resubmitted through the existing edit workflow.
+- Added a direct link from seller inventory to the authenticated notification
+  centre so sellers can read moderation decisions and other account updates.
+- Added regression coverage for status counts, per-status guidance and the
+  notification-centre link. No schema migration or provider integration.
+- CI must pass before this milestone is marked verified. No production
+  deployment, main-branch merge or production database change.
