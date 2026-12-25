@@ -29,6 +29,11 @@ class OrderAdmin(admin.ModelAdmin):
                 new_status=Shipment.Status.DELIVERED,
                 actor=request.user,
                 note="COD delivery confirmed by authorised staff in Django admin.",
+                delivery_proof={
+                    "recipient_name": order.user.get_full_name().strip() or order.user.username or "Customer",
+                    "method": "recipient",
+                    "delivery_note": "Recipient details recorded by staff during COD delivery confirmation.",
+                },
             )
 
 
