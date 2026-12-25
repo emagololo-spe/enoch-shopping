@@ -2580,3 +2580,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added a Driver performance table to the staff fulfilment control centre.
 - Added regression coverage for assignment counts, on-time/late outcomes, exceptions, seven-day completion, average assignment duration and privacy.
 - CI validation pending. No production deployment, production migration or merge to main.
+
+
+## ETG driver completed-delivery history — 2026-12-25
+
+- Added authenticated driver-only GET /api/shipping/shipments/driver/history/ for the logged-in active driver profile.
+- Returns up to 50 of that driver's own completed deliveries with tracking reference, assignment/release timestamps, delivery date, assigned partner/vehicle and elapsed assignment hours.
+- The endpoint does not expose customer identity, phone, destination, GPS coordinates or private delivery notes; another driver cannot view the history.
+- Added completed-delivery history panel and refresh action to the mobile driver portal, plus permission/privacy regression coverage.
+- CI validation pending. No production deployment, production migration or merge to main.
