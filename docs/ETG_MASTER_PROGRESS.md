@@ -2460,3 +2460,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Extended the staff fulfilment control centre with four corresponding live metric cards.
 - Added regression coverage with separate seller-handover, carrier-ready and delivery-verification fixtures, including a rejected verification audit event.
 - CI validation pending on the latest source commit. No production deployment, production migration or merge to main.
+
+
+## Logistics delivery-exception review queue — 2026-12-25
+
+- Connected the staff-only exception list and staff resolution endpoint to the fulfilment control centre.
+- Staff can see open and escalated exception items, record a review note, and escalate or resolve the event from the queue; resolving removes it from the active queue.
+- The original ShipmentEvent remains immutable. Review decisions are separately recorded in the Django admin audit log with staff identity and timestamp.
+- The queue shows tracking reference, shipment state, exception type/title and review metadata only; it does not display customer addresses, private courier descriptions, GPS coordinates, QR tokens or OTPs.
+- Added a staff-page rendering regression test. Existing API tests cover staff-only access, privacy, note validation, resolution and immutable source events.
+- CI validation pending. No production deployment, production migration or merge to main.
