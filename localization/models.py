@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 class Country(models.Model):
     code = models.CharField(max_length=3, unique=True)
