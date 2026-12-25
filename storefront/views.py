@@ -1,4 +1,4 @@
-from django.contrib.auth.decorators import staff_member_required
+from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.models import Group
 from django.db.models import Count
 from django.shortcuts import render
