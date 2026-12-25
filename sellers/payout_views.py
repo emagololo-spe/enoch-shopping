@@ -12,6 +12,7 @@ from .payout_serializers import SellerPayoutSerializer
 
 
 class SellerPayoutListCreateView(APIView):
+    """Seller-owned payout requests with idempotency and balance reservation."""
     permission_classes = [permissions.IsAuthenticated]
 
     def get_seller(self):
