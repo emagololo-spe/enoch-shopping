@@ -61,6 +61,13 @@ class AdvertiserBannerForm(forms.ModelForm):
         else:
             self.fields["campaign"].queryset = AdCampaign.objects.none()
 
+    def clean_image(self):
+        image = self.cleaned_data["image"]
+        if not image.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            raise forms.ValidationError("Banner image must be JPG, PNG or WebP.")
+        if image.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("Banner image cannot exceed 5 MB.")
+        return image
 
 
 class AdvertiserProductPromotionForm(forms.ModelForm):
@@ -154,6 +161,8 @@ class AdvertiserVideoAdForm(forms.ModelForm):
 
     def clean_thumbnail(self):
         thumbnail = self.cleaned_data["thumbnail"]
+        if not thumbnail.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            raise forms.ValidationError("Video thumbnail must be JPG, PNG or WebP.")
         if thumbnail.size > 5 * 1024 * 1024:
             raise forms.ValidationError("Thumbnail cannot exceed 5 MB.")
         return thumbnail
