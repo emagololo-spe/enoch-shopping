@@ -94,6 +94,27 @@
           </form>
         </div>
       </section>
+      <section class="card border-0 shadow-sm rounded-4 mt-3">
+        <div class="card-body p-4">
+          <h2 class="h5 mb-1">Add a video advertisement</h2>
+          <p class="small text-muted mb-3">Upload MP4 or WebM video (maximum 100 MB) and a thumbnail (maximum 5 MB). ETG review is required before delivery.</p>
+          <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_video">
+            {% for field in video_form %}
+              <div class="mb-3">
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="small text-danger mt-1">{{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            {% if video_form.non_field_errors %}
+              {% for error in video_form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+            {% endif %}
+            <button class="btn btn-outline-primary w-100" type="submit">Save video creative</button>
+          </form>
+        </div>
+      </section>
       <div class="alert alert-info mt-3 small">
         <strong>How it works:</strong> Create draft → upload at least one creative → submit for ETG review → receive approval → request invoice → pay using the instructed channel → ETG finance verifies receipt → authorised staff activates the campaign.
       </div>
