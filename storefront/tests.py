@@ -57,3 +57,6 @@ class ETGBusinessOSTests(TestCase):
         self.assertContains(response, "ETG Business OS")
         self.assertContains(response, "Company and divisions")
         self.assertContains(response, "Access groups")
+        self.assertContains(response, "Verified finance registers")
+        self.assertContains(response, "No verified income records are available yet")
+        self.assertContains(response, "No paid expense records are available yet")
