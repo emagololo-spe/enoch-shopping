@@ -3,10 +3,13 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils import timezone
 from django.db.models import Q, Sum, Count
+from django.core.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied, ValidationError as ApiValidationError
 from .models import (
     AdCampaign, VideoAd, Banner, ProductPromotion,
     AdMetrics, Sponsorship, AdRequest
 )
+from .services import submit_campaign, review_campaign
 from .serializers import (
     AdCampaignSerializer, VideoAdSerializer, BannerSerializer,
     ProductPromotionSerializer, AdMetricsSerializer, SponsorshipSerializer,
@@ -20,11 +23,48 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
     
     def get_queryset(self):
+        if self.request.user.is_staff:
+            return AdCampaign.objects.all()
         return AdCampaign.objects.filter(advertiser=self.request.user)
     
     def perform_create(self, serializer):
         serializer.save(advertiser=self.request.user)
     
+    @action(detail=True, methods=['post'])
+    def submit_for_review(self, request, pk=None):
+        campaign = self.get_object()
+        try:
+            campaign = submit_campaign(campaign, request.user)
+        except PermissionDenied as exc:
+            raise ApiPermissionDenied(str(exc))
+        except ValidationError as exc:
+            raise ApiValidationError(exc.messages)
+        return Response({
+            'status': campaign.status,
+            'detail': 'Campaign submitted for staff review. It is not active and no advertising will run yet.',
+        })
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser])
+    def review(self, request, pk=None):
+        campaign = self.get_object()
+        try:
+            campaign = review_campaign(
+                campaign, request.user, request.data.get('decision'),
+                request.data.get('reason', ''),
+            )
+        except PermissionDenied as exc:
+            raise ApiPermissionDenied(str(exc))
+        except ValidationError as exc:
+            raise ApiValidationError(exc.messages)
+        return Response({
+            'status': campaign.status,
+            'detail': (
+                'Campaign approved; billing verification and separate activation are still required.'
+                if campaign.status == 'approved'
+                else 'Campaign rejected. The advertiser may revise and resubmit it.'
+            ),
+        })
+
     @action(detail=True, methods=['post'])
     def pause(self, request, pk=None):
         """Pause a campaign"""
