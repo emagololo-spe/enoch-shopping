@@ -535,3 +535,31 @@ class CustomerOrderCancellationTests(APITestCase):
         self.product.refresh_from_db()
         self.assertEqual(order.status, Order.Status.PENDING)
         self.assertEqual(self.product.stock_quantity, 2)
+
+    def test_customer_can_cancel_after_provider_confirms_payment_failure(self):
+        from payments.models import Payment
+        checkout = self.checkout("mtn_momo")
+        order = Order.objects.get(pk=checkout.data["id"])
+        Payment.objects.create(
+            order=order, user=self.user, provider="mtn_momo",
+            amount=order.total, currency=order.currency,
+            status=Payment.Status.FAILED,
+        )
+        response = self.cancel(order.pk)
+        self.assertEqual(response.status_code, 200)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+    def test_customer_cannot_cancel_a_succeeded_payment(self):
+        from payments.models import Payment
+        checkout = self.checkout("mtn_momo")
+        order = Order.objects.get(pk=checkout.data["id"])
+        Payment.objects.create(
+            order=order, user=self.user, provider="mtn_momo",
+            amount=order.total, currency=order.currency,
+            status=Payment.Status.SUCCEEDED,
+        )
+        response = self.cancel(order.pk)
+        self.assertEqual(response.status_code, 409)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 2)
