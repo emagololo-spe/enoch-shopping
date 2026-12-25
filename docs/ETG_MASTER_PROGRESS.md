@@ -1333,8 +1333,9 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   available through the authenticated shipment history and staff admin.
 - Location updates can no longer skip fulfilment states. They update location
   only for the shipment's current state; status changes must use the guarded
-  transition endpoint. Shipment status and event actor are read-only in Django
-  admin to prevent bypassing the workflow.
+  transition endpoint. Shipment status is read-only in Django admin, and shipment event records
+  cannot be added, edited or deleted there, preventing admin-side bypass or
+  alteration of the event history.
 - The COD admin delivery action now routes through the same state machine and
   only confirms a shipment already marked out for delivery.
 - Added migrations `shipping.0003_fulfilment_state_and_event_actor`,
@@ -1374,3 +1375,7 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   Actions lookup. Recheck before declaring tests green.
 - No production migration, main merge, Render deployment, or data mutation
   was performed.
+
+- Follow-up commit `b56057f` makes shipment event history fully read-only in
+  Django admin. CI for the latest fulfilment/test-fix commits is still not
+  visible; the last confirmed run remains failed as described above.
