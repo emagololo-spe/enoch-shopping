@@ -79,3 +79,32 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
         model = ReturnRequest
         fields = "__all__"
         read_only_fields = ["user", "status", "created_at", "updated_at"]
+
+
+class SellerItemFulfilmentEventSerializer(serializers.ModelSerializer):
+    actor_username = serializers.CharField(source="actor.username", read_only=True)
+
+    class Meta:
+        from .models import SellerItemFulfilmentEvent
+        model = SellerItemFulfilmentEvent
+        fields = ["id", "previous_status", "new_status", "actor_username", "note", "created_at"]
+
+
+class SellerItemFulfilmentSerializer(serializers.ModelSerializer):
+    order_id = serializers.IntegerField(source="order_item.order_id", read_only=True)
+    product_name = serializers.CharField(source="order_item.product_name", read_only=True)
+    quantity = serializers.IntegerField(source="order_item.quantity", read_only=True)
+    currency = serializers.CharField(source="order_item.order.currency", read_only=True)
+    order_status = serializers.CharField(source="order_item.order.status", read_only=True)
+    payment_method = serializers.CharField(source="order_item.order.payment_method", read_only=True)
+    events = SellerItemFulfilmentEventSerializer(many=True, read_only=True)
+
+    class Meta:
+        from .models import SellerItemFulfilment
+        model = SellerItemFulfilment
+        fields = [
+            "id", "order_id", "product_name", "quantity", "currency",
+            "order_status", "payment_method", "status", "events",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = fields
