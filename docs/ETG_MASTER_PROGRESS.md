@@ -2571,3 +2571,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - The release code runs only after the existing customer QR + shipment OTP, delivery-proof validation and order-state checks have succeeded; failed or rejected delivery attempts do not free fleet resources.
 - Regression coverage verifies assignment release, timestamp and append-only audit event as part of the verified delivery workflow.
 - CI validation pending. No production deployment, production migration or merge to main.
+
+
+## ETG driver performance reporting — 2026-12-25
+
+- Extended staff-only logistics operations summary with driver-level assignment totals, active assignments, completed deliveries, completion rate, scored on-time and late deliveries, delivery exceptions, seven-day completions and average assignment-to-release hours.
+- Metrics use retained ShipmentAssignment history, verified delivered shipment states and stored delivery dates; no customer names, phone numbers, addresses, coordinates or private event descriptions are returned.
+- Added a Driver performance table to the staff fulfilment control centre.
+- Added regression coverage for assignment counts, on-time/late outcomes, exceptions, seven-day completion, average assignment duration and privacy.
+- CI validation pending. No production deployment, production migration or merge to main.
