@@ -39,6 +39,7 @@ class RefundRequestEventSerializer(serializers.ModelSerializer):
 
 class RefundRequestSerializer(serializers.ModelSerializer):
     events = RefundRequestEventSerializer(many=True, read_only=True)
+    customer_username = serializers.CharField(source="customer.username", read_only=True)
     order_id = serializers.IntegerField(source="order_item.order_id", read_only=True)
     product_name = serializers.CharField(source="order_item.product_name", read_only=True)
     currency = serializers.CharField(source="order_item.order.currency", read_only=True)
@@ -46,7 +47,7 @@ class RefundRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = RefundRequest
         fields = [
-            "id", "order_item", "return_request", "order_id", "product_name", "currency",
+            "id", "order_item", "return_request", "order_id", "customer_username", "product_name", "currency",
             "requested_amount", "reason", "status", "review_note",
             "reviewed_by", "reviewed_at", "created_at", "updated_at", "events",
         ]
