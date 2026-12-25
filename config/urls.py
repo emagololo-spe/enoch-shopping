@@ -4,9 +4,10 @@ from django.conf import settings
 from django.conf.urls.static import static
 from config.health import health
 from admin_api import dashboard, finance_dashboard
+from users.views import customer_security_center
 
 urlpatterns = [
-    path("account/security/", __import__("users.views", fromlist=["customer_security_center"]).customer_security_center, name="customer_security_center"),
+    path("account/security/", customer_security_center, name="customer_security_center"),
     path("", include("storefront.urls")),
     path("admin/", admin.site.urls),
     path("health/", health),
