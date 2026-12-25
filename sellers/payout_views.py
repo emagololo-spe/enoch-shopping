@@ -63,8 +63,15 @@ class SellerPayoutListCreateView(APIView):
         currency = str(request.data.get("currency", seller.default_currency)).upper()
         method = str(request.data.get("payout_method", "manual")).strip().lower()
         destination = str(request.data.get("destination_reference", "")).strip()
-        if amount <= 0 or len(currency) != 3:
-            return Response({"detail": "Amount must be positive and currency must be a 3-letter code."}, status=400)
+        if not amount.is_finite() or amount <= 0:
+            return Response({"detail": "Amount must be a finite positive monetary value."}, status=400)
+        if (
+            len(currency) != 3
+            or not currency.isascii()
+            or not currency.isalpha()
+            or currency != currency.upper()
+        ):
+            return Response({"detail": "Currency must be an uppercase three-letter code."}, status=400)
         if not method or len(method) > 32 or len(destination) > 180:
             return Response({"detail": "Invalid payout method or destination reference."}, status=400)
         if seller.status != SellerProfile.Status.VERIFIED:
