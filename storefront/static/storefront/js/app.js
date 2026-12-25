@@ -1060,6 +1060,55 @@ async function doLogout() {
    CUSTOMER ORDERS
    ============================================================ */
 
+async function loadOrdersPage() {
+  const container = $("pageContent");
+  if (!container) return;
+  container.innerHTML = '<p class="loading">Loading your orders…</p>';
+
+  try {
+    const data = await api(CONFIG.ordersUrl);
+    const orders = listFromResponse(data);
+    if (!orders.length) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <h2>No orders yet</h2>
+          <p>Your Enock Shopping purchases and delivery updates will appear here.</p>
+          <a class="primary" href="/marketplace/">Explore the marketplace</a>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = orders.map(order => {
+      const id = encodeURIComponent(String(order.id));
+      const created = order.created_at
+        ? new Date(order.created_at).toLocaleString()
+        : "Date unavailable";
+      const shipment = order.shipment_summary || null;
+      const shipmentLine = shipment
+        ? `<p class="modal-note">Delivery: ${esc(shipment.status_display || shipment.status || "Pending")}
+            ${shipment.tracking_number ? " · " + esc(shipment.tracking_number) : ""}</p>`
+        : '<p class="modal-note">Shipment details will appear when fulfilment begins.</p>';
+      return `
+        <article class="order-list-card" style="padding:18px;margin:12px 0;border:1px solid #e7eaf2;border-radius:14px;background:#fff;">
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <strong>Order #${esc(order.id)}</strong>
+            <span>${esc(order.status || "Processing")}</span>
+          </div>
+          <p class="modal-note">${esc(created)} · ${money(order.total, order.currency || "UGX")}</p>
+          ${shipmentLine}
+          <a class="primary" href="/orders/${id}/">View order and delivery progress</a>
+        </article>`;
+    }).join("");
+  } catch (error) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <h2>We couldn't load your orders</h2>
+        <p>${esc(error.message || "Please sign in and try again.")}</p>
+        <a href="/account/">Go to your account</a>
+      </div>`;
+  }
+}
+
 async function loadOrderDetail(orderId) {
   // The API session is authoritative; do not depend on the asynchronous
   // storefront profile bootstrap having completed before this page loads.
@@ -1290,6 +1339,10 @@ function initPage(page) {
   }
 
   if (page === "login" || page === "register") return;
+  if (page === "orders") {
+    loadOrdersPage();
+    return;
+  }
   if (!el) return;
 
   const content = {
@@ -1395,6 +1448,7 @@ Object.assign(window, {
   doLogout,
   openOrders,
   loadOrderDetail,
+  loadOrdersPage,
   openSellerDashboard,
   openSell,
   submitSellerApplication,
