@@ -2700,3 +2700,7 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Locked campaign status and ad/sponsorship active flags against direct Django admin edits, preventing moderation and billing gates from being bypassed through admin forms.
 - Campaign pause is now an audited transactional operation limited to active campaigns and the owner/staff. Regression tests cover pre-activation pause, ownership and audit log.
 - App remains intentionally dormant pending initial migration and integrated CI. Staff review UI and billing verification/activation remain next.
+
+## Advertising isolated CI tests — 2026-12-26
+- Added isolated test settings and a dedicated CI command for advertising moderation services. Advertising is loaded only for that test invocation; production INSTALLED_APPS and routes are untouched.
+- This closes the immediate gap where dormant app tests were not executed by the normal suite. CI result for the new dedicated step is pending.
