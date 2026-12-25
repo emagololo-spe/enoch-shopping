@@ -204,3 +204,20 @@ def revoke_customer_qr(request):
         user=request.user, revoked_at__isnull=True
     ).update(revoked_at=timezone.now())
     return Response({"ok": True, "revoked_credentials": updated})
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+
+@login_required
+def customer_security_center(request):
+    from .models import CustomerVerificationCredential
+    active_credential = CustomerVerificationCredential.objects.filter(
+        user=request.user, revoked_at__isnull=True,
+        expires_at__gt=__import__("django.utils.timezone", fromlist=["now"]).now(),
+    ).first()
+    return render(request, "users/security_center.html", {
+        "active_credential": active_credential,
+        "email_verified": request.user.email_verified,
+        "phone_verified": request.user.phone_verified,
+    })
