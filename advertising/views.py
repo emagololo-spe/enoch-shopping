@@ -548,7 +548,7 @@ def advertiser_campaign_center(request):
 
     campaigns = AdCampaign.objects.filter(
         advertiser=request.user,
-    ).select_related("advertiser").prefetch_related("invoice", "banners").order_by("-created_at")
+    ).select_related("advertiser").prefetch_related("invoice", "banners", "video_ads", "product_promotions").order_by("-created_at")
     totals = campaigns.aggregate(
         total_budget=Sum("budget"),
         impressions=Sum("impressions"),
