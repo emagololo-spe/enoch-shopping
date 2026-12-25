@@ -2389,3 +2389,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - The UI does not store QR credentials, and a successful check does not itself change shipment status or record delivery proof.
 - Browser camera support depends on device/browser support and secure-context permissions. Manual fallback remains available.
 - CI must complete before this feature is considered verified.
+
+
+## Shipment verification audit history — 2026-12-25
+
+- Added staff-only `GET /api/shipping/shipments/{id}/verification/history/`, returning at most 20 recent events for that shipment.
+- Response includes purpose, result, audit detail, staff username and timestamp; no customer contact information, OTP or QR token.
+- Added audit-history panel to staff scanner console with manual refresh and refresh after challenge issue / successful verification.
+- Added an API test asserting staff can read the recorded verification event and actor.
+- CI must pass on the latest commit before this milestone is marked verified. No production deployment or database changes.
