@@ -1140,9 +1140,9 @@ restored-database rehearsal, and separate approval.
 - CI run `51807855077` passed the Business OS operational queue tests;
   run `51807912512` passed after terminal payout admin locking. Both completed
   system checks, migration consistency and automated test steps.
-- CI run `51808094781` was queued for the new default-permission hardening and
-  public/private endpoint tests. Await its final result before calling this
-  change verified.
+- CI run `51808094781` completed successfully: system check, migration
+  consistency and automated tests all passed for the default-permission
+  hardening and public/private endpoint tests.
 
 
 ### Public tracking privacy hardening — 2026-12-25
@@ -1154,6 +1154,6 @@ restored-database rehearsal, and separate approval.
   Authenticated shipment access remains restricted to the order owner or staff.
 - Added a regression test with private address/GPS/location-note data and
   assertions that none of those fields are exposed publicly.
-- API default-permission and tracking-privacy CI runs are in progress/queued;
-  check the newest workflow result before treating the combined changes as
-  fully verified.
+- API default-permission CI run `51808094781` passed. Public tracking privacy
+  test run `51808180126` was still installing dependencies at last inspection;
+  its final result remains pending.
