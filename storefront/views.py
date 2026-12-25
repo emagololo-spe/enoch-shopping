@@ -267,6 +267,71 @@ def seller_product_edit(request, product_id):
     })
 
 
+@login_required
+@ensure_csrf_cookie
+def seller_order_management(request):
+    """Show only the signed-in verified seller's own order lines."""
+    from orders.models import OrderItem
+    from shipping.models import SellerItemFulfilment
+
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to view orders.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can view seller orders.")
+
+    seller_items = OrderItem.objects.filter(
+        product__seller=seller
+    ).select_related("product", "order")
+    orders = Order.objects.filter(
+        items__product__seller=seller
+    ).distinct().prefetch_related(
+        __import__("django").db.models.Prefetch("items", queryset=seller_items)
+    ).order_by("-created_at", "-pk")
+
+    order_ids = [order.pk for order in orders]
+    fulfilments = SellerItemFulfilment.objects.filter(
+        seller=seller, order_item__order_id__in=order_ids
+    ).values("order_item_id", "status")
+    fulfilment_by_item = {row["order_item_id"]: row["status"] for row in fulfilments}
+
+    order_rows = []
+    for order in orders:
+        own_items = list(order.items.all())
+        item_rows = []
+        seller_subtotal = 0
+        for item in own_items:
+            line_total = item.unit_price * item.quantity
+            seller_subtotal += line_total
+            item_rows.append({
+                "name": item.product_name,
+                "quantity": item.quantity,
+                "line_total": line_total,
+                "fulfilment_status": fulfilment_by_item.get(item.pk, "pending"),
+            })
+        order_rows.append({
+            "id": order.pk,
+            "created_at": order.created_at,
+            "status": order.get_status_display(),
+            "status_code": order.status,
+            "payment_method": order.get_payment_method_display() if hasattr(order, "get_payment_method_display") else order.payment_method,
+            "currency": order.currency,
+            "seller_subtotal": seller_subtotal,
+            "items": item_rows,
+        })
+
+    return render(request, "storefront/seller_orders.html", {
+        "site_name": "Seller orders",
+        "seller": seller,
+        "orders": order_rows,
+        "total_order_count": len(order_rows),
+        "pending_order_count": sum(row["status_code"] == Order.Status.PENDING for row in order_rows),
+        "processing_order_count": sum(row["status_code"] == Order.Status.PROCESSING for row in order_rows),
+        "completed_order_count": sum(row["status_code"] == Order.Status.DELIVERED for row in order_rows),
+    })
+
+
 def page(request, template):
     """
     Generic storefront page renderer.
