@@ -6,6 +6,7 @@ from django.contrib.admin.models import LogEntry
 from django.test import RequestFactory
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from rest_framework.test import APIClient
 from django.utils import timezone
@@ -14,7 +15,7 @@ from users.models import User
 from .admin import AdCampaignAdmin
 from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner, ProductPromotion
 from .services import issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign
-from .forms import AdvertiserBannerForm, AdvertiserProductPromotionForm
+from .forms import AdvertiserBannerForm, AdvertiserProductPromotionForm, AdvertiserVideoAdForm
 from catalog.models import Category, Product
 from sellers.models import SellerProfile
 from .services import pause_campaign, review_campaign, submit_campaign
@@ -654,6 +655,31 @@ class AdvertiserCampaignCentreTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         promotion = form.save()
         self.assertFalse(promotion.active)
+
+    def test_video_form_campaigns_are_owner_scoped_and_video_extension_is_checked(self):
+        draft = AdCampaign.objects.create(
+            name="Video draft", advertiser=self.advertiser,
+            budget=Decimal("10000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        other_draft = AdCampaign.objects.create(
+            name="Other video draft", advertiser=self.other,
+            budget=Decimal("10000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        choices = list(
+            AdvertiserVideoAdForm(user=self.advertiser).fields["campaign"].queryset
+        )
+        self.assertEqual([item.pk for item in choices], [draft.pk])
+        self.assertNotIn(other_draft, choices)
+        form = AdvertiserVideoAdForm(user=self.advertiser)
+        form.cleaned_data = {
+            "video_file": SimpleUploadedFile("malware.exe", b"not a video"),
+        }
+        with self.assertRaises(ValidationError):
+            form.clean_video_file()
 
     def test_banner_form_only_offers_owned_draft_campaigns(self):
         own_draft = AdCampaign.objects.create(
