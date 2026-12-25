@@ -2148,3 +2148,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Payout status and totals are read only from the current seller's SellerPayout records; other sellers' ledgers and payouts are excluded.
 - Added tests for login and verification requirements, seller-owned metrics and ledger visibility. No schema migration or payment-provider action was introduced.
 - CI is pending. No production deployment, main-branch merge or production database change.
+
+
+## Verified-payment seller notifications — 2026-12-25
+
+- Seller notifications are now sent only after the MTN MoMo status response matches the expected external reference, amount and currency and the payment is marked succeeded.
+- Each seller on a multi-seller order receives one notification listing up to five of their own distinct products and the order reference; buyer address and phone details are excluded.
+- Cash-on-delivery order assignment remains a separate checkout notification and is not described as paid.
+- Added a payment workflow assertion for the seller notification. Fixed unique test email addresses in the seller dashboard tests after CI exposed collisions.
+- CI re-run pending. Provider webhooks remain fail-closed until provider-specific signature verification is implemented. No production deployment or main-branch merge.
