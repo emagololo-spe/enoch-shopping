@@ -443,6 +443,11 @@ class GroupFinanceGeneralLedgerTests(APITestCase):
         self.assertTrue(FinanceAuditEvent.objects.filter(
             entity_type="journal", object_id=journal.pk, action="posted"
         ).exists())
+        trial_balance = self.client.get("/api/admin/group-finance/ledger/trial-balance/")
+        self.assertEqual(trial_balance.status_code, 200, trial_balance.data)
+        self.assertEqual(trial_balance.data["totals_by_currency"], [{
+            "currency": "UGX", "debits": "125000.00", "credits": "125000.00", "balanced": True,
+        }])
         with self.assertRaises(Exception):
             journal.description = "Altered after posting"
             journal.save()
