@@ -42,6 +42,18 @@ class SellerPayoutListCreateView(APIView):
         if existing:
             if existing.seller_id != seller.pk:
                 return Response({"detail": "Idempotency key already belongs to another request."}, status=409)
+            requested_currency = str(request.data.get("currency", seller.default_currency)).upper()
+            try:
+                requested_amount = Decimal(str(request.data.get("amount", ""))).quantize(Decimal("0.01"))
+            except (InvalidOperation, TypeError, ValueError):
+                requested_amount = None
+            if (
+                requested_amount != existing.amount
+                or requested_currency != existing.currency
+                or str(request.data.get("payout_method", "manual")).strip().lower() != existing.payout_method
+                or str(request.data.get("destination_reference", "")).strip() != existing.destination_reference
+            ):
+                return Response({"detail": "This Idempotency-Key was already used with different request details."}, status=409)
             return Response(SellerPayoutSerializer(existing).data, status=200)
 
         try:
