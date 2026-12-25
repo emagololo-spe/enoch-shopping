@@ -177,3 +177,46 @@ class CampaignAdminModerationLockTests(TestCase):
         self.assertIn("name", readonly)
         self.assertIn("budget", readonly)
         self.assertIn("status", readonly)
+
+
+
+class StaffCampaignModerationPageTests(TestCase):
+    def setUp(self):
+        self.advertiser = User.objects.create_user(
+            username="page-advertiser", email="owner@example.com",
+            password="Strong-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="page-reviewer", password="Strong-password-123", is_staff=True,
+        )
+        self.campaign = AdCampaign.objects.create(
+            name="Moderation page campaign", advertiser=self.advertiser,
+            budget=Decimal("20000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+            status="pending_review",
+        )
+        self.url = reverse("advertising_staff_moderation")
+
+    def test_customer_cannot_open_staff_moderation_page(self):
+        self.client.force_login(self.advertiser)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+
+    def test_staff_can_open_moderation_queue(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Moderation page campaign")
+        self.assertContains(response, "Approve")
+
+    def test_staff_approval_uses_review_service_and_does_not_activate(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(self.url, {
+            "campaign_id": self.campaign.pk,
+            "decision": "approved",
+        })
+        self.assertRedirects(response, self.url)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.status, "approved")
+        self.assertNotEqual(self.campaign.status, "active")
