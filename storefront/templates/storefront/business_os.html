@@ -1,0 +1,77 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>ETG Business OS | ENOCK TECHNOLOGIES GROUP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f5f7fc}
+    *{box-sizing:border-box}body{margin:0;font-size:14px}a{color:#2563eb;text-decoration:none}
+    header{background:#fff;border-bottom:1px solid #e8edf5;padding:16px 5%;display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:800}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:grid;place-items:center}
+    main{max-width:1200px;margin:auto;padding:30px 22px 50px}.eyebrow{color:#2563eb;font-weight:800;letter-spacing:1.4px;font-size:10px;text-transform:uppercase}
+    h1{font-size:clamp(25px,4vw,34px);margin:8px 0}.intro{color:#667085;line-height:1.7;max-width:760px}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.btn{display:inline-block;padding:10px 14px;border-radius:10px;background:#2563eb;color:white;font-weight:700;font-size:12px}.btn.alt{background:#fff;color:#344054;border:1px solid #e1e7f0}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.stat,.panel{background:#fff;border:1px solid #e8edf5;border-radius:16px;padding:18px}.stat small{color:#667085}.stat strong{display:block;font-size:27px;margin-top:8px}
+    .columns{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.panel h2{font-size:17px;margin:0 0 5px}.sub{color:#667085;font-size:11px;margin:0 0 16px}
+    .item{padding:13px 0;border-top:1px solid #edf0f5;display:flex;justify-content:space-between;gap:14px;align-items:center}.item:first-of-type{border-top:0}
+    .item strong{display:block;font-size:13px}.item small{display:block;color:#667085;margin-top:4px;line-height:1.5}
+    .pill{font-size:10px;padding:5px 8px;border-radius:20px;background:#eef3ff;color:#2454bd;white-space:nowrap;font-weight:700}
+    .empty{border:1px dashed #d7deea;background:#fafbfe;border-radius:11px;padding:14px;color:#667085;font-size:12px;line-height:1.7}
+    .notice{margin-top:16px;background:#f4f0ff;border:1px solid #e7ddff;border-radius:12px;padding:14px;color:#57418b;font-size:12px;line-height:1.7}
+    footer{color:#98a2b3;font-size:11px;margin-top:28px}
+    @media(max-width:760px){.stats{grid-template-columns:1fr 1fr}.columns{grid-template-columns:1fr}header{padding:13px 16px}main{padding:24px 15px 38px}.stats .stat:last-child{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark">ETG</span><span>ENOCK TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">BUSINESS OS</small></span></div>
+  <a href="/">← Global dashboard</a>
+</header>
+<main>
+  <div class="eyebrow">Group administration workspace</div>
+  <h1>ETG Business OS</h1>
+  <p class="intro">A central workspace for company divisions and staff access governance. This first release is read-only: it displays existing registered divisions and Django access groups without changing financial records or granting permissions.</p>
+  <div class="actions">
+    <a class="btn" href="/admin/group_finance/businessdivision/">Manage division records</a>
+    <a class="btn alt" href="/admin/auth/group/">Manage access groups</a>
+    <a class="btn alt" href="/admin/auth/user/">Manage user accounts</a>
+  </div>
+  <section class="stats">
+    <div class="stat"><small>Registered divisions</small><strong>{{ divisions|length }}</strong></div>
+    <div class="stat"><small>Active divisions</small><strong>{{ active_division_count }}</strong></div>
+    <div class="stat"><small>Access groups</small><strong>{{ staff_group_count }}</strong></div>
+  </section>
+  <div class="columns">
+    <section class="panel">
+      <h2>Company and divisions</h2><p class="sub">Existing operational division registry</p>
+      {% for division in divisions %}
+        <div class="item">
+          <div><strong>{{ division.name }}</strong><small>{{ division.description|default:"No description recorded." }}</small><small>{{ division.budget_count }} budgets · {{ division.expense_count }} expenses</small></div>
+          <span class="pill">{% if division.is_active %}Active{% else %}Inactive{% endif %}</span>
+        </div>
+      {% empty %}
+        <div class="empty">No divisions have been registered yet. Add verified operating divisions through the administration link above.</div>
+      {% endfor %}
+    </section>
+    <section class="panel">
+      <h2>Access groups</h2><p class="sub">Permission groups currently configured in the system</p>
+      {% for group in access_groups %}
+        <div class="item">
+          <div><strong>{{ group.name }}</strong><small>{{ group.member_count }} assigned users · {{ group.permission_count }} permissions</small></div>
+          <span class="pill">Configured</span>
+        </div>
+      {% empty %}
+        <div class="empty">No staff access groups are configured yet. Create groups and assign only the minimum permissions required for each responsibility.</div>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="notice"><strong>Security boundary:</strong> only authenticated staff can open this workspace. Group and account changes are delegated to Django's permission-controlled admin. This page does not elevate accounts, create memberships, approve finance activity or expose customer records.</div>
+  <footer>ENOCK TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
+</main>
+</body>
+</html>
