@@ -38,15 +38,26 @@
     <button id="confirmVerification">Verify customer + shipment</button>
     <div id="status" class="verify-status" role="status" aria-live="polite">Ready. Start by entering a shipment ID and requesting an OTP.</div>
   </div>
+  <div class="verify-card" id="deliveryCompletion" hidden>
+    <h2>4. Complete verified delivery</h2>
+    <p class="hint">This section unlocks only after delivery-purpose QR + OTP verification succeeds for the currently selected shipment. Delivery proof is still required.</p>
+    <label for="recipientName">Recipient name</label>
+    <input id="recipientName" maxlength="120" autocomplete="name" placeholder="Name of person receiving the order">
+    <label for="deliveryMethod">Delivery method</label>
+    <select id="deliveryMethod"><option value="recipient">Received by customer</option><option value="authorised_person">Received by authorised person</option><option value="safe_place">Left at agreed safe place</option></select>
+    <label for="deliveryNote">Delivery note (optional)</label>
+    <input id="deliveryNote" maxlength="1000" placeholder="Brief handover note">
+    <button id="completeDelivery" type="button" disabled>Record proof & mark delivered</button>
+  </div>
   <div class="verify-card"><h2>Verification audit history</h2><button id="loadHistory" class="secondary" type="button">Refresh audit history</button><div id="history" class="verify-status">Enter a shipment ID and load its recent verification events.</div></div>
-  <div class="verify-card hint"><strong>Security:</strong> Only staff can access this page. The QR token is sent only to the verification endpoint and is not saved by this page. A successful check does not mark the shipment delivered or create delivery proof; complete the authorised fulfilment workflow separately.</div>
+  <div class="verify-card hint"><strong>Security:</strong> Only staff can access this page. The QR token is sent only to the verification endpoint and is not saved by this page. A successful delivery-purpose QR + OTP check unlocks the separate delivery-proof form; it does not itself change shipment status. The server enforces both the verified checkpoint and delivery proof before marking the shipment delivered.</div>
 </main>
 {% endblock %}
 {% block extra_js %}
 <script>
 (function(){
  const $=id=>document.getElementById(id);
- let stream=null, detector=null, scanning=false;
+ let stream=null, detector=null, scanning=false, verifiedDeliveryShipmentId=null;
  function status(message,type){$('status').textContent=message;$('status').className='verify-status '+(type||'');}
  function csrf(){const m=document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);return m?decodeURIComponent(m[1]):'';}
  async function post(url,data){
@@ -55,7 +66,11 @@
    if(!response.ok)throw new Error(body.detail||'Request failed ('+response.status+').');
    return body;
  }
- function shipmentUrl(suffix){const id=$('shipmentId').value.trim();if(!/^[1-9]\d*$/.test(id))throw new Error('Enter a valid shipment ID first.');return '/api/shipping/shipments/'+encodeURIComponent(id)+'/verification/'+suffix+'/';}
+ function shipmentId(){const id=$('shipmentId').value.trim();if(!/^[1-9]\d*$/.test(id))throw new Error('Enter a valid shipment ID first.');return id;}
+ function shipmentUrl(suffix){return '/api/shipping/shipments/'+encodeURIComponent(shipmentId())+'/verification/'+suffix+'/';}
+ function resetDeliveryGate(){verifiedDeliveryShipmentId=null;$('deliveryCompletion').hidden=true;$('completeDelivery').disabled=true;}
+ $('shipmentId').addEventListener('input',resetDeliveryGate);
+ $('purpose').addEventListener('change',resetDeliveryGate);
  async function loadHistory(){
    const id=$('shipmentId').value.trim();
    if(!/^[1-9]\\d*$/.test(id))throw new Error('Enter a valid shipment ID first.');
@@ -67,14 +82,32 @@
  }
  $('loadHistory').addEventListener('click',async()=>{try{await loadHistory();}catch(e){$('history').textContent=e.message;}});
  $('requestCode').addEventListener('click',async()=>{
-   try{$('requestCode').disabled=true;const data=await post(shipmentUrl('request'),{purpose:$('purpose').value});$('challengeId').value=data.challenge_id;status(data.detail+' Challenge #'+data.challenge_id+' expires '+data.expires_at+'. Destination: '+data.destination_hint,'ok');await loadHistory();}
+   try{$('requestCode').disabled=true;resetDeliveryGate();const data=await post(shipmentUrl('request'),{purpose:$('purpose').value});$('challengeId').value=data.challenge_id;status(data.detail+' Challenge #'+data.challenge_id+' expires '+data.expires_at+'. Destination: '+data.destination_hint,'ok');await loadHistory();}
    catch(e){status(e.message,'error');}finally{$('requestCode').disabled=false;}
  });
  $('confirmVerification').addEventListener('click',async()=>{
    try{$('confirmVerification').disabled=true;const token=$('qrToken').value.trim();const payload=token.startsWith('ETG-CUSTOMER-V1:')?token.slice('ETG-CUSTOMER-V1:'.length):token;
      const data=await post(shipmentUrl('confirm'),{challenge_id:$('challengeId').value,code:$('otpCode').value.trim(),qr_token:payload});
-     status(data.detail+' Purpose: '+data.purpose+'. Shipment: '+data.tracking_number,'ok');$('otpCode').value='';$('qrToken').value='';await loadHistory();
+     status(data.detail+' Purpose: '+data.purpose+'. Shipment: '+data.tracking_number,'ok');$('otpCode').value='';$('qrToken').value='';if(data.purpose==='delivery') {verifiedDeliveryShipmentId=shipmentId();$('deliveryCompletion').hidden=false;$('completeDelivery').disabled=false;}await loadHistory();
    }catch(e){status(e.message,'error');}finally{$('confirmVerification').disabled=false;}
+ }); 
+ $('completeDelivery').addEventListener('click',async()=>{
+   try{
+     const id=shipmentId();
+     if(!verifiedDeliveryShipmentId||verifiedDeliveryShipmentId!==id||$('purpose').value!=='delivery')throw new Error('Verify delivery QR + OTP again for this shipment before completion.');
+     const recipient=$('recipientName').value.trim();
+     if(!recipient)throw new Error('Enter the recipient name for delivery proof.');
+     $('completeDelivery').disabled=true;
+     const data=await post('/api/shipping/shipments/'+encodeURIComponent(id)+'/transition/',{
+       status:'delivered',
+       note:'Customer delivery QR + OTP verified; delivery proof recorded by staff.',
+       delivery_proof:{recipient_name:recipient,method:$('deliveryMethod').value,delivery_note:$('deliveryNote').value.trim()}
+     });
+     resetDeliveryGate();
+     status('Delivery recorded successfully. Shipment '+data.tracking_number+' is now delivered.','ok');
+     $('recipientName').value='';$('deliveryNote').value='';
+     await loadHistory();
+   }catch(e){status(e.message,'error');if(verifiedDeliveryShipmentId===$('shipmentId').value.trim())$('completeDelivery').disabled=false;}
  });
  async function stop(){scanning=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('camera').srcObject=null;$('camera').style.display='none';$('startCamera').disabled=false;$('stopCamera').disabled=true;}
  $('startCamera').addEventListener('click',async()=>{
