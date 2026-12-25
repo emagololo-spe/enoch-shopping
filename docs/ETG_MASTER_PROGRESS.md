@@ -1412,3 +1412,14 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - This change is committed to `solid-invention` only. CI result must be checked
   before treating the new seller workspace as verified. No production database
   migration, main merge, or Render deployment was performed.
+
+
+### Seller fulfilment CI correction — 2026-12-25
+
+- The first seller-fulfilment CI run failed at Django system checks before
+  migrations/tests because the new database index name exceeded Django's
+  30-character cross-database identifier limit.
+- Shortened the index identifier consistently in the model and migration.
+  The failed run did not apply migrations to any persistent database; it used
+  the CI test environment only. A fresh run for the corrected latest commit
+  must pass all checks and tests before this milestone is considered verified.
