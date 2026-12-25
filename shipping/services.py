@@ -16,7 +16,7 @@ ALLOWED_TRANSITIONS = {
 }
 
 EVENT_FOR_STATUS = {
-    Shipment.Status.PROCESSING: (ShipmentEvent.EventType.CREATED, "Fulfilment started"),
+    Shipment.Status.PROCESSING: (ShipmentEvent.EventType.PROCESSING, "Fulfilment started"),
     Shipment.Status.PICKED_UP: (ShipmentEvent.EventType.PICKED_UP, "Shipment picked up"),
     Shipment.Status.IN_TRANSIT: (ShipmentEvent.EventType.DEPARTURE, "Shipment in transit"),
     Shipment.Status.OUT_FOR_DELIVERY: (ShipmentEvent.EventType.OUT_FOR_DELIVERY, "Out for delivery"),
