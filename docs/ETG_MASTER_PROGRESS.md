@@ -515,3 +515,10 @@ restored-database rehearsal, and separate approval.
   commission balance, not a final refundable/withdrawable balance. Finance
   must not execute real payouts until refund adjustments, reconciliation and
   provider settlement controls are complete.
+
+
+- Additional payout settlement safeguard: marking a payout paid now also requires
+  a recorded refund-reconciliation reference. This is an explicit finance
+  evidence gate while refund/partial-refund reversal entries are still being
+  built; the API never initiates a transfer. A reused idempotency key with
+  different request details is rejected with HTTP 409.
