@@ -1178,3 +1178,21 @@ restored-database rehearsal, and separate approval.
   `8c4a608` have been pushed to `solid-invention`. A fresh CI result for
   these latest dashboard changes has not yet been confirmed.
 - No production database migration, main merge or Render deployment was made.
+
+
+### Business OS commission and refund oversight — 2026-12-25
+
+- Added staff-only aggregation of immutable order-item commission snapshots,
+  grouped by currency and commission status. The view shows entry count, gross
+  amount and commission amount without treating ledger snapshots as cash paid.
+- Added provider-confirmed refund adjustment totals by currency, including
+  refund count, refunded gross and commission reversal.
+- Business OS now explicitly states that seller net values are preserved in
+  their ledgers and that payout requests/settlement evidence are separate.
+  This avoids presenting commission accruals as a bank balance or payout.
+- Added a staff Business OS regression test covering a UGX commission snapshot
+  and a provider-confirmed partial refund adjustment.
+- ETG dashboard metrics run `51808475820` passed all steps, including system
+  check, migration consistency and automated tests.
+- The newer commission oversight code/test commit `581026a` is pushed to
+  `solid-invention`; a CI run for that latest code has not yet been confirmed.
