@@ -14,9 +14,9 @@ This checklist describes the target product, not a claim that every pictured cap
 |---|---|---|
 | ETG globe/logo and wordmark | Consistent ETG identity in header and responsive navigation | Partial |
 | Company name and tagline | “ENOCK TECHNOLOGIES GROUP (ETG)” and “Building Technology. Connecting Africa. Empowering the World.” | Partial |
-| Global search | Search across services/divisions, with useful results and permissions | Partial (marketplace search exists; cross-division search planned) |
-| Notification bell and unread badge | Authenticated notification centre and accurate unread count | Partial |
-| Messages icon and unread badge | Secure messaging workspace and unread count | Partial |
+| Global search | Search across services/divisions, with useful results and permissions | Partial (active marketplace products, verified stores and active ETG divisions are searchable; private-workspace search and wider ETG service discovery pending) |
+| Notification bell and unread badge | Authenticated notification centre and accurate unread count | Partial (authenticated unread count badge and accessible label; notification preferences and full centre workflow pending) |
+| Messages icon and unread badge | Secure buyer/seller messaging workspace and unread count | Partial (user-scoped incoming unread count badge and accessible label; realtime delivery and broader platform inbox pending) |
 | User avatar/profile menu | Account identity, profile, account actions and session-safe access | Partial |
 | Premium Partner / membership label | Real membership tier and benefits, not a decorative claim | Planned |
 | Responsive desktop/mobile shell | Usable navigation and content at phone, tablet and desktop sizes | Partial |
