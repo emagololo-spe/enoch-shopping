@@ -7,3 +7,4 @@ INSTALLED_APPS = [*INSTALLED_APPS, "advertising"]
 # let Django create its test tables with syncdb while leaving production
 # settings and the production migration graph untouched.
 MIGRATION_MODULES = {**globals().get("MIGRATION_MODULES", {}), "advertising": None}
+ROOT_URLCONF = "config.test_urls"
