@@ -633,3 +633,128 @@ class PublicSellerStorefrontTests(TestCase):
             reverse("storefront:seller_storefront", args=[self.pending_seller.store_slug])
         )
         self.assertEqual(response.status_code, 404)
+
+
+class SellerProductManagementWorkflowTests(TestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from sellers.models import SellerProfile
+
+        User = get_user_model()
+        self.owner = User.objects.create_user(
+            username="product-owner", email="product-owner@example.test",
+            password="test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.owner, store_name="Product Owner Store",
+            store_slug="product-owner-store",
+            status=SellerProfile.Status.VERIFIED,
+            commission_rate=Decimal("7.50"),
+            default_currency="UGX",
+        )
+        self.other_user = User.objects.create_user(
+            username="other-product-owner", email="other-product-owner@example.test",
+            password="test-password-123",
+        )
+        self.other_seller = SellerProfile.objects.create(
+            user=self.other_user, store_name="Other Product Store",
+            store_slug="other-product-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        self.category = Category.objects.create(
+            name="Seller Management Electronics",
+            slug="seller-management-electronics",
+        )
+        self.product = Product.objects.create(
+            name="Existing Seller Phone",
+            slug="existing-seller-phone",
+            category=self.category,
+            seller=self.seller,
+            sku="SELLER-MANAGE-001",
+            price=Decimal("250000.00"),
+            currency="UGX",
+            stock_quantity=4,
+            status=Product.Status.ACTIVE,
+        )
+
+    def test_seller_can_create_product_and_server_sets_ownership_and_pending_status(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            reverse("storefront:seller_product_create"),
+            {
+                "name": "New Seller Laptop",
+                "description": "Laptop for office work",
+                "category": self.category.pk,
+                "price": "850000.00",
+                "stock_quantity": "3",
+            },
+        )
+        self.assertRedirects(response, reverse("storefront:seller_products"))
+        from catalog.models import Product
+        created = Product.objects.get(name="New Seller Laptop")
+        self.assertEqual(created.seller, self.seller)
+        self.assertEqual(created.status, Product.Status.PENDING)
+        self.assertEqual(created.currency, "UGX")
+        self.assertEqual(created.commission_rate, self.seller.commission_rate)
+        self.assertTrue(created.sku.startswith("ETG-"))
+        self.assertTrue(created.slug.startswith("new-seller-laptop-"))
+
+    def test_seller_can_edit_own_product_and_edit_requires_reapproval(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            reverse("storefront:seller_product_edit", args=[self.product.pk]),
+            {
+                "name": "Updated Seller Phone",
+                "description": "Updated description",
+                "category": self.category.pk,
+                "price": "275000.00",
+                "stock_quantity": "8",
+            },
+        )
+        self.assertRedirects(response, reverse("storefront:seller_products"))
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.name, "Updated Seller Phone")
+        self.assertEqual(self.product.status, Product.Status.PENDING)
+        self.assertEqual(self.product.seller, self.seller)
+
+    def test_seller_cannot_edit_another_sellers_product(self):
+        self.client.force_login(self.other_user)
+        response = self.client.get(
+            reverse("storefront:seller_product_edit", args=[self.product.pk])
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_unverified_seller_cannot_open_product_management(self):
+        from sellers.models import SellerProfile
+        User = get_user_model()
+        pending_user = User.objects.create_user(
+            username="pending-product-seller",
+            email="pending-product-seller@example.test",
+            password="test-password-123",
+        )
+        SellerProfile.objects.create(
+            user=pending_user,
+            store_name="Pending Product Seller",
+            store_slug="pending-product-seller",
+            status=SellerProfile.Status.PENDING,
+        )
+        self.client.force_login(pending_user)
+        response = self.client.get(reverse("storefront:seller_products"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_non_seller_cannot_access_product_management(self):
+        User = get_user_model()
+        customer = User.objects.create_user(
+            username="product-management-customer",
+            email="product-management-customer@example.test",
+            password="test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get(reverse("storefront:seller_products"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(reverse("storefront:seller_products"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
