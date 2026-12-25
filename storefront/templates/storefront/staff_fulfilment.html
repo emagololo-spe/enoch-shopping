@@ -9,12 +9,19 @@
     <p class="mb-3 opacity-90">Review seller handovers and advance central shipments through the authorised delivery lifecycle.</p>
     <div class="d-flex flex-wrap gap-2"><a class="btn btn-light fw-semibold" href="{% url 'storefront:business_os' %}">Business OS</a><button id="refreshStaffFulfilment" class="btn btn-outline-light" type="button">Refresh operations</button></div>
   </div>
-  <div class="row g-3 mb-4">
+  <div class="row g-3 mb-3">
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Active shipments</div><div id="staffShipmentCount" class="fs-3 fw-bold">—</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Awaiting seller handover</div><div id="staffAwaitingCount" class="fs-3 fw-bold">—</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Ready for carrier</div><div id="staffReadyCount" class="fs-3 fw-bold">—</div></div></div></div>
-    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered</div><div id="staffDeliveredCount" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered (all time)</div><div id="staffDeliveredCount" class="fs-3 fw-bold">—</div></div></div></div>
   </div>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Overdue active</div><div id="staffOverdueCount" class="fs-3 fw-bold text-danger">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivery exceptions</div><div id="staffExceptionCount" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered today</div><div id="staffDeliveredToday" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered this month</div><div id="staffDeliveredMonth" class="fs-3 fw-bold">—</div></div></div></div>
+  </div>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><h2 class="h6 fw-bold mb-3">Shipment lifecycle</h2><div id="staffShipmentStatusBreakdown" class="d-flex flex-wrap gap-2 small text-secondary">Loading status totals…</div></div></section>
   <div id="staffFulfilmentMessage" class="alert alert-info" role="status">Loading shipment operations…</div>
   <div id="staffShipmentList" class="d-grid gap-3"></div>
   <div id="staffShipmentEmpty" class="text-center py-5" hidden><div class="fs-1 mb-2">🚚</div><h2 class="h5">No shipments found</h2><p class="text-secondary">New marketplace orders will appear here when checkout creates a shipment.</p></div>
@@ -34,6 +41,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const shipmentsUrl="/api/shipping/shipments/",tasksUrl="/api/shipping/seller-fulfilments/";
   const list=document.getElementById("staffShipmentList"),message=document.getElementById("staffFulfilmentMessage"),empty=document.getElementById("staffShipmentEmpty");
   let shipments=[],tasks=[];
+  const summaryUrl="/api/shipping/shipments/operations-summary/";
   const labels={pending:"Pending",processing:"Processing",picked_up:"Picked up",in_transit:"In transit",out_for_delivery:"Out for delivery",delivered:"Delivered",cancelled:"Cancelled",returned:"Returned"};
   const next={pending:"processing",processing:"picked_up",picked_up:"in_transit",in_transit:"out_for_delivery",out_for_delivery:"delivered"};
   const safe=v=>window.esc?window.esc(v):String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
@@ -56,9 +64,25 @@ document.addEventListener("DOMContentLoaded",()=>{
     message.hidden=shipments.length>0;
     if(!shipments.length){message.textContent="No shipments are currently recorded.";}
   }
+  async function loadSummary(){
+    const box=document.getElementById("staffShipmentStatusBreakdown");
+    try{
+      const data=await api(summaryUrl),s=data.shipments||{},handover=data.seller_handover||{},counts=s.by_status||{};
+      const active=["pending","processing","picked_up","in_transit","out_for_delivery"].reduce((n,key)=>n+(counts[key]||0),0);
+      document.getElementById("staffShipmentCount").textContent=active;
+      document.getElementById("staffAwaitingCount").textContent=handover.awaiting_handover??0;
+      document.getElementById("staffReadyCount").textContent=handover.by_status?.handed_over??0;
+      document.getElementById("staffDeliveredCount").textContent=counts.delivered??0;
+      document.getElementById("staffOverdueCount").textContent=s.overdue_active??0;
+      document.getElementById("staffExceptionCount").textContent=s.with_delivery_exceptions??0;
+      document.getElementById("staffDeliveredToday").textContent=s.delivered_today??0;
+      document.getElementById("staffDeliveredMonth").textContent=s.delivered_this_month??0;
+      box.innerHTML=Object.entries(counts).map(([key,value])=>'<span class="badge rounded-pill text-bg-light border px-3 py-2">'+safe(labels[key]||key.replaceAll("_"," "))+' · '+Number(value)+'</span>').join("");
+    }catch(error){box.textContent="Summary unavailable: "+error.message;}
+  }
   async function load(){
     message.hidden=false;message.className="alert alert-info";message.textContent="Loading shipment operations…";
-    try{const result=await Promise.all([api(shipmentsUrl),api(tasksUrl)]);const a=result[0],b=result[1];shipments=Array.isArray(a)?a:(a.results||[]);tasks=Array.isArray(b)?b:(b.results||[]);render();}
+    try{const result=await Promise.all([api(shipmentsUrl),api(tasksUrl)]);const a=result[0],b=result[1];shipments=Array.isArray(a)?a:(a.results||[]);tasks=Array.isArray(b)?b:(b.results||[]);render();loadSummary();}
     catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;list.innerHTML="";empty.hidden=true;}
   }
   list.addEventListener("click",async event=>{
