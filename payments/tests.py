@@ -1,0 +1,146 @@
+from decimal import Decimal
+from unittest.mock import Mock, patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from rest_framework.test import APITestCase
+
+from orders.models import Order
+from .models import Payment
+
+
+User = get_user_model()
+
+
+class PaymentSecurityTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="payment-buyer",
+            email="payment-buyer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_authenticate(self.user)
+        self.order = Order.objects.create(
+            user=self.user,
+            currency="UGX",
+            subtotal=Decimal("50000.00"),
+            total=Decimal("50000.00"),
+            shipping_address="Nabiganda",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+
+    @patch("payments.views.get_payment_provider")
+    def test_repeated_initialization_does_not_create_second_provider_charge(self, get_provider):
+        provider = Mock()
+        provider.collect.return_value = {
+            "reference": "mtn-transaction-1",
+            "provider_response": {"status": "PENDING"},
+        }
+        get_provider.return_value = provider
+
+        first = self.client.post(
+            "/api/payments/initialize/",
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "256700000000"},
+            format="json",
+        )
+        second = self.client.post(
+            "/api/payments/initialize/",
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "256700000000"},
+            format="json",
+        )
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(provider.collect.call_count, 1)
+        self.assertEqual(Payment.objects.count(), 1)
+
+    @patch("payments.views.get_payment_provider")
+    def test_verified_provider_amount_currency_and_external_id_mark_order_paid(self, get_provider):
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="mtn-transaction-1",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-1-ABC123"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "status": "SUCCESSFUL",
+                "amount": "50000",
+                "currency": "UGX",
+                "externalId": "ENOCK-1-ABC123",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+
+        self.assertEqual(response.status_code, 200)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(self.order.status, Order.Status.PAID)
+
+    @patch("payments.views.get_payment_provider")
+    def test_mismatched_provider_amount_does_not_mark_order_paid(self, get_provider):
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="mtn-transaction-2",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-1-ABC123"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "status": "SUCCESSFUL",
+                "amount": "1",
+                "currency": "UGX",
+                "externalId": "ENOCK-1-ABC123",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+
+        self.assertEqual(response.status_code, 409)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(self.order.status, Order.Status.PENDING)
+
+    def test_webhook_without_provider_authentication_fails_closed(self):
+        response = self.client.post(
+            "/api/payments/webhooks/mtn_momo/",
+            {"status": "SUCCESSFUL"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 503)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.PENDING)
+
+    def test_payment_api_does_not_allow_client_mutation(self):
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+        )
+        response = self.client.patch(
+            f"/api/payments/{payment.pk}/",
+            {"status": Payment.Status.SUCCEEDED, "amount": "1.00"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 405)
