@@ -209,3 +209,5 @@ This checklist describes the target product, not a claim that every pictured cap
   and delivery exceptions. Staff fulfilment table and privacy regression tests
   added. External carrier feeds, carrier account integrations and live fleet
   tracking remain outstanding; CI validation pending.
+
+| Logistics & Transport | Delivery partners, fleet drivers and vehicles, shipment dispatch assignment, workload/availability, tracking and delivery performance | Partial (delivery-partner, driver and vehicle records; staff dispatch board/API; exclusive active driver/vehicle assignment; reassignment history and audit events implemented. Resource management is via Django admin; carrier feeds, driver app, GPS telemetry and automated optimisation remain external/planned) |
