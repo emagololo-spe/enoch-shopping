@@ -756,6 +756,22 @@ class LogisticsOperationsSummaryTests(APITestCase):
         )
         self.delivered = Shipment.objects.create(
             order=delivered_order, status=Shipment.Status.DELIVERED,
+            estimated_delivery=today, actual_delivery_date=today,
+        )
+        late_order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery",
+            status=Order.Status.DELIVERED,
+        )
+        self.late_delivered = Shipment.objects.create(
+            order=late_order, status=Shipment.Status.DELIVERED,
+            estimated_delivery=today - timedelta(days=1), actual_delivery_date=today,
+        )
+        unscored_order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery",
+            status=Order.Status.DELIVERED,
+        )
+        self.unscored_delivered = Shipment.objects.create(
+            order=unscored_order, status=Shipment.Status.DELIVERED,
             actual_delivery_date=today,
         )
         ShipmentEvent.objects.create(
@@ -778,6 +794,14 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertEqual(response.data["shipments"]["overdue_active"], 1)
         self.assertEqual(response.data["shipments"]["delivered_today"], 1)
         self.assertEqual(response.data["shipments"]["delivered_this_month"], 1)
+        performance = response.data["delivery_performance"]
+        self.assertEqual(performance["delivered_with_estimate"], 2)
+        self.assertEqual(performance["on_time"], 1)
+        self.assertEqual(performance["late"], 1)
+        self.assertEqual(performance["without_estimate"], 1)
+        self.assertEqual(performance["on_time_rate_percent"], 50.0)
+        self.assertEqual(len(performance["trend_last_7_days"]), 7)
+        self.assertEqual(performance["trend_last_7_days"][-1]["delivered"], 3)
         self.assertEqual(response.data["shipments"]["with_delivery_exceptions"], 1)
         self.assertEqual(response.data["seller_handover"]["total_items"], 0)
         self.assertEqual(response.data["shipments"]["awaiting_seller_handover"], 0)
