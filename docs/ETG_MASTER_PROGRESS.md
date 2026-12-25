@@ -1950,3 +1950,28 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Messaging remains unlinked pending a review of buyer/seller conversation
   permissions so the dashboard does not expose incomplete or mis-scoped data.
 - No database migration, production deployment or main-branch merge.
+
+
+
+## Dashboard test correction and messaging API security — 2026-12-25
+
+- Corrected the dashboard unread-count regression assertion to account for the
+  HTML markup around the numeric count. The dashboard template was already
+  rendering the count dynamically; the previous assertion incorrectly expected
+  the number and label to be one uninterrupted text node.
+- Hardened messaging access so both the buyer and the owner of the conversation's
+  seller profile can list and retrieve only their own conversations/messages.
+- Conversation creation assigns the authenticated user as buyer. Message
+  creation assigns the authenticated sender and validates that the requester is
+  a participant in the selected conversation.
+- Sender, read timestamp, buyer and creation timestamp are server-controlled.
+  Message/conversation APIs are now list/retrieve/create only; API users cannot
+  edit or delete conversation history through these viewsets.
+- Product references on a conversation are validated against the selected
+  seller. Added API tests for buyer/seller visibility, outsider denial, and
+  server-controlled message sender/read state.
+- The dashboard messaging card remains informational until a proper user-facing
+  conversation interface and read-state workflow are implemented; the API is
+  not presented as a finished messaging application.
+- No database migration, production deployment, main-branch merge or provider
+  integration was performed.
