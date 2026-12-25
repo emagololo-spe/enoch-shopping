@@ -2741,3 +2741,4 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Submission now requires at least one creative, preventing approved/paid campaigns from becoming impossible to activate due to missing creative material.
 - Dashboard Advertise with ETG link and tests for access, ownership, budget validation and banner campaign choices added. Video creative upload, product promotion authoring, campaign editing and real payment gateway integrations are still pending.
 - Campaign Centre now supports editing owned draft/rejected campaigns; approved or submitted campaigns cannot be edited by advertisers. Tests cover edit permission and status restrictions.
+- Advertiser Centre includes owner-scoped campaign performance cards (campaign counts, planned budget, recorded impressions, clicks and CTR). Metrics are not represented as verified revenue or ROI.
