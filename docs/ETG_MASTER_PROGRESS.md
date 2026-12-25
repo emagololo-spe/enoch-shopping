@@ -2238,3 +2238,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Future ETG development must update this checklist as features are delivered.
   Dashboard parity is not complete until every item is implemented or has an
   explicitly approved product decision, all actions work, and tests pass.
+
+
+## Dashboard image-parity and navigation CI verification — 2026-12-25
+
+- Verified GitHub Actions run #667 for the ETG dashboard Logistics & Transport navigation change: all job steps passed, including dependency installation, Django system check, migration check and automated tests.
+- Verified GitHub Actions run #670 for the master image-to-product dashboard checklist: all job steps passed.
+- The Logistics & Transport destination is available in desktop and mobile navigation. Staff are routed to the staff-protected fulfilment workspace; customers are routed to shipment tracking.
+- The image-parity checklist remains the release acceptance source. Logistics is still partial overall: fleet management, live GPS, carrier integrations and full international supply-chain workflows are not implemented or verified.
+- No production deployment, production database migration or merge to `main` was performed.
