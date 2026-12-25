@@ -44,3 +44,9 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Removed the advertiser self-service campaign activation path: it now returns HTTP 403 until staff approval and billing verification exist.
 - Public placement querysets now require an active campaign inside its scheduled date window as well as an active creative. This is a defensive filter, not a payment verification system.
 - The app remains uninstalled and unrouted. Serializer integration, API routing, migrations, staff moderation workflow, billing evidence, consent/rate limits and automated tests are still release blockers. No paid ad delivery is claimed.
+
+## Default-off creative and sponsorship safeguard — 2026-12-26
+- New video ads, banners, product promotions and sponsorships now default to inactive at the model layer. API serializers already keep each active flag read-only, so advertiser submissions cannot switch on public delivery.
+- Product-promotion validation now safely rejects requests without an authenticated request context instead of assuming one exists.
+- A schema migration is required for the changed defaults before the advertising app can be enabled; the app remains deliberately uninstalled and unrouted. Existing database rows are not changed by this source edit.
+- Staff review and billing evidence are still required before any creative or sponsorship is activated. No ad serving or billing is live.
