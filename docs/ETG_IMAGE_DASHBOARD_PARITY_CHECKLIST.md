@@ -193,3 +193,5 @@ This checklist describes the target product, not a claim that every pictured cap
 
 
 - Staff logistics exception queue: Partial (fulfilment control centre now loads open/escalated exception events and provides staff-only review-note, escalate and resolve actions; source shipment events remain immutable and staff actions are audit logged; CI pending).
+
+- Logistics exception accountability: Partial (escalation assigns the acting staff owner and starts a four-hour review SLA; overdue count and due-time badges appear in the staff queue; CI pending).
