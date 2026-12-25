@@ -1278,3 +1278,36 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   commits despite the workflow declaring push triggers for this branch. Treat
   all newly added stock lifecycle tests as unverified until an actual CI run or
   local test execution is available.
+
+
+### Customer order cancellation and shipment lifecycle — 2026-12-25
+
+- Added authenticated `POST /api/orders/{id}/cancel/` for the owning customer.
+  It accepts cancellation only while the order is pending and the shipment has
+  not left the pending/pre-pickup state.
+- Cancellation locks payment, order, shipment, reservation and product rows;
+  rechecks for a payment attempt after acquiring the order lock; and blocks
+  created/pending/uncertain/succeeded/refunded payment states. No payment or a
+  provider-confirmed failed payment is eligible.
+- Cancellation requires a complete set of active reservation records. It
+  restores each product quantity once, marks reservations released, records
+  reservation events, cancels the shipment and adds a shipment event.
+  Repeated cancellation requests return a conflict and cannot restore stock
+  twice. Orders already in fulfilment require support review.
+- Added explicit cancelled shipment and shipment-event choices with migration
+  `shipping.0002_shipment_cancellation_status`. The delivery-location endpoint
+  cannot bypass the order cancellation workflow by directly setting this state.
+- Added regression tests for COD and online cancellation, repeat requests,
+  ownership isolation, ambiguous and successful payments, provider-confirmed
+  failure, and shipment pickup.
+- Commits: `cd298bf` (shipment state), `45795a0` (API),
+  `c7fabd3` (transactional cancellation service),
+  `c26fceb` (migration), `9998ce1` (tests),
+  `791dbeb` and `b52124f` (payment race recheck/call),
+  `fc0b990` (payment safeguard tests).
+- GitHub Actions lookup currently returns no workflow run or status checks for
+  the latest commit. New cancellation code and migration are therefore
+  **committed but not CI-verified**. Do not apply the migration to production,
+  enable expiry scheduling, merge to `main`, or deploy until CI and a staging
+  database migration rehearsal pass.
+- Existing production Render service and data remain untouched.
