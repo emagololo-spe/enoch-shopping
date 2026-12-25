@@ -13,25 +13,24 @@ class OrderAdmin(admin.ModelAdmin):
     search_fields = ("id", "user__username")
     actions = ("confirm_cod_delivery",)
 
-    @admin.action(description="Confirm delivery for COD orders and record eligible commissions")
-    @transaction.atomic
+    @admin.action(description="Confirm delivery for COD shipments out for delivery")
     def confirm_cod_delivery(self, request, queryset):
-        from commissions.services import record_order_commissions
-        from commissions.models import CommissionEntry
+        from shipping.models import Shipment
+        from shipping.services import transition_shipment
 
-        for order in queryset.select_for_update():
+        for order in queryset:
             if order.payment_method != "cash_on_delivery":
                 continue
-            if order.status not in {Order.Status.PENDING, Order.Status.PROCESSING, Order.Status.SHIPPED}:
+            shipment = Shipment.objects.filter(order=order).first()
+            if not shipment or shipment.status != Shipment.Status.OUT_FOR_DELIVERY:
                 continue
-            order.status = Order.Status.DELIVERED
-            order.save(update_fields=["status", "updated_at"])
-            from .stock import consume_order_reservations
-            consume_order_reservations(order)
-            record_order_commissions(
-                order=order,
-                eligibility_event=CommissionEntry.EligibilityEvent.COD_DELIVERED,
+            transition_shipment(
+                shipment_id=shipment.pk,
+                new_status=Shipment.Status.DELIVERED,
+                actor=request.user,
+                note="COD delivery confirmed by authorised staff in Django admin.",
             )
+
 
 
 admin.site.register(OrderItem)
