@@ -10,7 +10,7 @@ class AdCampaignAdmin(admin.ModelAdmin):
     list_display = ['name', 'advertiser', 'status', 'budget', 'spent', 'impressions', 'clicks', 'ctr', 'created_at']
     list_filter = ['status', 'created_at', 'target_country']
     search_fields = ['name', 'advertiser__username']
-    readonly_fields = ['impressions', 'clicks', 'conversions', 'spent', 'ctr', 'conversion_rate', 'roi', 'created_at', 'updated_at']
+    readonly_fields = ['status', 'impressions', 'clicks', 'conversions', 'spent', 'ctr', 'conversion_rate', 'roi', 'created_at', 'updated_at']
     fieldsets = (
         ('Basic Info', {
             'fields': ('name', 'description', 'advertiser', 'status')
@@ -37,7 +37,7 @@ class VideoAdAdmin(admin.ModelAdmin):
     list_display = ['title', 'campaign', 'placement', 'priority', 'views', 'clicks', 'active', 'created_at']
     list_filter = ['placement', 'active', 'created_at']
     search_fields = ['title', 'campaign__name']
-    readonly_fields = ['views', 'clicks', 'view_through_rate', 'created_at', 'updated_at']
+    readonly_fields = ['active', 'views', 'clicks', 'view_through_rate', 'created_at', 'updated_at']
     fieldsets = (
         ('Basic Info', {
             'fields': ('campaign', 'title', 'description', 'video_file', 'thumbnail', 'duration_seconds')
@@ -64,7 +64,7 @@ class BannerAdmin(admin.ModelAdmin):
     list_display = ['title', 'campaign', 'placement', 'size', 'priority', 'impressions', 'clicks', 'ctr', 'active']
     list_filter = ['placement', 'size', 'active', 'created_at']
     search_fields = ['title', 'campaign__name']
-    readonly_fields = ['impressions', 'clicks', 'ctr', 'created_at', 'updated_at']
+    readonly_fields = ['active', 'impressions', 'clicks', 'ctr', 'created_at', 'updated_at']
     fieldsets = (
         ('Basic Info', {
             'fields': ('campaign', 'title', 'image', 'link_url')
@@ -88,7 +88,7 @@ class ProductPromotionAdmin(admin.ModelAdmin):
     list_display = ['product', 'campaign', 'discount_type', 'discount_value', 'impressions', 'conversions', 'conversion_rate', 'active']
     list_filter = ['discount_type', 'active', 'created_at']
     search_fields = ['product__name', 'campaign__name', 'promotion_text']
-    readonly_fields = ['impressions', 'conversions', 'conversion_rate', 'created_at', 'updated_at']
+    readonly_fields = ['active', 'impressions', 'conversions', 'conversion_rate', 'created_at', 'updated_at']
     fieldsets = (
         ('Basic Info', {
             'fields': ('campaign', 'product')
@@ -115,7 +115,7 @@ class SponsorshipAdmin(admin.ModelAdmin):
     list_display = ['title', 'sponsor', 'content_type', 'amount', 'impressions', 'clicks', 'ctr', 'active']
     list_filter = ['content_type', 'active', 'start_date', 'end_date']
     search_fields = ['title', 'sponsor__username', 'description']
-    readonly_fields = ['impressions', 'clicks', 'ctr', 'created_at', 'updated_at']
+    readonly_fields = ['active', 'impressions', 'clicks', 'ctr', 'created_at', 'updated_at']
     fieldsets = (
         ('Basic Info', {
             'fields': ('sponsor', 'title', 'description', 'logo', 'link_url')
