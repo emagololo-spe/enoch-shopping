@@ -408,3 +408,42 @@ def staff_campaign_moderation(request):
         "advertising/staff_moderation.html",
         {"campaigns": campaigns},
     )
+
+
+
+@login_required
+@user_passes_test(lambda user: user.is_staff)
+@require_http_methods(["GET", "POST"])
+def staff_campaign_billing(request):
+    """Finance queue for recording verified receipts and activating paid campaigns."""
+    if request.method == "POST":
+        invoice = get_object_or_404(
+            AdCampaignInvoice.objects.select_related("campaign"),
+            pk=request.POST.get("invoice_id"),
+        )
+        action_name = request.POST.get("billing_action")
+        try:
+            if action_name == "verify":
+                invoice = verify_campaign_payment(
+                    invoice, request.user,
+                    request.POST.get("payment_method"),
+                    request.POST.get("payment_reference"),
+                )
+                messages.success(request, f"Payment for {invoice.campaign.name} recorded as verified.")
+            elif action_name == "activate":
+                campaign = activate_paid_campaign(invoice.campaign, request.user)
+                messages.success(request, f"Campaign {campaign.name} is now active.")
+            else:
+                raise ValidationError("Unknown finance action.")
+        except (PermissionDenied, ValidationError) as exc:
+            detail = str(exc) if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
+            messages.error(request, detail)
+        return redirect("advertising_staff_billing")
+
+    invoices = AdCampaignInvoice.objects.select_related(
+        "campaign", "campaign__advertiser", "verified_by"
+    ).filter(status__in=("pending", "paid")).order_by("status", "-issued_at")
+    return render(
+        request, "advertising/staff_billing.html",
+        {"invoices": invoices},
+    )
