@@ -72,7 +72,7 @@ This checklist describes the target product, not a claim that every pictured cap
 | ETG Global Connect tile | Link, integrate and share | Partial |
 | Partner Network tile | Partner onboarding, collaboration and earnings | Planned |
 | ETG Global Trade tile | Import, export and expansion | Planned |
-| ETG Logistics & Transport tile | Shipment operations, seller handovers, tracking and supply chain | Partial (dedicated dashboard destination and staff fulfilment/reporting workspace verified; fleet, live GPS, carrier integrations and broader supply-chain functions remain outstanding) |
+| ETG Logistics & Transport tile | Shipment operations, seller handovers, tracking and supply chain | Partial (dedicated dashboard destination and staff fulfilment/reporting workspace verified; staff delivery-exception queue and review API implemented awaiting CI; fleet, live GPS, carrier integrations and broader supply-chain functions remain outstanding) |
 
 ## 5. Right-side dashboard panels
 
