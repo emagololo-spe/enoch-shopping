@@ -240,3 +240,14 @@ def business_os(request):
             "draft_budget_count": Budget.objects.filter(status=Budget.Status.DRAFT).count(),
         },
     )
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_fulfilment_center(request):
+    """Staff-only shipment and seller-handover operations workspace."""
+    return render(
+        request,
+        "storefront/staff_fulfilment.html",
+        {"site_name": "ETG Staff Fulfilment Control", "currency": "UGX"},
+    )
