@@ -1821,3 +1821,14 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - Limitations remain: no double-entry general ledger, bank-feed reconciliation,
   tax computation, payroll, depreciation, inventory valuation or audited
   financial statements.
+
+### Financial Control Centre CI correction — 2026-12-25
+
+- CI run `51819928140` passed Django system checks and migration consistency,
+  then exposed a test-fixture placement error: the commission-balance
+  dashboard test was in the asset-lifecycle test class but referenced a
+  `staff` fixture that class does not define.
+- Corrected the test to create and authenticate its own isolated staff user.
+  This changes test setup only; the dashboard implementation is unchanged.
+- Follow-up CI for commit `11ab09d2ba3dffe9157b412398ec4205072e513a`
+  must pass before the financial control centre is marked fully verified.
