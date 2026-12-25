@@ -2720,3 +2720,8 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added access and approval tests. Approval stays in approved-awaiting-billing status and never activates delivery.
 - Locked all campaign fields in Django admin after submission/review; only draft/rejected campaigns remain editable there.
 - Corrected initial migration index names to Django's generated state; integrated CI for the latest migration and UI commits is pending.
+
+## Advertising integration cleanup — 2026-12-26
+- Staff moderation UI now lives at /business-os/advertising/moderation/ rather than under the API prefix; API router remains API-only and dashboard staff links use the Business OS route.
+- Django migration consistency check confirmed "No changes detected" on the corrected initial migration. Fixed duplicate blank email test fixtures for the custom user model and removed obsolete temporary test settings.
+- Awaiting a fresh complete CI run after these corrections.
