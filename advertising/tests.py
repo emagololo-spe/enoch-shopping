@@ -388,6 +388,10 @@ class StaffCampaignBillingPageTests(TestCase):
         )
         self.invoice = issue_campaign_invoice(self.campaign, self.advertiser)
         self.url = reverse("advertising_staff_billing")
+        self.client = APIClient()
+        self.activate_url = reverse(
+            "advertising-campaign-activate", args=[self.campaign.pk],
+        )
 
     def test_customer_cannot_open_finance_queue(self):
         self.client.force_login(self.advertiser)
