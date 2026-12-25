@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     AdCampaign, VideoAd, Banner, ProductPromotion,
-    AdMetrics, Sponsorship, AdRequest
+    AdMetrics, Sponsorship, AdRequest, AdCampaignInvoice, AdBillingEvent
 )
 
 
@@ -189,3 +189,28 @@ class AdMetricsAdmin(admin.ModelAdmin):
             'fields': ('country', 'device_type', 'custom_data')
         }),
     )
+
+
+
+@admin.register(AdCampaignInvoice)
+class AdCampaignInvoiceAdmin(admin.ModelAdmin):
+    list_display = ("id", "campaign", "amount", "currency", "status", "issued_at", "verified_at")
+    list_filter = ("status", "currency", "issued_at")
+    search_fields = ("campaign__name", "payment_reference")
+    readonly_fields = tuple(field.name for field in AdCampaignInvoice._meta.fields)
+
+
+@admin.register(AdBillingEvent)
+class AdBillingEventAdmin(admin.ModelAdmin):
+    list_display = ("invoice", "event_type", "actor", "created_at")
+    list_filter = ("event_type", "created_at")
+    readonly_fields = tuple(field.name for field in AdBillingEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
