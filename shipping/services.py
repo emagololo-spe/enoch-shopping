@@ -43,6 +43,12 @@ def transition_shipment(shipment_id, new_status, actor, note=""):
         Order.Status.PENDING, Order.Status.PAID
     }:
         raise ValueError("Only pending COD or paid orders can enter processing.")
+    if (
+        new_status == Shipment.Status.PROCESSING
+        and order.status == Order.Status.PENDING
+        and order.payment_method != "cash_on_delivery"
+    ):
+        raise ValueError("An online order must be paid before fulfilment can start.")
     if new_status == Shipment.Status.DELIVERED and order.status not in {
         Order.Status.PENDING, Order.Status.PAID, Order.Status.PROCESSING, Order.Status.SHIPPED
     }:
