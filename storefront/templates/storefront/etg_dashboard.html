@@ -1,0 +1,163 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>ETG Global Dashboard | ENOCK TECHNOLOGIES GROUP</title>
+  <meta name="description" content="ENOCK TECHNOLOGIES GROUP — Building Technology. Connecting Africa. Empowering the World.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <style>
+    :root{--blue:#2563eb;--purple:#7c3aed;--ink:#172033;--muted:#667085;--line:#e8edf5;--bg:#f5f7fc;--white:#fff;--green:#16834a;--radius:17px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:14px Inter,system-ui,sans-serif}
+    a{color:inherit;text-decoration:none}button,input{font:inherit}.app{min-height:100vh}.topbar{height:76px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:22px;padding:0 26px;position:sticky;top:0;z-index:20}
+    .brand{display:flex;align-items:center;gap:11px;min-width:245px}.brand-mark{height:43px;width:43px;border-radius:14px;background:linear-gradient(135deg,var(--blue),var(--purple));display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px;box-shadow:0 7px 18px #2563eb30}.brand strong{display:block;font-size:16px;letter-spacing:-.5px}.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:1.2px;margin-top:3px}
+    .search{display:flex;align-items:center;gap:10px;background:#f6f8fc;border:1px solid var(--line);border-radius:12px;padding:0 13px;max-width:590px;flex:1}.search input{border:0;outline:0;background:transparent;padding:12px 0;width:100%;min-width:0}.search button{border:0;background:transparent;color:var(--muted);cursor:pointer}.top-actions{margin-left:auto;display:flex;align-items:center;gap:17px}.top-icon{height:38px;width:38px;border:1px solid var(--line);border-radius:11px;background:#fff;color:#475467;display:grid;place-items:center;position:relative}.top-icon .dot{position:absolute;width:7px;height:7px;border-radius:50%;background:#ef4444;right:7px;top:7px}.profile{display:flex;align-items:center;gap:9px;font-weight:700}.avatar{height:36px;width:36px;border-radius:50%;background:#e9eafe;color:#4338ca;display:grid;place-items:center;font-weight:800}
+    .layout{display:grid;grid-template-columns:252px minmax(0,1fr);max-width:1600px;margin:auto;min-height:calc(100vh - 76px)}.sidebar{background:#fff;border-right:1px solid var(--line);padding:23px 15px;display:flex;flex-direction:column;gap:7px}.side-label{font-size:10px;letter-spacing:1.2px;color:#98a2b3;font-weight:800;padding:13px 12px 7px}.side-link{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:11px;color:#536078;font-weight:600;font-size:12px}.side-link i{width:17px;text-align:center;color:#7c89a0}.side-link:hover,.side-link.active{background:#eef3ff;color:var(--blue)}.side-link.active i{color:var(--blue)}.side-foot{margin-top:auto;padding:15px 12px;border-radius:13px;background:linear-gradient(135deg,#eff5ff,#f5f0ff);font-size:11px;color:#596579;line-height:1.7}.side-foot strong{display:block;color:#253047;font-size:12px}
+    main{padding:27px 30px 40px;min-width:0}.welcome{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:20px}.eyebrow{color:var(--blue);font-weight:800;font-size:10px;letter-spacing:1.5px;text-transform:uppercase}.welcome h1{font-size:clamp(23px,3vw,30px);letter-spacing:-1px;margin:7px 0 7px}.welcome p{margin:0;color:var(--muted);line-height:1.6}.date-chip{white-space:nowrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 13px;color:#667085;font-size:11px}
+    .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:19px 0}.stat,.panel,.product,.connect-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 3px 14px #16213a08}.stat{padding:17px}.stat-head{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:650}.stat-icon{width:35px;height:35px;border-radius:10px;background:#edf3ff;color:var(--blue);display:grid;place-items:center}.stat-value{font-size:23px;font-weight:800;letter-spacing:-.7px;margin:12px 0 4px}.stat-note{font-size:10px;color:#98a2b3}.banner{background:linear-gradient(115deg,#142d68,#3435a5 58%,#6b35b8);color:#fff;border-radius:20px;padding:25px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px;overflow:hidden;position:relative}.banner:after{content:"";position:absolute;width:270px;height:270px;border:1px solid #ffffff25;border-radius:50%;right:9%;top:-170px;box-shadow:0 0 0 35px #ffffff08,0 0 0 70px #ffffff06}.banner h2{font-size:clamp(21px,3vw,29px);letter-spacing:-.8px;margin:8px 0}.banner p{margin:0;color:#e0e7ff;line-height:1.6;font-size:12px;max-width:620px}.banner-tag{font-size:9px;letter-spacing:1.5px;font-weight:800;color:#c7d2fe}.banner-link{background:#fff;color:#243c8b;padding:11px 15px;border-radius:10px;font-weight:800;font-size:11px;white-space:nowrap;z-index:1}
+    .section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:26px 0 13px}.section-head h2{font-size:17px;letter-spacing:-.4px;margin:0}.section-head p{font-size:11px;color:var(--muted);margin:5px 0 0}.section-link{font-size:11px;color:var(--blue);font-weight:750}.products{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.product{padding:16px;min-height:132px;transition:transform .18s,border-color .18s}.product:hover{transform:translateY(-2px);border-color:#c8d7ff}.product-icon{height:38px;width:38px;border-radius:11px;background:#eef3ff;color:var(--blue);display:grid;place-items:center;font-size:16px;margin-bottom:12px}.product:nth-child(3n+2) .product-icon{background:#f2edff;color:var(--purple)}.product strong{display:block;font-size:12px;margin-bottom:5px}.product small{display:block;color:var(--muted);font-size:10px;line-height:1.5}.status{display:inline-block;margin-top:9px;border-radius:20px;padding:4px 7px;background:#f2f4f7;color:#667085;font-size:9px;font-weight:750}
+    .two-col{display:grid;grid-template-columns:1.3fr 1fr;gap:15px;margin-top:16px}.panel{padding:18px}.panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.panel-title h3{font-size:14px;margin:0}.panel-title small{font-size:10px;color:var(--muted)}.connect-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.connect-card{padding:12px;border-radius:12px;box-shadow:none;display:flex;align-items:center;gap:9px;min-width:0}.connect-logo{width:30px;height:30px;border-radius:9px;background:#f1f4f9;display:grid;place-items:center;color:#596579;flex-shrink:0}.connect-card strong{font-size:10px;display:block}.connect-card small{font-size:9px;color:#98a2b3}.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.quick{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:11px;padding:12px;font-size:11px;font-weight:700}.quick i{color:var(--blue);width:17px;text-align:center}.quick:hover{border-color:#b8caff;background:#f8faff}
+    .bottom-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:15px}.mini-panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px;min-height:160px}.mini-panel h3{font-size:13px;margin:0 0 9px}.mini-panel p{font-size:11px;line-height:1.7;color:var(--muted);margin:0}.empty-state{border:1px dashed #d8deea;border-radius:11px;padding:15px;color:#7b8799;font-size:10px;line-height:1.6;background:#fafbfe}.mini-top{display:flex;align-items:center;gap:9px;margin-bottom:10px}.mini-top i{color:var(--blue);font-size:16px}.footer{padding:22px 0 5px;color:#8792a5;font-size:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.footer strong{color:#475467}
+    .mobile-menu{display:none}.module-list{display:none}
+    @media(max-width:1200px){.products{grid-template-columns:repeat(4,minmax(0,1fr))}.layout{grid-template-columns:220px minmax(0,1fr)}.topbar{padding:0 18px}.brand{min-width:210px}}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{display:none}.mobile-menu{display:grid}.topbar{height:66px;padding:0 14px;gap:12px}.brand{min-width:0}.brand strong{font-size:13px}.brand small{font-size:8px}.search{max-width:none}.top-actions{gap:8px}.profile span{display:none}main{padding:22px 17px 30px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.products{grid-template-columns:repeat(3,minmax(0,1fr))}.two-col{grid-template-columns:1fr}.bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.module-list{display:block;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 15px}.module-list summary{font-weight:750;font-size:12px;cursor:pointer}.module-list .side-link{display:inline-flex;margin:4px 2px 0 0;padding:8px;font-size:10px}}
+    @media(max-width:560px){.topbar{flex-wrap:wrap;height:auto;padding:11px 12px;gap:10px}.brand{flex:1}.top-actions{margin-left:0}.search{order:3;flex-basis:100%;max-width:none}.welcome{display:block}.date-chip{display:inline-block;margin-top:12px}.stats{gap:9px}.stat{padding:13px}.stat-value{font-size:19px}.banner{padding:20px;display:block}.banner-link{display:inline-block;margin-top:15px}.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.product{padding:13px;min-height:125px}.connect-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bottom-grid{grid-template-columns:1fr}.section-head{align-items:start}.footer{display:block;line-height:1.9}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">ETG</span>
+      <span><strong>ENOCK TECHNOLOGIES GROUP</strong><small>GLOBAL TECHNOLOGY ECOSYSTEM</small></span>
+    </a>
+    <form class="search" action="/marketplace/" method="get" role="search">
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input name="q" type="search" placeholder="Search ETG services and marketplace" aria-label="Search ETG services and marketplace">
+      <button type="submit" aria-label="Submit search"><i class="fa-solid fa-arrow-right"></i></button>
+    </form>
+    <div class="top-actions">
+      <a class="top-icon mobile-menu" href="#mobile-modules" aria-label="Open modules"><i class="fa-solid fa-bars"></i></a>
+      <a class="top-icon" href="#notifications" aria-label="Notifications"><i class="fa-regular fa-bell"></i></a>
+      <a class="top-icon" href="#messages" aria-label="Messages"><i class="fa-regular fa-envelope"></i></a>
+      <a class="profile" href="/account/"><span class="avatar"><i class="fa-regular fa-user"></i></span><span>My Workspace</span></a>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="side-label">WORKSPACE</div>
+      <a class="side-link active" href="/"><i class="fa-solid fa-grid-2"></i> Global Overview</a>
+      <a class="side-link" href="/marketplace/"><i class="fa-solid fa-store"></i> Marketplace</a>
+      <a class="side-link" href="#business-os"><i class="fa-solid fa-building"></i> Business OS</a>
+      <a class="side-link" href="#finance"><i class="fa-solid fa-wallet"></i> Finance & Commissions</a>
+      <div class="side-label">ETG DIVISIONS</div>
+      <a class="side-link" href="#modules"><i class="fa-solid fa-layer-group"></i> All divisions</a>
+      <a class="side-link" href="#connect"><i class="fa-solid fa-diagram-project"></i> Global Connect</a>
+      <a class="side-link" href="#ai"><i class="fa-solid fa-wand-magic-sparkles"></i> ETG AI Assistant</a>
+      <div class="side-label">YOUR ACCOUNT</div>
+      <a class="side-link" href="/account/"><i class="fa-regular fa-user"></i> Account & Profile</a>
+      <a class="side-link" href="#notifications"><i class="fa-regular fa-bell"></i> Notifications</a>
+      <a class="side-link" href="#messages"><i class="fa-regular fa-message"></i> Messages</a>
+      <div class="side-foot"><strong>Building Technology.</strong>Connecting Africa. Empowering the World.</div>
+    </aside>
+    <main>
+      <details class="module-list" id="mobile-modules">
+        <summary>Open ETG navigation and divisions</summary>
+        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a><a class="side-link" href="#business-os">Business OS</a><a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a>
+      </details>
+      <section class="welcome">
+        <div><div class="eyebrow">Partner · Invest · Innovate · Grow</div><h1>Welcome to ETG Global Workspace</h1><p>One connected platform for business, technology, innovation and opportunity.</p></div>
+        <div class="date-chip"><i class="fa-regular fa-calendar"></i> Global workspace · Uganda</div>
+      </section>
+      <section class="stats" aria-label="Business overview indicators">
+        <article class="stat"><div class="stat-head"><span>Group sales</span><span class="stat-icon"><i class="fa-solid fa-chart-line"></i></span></div><div class="stat-value">—</div><div class="stat-note">Awaiting verified finance data</div></article>
+        <article class="stat"><div class="stat-head"><span>Customers</span><span class="stat-icon"><i class="fa-solid fa-users"></i></span></div><div class="stat-value">—</div><div class="stat-note">Live count not connected</div></article>
+        <article class="stat"><div class="stat-head"><span>Partners</span><span class="stat-icon"><i class="fa-solid fa-handshake"></i></span></div><div class="stat-value">—</div><div class="stat-note">Partner registry not connected</div></article>
+        <article class="stat"><div class="stat-head"><span>Available balance</span><span class="stat-icon"><i class="fa-solid fa-wallet"></i></span></div><div class="stat-value">UGX —</div><div class="stat-note">No verified balance displayed</div></article>
+      </section>
+      <section class="banner">
+        <div><div class="banner-tag">ENOCK TECHNOLOGIES GROUP</div><h2>A Global Digital Ecosystem</h2><p>Building technology. Connecting Africa. Empowering the world. Discover the products, services and shared tools that bring the ETG ecosystem together.</p></div>
+        <a class="banner-link" href="#modules">Explore ETG <i class="fa-solid fa-arrow-right"></i></a>
+      </section>
+      <section id="modules">
+        <div class="section-head"><div><h2>ETG Products & Workspaces</h2><p>Explore the ecosystem through focused product workspaces.</p></div><span class="section-link">14 strategic divisions</span></div>
+        <div class="products">
+          <a class="product" href="/marketplace/"><span class="product-icon"><i class="fa-solid fa-bag-shopping"></i></span><strong>ETG Marketplace</strong><small>Shop, sell and discover across Uganda and beyond.</small><span class="status">Enock Shopping Center</span></a>
+          <a class="product" id="business-os" href="#business-os"><span class="product-icon"><i class="fa-solid fa-building"></i></span><strong>ETG Business OS</strong><small>Group administration and division workspaces.</small><span class="status">Core workspace</span></a>
+          <a class="product" href="#education"><span class="product-icon"><i class="fa-solid fa-graduation-cap"></i></span><strong>ETG Education</strong><small>Digital learning, skills and knowledge.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#services"><span class="product-icon"><i class="fa-solid fa-laptop-code"></i></span><strong>ETG Services</strong><small>Digital products and professional services.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#media"><span class="product-icon"><i class="fa-solid fa-photo-film"></i></span><strong>Media & Entertainment</strong><small>Creative content and digital experiences.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#tv-radio"><span class="product-icon"><i class="fa-solid fa-tower-broadcast"></i></span><strong>ETG Global TV & Radio</strong><small>Broadcasting and audio-visual media.</small><span class="status">Not connected</span></a>
+          <a class="product" href="#media"><span class="product-icon"><i class="fa-solid fa-music"></i></span><strong>ETG Music & Video</strong><small>Music, video and creator services.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#connect"><span class="product-icon"><i class="fa-solid fa-globe"></i></span><strong>ETG Global Connect</strong><small>Connect services, partners and platforms.</small><span class="status">Integration hub</span></a>
+          <a class="product" href="#partnerships"><span class="product-icon"><i class="fa-solid fa-handshake"></i></span><strong>Partner Network</strong><small>Partner discovery and collaboration.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#trade"><span class="product-icon"><i class="fa-solid fa-earth-africa"></i></span><strong>ETG Global Trade</strong><small>International trade and market access.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#finance"><span class="product-icon"><i class="fa-solid fa-money-bill-transfer"></i></span><strong>ETG Pay & Fintech</strong><small>Payments, finance and commission exchange.</small><span class="status">Foundation workspace</span></a>
+          <a class="product" href="#advertising"><span class="product-icon"><i class="fa-solid fa-bullhorn"></i></span><strong>Advertising Network</strong><small>Campaigns, promotion and marketing.</small><span class="status">Existing app · activation pending</span></a>
+          <a class="product" href="#logistics"><span class="product-icon"><i class="fa-solid fa-truck-fast"></i></span><strong>Logistics & Transport</strong><small>Delivery, transport and supply chain.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#infrastructure"><span class="product-icon"><i class="fa-solid fa-wifi"></i></span><strong>Internet & Infrastructure</strong><small>Connectivity, cloud and digital infrastructure.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#hardware"><span class="product-icon"><i class="fa-solid fa-microchip"></i></span><strong>Hardware & Innovation</strong><small>Devices, systems and applied innovation.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#health-agri-energy"><span class="product-icon"><i class="fa-solid fa-seedling"></i></span><strong>Health, Agriculture & Energy</strong><small>Technology for essential sectors.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#cybersecurity"><span class="product-icon"><i class="fa-solid fa-shield-halved"></i></span><strong>Cybersecurity & Digital Trust</strong><small>Security, privacy and trusted services.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#futurelab"><span class="product-icon"><i class="fa-solid fa-flask"></i></span><strong>Research & FutureLab</strong><small>AI research, robotics and next-generation technology.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#futurelab"><span class="product-icon"><i class="fa-solid fa-city"></i></span><strong>Smart Cities & Digital Villages</strong><small>Inclusive digital communities and connected places.</small><span class="status">Flagship initiative</span></a>
+          <a class="product" href="#futurelab"><span class="product-icon"><i class="fa-solid fa-robot"></i></span><strong>Robotics & ClimateTech</strong><small>Automation, climate and future technologies.</small><span class="status">Research initiative</span></a>
+        </div>
+      </section>
+      <section class="two-col">
+        <article class="panel" id="connect">
+          <div class="panel-title"><div><h3>ETG Global Connect</h3><small>One hub for external services and integrations</small></div><span class="status">Connection status unverified</span></div>
+          <div class="connect-grid">
+            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-comments"></i></span><span><strong>Social platforms</strong><small>Not connected</small></span></div>
+            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-credit-card"></i></span><span><strong>Payment providers</strong><small>Not connected</small></span></div>
+            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-envelope"></i></span><span><strong>Email services</strong><small>Not connected</small></span></div>
+            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-cloud"></i></span><span><strong>Cloud services</strong><small>Not connected</small></span></div>
+            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-truck"></i></span><span><strong>Delivery partners</strong><small>Not connected</small></span></div>
+            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-plug"></i></span><span><strong>Developer APIs</strong><small>Integration planned</small></span></div>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-title"><div><h3>Quick Actions</h3><small>Frequently used workspace destinations</small></div></div>
+          <div class="quick-grid">
+            <a class="quick" href="/marketplace/"><i class="fa-solid fa-store"></i> Open Marketplace</a>
+            <a class="quick" href="/seller-center/"><i class="fa-solid fa-shop"></i> Seller Centre</a>
+            <a class="quick" href="/orders/"><i class="fa-solid fa-box"></i> View Orders</a>
+            <a class="quick" href="/cart/"><i class="fa-solid fa-cart-shopping"></i> Shopping Cart</a>
+            <a class="quick" href="/account/"><i class="fa-solid fa-user-gear"></i> My Account</a>
+            <a class="quick" href="#partnerships"><i class="fa-solid fa-handshake"></i> Partnerships</a>
+          </div>
+        </article>
+      </section>
+      <section class="bottom-grid">
+        <article class="mini-panel" id="ai"><div class="mini-top"><i class="fa-solid fa-wand-magic-sparkles"></i><h3>ETG AI Assistant</h3></div><p>A future assistant for finding services, helping teams and connecting ETG workspaces.</p><div class="empty-state" style="margin-top:12px">AI provider and secure assistant workflow are not configured yet. No automated actions are being performed.</div></article>
+        <article class="mini-panel" id="tv-radio"><div class="mini-top"><i class="fa-solid fa-tower-broadcast"></i><h3>Global TV & Radio</h3></div><p>Broadcasting, live programmes, audio and video services.</p><div class="empty-state" style="margin-top:12px">No authorised station or streaming source is connected. Live broadcasts will appear here when configured.</div></article>
+        <article class="mini-panel" id="finance"><div class="mini-top"><i class="fa-solid fa-chart-pie"></i><h3>Finance & Commission Overview</h3></div><p>Group finance, seller commissions, balances and settlement visibility.</p><div class="empty-state" style="margin-top:12px">No verified group finance figures are available on this overview yet. Existing finance records will be connected after access and data checks.</div></article>
+        <article class="mini-panel" id="notifications"><div class="mini-top"><i class="fa-regular fa-bell"></i><h3>Notifications</h3></div><p>Important updates across the company and its divisions.</p><div class="empty-state" style="margin-top:12px">Your notification feed will appear here when connected to the ETG notification service.</div></article>
+        <article class="mini-panel" id="messages"><div class="mini-top"><i class="fa-regular fa-message"></i><h3>Messages</h3></div><p>Communication with customers, sellers, colleagues and partners.</p><div class="empty-state" style="margin-top:12px">Messaging is not yet consolidated into the group overview.</div></article>
+        <article class="mini-panel" id="partnerships"><div class="mini-top"><i class="fa-solid fa-earth-africa"></i><h3>International Partnerships</h3></div><p>Build relationships across Uganda, Africa, Europe and global markets.</p><div class="empty-state" style="margin-top:12px">Partner directory and verified agreements are not yet connected. No country or organisation is presented as an existing partner.</div></article>
+        <article class="mini-panel" id="advertising"><div class="mini-top"><i class="fa-solid fa-bullhorn"></i><h3>Advertising & Marketing</h3></div><p>Campaign management and advertising tools within the ETG ecosystem.</p><div class="empty-state" style="margin-top:12px">Advertising app is present in the repository; activation and permissions require a separate review.</div></article>
+        <article class="mini-panel" id="trade"><div class="mini-top"><i class="fa-solid fa-earth-africa"></i><h3>Global Trade & Opportunities</h3></div><p>Trade, exports, supply chains, investment and international collaboration.</p><div class="empty-state" style="margin-top:12px">Trade workspace is planned; no live trade listings or deals are represented yet.</div></article>
+        <article class="mini-panel" id="news"><div class="mini-top"><i class="fa-regular fa-newspaper"></i><h3>Latest News & Updates</h3></div><p>Company announcements, product releases and ecosystem updates.</p><div class="empty-state" style="margin-top:12px">No verified news feed is connected yet. Approved announcements will be displayed here.</div></article>
+      </section>
+      <section class="bottom-grid" style="margin-top:14px">
+        <article class="mini-panel" id="education"><h3>Education & Digital Learning</h3><p>Digital education, training, professional development and learning resources.</p></article>
+        <article class="mini-panel" id="services"><h3>Digital Services</h3><p>Software, web services, business automation and digital solutions.</p></article>
+        <article class="mini-panel" id="media"><h3>Media, Music & Video</h3><p>Creative industries, digital publishing and entertainment experiences.</p></article>
+        <article class="mini-panel" id="logistics"><h3>Logistics & Transport</h3><p>Delivery operations, fleet services and supply chain technology.</p></article>
+        <article class="mini-panel" id="infrastructure"><h3>Internet & Infrastructure</h3><p>Connectivity, cloud, data services and infrastructure initiatives.</p></article>
+        <article class="mini-panel" id="hardware"><h3>Hardware & Innovation</h3><p>Devices, hardware development, engineering and innovation.</p></article>
+        <article class="mini-panel" id="health-agri-energy"><h3>HealthTech, Smart Agriculture & Energy</h3><p>Digital services for health, farming, energy access and sustainability.</p></article>
+        <article class="mini-panel" id="cybersecurity"><h3>Cybersecurity & Digital Trust</h3><p>Identity protection, secure systems, privacy and operational trust.</p></article>
+        <article class="mini-panel" id="futurelab"><h3>ETG FutureLab</h3><p>Research and development in AI, robotics, climate technology and future systems.</p></article>
+      </section>
+      <footer class="footer"><span><strong>ENOCK TECHNOLOGIES GROUP</strong> · Technology for Humanity. Innovation Without Borders.</span><span>Building Technology. Connecting Africa. Empowering the World.</span></footer>
+    </main>
+  </div>
+</div>
+</body>
+</html>
