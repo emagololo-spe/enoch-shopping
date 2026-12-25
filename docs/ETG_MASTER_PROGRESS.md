@@ -979,9 +979,34 @@ restored-database rehearsal, and separate approval.
 - Added regression coverage proving an uncertain provider failure is called
   only once and the second initialization is rejected for manual review.
 - Commits: 5106fcc (retry guard) and fe7016e (regression tests).
-- CI run 51806141167 was queued when this progress note was written; verify
-  its final result before marking this milestone CI-passed.
+- GitHub Actions run 51806141167 completed successfully: Django system check,
+  migration consistency check and the full automated test step all passed.
 - This remains application-level protection. Provider-side idempotency and
   reconciliation still need provider-specific official confirmation; Airtel
   status refresh and live credentials/sandbox tests are not configured.
 - No production deployment, main-branch merge or production migration.
+
+### Accelerated ETG completion sprint — 2026-12-25
+
+- Verified GitHub Actions run 51806141167 on the active `solid-invention`
+  branch: all workflow steps completed successfully, including Django system
+  checks, migration consistency and automated tests.
+- Reviewed the seller payout request path. It authenticates the seller, locks
+  the seller row, requires an idempotency key, rejects reuse of a key with
+  changed request details, checks approved commission entries, subtracts
+  refund reversals, and reserves pending/processing/paid payouts before
+  accepting another request.
+- Payout settlement remains a staff/admin evidence workflow. Marking a payout
+  paid requires provider, settlement-evidence and refund-reconciliation
+  references plus settlement actor/time. No live bank or mobile-money payout
+  provider is connected. The payout record currently lacks a separate
+  append-only status-event ledger; add that before treating payout operations
+  as fully auditable.
+- Seller wallet balances are separated by currency and report approved
+  earnings, refund reversals, pending/processing reservations, settled
+  payouts, unpaid liability and available balance. These are operational
+  seller-ledger figures, not a double-entry general ledger or consolidated
+  group profit.
+- Production `main`, existing Render service and production data remain
+  untouched. Staging deployment remains blocked until Render billing
+  verification permits creation of the separate staging resources.
