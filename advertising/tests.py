@@ -104,13 +104,13 @@ class CampaignModerationServiceTests(TestCase):
 class CampaignModerationApiTests(TestCase):
     def setUp(self):
         self.advertiser = User.objects.create_user(
-            username="api-advertiser", password="Strong-password-123",
+            username="api-advertiser", email="api-advertiser@example.com", password="Strong-password-123",
         )
         self.other = User.objects.create_user(
-            username="api-other", password="Strong-password-123",
+            username="api-other", email="api-other@example.com", password="Strong-password-123",
         )
         self.staff = User.objects.create_user(
-            username="api-reviewer", password="Strong-password-123", is_staff=True,
+            username="api-reviewer", email="api-reviewer@example.com", password="Strong-password-123", is_staff=True,
         )
         self.campaign = AdCampaign.objects.create(
             name="API campaign", advertiser=self.advertiser,
