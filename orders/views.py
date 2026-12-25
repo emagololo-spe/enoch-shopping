@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from catalog.models import Product
 from payments.models import Payment
-from shipping.models import Shipment, ShipmentEvent
+from shipping.models import Shipment, ShipmentEvent, SellerItemFulfilment, SellerItemFulfilmentEvent
 from commissions.models import RefundAdjustment
 from .models import Order, OrderItem, RefundRequest, OrderTaxSnapshot, StockReservation
 from .serializers import OrderSerializer, RefundRequestSerializer
@@ -138,6 +138,17 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                 quantity=quantity,
                 expires_at=reservation_expiry,
             )
+            if product.seller_id:
+                seller_fulfilment = SellerItemFulfilment.objects.create(
+                    order_item=order_item, seller=product.seller,
+                    status=SellerItemFulfilment.Status.PENDING,
+                )
+                SellerItemFulfilmentEvent.objects.create(
+                    fulfilment=seller_fulfilment, previous_status="",
+                    new_status=SellerItemFulfilment.Status.PENDING,
+                    actor=request.user,
+                    note="Seller fulfilment task created at checkout.",
+                )
             product.stock_quantity -= quantity
             product.save(update_fields=["stock_quantity", "updated_at"])
         shipment = Shipment.objects.create(
