@@ -28,6 +28,7 @@ urlpatterns = [
     path("seller-center/", views.page, {"template": "storefront/seller_dashboard.html"}, name="seller_dashboard"),
     path("seller-center/products/", views.page, {"template": "storefront/seller_products.html"}, name="seller_products"),
     path("seller-center/orders/", views.page, {"template": "storefront/seller_orders.html"}, name="seller_orders"),
+    path("seller-center/fulfilments/", views.page, {"template": "storefront/seller_fulfilments.html"}, name="seller_fulfilments"),
     path("returns/", views.page, {"template": "storefront/returns.html"}, name="returns"),
     path(
         "password-reset/",
