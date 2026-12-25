@@ -304,3 +304,30 @@ class StaffFinancialControlCenterTests(TestCase):
         self.client.force_login(customer)
         response = self.client.get("/business-os/financial-control/")
         self.assertEqual(response.status_code, 302)
+
+
+class StaffLedgerReconciliationCenterTests(TestCase):
+    def setUp(self):
+        self.User = get_user_model()
+
+    def test_staff_can_open_ledger_reconciliation_centre(self):
+        staff = self.User.objects.create_user(
+            username="ledger-reconciliation-staff",
+            email="ledger-reconciliation-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/ledger-reconciliation/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ledger Reconciliation &amp; Audit Centre")
+        self.assertContains(response, "/api/admin/group-finance/ledger/reconciliation/")
+
+    def test_non_staff_cannot_open_ledger_reconciliation_centre(self):
+        customer = self.User.objects.create_user(
+            username="ledger-reconciliation-customer",
+            email="ledger-reconciliation-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get("/business-os/ledger-reconciliation/")
+        self.assertEqual(response.status_code, 302)
