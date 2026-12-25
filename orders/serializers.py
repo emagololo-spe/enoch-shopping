@@ -12,7 +12,7 @@ class OrderTaxSnapshotSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderTaxSnapshot
         fields = "__all__"
-        read_only_fields = fields
+        read_only_fields = tuple(field.name for field in OrderTaxSnapshot._meta.fields)
 
 
 class OrderSerializer(serializers.ModelSerializer):
