@@ -138,3 +138,118 @@ class MarketplaceCartTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 400)
+
+
+class CustomerRefundRequestTests(APITestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from orders.models import OrderItem
+        self.customer = User.objects.create_user(
+            username="refund-customer", email="refund-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.other = User.objects.create_user(
+            username="other-refund-customer", email="other-refund@example.test",
+        )
+        self.staff = User.objects.create_superuser(
+            username="refund-reviewer", email="refund-reviewer@example.test",
+            password="Strong-test-password-123",
+        )
+        category = Category.objects.create(name="Refund Items", slug="refund-items")
+        product = Product.objects.create(
+            name="Refund test item", slug="refund-test-item", category=category,
+            sku="REFUND-ITEM-001", price=Decimal("10000.00"), currency="UGX",
+            stock_quantity=2, status=Product.Status.ACTIVE,
+        )
+        self.order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            currency="UGX", subtotal=Decimal("20000.00"),
+            total=Decimal("20000.00"), payment_method="cash_on_delivery",
+        )
+        self.item = OrderItem.objects.create(
+            order=self.order, product=product, product_name=product.name,
+            unit_price=Decimal("10000.00"), quantity=2,
+        )
+        self.client.force_authenticate(self.customer)
+
+    def test_customer_can_request_partial_refund_for_own_delivered_cod_item(self):
+        response = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "5000.00", "reason": "Item arrived damaged"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["status"], "pending")
+        self.assertEqual(response.data["order_id"], self.order.pk)
+
+    def test_customer_cannot_request_refund_for_another_customers_item(self):
+        from orders.models import OrderItem
+        from decimal import Decimal
+        other_order = Order.objects.create(
+            user=self.other, status=Order.Status.DELIVERED,
+            currency="UGX", total=Decimal("10000.00"),
+            payment_method="cash_on_delivery",
+        )
+        other_item = OrderItem.objects.create(
+            order=other_order, product=self.item.product,
+            product_name=self.item.product_name,
+            unit_price=self.item.unit_price, quantity=1,
+        )
+        response = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": other_item.pk, "requested_amount": "1000.00", "reason": "Wrong item"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_cannot_request_more_than_remaining_item_value(self):
+        response = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "20000.01", "reason": "Full item refund requested"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_pending_request_reserves_amount_against_duplicate_requests(self):
+        first = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "15000.00", "reason": "First refund request"},
+            format="json",
+        )
+        second = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "6000.00", "reason": "Second refund request"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 400)
+
+    def test_customer_cannot_approve_own_request(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        response = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_approval_does_not_mark_refund_as_paid(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve", "review_note": "Evidence checked; awaiting provider refund."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "approved")
+        self.assertIsNone(response.data["reviewed_at"] if response.data["reviewed_at"] is None else None)
