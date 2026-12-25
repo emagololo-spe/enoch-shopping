@@ -2499,3 +2499,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added a seven-day delivered-volume trend and regression coverage for on-time, late, unscored and daily counts.
 - Staff fulfilment control centre now displays delivery score coverage, on-time percentage, on-time and late totals, missing estimates, and seven-day daily totals.
 - No customer-level data is exposed. CI validation pending; no production deployment, production migration or merge to main.
+
+
+## Seller handover performance analytics — 2026-12-25
+
+- Added staff-only aggregate handover analytics using immutable seller fulfilment status-event timestamps.
+- Measures elapsed hours from the first seller-accepted event to the first handed-over event; missing or invalid event pairs are excluded and reported separately.
+- Reports average and median elapsed time, handovers completed within 24 hours and the corresponding rate, plus a seven-day handover-volume trend.
+- Added staff fulfilment dashboard cards and regression coverage for the event-based calculation and aggregate-only privacy boundary.
+- Metrics do not infer historical timing from mutable `updated_at` values. CI validation pending; no production deployment, production migration or merge to main.
