@@ -1,0 +1,91 @@
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from rest_framework.test import APITestCase
+
+from catalog.models import Category, Product
+from sellers.models import SellerProfile
+from .models import Conversation, Message
+
+
+class ConversationAccessTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.buyer = User.objects.create_user(
+            username="message-buyer", password="Strong-test-password-123"
+        )
+        self.seller_user = User.objects.create_user(
+            username="message-seller", password="Strong-test-password-123"
+        )
+        self.other_user = User.objects.create_user(
+            username="message-outsider", password="Strong-test-password-123"
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.seller_user,
+            store_name="Messaging Test Store",
+            store_slug="messaging-test-store",
+        )
+        self.category = Category.objects.create(
+            name="Messaging Test Category",
+            slug="messaging-test-category",
+        )
+        self.product = Product.objects.create(
+            name="Messaging Test Product",
+            slug="messaging-test-product",
+            category=self.category,
+            seller=self.seller,
+            sku="MSG-TEST-001",
+            price="1000.00",
+        )
+        self.conversation = Conversation.objects.create(
+            buyer=self.buyer,
+            seller=self.seller,
+            product=self.product,
+        )
+        self.message = Message.objects.create(
+            conversation=self.conversation,
+            sender=self.buyer,
+            body="Is this product available?",
+        )
+
+    def test_buyer_and_seller_can_list_their_conversations_and_messages(self):
+        for user in (self.buyer, self.seller_user):
+            self.client.force_authenticate(user=user)
+            conversations = self.client.get(reverse("conversation-list"))
+            messages = self.client.get(reverse("message-list"))
+            self.assertEqual(conversations.status_code, 200)
+            self.assertEqual(messages.status_code, 200)
+            self.assertEqual(len(conversations.data), 1)
+            self.assertEqual(len(messages.data), 1)
+
+    def test_unrelated_user_cannot_read_or_message_a_conversation(self):
+        self.client.force_authenticate(user=self.other_user)
+        detail = self.client.get(
+            reverse("conversation-detail", args=[self.conversation.pk])
+        )
+        create_message = self.client.post(
+            reverse("message-list"),
+            {"conversation": self.conversation.pk, "body": "Private message"},
+            format="json",
+        )
+        self.assertEqual(detail.status_code, 404)
+        self.assertEqual(create_message.status_code, 400)
+        self.assertEqual(
+            Message.objects.filter(conversation=self.conversation).count(), 1
+        )
+
+    def test_message_sender_and_read_state_are_server_controlled(self):
+        self.client.force_authenticate(user=self.buyer)
+        response = self.client.post(
+            reverse("message-list"),
+            {
+                "conversation": self.conversation.pk,
+                "sender": self.other_user.pk,
+                "body": "A safe reply",
+                "read_at": "2026-12-25T12:00:00Z",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        created = Message.objects.get(pk=response.data["id"])
+        self.assertEqual(created.sender_id, self.buyer.pk)
+        self.assertIsNone(created.read_at)
