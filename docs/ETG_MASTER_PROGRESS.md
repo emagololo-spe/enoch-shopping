@@ -2666,3 +2666,9 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Audited the dormant advertising code before enabling it. It is not installed or routed and is missing serializers, URL configuration and migrations; legacy `shop.User` / `shop.Product` model references need reconciliation.
 - Identified an estimated ROI calculation based on a fixed UGX 50,000 per conversion. It must not be exposed as actual return; verified order attribution is required or ROI should be omitted.
 - Recorded a safe rebuild sequence and release boundary in `docs/ETG_ADVERTISING_READINESS.md` and updated the image parity checklist. No paid campaign, ad placement, provider billing or production integration is enabled.
+
+
+## Advertising model relationship cleanup — 2026-12-26
+- Corrected dormant advertising model foreign-key labels to the active `users.User` setting and `catalog.Product` model, removing legacy `shop.User` / `shop.Product` references.
+- Removed the fabricated fixed-order-value ROI calculation. Campaign ROI now returns unavailable (`None`) until verified order attribution and finance reconciliation are implemented.
+- This is a model-source correction only. The advertising app remains intentionally uninstalled and unrouted because serializers, migrations, campaign permissions, billing safeguards and tests are not yet complete. Do not run migrations or enable paid ads based on this cleanup alone.
