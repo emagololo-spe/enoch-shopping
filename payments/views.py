@@ -219,6 +219,30 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                     eligibility_event="payment_confirmed",
                     actor=request.user,
                 )
+                # Notify each seller only after provider status, amount,
+                # currency and external reference have all been verified.
+                # Do not expose the buyer's address, phone or delivery data.
+                from notifications.services import create_notification
+                seller_profiles = (
+                    order.items.filter(product__seller__isnull=False)
+                    .values_list("product__seller_id", flat=True).distinct()
+                )
+                from sellers.models import SellerProfile
+                for seller in SellerProfile.objects.filter(
+                    pk__in=seller_profiles
+                ).select_related("user"):
+                    item_names = list(
+                        order.items.filter(product__seller=seller)
+                        .values_list("product_name", flat=True).distinct()
+                    )
+                    create_notification(
+                        seller.user,
+                        "Payment confirmed — prepare your order",
+                        f"Payment for order #{order.pk} is verified. You may begin preparation for: {', '.join(item_names[:5])}.",
+                        notification_type="order",
+                        related_id=order.pk,
+                        related_type="order",
+                    )
             elif provider_status in {"FAILED", "REJECTED"}:
                 payment.status = Payment.Status.FAILED
                 payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
