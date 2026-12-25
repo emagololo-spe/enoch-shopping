@@ -1076,3 +1076,103 @@ class EtgDashboardLogisticsNavigationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "/business-os/fulfilment/")
         self.assertContains(response, "Open staff operations")
+
+class EtgDashboardCommissionOverviewTests(TestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from sellers.models import SellerProfile
+        from orders.models import Order, OrderItem
+        from commissions.models import CommissionEntry
+
+        User = get_user_model()
+        self.owner = User.objects.create_user(
+            username="etg-commission-owner", email="etg-commission-owner@example.test"
+        )
+        self.other_owner = User.objects.create_user(
+            username="etg-commission-other", email="etg-commission-other@example.test"
+        )
+        self.buyer = User.objects.create_user(
+            username="etg-commission-buyer", email="etg-commission-buyer@example.test"
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.owner, store_name="ETG Commission Store",
+            store_slug="etg-commission-store", status=SellerProfile.Status.VERIFIED,
+        )
+        self.other_seller = SellerProfile.objects.create(
+            user=self.other_owner, store_name="Other Commission Store",
+            store_slug="other-commission-store", status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(name="Commission Goods", slug="commission-goods")
+        product = Product.objects.create(
+            name="Commission Product", slug="commission-product", category=category,
+            seller=self.seller, sku="ETG-COMM-001", price=Decimal("100000.00"),
+            currency="UGX", status=Product.Status.ACTIVE,
+        )
+        other_product = Product.objects.create(
+            name="Other Commission Product", slug="other-commission-product",
+            category=category, seller=self.other_seller, sku="ETG-COMM-002",
+            price=Decimal("50000.00"), currency="UGX", status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=self.buyer, status=Order.Status.PAID, currency="UGX",
+            subtotal=Decimal("100000.00"), total=Decimal("100000.00"),
+        )
+        other_order = Order.objects.create(
+            user=self.buyer, status=Order.Status.PAID, currency="USD",
+            subtotal=Decimal("50.00"), total=Decimal("50.00"),
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            seller_name=self.seller.store_name, unit_price=Decimal("100000.00"), quantity=1,
+        )
+        other_item = OrderItem.objects.create(
+            order=other_order, product=other_product, product_name=other_product.name,
+            seller_name=self.other_seller.store_name, unit_price=Decimal("50.00"), quantity=1,
+        )
+        CommissionEntry.objects.create(
+            order_item=item, seller=self.seller, buyer=self.buyer,
+            order_reference=f"ETG-{order.pk}", currency="UGX",
+            gross_amount=Decimal("100000.00"), commission_rate=Decimal("5.00"),
+            commission_amount=Decimal("5000.00"), seller_net_amount=Decimal("95000.00"),
+            eligibility_event=CommissionEntry.EligibilityEvent.PAYMENT_CONFIRMED,
+            idempotency_key="etg-commission-owner-entry",
+        )
+        CommissionEntry.objects.create(
+            order_item=other_item, seller=self.other_seller, buyer=self.buyer,
+            order_reference=f"ETG-{other_order.pk}", currency="USD",
+            gross_amount=Decimal("50.00"), commission_rate=Decimal("8.00"),
+            commission_amount=Decimal("4.00"), seller_net_amount=Decimal("46.00"),
+            eligibility_event=CommissionEntry.EligibilityEvent.PAYMENT_CONFIRMED,
+            idempotency_key="etg-commission-other-entry",
+        )
+
+    def test_verified_seller_sees_only_own_commission_ledger(self):
+        self.client.force_login(self.owner)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["commission_rows"]), 1)
+        row = response.context["commission_rows"][0]
+        self.assertEqual(row["currency"], "UGX")
+        self.assertEqual(str(row["commission_total"]), "5000")
+        self.assertContains(response, "5,000.00")
+        self.assertNotContains(response, "Other Commission Store")
+        self.assertNotContains(response, "46.00 USD")
+
+    def test_unverified_seller_does_not_see_commission_rows(self):
+        from sellers.models import SellerProfile
+        self.seller.status = SellerProfile.Status.PENDING
+        self.seller.save(update_fields=["status", "updated_at"])
+        self.client.force_login(self.owner)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["commission_rows"], [])
+        self.assertIsNone(response.context["commission_seller_profile"])
+        self.assertContains(response, "verified seller profile is required")
+
+    def test_anonymous_visitor_gets_sign_in_prompt_not_financial_data(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["commission_rows"], [])
+        self.assertContains(response, "Sign in as a verified seller")
+        self.assertNotContains(response, "5,000.00")
