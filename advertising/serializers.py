@@ -26,8 +26,6 @@ class AdCampaignSerializer(serializers.ModelSerializer):
         )
 
     def get_roi(self, obj):
-        # Revenue attribution is not implemented. Never imply an estimate
-        # is a verified financial return.
         return None
 
     def validate_budget(self, value):
@@ -46,7 +44,7 @@ class AdCampaignSerializer(serializers.ModelSerializer):
 
 
 class CampaignOwnedSerializer(serializers.ModelSerializer):
-    """Base serializer that only accepts campaigns owned by the signed-in user."""
+    """Only accepts campaigns owned by the signed-in advertiser while draft."""
 
     def get_fields(self):
         fields = super().get_fields()
@@ -98,12 +96,17 @@ class ProductPromotionSerializer(CampaignOwnedSerializer):
 
     def validate_product(self, product):
         request = self.context.get("request")
-        # Only allow the advertiser to promote a product in their own
-        # verified seller catalogue. Platform-owned products require staff
-        # sponsorship and are not advertiser-self-service.
         seller = getattr(product, "seller", None)
-        if not seller or seller.user_id != request.user.id or seller.status != "verified":
-            raise serializers.ValidationError("You may only promote products in your own verified store.")
+        if (
+            not request
+            or not request.user.is_authenticated
+            or not seller
+            or seller.user_id != request.user.id
+            or seller.status != "verified"
+        ):
+            raise serializers.ValidationError(
+                "You may only promote products in your own verified store."
+            )
         return product
 
 
