@@ -26,5 +26,6 @@ urlpatterns = [
     path("ledger/journals/", JournalEntryListCreateView.as_view(), name="group-finance-journals"),
     path("ledger/journals/<int:pk>/post/", JournalEntryPostView.as_view(), name="group-finance-journal-post"),
     path("ledger/trial-balance/", LedgerTrialBalanceView.as_view(), name="group-finance-trial-balance"),
+    path("ledger/reconciliation/", LedgerReconciliationView.as_view(), name="group-finance-ledger-reconciliation"),
     path("audit-events/", FinanceAuditEventListView.as_view(), name="group-finance-audit-events"),
 ]
