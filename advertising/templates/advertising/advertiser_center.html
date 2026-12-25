@@ -19,6 +19,13 @@
     {% endfor %}
   {% endif %}
 
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><div class="small text-muted">Campaigns</div><div class="fs-3 fw-bold">{{ summary.campaign_count }}</div><div class="small text-muted">{{ summary.active_count }} active · {{ summary.review_count }} under review</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><div class="small text-muted">Total planned budget</div><div class="fs-4 fw-bold">UGX {{ summary.total_budget|floatformat:0 }}</div><div class="small text-muted">Not a payment or spend total</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><div class="small text-muted">Recorded impressions</div><div class="fs-3 fw-bold">{{ summary.impressions }}</div><div class="small text-muted">Across your campaigns</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><div class="small text-muted">Clicks · CTR</div><div class="fs-3 fw-bold">{{ summary.clicks }}</div><div class="small text-muted">{{ summary.ctr }}% recorded click-through rate</div></div></div></div>
+  </div>
+
   <div class="row g-4">
     <div class="col-12 col-lg-5">
       <section class="card border-0 shadow-sm rounded-4">
