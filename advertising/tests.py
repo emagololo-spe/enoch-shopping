@@ -34,6 +34,11 @@ class CampaignModerationServiceTests(TestCase):
             start_date=timezone.now() + timedelta(days=1),
             end_date=timezone.now() + timedelta(days=8),
         )
+        Banner.objects.create(
+            campaign=self.campaign, title="Launch banner",
+            image="ads/test-banner.png", link_url="https://example.com",
+            placement="header",
+        )
 
     def test_advertiser_submits_campaign_for_review(self):
         result = submit_campaign(self.campaign, self.advertiser)
@@ -119,6 +124,11 @@ class CampaignModerationApiTests(TestCase):
             budget=Decimal("50000"),
             start_date=timezone.now() + timedelta(days=1),
             end_date=timezone.now() + timedelta(days=5),
+        )
+        Banner.objects.create(
+            campaign=self.campaign, title="API launch banner",
+            image="ads/api-banner.png", link_url="https://example.com",
+            placement="header",
         )
         self.client = APIClient()
         self.submit_url = reverse(
