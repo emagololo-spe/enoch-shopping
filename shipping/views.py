@@ -558,6 +558,34 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 "vehicle": item.vehicle.registration_number, "vehicle_type": item.vehicle.vehicle_type,
                 "assigned_at": item.assigned_at} for item in assignments]})
 
+    @action(detail=False, methods=["get"], url_path="driver/history")
+    def driver_history(self, request):
+        """Return only this driver's own completed delivery assignment history."""
+        driver = FleetDriver.objects.filter(user=request.user, active=True, partner__active=True).first()
+        if driver is None:
+            return Response({"detail": "This account is not linked to an active ETG driver profile."}, status=status.HTTP_403_FORBIDDEN)
+        assignments = ShipmentAssignment.objects.filter(
+            driver=driver, active=False, released_at__isnull=False,
+            shipment__status=Shipment.Status.DELIVERED,
+        ).select_related("shipment", "partner", "vehicle").order_by("-released_at")[:50]
+        results = []
+        for item in assignments:
+            elapsed = (item.released_at - item.assigned_at).total_seconds() / 3600
+            results.append({
+                "assignment_id": item.pk,
+                "shipment_id": item.shipment_id,
+                "tracking_number": item.shipment.tracking_number,
+                "status": item.shipment.status,
+                "status_display": item.shipment.get_status_display(),
+                "vehicle": item.vehicle.registration_number,
+                "partner": item.partner.name,
+                "assigned_at": item.assigned_at,
+                "released_at": item.released_at,
+                "delivery_date": item.shipment.actual_delivery_date,
+                "assignment_hours": round(elapsed, 1) if elapsed >= 0 else None,
+            })
+        return Response({"driver": {"name": driver.full_name}, "count": len(results), "results": results})
+
     @action(detail=True, methods=["post"], url_path="driver/location")
     @transaction.atomic
     def driver_location(self, request, pk=None):
