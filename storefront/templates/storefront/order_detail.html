@@ -1040,6 +1040,13 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="shipment-summary" style="margin-top:18px;padding:16px;border:1px solid #e7eaf2;border-radius:14px;background:#fafbff;">
+                            <div style="font-size:10px;font-weight:800;letter-spacing:1px;color:#4f46e5;">ENOCK LOGISTICS · LIVE ORDER RECORD</div>
+                            <strong id="shipmentTrackingNumber" style="display:block;margin-top:8px;">Shipment details will appear when fulfilment begins.</strong>
+                            <p id="shipmentStatus" style="margin:6px 0;color:#667085;font-size:12px;">Shipment status pending.</p>
+                            <p id="shipmentEta" style="margin:0;color:#667085;font-size:12px;"></p>
+                            <p id="shipmentLastUpdate" style="margin:6px 0 0;color:#667085;font-size:12px;"></p>
+                        </div>
                     </article>
 
                     <!-- Order items -->
@@ -1244,12 +1251,14 @@ document.addEventListener("DOMContentLoaded", function () {
         if (element) element.textContent = value ?? "—";
     }
 
+    let orderCurrency = "UGX";
+
     function formatMoney(value) {
         const amount = Number(value);
         const safeAmount = Number.isFinite(amount) ? amount : 0;
 
-        return "UGX " + safeAmount.toLocaleString("en-UG", {
-            maximumFractionDigits: 0
+        return orderCurrency + " " + safeAmount.toLocaleString("en", {
+            maximumFractionDigits: 2
         });
     }
 
@@ -1426,8 +1435,10 @@ document.addEventListener("DOMContentLoaded", function () {
         if (errorElement) errorElement.style.display = "none";
         if (layoutElement) layoutElement.style.display = "grid";
 
+        orderCurrency = order.currency || "UGX";
         const orderNumber = order.order_number ?? order.id ?? "—";
-        const status = order.status ?? "Processing";
+        const shipment = order.shipment_summary || null;
+        const status = shipment?.status || order.status || "Processing";
         const items = Array.isArray(order.items) ? order.items : [];
 
         setText("orderNumber", "Order #" + orderNumber);
@@ -1457,7 +1468,7 @@ document.addEventListener("DOMContentLoaded", function () {
         );
         setText(
             "deliveryAddress",
-            order.delivery_address || "Delivery address not provided."
+            order.delivery_address || order.shipping_address || "Delivery address not provided."
         );
         setText(
             "deliveryPhone",
@@ -1469,6 +1480,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
         renderItems(items);
         updateTimeline(status);
+
+        const trackingNumber = shipment?.tracking_number || "";
+        setText("shipmentTrackingNumber", trackingNumber
+            ? "Tracking number: " + trackingNumber
+            : "Shipment record is not available yet.");
+        setText("shipmentStatus", shipment?.status_display || "Awaiting fulfilment update");
+        setText("shipmentEta", shipment?.estimated_delivery
+            ? "Estimated delivery: " + shipment.estimated_delivery
+            : "");
+        setText("shipmentLastUpdate", shipment?.last_event_title
+            ? "Latest update: " + shipment.last_event_title +
+              (shipment.last_event_at ? " · " + formatDate(shipment.last_event_at) : "")
+            : "Shipment updates will appear here when recorded.");
     };
 
     const printButton = document.getElementById("printOrderButton");
