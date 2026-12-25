@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from .models import Commission
+from .models import Commission, CommissionEntry
 from .services import create_commission
 
 
@@ -195,3 +195,17 @@ class OrderItemCommissionLedgerTests(TestCase):
         entry.commission_rate = Decimal("1.00")
         with self.assertRaises(ValidationError):
             entry.save()
+
+
+    def test_cod_commission_requires_confirmed_delivery(self):
+        from .services import record_order_commissions
+        self.order.payment_method = "cash_on_delivery"
+        self.order.status = self.order.Status.PENDING
+        self.order.save(update_fields=["payment_method", "status"])
+        with self.assertRaises(ValueError):
+            record_order_commissions(order=self.order, eligibility_event="cod_delivered")
+        self.order.status = self.order.Status.DELIVERED
+        self.order.save(update_fields=["status"])
+        entries = record_order_commissions(order=self.order, eligibility_event="cod_delivered")
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].eligibility_event, "cod_delivered")
