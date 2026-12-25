@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/messages/", include("messaging.urls")),
     path("api/localization/", include("localization.urls")),
     path("api/payments/", include("payments.urls")),
+    path("api/commissions/", include("commissions.api_urls")),
     path("api/shipping/", include("shipping.urls")),
 ]
 if settings.DEBUG:
