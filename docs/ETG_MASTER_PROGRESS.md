@@ -1197,3 +1197,33 @@ restored-database rehearsal, and separate approval.
 - The newer commission oversight code/test commit `581026a` is pushed to
   `solid-invention`. CI run `51808623351` passed all steps, including Django
   system check, migration consistency and the complete automated test suite.
+
+## Stock reservation lifecycle audit — 2026-12-25
+
+### Verified current behavior
+
+- Checkout locks each active product row, checks available quantity, creates the order and order items, then immediately decrements `Product.stock_quantity`.
+- There is no stock-reservation model, reservation expiry field, order-cancellation endpoint, or stock-restoration service in the current order app.
+- Mobile-money/card payment initialization creates a single `Payment` per order. It can remain `created` or `pending`; a provider request timeout is recorded as an uncertain outcome and deliberately blocks automatic retry.
+- MTN status verification marks an order paid only after amount, currency and external reference match. A late success cannot pay an order that has left the pending/paid state.
+- Cash-on-delivery orders are created as pending and do not use the online payment initialization flow.
+
+### Safety decision before implementation
+
+The existing stock decrement prevents overselling, but abandoned orders can hold stock indefinitely. A naive timeout that releases every unpaid order is unsafe: a mobile-money request may have reached the provider even when the application cannot confirm its result. Releasing stock in that state could allow a second buyer to purchase the same unit while the first provider transaction later succeeds.
+
+The implementation must therefore use an explicit, idempotent reservation ledger and distinguish these cases:
+
+1. COD orders: no automatic payment timeout; retain the stock allocation through fulfilment or an explicit cancellation workflow.
+2. Online orders with no payment attempt: eligible for expiry after the reservation window.
+3. Online orders with a provider-confirmed terminal failure: eligible for release after the order is safely cancelled.
+4. Online orders with a created/pending payment, provider timeout, or uncertain outcome: do not auto-release. Require provider reconciliation or an explicit reviewed resolution.
+5. Verified successful payment: consume the reservation; never restore stock as part of payment confirmation.
+6. Cancellation/release: lock the order, reservation and product rows; restore stock exactly once; write an audit event; make retries harmless.
+
+### Current milestone status
+
+- Audit completed; no stock or order data changed.
+- Automatic expiry is not enabled.
+- The next code batch is the reservation model and migration, transactional release/consume service, management command, checkout/payment integration, and regression tests. Schedule it only after CI passes; no Render cron or production deployment is authorized by this audit.
+
