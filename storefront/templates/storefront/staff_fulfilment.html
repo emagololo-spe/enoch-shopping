@@ -20,6 +20,10 @@
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivery exceptions</div><div id="staffExceptionCount" class="fs-3 fw-bold">—</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered today</div><div id="staffDeliveredToday" class="fs-3 fw-bold">—</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered this month</div><div id="staffDeliveredMonth" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Shipments awaiting seller handover</div><div id="staffHandoverShipments" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Ready for carrier pickup</div><div id="staffCarrierReady" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Awaiting customer verification</div><div id="staffCustomerVerification" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Rejected QR / OTP checks today</div><div id="staffVerificationRejected" class="fs-3 fw-bold text-danger">—</div></div></div></div>
   </div>
   <section class="card border-0 shadow-sm mb-4"><div class="card-body"><h2 class="h6 fw-bold mb-3">Shipment lifecycle</h2><div id="staffShipmentStatusBreakdown" class="d-flex flex-wrap gap-2 small text-secondary">Loading status totals…</div></div></section>
   <div id="staffFulfilmentMessage" class="alert alert-info" role="status">Loading shipment operations…</div>
@@ -77,6 +81,10 @@ document.addEventListener("DOMContentLoaded",()=>{
       document.getElementById("staffExceptionCount").textContent=s.with_delivery_exceptions??0;
       document.getElementById("staffDeliveredToday").textContent=s.delivered_today??0;
       document.getElementById("staffDeliveredMonth").textContent=s.delivered_this_month??0;
+      document.getElementById("staffHandoverShipments").textContent=s.awaiting_seller_handover??0;
+      document.getElementById("staffCarrierReady").textContent=s.ready_for_carrier_pickup??0;
+      document.getElementById("staffCustomerVerification").textContent=s.awaiting_customer_verification??0;
+      document.getElementById("staffVerificationRejected").textContent=data.verification?.rejected_today??0;
       box.innerHTML=Object.entries(counts).map(([key,value])=>'<span class="badge rounded-pill text-bg-light border px-3 py-2">'+safe(labels[key]||key.replaceAll("_"," "))+' · '+Number(value)+'</span>').join("");
     }catch(error){box.textContent="Summary unavailable: "+error.message;}
   }
