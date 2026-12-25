@@ -2643,3 +2643,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Request form collects amount, currency, payout method and masked destination reference only; sends CSRF and a fresh Idempotency-Key; backend continues to enforce seller ownership, available balance, concurrency locking and idempotent retries.
 - Clear disclosure: request creates a pending finance review and reserves funds; it does not initiate an automatic bank/mobile-money transfer. Finance settlement still requires authorised review, refund reconciliation and settlement evidence.
 - Added Seller Centre page regression test for verified seller wallet and request form. CI pending. No production deployment, production database migration or merge to main.
+
+
+## ETG Education & Digital Learning foundation
+- Added a dedicated `education` Django app with published course catalogue, course details, instructor/course administration, ordered lessons, learner enrolments and per-lesson completion tracking.
+- Added student-only My Learning dashboard with progress percentages and course completion timestamp. Enrolment and lesson completion require authenticated POST requests; unique database constraints make enrolment/progress idempotent.
+- Unpublished courses and lessons are excluded from public discovery and completion endpoints. Lesson content is hidden until a learner enrols; learner progress is scoped to the signed-in account.
+- Connected the ETG dashboard Education division to `/learn/`. Course publishing is currently staff-managed through Django Admin; no payment, certificate issuance, live classes, external LMS or content-hosting integration is claimed.
+- Added initial migration and regression tests for publication visibility, enrolment, access control and progress. CI pending. No production deployment, production database migration or merge to main.
