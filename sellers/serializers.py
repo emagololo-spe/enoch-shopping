@@ -19,7 +19,7 @@ class SellerProfileSerializer(serializers.ModelSerializer):
             "default_currency",
             "status",
             "commission_rate",
-            "commission_agreement_approved",
+            "commission_agreement_reference",\n            "commission_agreement_approved",
             "created_at",
             "updated_at",
         ]
