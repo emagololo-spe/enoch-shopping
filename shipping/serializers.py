@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, DeliveryProof
 
 
 class ShippingZoneSerializer(serializers.ModelSerializer):
@@ -41,10 +41,20 @@ class ShipmentEventSerializer(serializers.ModelSerializer):
         ]
 
 
+class DeliveryProofSerializer(serializers.ModelSerializer):
+    method_display = serializers.CharField(source="get_method_display", read_only=True)
+
+    class Meta:
+        model = DeliveryProof
+        fields = ["recipient_name", "method", "method_display", "delivery_note", "recorded_at"]
+        read_only_fields = fields
+
+
 class ShipmentSerializer(serializers.ModelSerializer):
     locations = ShipmentLocationSerializer(many=True, read_only=True)
     events = ShipmentEventSerializer(many=True, read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
+    delivery_proof = DeliveryProofSerializer(read_only=True)
 
     class Meta:
         model = Shipment
@@ -68,6 +78,7 @@ class ShipmentSerializer(serializers.ModelSerializer):
             "last_location_update",
             "locations",
             "events",
+            "delivery_proof",
             "created_at",
             "updated_at",
         ]
