@@ -228,7 +228,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         create_notification(
             return_request.user,
             "Return request approved" if decision == "approve" else "Return request declined",
-            f"Your return request for order #{return_request.order_id} was {decision}d. {note}".strip(),
+            f"Your return request for order #{return_request.order_id} was {'approved' if decision == 'approve' else 'rejected'}. {note}".strip(),
             notification_type="order", related_id=return_request.pk, related_type="return_request",
         )
         return Response(self.get_serializer(return_request).data)
