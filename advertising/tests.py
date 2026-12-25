@@ -388,7 +388,7 @@ class StaffCampaignBillingPageTests(TestCase):
         )
         self.invoice = issue_campaign_invoice(self.campaign, self.advertiser)
         self.url = reverse("advertising_staff_billing")
-        self.client = APIClient()
+        self.api_client = APIClient()
         self.activate_url = reverse(
             "advertising-campaign-activate", args=[self.campaign.pk],
         )
@@ -421,14 +421,14 @@ class StaffCampaignBillingPageTests(TestCase):
         verify_url = reverse(
             "advertising-campaign-verify-payment", args=[self.campaign.pk],
         )
-        self.client.force_authenticate(self.staff)
-        verified = self.client.post(
+        self.api_client.force_authenticate(self.staff)
+        verified = self.api_client.post(
             verify_url,
             {"payment_method": "bank_transfer", "payment_reference": "API-PAID-REF-991"},
             format="json",
         )
         self.assertEqual(verified.status_code, 200)
-        activated = self.client.post(self.activate_url, {}, format="json")
+        activated = self.api_client.post(self.activate_url, {}, format="json")
         self.assertEqual(activated.status_code, 200)
         self.campaign.refresh_from_db()
         invoice.refresh_from_db()
