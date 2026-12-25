@@ -136,3 +136,47 @@ class FinanceAuditEvent(models.Model):
 
     def __str__(self):
         return f"{self.entity_type}:{self.object_id} {self.action}"
+
+
+class IncomeRecord(models.Model):
+    class Status(models.TextChoices):
+        RECORDED = "recorded", "Recorded — awaiting verification"
+        VERIFIED = "verified", "Verified"
+        REJECTED = "rejected", "Rejected"
+
+    division = models.ForeignKey(BusinessDivision, on_delete=models.PROTECT, related_name="income_records")
+    description = models.CharField(max_length=240)
+    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    currency = models.CharField(max_length=3, default="UGX")
+    income_date = models.DateField()
+    source_reference = models.CharField(max_length=180)
+    evidence_reference = models.CharField(max_length=180, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.RECORDED)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recorded_etg_income")
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="verified_etg_income")
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verification_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-income_date", "-created_at"]
+        indexes = [models.Index(fields=["division", "status", "currency", "income_date"], name="etg_income_div_status_idx")]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="etg_income_positive_amount")]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Income records are immutable; use the verification workflow.")
+        if self.status != self.Status.RECORDED:
+            raise ValidationError("New income records must begin in recorded status.")
+        if not self.division.is_active:
+            raise ValidationError("Income must be recorded against an active division.")
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isalpha():
+            raise ValidationError("Use a three-letter currency code.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Income records cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.division} — {self.amount} {self.currency}"

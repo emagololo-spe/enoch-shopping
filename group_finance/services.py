@@ -72,3 +72,34 @@ def settle_expense(expense_id, actor, payment_reference, evidence_reference):
         metadata={"amount": str(expense.amount), "currency": expense.currency},
     )
     return expense
+
+
+@transaction.atomic
+def review_income_record(record_id, actor, decision, note=""):
+    from django.utils import timezone
+    from .models import IncomeRecord
+
+    record = IncomeRecord.objects.select_for_update().get(pk=record_id)
+    if record.status != IncomeRecord.Status.RECORDED:
+        raise ValidationError("Only recorded income can be reviewed.")
+    if record.recorded_by_id == actor.pk:
+        raise ValidationError("The person recording income cannot verify or reject it.")
+    if decision not in {"verify", "reject"}:
+        raise ValidationError("Decision must be verify or reject.")
+    note = (note or "").strip()
+    if decision == "verify" and not record.evidence_reference.strip():
+        raise ValidationError("Evidence reference is required before income can be verified.")
+    if decision == "reject" and not note:
+        raise ValidationError("A reason is required when rejecting an income record.")
+    new_status = IncomeRecord.Status.VERIFIED if decision == "verify" else IncomeRecord.Status.REJECTED
+    IncomeRecord.objects.filter(pk=record.pk, status=IncomeRecord.Status.RECORDED).update(
+        status=new_status, verified_by=actor, verified_at=timezone.now(), verification_note=note
+    )
+    record.refresh_from_db()
+    FinanceAuditEvent.objects.create(
+        entity_type="income", object_id=record.pk, action=new_status, actor=actor, note=note,
+        metadata={"division": record.division.code, "amount": str(record.amount),
+                  "currency": record.currency, "source_reference": record.source_reference,
+                  "evidence_reference": record.evidence_reference},
+    )
+    return record

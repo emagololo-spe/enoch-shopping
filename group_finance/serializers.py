@@ -95,3 +95,35 @@ class FinanceAuditEventSerializer(serializers.ModelSerializer):
         model = FinanceAuditEvent
         fields = ["id", "entity_type", "object_id", "action", "actor", "actor_name", "note", "metadata", "created_at"]
         read_only_fields = fields
+
+
+from .models import IncomeRecord
+
+
+class IncomeRecordSerializer(serializers.ModelSerializer):
+    division_name = serializers.CharField(source="division.name", read_only=True)
+    recorded_by_name = serializers.CharField(source="recorded_by.username", read_only=True)
+    verified_by_name = serializers.CharField(source="verified_by.username", read_only=True)
+
+    class Meta:
+        model = IncomeRecord
+        fields = ["id", "division", "division_name", "description", "amount", "currency",
+                  "income_date", "source_reference", "evidence_reference", "status",
+                  "recorded_by", "recorded_by_name", "verified_by", "verified_by_name",
+                  "verified_at", "verification_note", "created_at"]
+        read_only_fields = ["id", "status", "recorded_by", "recorded_by_name", "verified_by",
+                            "verified_by_name", "verified_at", "verification_note", "created_at"]
+
+    def validate_currency(self, value):
+        value = value.strip().upper()
+        if len(value) != 3 or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter currency code.")
+        return value
+
+    def validate_division(self, value):
+        if not value.is_active:
+            raise serializers.ValidationError("Select an active business division.")
+        return value
+
+    def validate_evidence_reference(self, value):
+        return value.strip()

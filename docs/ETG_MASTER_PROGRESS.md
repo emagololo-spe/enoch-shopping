@@ -737,3 +737,25 @@ restored-database rehearsal, and separate approval.
 - This is a user-interface safeguard only. Django admin remains responsible for enforcing permissions on every destination; hiding a link is not treated as an access-control boundary.
 - No database schema, financial record, or user/group assignment was changed.
 - Verification is pending on the next GitHub Actions run; no production migration, merge to main, or Render deployment was performed.
+
+
+### ETG group-finance income register — 2026-12-25
+
+- Added an evidence-backed income register for non-marketplace revenue at
+  division level. Staff can record an item with currency, date, source
+  reference and supporting evidence reference.
+- Income begins in a pending-verification state. A different staff member must
+  verify it; self-verification is blocked. Verification requires evidence,
+  while rejection requires a reason.
+- Income records are immutable after creation and cannot be deleted. Status
+  transitions use a locked service workflow and create append-only finance
+  audit events.
+- The group-finance dashboard reports verified income separately for each
+  division and currency. It does not net income against expenses or label the
+  result as profit. A double-entry general ledger and bank reconciliation
+  remain future work.
+- API routes: `GET|POST /api/admin/group-finance/income/` and
+  `POST /api/admin/group-finance/income/<id>/review/`.
+- Migration `group_finance.0002_incomerecord` adds the income table. It has
+  not been applied to an existing or production database. CI and migration
+  consistency checks must pass before any deployment decision.

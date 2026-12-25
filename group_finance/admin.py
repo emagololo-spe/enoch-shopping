@@ -63,3 +63,27 @@ class FinanceAuditEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from .models import IncomeRecord
+
+
+@admin.register(IncomeRecord)
+class IncomeRecordAdmin(admin.ModelAdmin):
+    list_display = ("division", "description", "amount", "currency", "income_date", "status", "recorded_by", "verified_by")
+    list_filter = ("status", "currency", "division", "income_date")
+    search_fields = ("description", "source_reference", "evidence_reference")
+    readonly_fields = (
+        "division", "description", "amount", "currency", "income_date",
+        "source_reference", "evidence_reference", "status", "recorded_by",
+        "verified_by", "verified_at", "verification_note", "created_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

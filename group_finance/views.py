@@ -6,12 +6,12 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent
+from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord
 from .serializers import (
     BusinessDivisionSerializer, ExpenseCategorySerializer,
-    BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer,
+    BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer, IncomeRecordSerializer,
 )
-from .services import approve_budget, review_expense, settle_expense
+from .services import approve_budget, review_expense, settle_expense, review_income_record
 
 
 ZERO = Decimal("0.00")
@@ -124,7 +124,7 @@ class GroupFinanceDashboardView(StaffAPIView):
             currencies = set(Budget.objects.filter(
                 division=division, status=Budget.Status.APPROVED
             ).values_list("currency", flat=True))
-            currencies.update(Expense.objects.filter(
+            currencies.update(IncomeRecord.objects.filter(division=division, status=IncomeRecord.Status.VERIFIED).values_list("currency", flat=True))\n            currencies.update(Expense.objects.filter(
                 division=division
             ).values_list("currency", flat=True))
             for currency in sorted(currencies):
@@ -140,7 +140,7 @@ class GroupFinanceDashboardView(StaffAPIView):
                     "division_code": division.code,
                     "division": division.name,
                     "currency": currency,
-                    "approved_budget": format(allocated, ".2f"),
+                    "verified_income": format(verified_income, ".2f"),\n                    "approved_budget": format(allocated, ".2f"),
                     "submitted_for_review": format(submitted, ".2f"),
                     "approved_unpaid_expenses": format(approved, ".2f"),
                     "paid_expenses": format(paid, ".2f"),
@@ -152,7 +152,42 @@ class GroupFinanceDashboardView(StaffAPIView):
             "division_balances": rows,
             "limitations": [
                 "This is an operational management report, not audited profit or a statutory financial statement.",
-                "Income recognition, tax, depreciation, inventory valuation, payroll and bank reconciliation are not yet implemented.",
+                "Tax, depreciation, inventory valuation, payroll and bank reconciliation are not yet implemented. Verified income is an evidence-backed register, not a double-entry general ledger.",
                 "Expenses are not transferred automatically; a paid status requires staff-entered payment and evidence references.",
             ],
         })
+
+
+class IncomeRecordListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = IncomeRecordSerializer
+    queryset = IncomeRecord.objects.select_related("division", "recorded_by", "verified_by")
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        for field in ("division", "status", "currency"):
+            value = self.request.query_params.get(field)
+            if value:
+                key = "division_id" if field == "division" else field
+                queryset = queryset.filter(**{key: value.upper() if field == "currency" else value})
+        start, end = self.request.query_params.get("start"), self.request.query_params.get("end")
+        if start:
+            queryset = queryset.filter(income_date__gte=start)
+        if end:
+            queryset = queryset.filter(income_date__lte=end)
+        return queryset
+
+    def perform_create(self, serializer):
+        serializer.save(recorded_by=self.request.user, status=IncomeRecord.Status.RECORDED)
+
+
+class IncomeRecordReviewView(StaffAPIView):
+    def post(self, request, pk):
+        try:
+            record = review_income_record(pk, request.user, request.data.get("decision", ""),
+                                          request.data.get("verification_note", ""))
+        except IncomeRecord.DoesNotExist:
+            return Response({"detail": "Income record not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response(IncomeRecordSerializer(record).data)

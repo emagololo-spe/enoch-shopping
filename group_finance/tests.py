@@ -176,3 +176,74 @@ class GroupFinanceAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(same_person_settlement.status_code, 400)
+
+
+class GroupFinanceIncomeTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.recorder = User.objects.create_superuser(
+            username="income-recorder", email="income-recorder@example.test",
+            password="strong-test-password",
+        )
+        self.reviewer = User.objects.create_user(
+            username="income-reviewer", email="income-reviewer@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        self.division = BusinessDivision.objects.get(code="enock-shopping-center")
+
+    def create_income(self, evidence="BANK-STATEMENT-008"):
+        self.client.force_authenticate(self.recorder)
+        return self.client.post("/api/admin/group-finance/income/", {
+            "division": self.division.pk,
+            "description": "Digital services contract payment",
+            "amount": "250000.00",
+            "currency": "UGX",
+            "income_date": "2026-12-25",
+            "source_reference": "CONTRACT-INVOICE-008",
+            "evidence_reference": evidence,
+            "status": "verified",
+            "recorded_by": self.reviewer.pk,
+        }, format="json")
+
+    def test_income_requires_independent_verification_and_updates_dashboard(self):
+        response = self.create_income()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["status"], "recorded")
+        self.assertEqual(response.data["recorded_by"], self.recorder.pk)
+        own_review = self.client.post(
+            f"/api/admin/group-finance/income/{response.data['id']}/review/",
+            {"decision": "verify"}, format="json",
+        )
+        self.assertEqual(own_review.status_code, 400)
+        self.client.force_authenticate(self.reviewer)
+        verified = self.client.post(
+            f"/api/admin/group-finance/income/{response.data['id']}/review/",
+            {"decision": "verify"}, format="json",
+        )
+        self.assertEqual(verified.status_code, 200, verified.data)
+        self.assertEqual(verified.data["status"], "verified")
+        self.assertEqual(verified.data["verified_by"], self.reviewer.pk)
+        dashboard = self.client.get("/api/admin/group-finance/dashboard/")
+        row = next(item for item in dashboard.data["division_balances"] if item["division_code"] == self.division.code)
+        self.assertEqual(row["verified_income"], "250000.00")
+
+    def test_income_without_evidence_cannot_be_verified_and_rejection_needs_reason(self):
+        response = self.create_income(evidence="")
+        self.client.force_authenticate(self.reviewer)
+        missing = self.client.post(
+            f"/api/admin/group-finance/income/{response.data['id']}/review/",
+            {"decision": "verify"}, format="json",
+        )
+        self.assertEqual(missing.status_code, 400)
+        no_reason = self.client.post(
+            f"/api/admin/group-finance/income/{response.data['id']}/review/",
+            {"decision": "reject"}, format="json",
+        )
+        self.assertEqual(no_reason.status_code, 400)
+        rejected = self.client.post(
+            f"/api/admin/group-finance/income/{response.data['id']}/review/",
+            {"decision": "reject", "verification_note": "No bank evidence supplied."},
+            format="json",
+        )
+        self.assertEqual(rejected.status_code, 200, rejected.data)
+        self.assertEqual(rejected.data["status"], "rejected")
