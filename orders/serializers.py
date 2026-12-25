@@ -46,7 +46,7 @@ class RefundRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = RefundRequest
         fields = [
-            "id", "order_item", "order_id", "product_name", "currency",
+            "id", "order_item", "return_request", "order_id", "product_name", "currency",
             "requested_amount", "reason", "status", "review_note",
             "reviewed_by", "reviewed_at", "created_at", "updated_at", "events",
         ]
