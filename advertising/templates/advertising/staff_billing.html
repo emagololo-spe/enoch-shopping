@@ -10,9 +10,24 @@
       <h1 class="h3 mt-2 mb-1">Advertising billing verification</h1>
       <p class="text-muted mb-0">Record payments only after independently confirming receipt in the actual provider or bank account.</p>
     </div>
-    <span class="badge text-bg-warning">{{ invoices|length }} open / paid invoices</span>
+    <span class="badge text-bg-secondary">{{ invoices|length }} matching invoices</span>
   </div>
 
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><div class="small text-muted">Pending invoices</div><div class="fs-3 fw-bold">{{ summary.pending_count }}</div><div class="small text-muted">Awaiting verified receipt</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><div class="small text-muted">Verified invoices</div><div class="fs-3 fw-bold">{{ summary.paid_count }}</div><div class="small text-muted">Staff-confirmed payments</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><div class="small text-muted">Submitted references</div><div class="fs-3 fw-bold">{{ summary.submitted_reference_count }}</div><div class="small text-muted">Still awaiting finance review</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><div class="small text-muted">Voided invoices</div><div class="fs-3 fw-bold">{{ summary.void_count }}</div><div class="small text-muted">Excluded from collections</div></div></div></div>
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-lg-6"><section class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><h2 class="h6">Verified collections by currency</h2>{% for item in summary.paid_totals %}<div class="d-flex justify-content-between border-bottom py-2"><span>{{ item.currency }}</span><strong>{{ item.total|floatformat:2 }} <small class="text-muted">({{ item.invoice_count }} invoices)</small></strong></div>{% empty %}<p class="small text-muted mb-0">No verified campaign collections yet.</p>{% endfor %}</div></section></div>
+    <div class="col-12 col-lg-6"><section class="card border-0 shadow-sm rounded-4 h-100"><div class="card-body"><h2 class="h6">Outstanding invoices by currency</h2>{% for item in summary.pending_totals %}<div class="d-flex justify-content-between border-bottom py-2"><span>{{ item.currency }}</span><strong>{{ item.total|floatformat:2 }} <small class="text-muted">({{ item.invoice_count }} invoices)</small></strong></div>{% empty %}<p class="small text-muted mb-0">No outstanding invoices.</p>{% endfor %}</div></section></div>
+  </div>
+  <form method="get" class="card border-0 shadow-sm rounded-4 mb-4"><div class="card-body row g-2 align-items-end">
+    <div class="col-12 col-md-7"><label class="form-label small" for="finance-search">Search invoices</label><input class="form-control" id="finance-search" name="q" value="{{ search_term }}" placeholder="Invoice ID, campaign, advertiser, email or payment reference"></div>
+    <div class="col-8 col-md-3"><label class="form-label small" for="finance-status">Status</label><select class="form-select" id="finance-status" name="status"><option value="all" {% if status_filter == "all" %}selected{% endif %}>All statuses</option><option value="pending" {% if status_filter == "pending" %}selected{% endif %}>Pending</option><option value="paid" {% if status_filter == "paid" %}selected{% endif %}>Paid</option><option value="void" {% if status_filter == "void" %}selected{% endif %}>Voided</option></select></div>
+    <div class="col-4 col-md-2 d-grid"><button class="btn btn-primary" type="submit">Filter</button></div>
+  </div></form>
   {% if messages %}
     {% for message in messages %}
       <div class="alert alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>
@@ -33,7 +48,10 @@
             <div class="small text-muted">Campaign budget</div>
           </div>
         </div>
-        {% for event in invoice.events.all %}
+        <div class="mt-3">
+          <details>
+            <summary class="small fw-semibold">Billing audit history ({{ invoice.events.all|length }})</summary>
+            <div class="border rounded-3 p-3 mt-2">        {% for event in invoice.events.all %}
           {% if event.event_type == "payment_reference_submitted" %}
             <div class="alert alert-info mt-3 mb-0">
               <strong>Advertiser submitted payment details — not yet verified</strong>
@@ -41,7 +59,10 @@
               <div class="small text-muted">Submitted {{ event.created_at|date:"d M Y H:i" }} by {{ event.actor.username }}</div>
             </div>
           {% endif %}
-        {% endfor %}
+            {% if event.event_type != "payment_reference_submitted" %}<div class="small border-bottom py-2">{{ event.event_type|title }} · {{ event.created_at|date:"d M Y H:i" }} · {{ event.actor.username }}<div class="text-muted">{{ event.note }}</div></div>{% endif %}
+            </div>
+          </details>
+        </div>
         {% if invoice.status == "pending" %}
           <form method="post" class="row g-2 align-items-end border-top mt-3 pt-3">
             {% csrf_token %}
