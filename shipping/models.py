@@ -131,6 +131,14 @@ class ShipmentEvent(models.Model):
     class Meta:
         ordering = ['-timestamp']
 
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Shipment events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Shipment events cannot be deleted.")
+
     def __str__(self):
         return f"{self.shipment.tracking_number} - {self.title}"
 
