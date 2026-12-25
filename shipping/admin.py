@@ -29,7 +29,16 @@ class ShipmentEventAdmin(admin.ModelAdmin):
     list_display = ["shipment", "event_type", "title", "location", "actor", "timestamp"]
     list_filter = ["event_type", "timestamp"]
     search_fields = ["shipment__tracking_number", "title", "location", "actor__username"]
-    readonly_fields = ["timestamp", "actor"]
+    readonly_fields = tuple(field.name for field in ShipmentEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(ReturnRequest)
