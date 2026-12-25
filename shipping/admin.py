@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent
 
 
 @admin.register(ShippingZone)
@@ -115,6 +115,38 @@ class ReturnRequestEventAdmin(admin.ModelAdmin):
     list_filter = ["action", "to_status", "created_at"]
     search_fields = ["return_request__order__id", "actor__username", "note"]
     readonly_fields = tuple(field.name for field in ReturnRequestEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ShipmentVerificationChallenge)
+class ShipmentVerificationChallengeAdmin(admin.ModelAdmin):
+    list_display = ["shipment", "purpose", "issued_by", "expires_at", "consumed_at", "attempts"]
+    list_filter = ["purpose", "created_at"]
+    readonly_fields = tuple(field.name for field in ShipmentVerificationChallenge._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ShipmentVerificationEvent)
+class ShipmentVerificationEventAdmin(admin.ModelAdmin):
+    list_display = ["challenge", "purpose", "result", "actor", "created_at"]
+    list_filter = ["purpose", "result", "created_at"]
+    readonly_fields = tuple(field.name for field in ShipmentVerificationEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
