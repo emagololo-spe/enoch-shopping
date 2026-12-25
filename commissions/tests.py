@@ -399,3 +399,20 @@ class ConfirmedRefundAuditTests(TestCase):
                 user=self.customer, related_type="refund_request", related_id=self.refund.pk
             ).count(), 1
         )
+
+
+    def test_settlement_rejects_linked_return_that_is_no_longer_received(self):
+        from shipping.models import ReturnRequest
+        linked_return = ReturnRequest.objects.create(
+            order=self.entry.order_item.order,
+            order_item=self.entry.order_item,
+            user=self.customer,
+            reason="Returned item requires inspection.",
+            status=ReturnRequest.Status.RECEIVED,
+        )
+        self.refund.return_request = linked_return
+        self.refund.save(update_fields=["return_request"])
+        linked_return.status = ReturnRequest.Status.COLLECTED
+        linked_return.save(update_fields=["status"])
+        with self.assertRaisesMessage(ValueError, "must remain received and inspected"):
+            self.settle()
