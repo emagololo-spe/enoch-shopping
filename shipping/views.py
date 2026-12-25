@@ -1,4 +1,6 @@
 from django.db import transaction
+from django.db.models import Count, Q
+from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -29,6 +31,79 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if user.is_staff:
             return Shipment.objects.all().prefetch_related("locations", "events")
         return Shipment.objects.filter(order__user=user).prefetch_related("locations", "events")
+
+    @action(detail=False, methods=["get"], url_path="operations-summary")
+    def operations_summary(self, request):
+        """Staff-only aggregate logistics dashboard; never returns customer-level data."""
+        if not request.user.is_staff:
+            return Response(
+                {"detail": "Only authorised staff can view logistics operations reports."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        from .models import SellerItemFulfilment
+
+        today = timezone.localdate()
+        month_start = today.replace(day=1)
+        active_statuses = [
+            Shipment.Status.PENDING,
+            Shipment.Status.PROCESSING,
+            Shipment.Status.PICKED_UP,
+            Shipment.Status.IN_TRANSIT,
+            Shipment.Status.OUT_FOR_DELIVERY,
+        ]
+        status_counts = {value: 0 for value, _label in Shipment.Status.choices}
+        status_counts.update({
+            row["status"]: row["count"]
+            for row in Shipment.objects.values("status").annotate(count=Count("pk"))
+        })
+        handover_counts = {value: 0 for value, _label in SellerItemFulfilment.Status.choices}
+        handover_counts.update({
+            row["status"]: row["count"]
+            for row in SellerItemFulfilment.objects.values("status").annotate(count=Count("pk"))
+        })
+        overdue = Shipment.objects.filter(
+            status__in=active_statuses,
+            estimated_delivery__lt=today,
+        ).count()
+        exception_shipments = Shipment.objects.filter(
+            events__event_type__in=[
+                ShipmentEvent.EventType.EXCEPTION,
+                ShipmentEvent.EventType.ATTEMPTED_DELIVERY,
+                ShipmentEvent.EventType.LOST,
+            ]
+        ).distinct().count()
+
+        return Response({
+            "as_of": timezone.now(),
+            "shipments": {
+                "total": Shipment.objects.count(),
+                "by_status": status_counts,
+                "overdue_active": overdue,
+                "delivered_today": Shipment.objects.filter(
+                    status=Shipment.Status.DELIVERED, actual_delivery_date=today
+                ).count(),
+                "delivered_this_month": Shipment.objects.filter(
+                    status=Shipment.Status.DELIVERED,
+                    actual_delivery_date__gte=month_start,
+                    actual_delivery_date__lte=today,
+                ).count(),
+                "with_delivery_exceptions": exception_shipments,
+            },
+            "seller_handover": {
+                "total_items": SellerItemFulfilment.objects.count(),
+                "by_status": handover_counts,
+                "awaiting_handover": sum(
+                    handover_counts.get(value, 0)
+                    for value in [
+                        SellerItemFulfilment.Status.PENDING,
+                        SellerItemFulfilment.Status.ACCEPTED,
+                        SellerItemFulfilment.Status.PREPARING,
+                        SellerItemFulfilment.Status.READY,
+                    ]
+                ),
+            },
+        })
 
     @action(detail=True, methods=["post"], url_path="transition")
     @transaction.atomic
