@@ -1,0 +1,46 @@
+{% extends "storefront/base.html" %}
+{% block title %}{{ course.title }} | ETG Education{% endblock %}
+{% block content %}
+<section class="container py-4">
+  <a href="{% url 'education:catalog' %}" class="small">← All courses</a>
+  <div class="my-3">
+    <span class="badge text-bg-light">{{ course.category }} · {{ course.get_level_display }}</span>
+    <h1 class="h2 mt-2">{{ course.title }}</h1>
+    <p class="text-muted">{{ course.summary }}</p>
+    <p>{{ course.description|linebreaks }}</p>
+  </div>
+  {% if enrollment %}
+    <div class="alert alert-success">You are enrolled in this course. Completed lessons are saved to My Learning.</div>
+  {% else %}
+    <form method="post" action="{% url 'education:enroll' course.slug %}">
+      {% csrf_token %}
+      <button class="btn btn-primary" type="submit">Enrol in this course</button>
+    </form>
+  {% endif %}
+  <h2 class="h5 mt-4">Course lessons</h2>
+  <div class="list-group">
+    {% for lesson in lessons %}
+      <article class="list-group-item">
+        <div class="d-flex justify-content-between gap-2">
+          <strong>{{ forloop.counter }}. {{ lesson.title }}</strong>
+          {% if lesson.id in completed_ids %}<span class="badge text-bg-success">Completed</span>{% endif %}
+        </div>
+        {% if enrollment %}
+          <div class="mt-2">{{ lesson.content|linebreaks }}</div>
+          {% if lesson.id not in completed_ids %}
+            <form method="post" action="{% url 'education:complete_lesson' lesson.id %}">
+              {% csrf_token %}
+              <button class="btn btn-outline-primary btn-sm mt-2" type="submit">Mark lesson complete</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <small class="text-muted">Enrol to access lesson content and record your progress.</small>
+        {% endif %}
+      </article>
+    {% empty %}
+      <div class="list-group-item text-muted">Lessons will appear when the instructor publishes them.</div>
+    {% endfor %}
+  </div>
+  {% if enrollment %}<a class="btn btn-outline-secondary mt-3" href="{% url 'education:my_learning' %}">View my learning progress</a>{% endif %}
+</section>
+{% endblock %}
