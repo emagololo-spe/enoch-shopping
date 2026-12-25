@@ -778,3 +778,25 @@ restored-database rehearsal, and separate approval.
 - Depreciation schedules, asset transfers, maintenance work orders, disposal
   approval and physical verification remain separate future workflows. The
   acquisition register is not a full fixed-asset accounting system.
+
+### ETG asset lifecycle and independent review — 2026-12-25
+
+- Added append-only asset lifecycle events for custody transfers, maintenance,
+  condition reviews and disposal requests. Each event is linked to an immutable
+  asset acquisition record and requires source and evidence references.
+- Custody transfers require the incoming custodian and destination location;
+  maintenance records require a service provider; condition reviews require an
+  assessed condition.
+- Lifecycle events begin pending and require a different staff member to
+  approve or reject. Rejection requires a reason. Submission and review create
+  append-only finance audit events.
+- API: `GET|POST /api/admin/group-finance/asset-events/` and
+  `POST /api/admin/group-finance/asset-events/<id>/review/`. Filters support
+  asset, event type and review status.
+- Asset event history is retained rather than overwriting acquisition details.
+  This release records approved events but does not automatically rewrite the
+  asset's current custodian/location, execute disposal, schedule maintenance,
+  or calculate depreciation. Those require further controlled workflows.
+- Asset creation and its audit event now share a database transaction.
+- Migration `group_finance.0004_assetevent` is required; it has not been
+  applied to production or an existing deployment database.
