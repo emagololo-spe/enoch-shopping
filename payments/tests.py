@@ -247,6 +247,33 @@ class PaymentSecurityTests(APITestCase):
         self.assertEqual(entry.commission_amount, Decimal("2500.00"))
 
     @patch("payments.views.get_payment_provider")
+    def test_uncertain_provider_failure_blocks_duplicate_collection_retry(self, get_provider):
+        from payments.providers import ProviderError
+
+        provider = Mock()
+        provider.collect.side_effect = ProviderError("network timeout after request")
+        get_provider.return_value = provider
+        payload = {
+            "order_id": self.order.pk,
+            "provider": "mtn_momo",
+            "phone": "256700000000",
+        }
+
+        first = self.client.post("/api/payments/initialize/", payload, format="json")
+        second = self.client.post("/api/payments/initialize/", payload, format="json")
+
+        self.assertEqual(first.status_code, 503)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(provider.collect.call_count, 1)
+        payment = Payment.objects.get(order=self.order)
+        self.assertEqual(payment.status, Payment.Status.CREATED)
+        self.assertTrue(PaymentEvent.objects.filter(
+            payment=payment,
+            event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+            safe_metadata__verification_result="initialization_uncertain",
+        ).exists())
+
+    @patch("payments.views.get_payment_provider")
     def test_provider_error_does_not_leak_raw_processor_details(self, get_provider):
         from payments.providers import ProviderError
 
@@ -260,7 +287,7 @@ class PaymentSecurityTests(APITestCase):
         )
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("processor-secret", str(response.data))
-        self.assertIn("not configured", response.data["detail"])
+        self.assertIn("Automatic retry is blocked", response.data["detail"])
 
 
 class MTNProviderIdempotencyTests(TestCase):
