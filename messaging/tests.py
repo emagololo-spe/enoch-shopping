@@ -54,8 +54,8 @@ class ConversationAccessTests(APITestCase):
             messages = self.client.get(reverse("message-list"))
             self.assertEqual(conversations.status_code, 200)
             self.assertEqual(messages.status_code, 200)
-            self.assertEqual(len(conversations.data), 1)
-            self.assertEqual(len(messages.data), 1)
+            self.assertEqual(len(conversations.data.get("results", conversations.data)), 1)
+            self.assertEqual(len(messages.data.get("results", messages.data)), 1)
 
     def test_unrelated_user_cannot_read_or_message_a_conversation(self):
         self.client.force_authenticate(user=self.other_user)
