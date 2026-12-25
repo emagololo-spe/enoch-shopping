@@ -15,6 +15,7 @@ from .models import (
 )
 from .services import (submit_campaign, review_campaign, pause_campaign, issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign)
 from .models import AdCampaignInvoice
+from .forms import AdvertiserCampaignForm
 from .serializers import (
     AdCampaignSerializer, VideoAdSerializer, BannerSerializer,
     ProductPromotionSerializer, AdMetricsSerializer, SponsorshipSerializer,
@@ -446,4 +447,59 @@ def staff_campaign_billing(request):
     return render(
         request, "advertising/staff_billing.html",
         {"invoices": invoices},
+    )
+
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def advertiser_campaign_center(request):
+    """Advertiser self-service campaign creation, submission and invoice access."""
+    if request.method == "POST":
+        action_name = request.POST.get("action")
+        if action_name == "create":
+            form = AdvertiserCampaignForm(request.POST)
+            if form.is_valid():
+                campaign = form.save(commit=False)
+                campaign.advertiser = request.user
+                campaign.save()
+                messages.success(
+                    request,
+                    f"Campaign “{campaign.name}” saved as a draft. Add creative material before submitting for review.",
+                )
+                return redirect("advertiser_campaign_center")
+        else:
+            campaign = get_object_or_404(
+                AdCampaign, pk=request.POST.get("campaign_id"),
+                advertiser=request.user,
+            )
+            try:
+                if action_name == "submit":
+                    result = submit_campaign(campaign, request.user)
+                    messages.success(request, f"{result.name} submitted for ETG review.")
+                elif action_name == "invoice":
+                    invoice = issue_campaign_invoice(campaign, request.user)
+                    messages.success(
+                        request,
+                        f"Invoice #{invoice.pk} issued for {invoice.currency} {invoice.amount}. Payment is not yet verified.",
+                    )
+                elif action_name == "pause":
+                    result = pause_campaign(campaign, request.user)
+                    messages.success(request, f"{result.name} has been paused.")
+                else:
+                    raise ValidationError("Unknown campaign action.")
+            except (PermissionDenied, ValidationError) as exc:
+                detail = str(exc) if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
+                messages.error(request, detail)
+            return redirect("advertiser_campaign_center")
+    else:
+        form = AdvertiserCampaignForm()
+
+    campaigns = AdCampaign.objects.filter(
+        advertiser=request.user,
+    ).select_related("advertiser").prefetch_related("invoice").order_by("-created_at")
+    return render(
+        request,
+        "advertising/advertiser_center.html",
+        {"form": form, "campaigns": campaigns},
     )
