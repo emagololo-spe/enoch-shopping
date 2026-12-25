@@ -15,7 +15,7 @@ from .models import (
 )
 from .services import (submit_campaign, review_campaign, pause_campaign, issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign)
 from .models import AdCampaignInvoice
-from .forms import AdvertiserCampaignForm, AdvertiserBannerForm
+from .forms import AdvertiserCampaignForm, AdvertiserBannerForm, AdvertiserProductPromotionForm
 from .serializers import (
     AdCampaignSerializer, VideoAdSerializer, BannerSerializer,
     ProductPromotionSerializer, AdMetricsSerializer, SponsorshipSerializer,
@@ -457,6 +457,7 @@ def advertiser_campaign_center(request):
     """Advertiser self-service campaign creation, creative upload and billing."""
     form = AdvertiserCampaignForm()
     banner_form = AdvertiserBannerForm(user=request.user)
+    promotion_form = AdvertiserProductPromotionForm(user=request.user)
 
     editing_campaign = None
     if request.method == "GET" and request.GET.get("edit"):
@@ -495,6 +496,17 @@ def advertiser_campaign_center(request):
                 messages.success(
                     request,
                     f"Banner creative “{banner.title}” saved to {banner.campaign.name}. It remains inactive until the campaign is reviewed, paid and activated.",
+                )
+                return redirect("advertiser_campaign_center")
+        elif action_name == "create_promotion":
+            promotion_form = AdvertiserProductPromotionForm(
+                request.POST, user=request.user,
+            )
+            if promotion_form.is_valid():
+                promotion = promotion_form.save()
+                messages.success(
+                    request,
+                    f"Product promotion for {promotion.product.name} saved to {promotion.campaign.name}. It remains inactive until the campaign is reviewed, paid and activated.",
                 )
                 return redirect("advertiser_campaign_center")
         else:
@@ -545,7 +557,7 @@ def advertiser_campaign_center(request):
         request,
         "advertising/advertiser_center.html",
         {
-            "form": form, "banner_form": banner_form,
+            "form": form, "banner_form": banner_form, "promotion_form": promotion_form,
             "campaigns": campaigns, "editing_campaign": editing_campaign,
             "summary": summary,
         },
