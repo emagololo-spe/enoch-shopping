@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from users.models import User
 from .admin import AdCampaignAdmin
-from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner
+from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner, ProductPromotion
 from .services import issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign
 from .forms import AdvertiserBannerForm, AdvertiserProductPromotionForm
 from catalog.models import Category, Product
@@ -680,3 +680,59 @@ class AdvertiserCampaignCentreTests(TestCase):
         self.assertEqual([item.pk for item in choices], [own_draft.pk])
         self.assertNotIn(approved, choices)
         self.assertNotIn(other_draft, choices)
+
+
+
+class ProductPromotionApiSafetyTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="promotion-api-owner", email="promotion-api-owner@example.com",
+            password="Strong-password-123",
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.owner)
+        self.store = SellerProfile.objects.create(
+            user=self.owner, store_name="Promotion API Store",
+            store_slug="promotion-api-store", status="verified",
+        )
+        self.category = Category.objects.create(
+            name="Promotion API Category", slug="promotion-api-category",
+        )
+        self.campaign = AdCampaign.objects.create(
+            name="Promotion API Draft", advertiser=self.owner,
+            budget=Decimal("25000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=5),
+        )
+        self.url = reverse("advertising-product-promotion-list")
+
+    def make_product(self, name, slug, sku, status):
+        return Product.objects.create(
+            name=name, slug=slug, sku=sku, category=self.category,
+            seller=self.store, price=Decimal("45000"), status=status,
+        )
+
+    def test_active_own_verified_store_product_can_be_promoted_but_stays_inactive(self):
+        product = self.make_product(
+            "Active promo product", "active-promo-product", "PROMO-ACTIVE-1", "active",
+        )
+        response = self.client.post(self.url, {
+            "campaign": self.campaign.pk, "product": product.pk,
+            "discount_type": "percentage", "discount_value": "10",
+            "promotion_text": "Save today", "badge_text": "10% OFF",
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        promotion = ProductPromotion.objects.get(pk=response.data["id"])
+        self.assertFalse(promotion.active)
+
+    def test_inactive_product_cannot_be_promoted_through_api(self):
+        product = self.make_product(
+            "Pending promo product", "pending-promo-product", "PROMO-PENDING-1", "pending",
+        )
+        response = self.client.post(self.url, {
+            "campaign": self.campaign.pk, "product": product.pk,
+            "discount_type": "percentage", "discount_value": "10",
+            "promotion_text": "Save today", "badge_text": "10% OFF",
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(ProductPromotion.objects.filter(product=product).exists())
