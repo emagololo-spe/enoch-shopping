@@ -2452,3 +2452,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - COD preparation remains available under the existing COD workflow; seller handover still cannot advance the shipment itself.
 - Added regression coverage for a paid-status-only order, a mismatched succeeded payment, and a fully matching verified payment.
 - CI validation is running on the latest branch commits; no production deployment, production migration or merge to main.
+
+## Logistics operational readiness metrics — 2026-12-25
+
+- Extended the staff-only shipment operations summary with separate counts for shipments waiting on seller-owned items to be handed over, shipments ready for carrier pickup, and out-for-delivery shipments awaiting a fresh customer delivery QR + OTP checkpoint.
+- Added a daily aggregate of rejected shipment QR/OTP verification attempts. No customer identifiers, addresses, raw QR tokens, OTPs or private courier notes are included.
+- Extended the staff fulfilment control centre with four corresponding live metric cards.
+- Added regression coverage with separate seller-handover, carrier-ready and delivery-verification fixtures, including a rejected verification audit event.
+- CI validation pending on the latest source commit. No production deployment, production migration or merge to main.
