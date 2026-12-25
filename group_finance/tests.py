@@ -1,6 +1,3 @@
-from datetime import date
-from decimal import Decimal
-
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
@@ -81,6 +78,7 @@ class GroupFinanceAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(denied.status_code, 400)
+        self.client.force_authenticate(self.reviewer)
         self.client.post(
             f"/api/admin/group-finance/expenses/{expense_id}/review/",
             {"decision": "approve"}, format="json",
@@ -98,7 +96,7 @@ class GroupFinanceAPITests(APITestCase):
         )
         self.assertEqual(paid.status_code, 200, paid.data)
         self.assertEqual(paid.data["status"], Expense.Status.PAID)
-        self.assertEqual(paid.data["paid_by"], self.staff.pk)
+        self.assertEqual(paid.data["paid_by"], self.payer.pk)
 
     def test_rejected_expense_cannot_be_settled(self):
         response = self.create_expense()
@@ -129,6 +127,12 @@ class GroupFinanceAPITests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["status"], "draft")
+        self.client.force_authenticate(self.staff)
+        self_approval = self.client.post(
+            f"/api/admin/group-finance/budgets/{response.data['id']}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(self_approval.status_code, 400)
         self.client.force_authenticate(self.reviewer)
         approved = self.client.post(
             f"/api/admin/group-finance/budgets/{response.data['id']}/approve/",
@@ -150,3 +154,25 @@ class GroupFinanceAPITests(APITestCase):
         event = FinanceAuditEvent.objects.first()
         with self.assertRaises(Exception):
             event.delete()
+
+
+    def test_expense_submitter_cannot_approve_and_reviewer_cannot_settle(self):
+        response = self.create_expense()
+        expense_id = response.data["id"]
+        self_approval = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(self_approval.status_code, 400)
+        self.client.force_authenticate(self.reviewer)
+        approved = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(approved.status_code, 200)
+        same_person_settlement = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/settle/",
+            {"payment_reference": "BANK-SELF", "evidence_reference": "RECEIPT-SELF"},
+            format="json",
+        )
+        self.assertEqual(same_person_settlement.status_code, 400)
