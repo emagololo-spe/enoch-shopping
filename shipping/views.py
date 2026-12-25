@@ -9,7 +9,7 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent
 from .services import transition_shipment
 from .serializers import (
     ShippingZoneSerializer,
@@ -35,6 +35,90 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if user.is_staff:
             return Shipment.objects.all().prefetch_related("locations", "events")
         return Shipment.objects.filter(order__user=user).prefetch_related("locations", "events")
+
+
+    @action(detail=True, methods=["post"], url_path="verification/request")
+    @transaction.atomic
+    def request_verification(self, request, pk=None):
+        """Issue a short-lived customer email OTP for collection or delivery."""
+        if not request.user.is_staff:
+            return Response({"detail": "Only authorised staff can issue shipment verification challenges."}, status=status.HTTP_403_FORBIDDEN)
+        shipment = Shipment.objects.select_for_update().select_related("order__user").filter(pk=pk).first()
+        if shipment is None:
+            return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
+        purpose = str(request.data.get("purpose", "")).strip().lower()
+        if purpose not in ShipmentVerificationChallenge.Purpose.values:
+            return Response({"detail": "purpose must be collection or delivery."}, status=status.HTTP_400_BAD_REQUEST)
+        customer = shipment.order.user
+        if not customer.is_active or not customer.email or not customer.email_verified:
+            return Response({"detail": "The customer must have an active account and verified email before a challenge can be issued."}, status=status.HTTP_409_CONFLICT)
+        if purpose == ShipmentVerificationChallenge.Purpose.COLLECTION and shipment.status not in {Shipment.Status.PROCESSING, Shipment.Status.PICKED_UP}:
+            return Response({"detail": "Customer collection verification is available only while the shipment is being prepared or held for collection."}, status=status.HTTP_409_CONFLICT)
+        if purpose == ShipmentVerificationChallenge.Purpose.DELIVERY and shipment.status not in {Shipment.Status.OUT_FOR_DELIVERY, Shipment.Status.IN_TRANSIT}:
+            return Response({"detail": "Delivery verification is available only for an active shipment."}, status=status.HTTP_409_CONFLICT)
+        from .verification import issue_shipment_challenge
+        try:
+            challenge = issue_shipment_challenge(shipment=shipment, purpose=purpose, actor=request.user)
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        return Response({
+            "challenge_id": challenge.pk,
+            "purpose": challenge.purpose,
+            "expires_at": challenge.expires_at,
+            "destination_hint": challenge.destination_hint,
+            "detail": "A one-time verification code was sent to the customer's verified email.",
+        }, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="verification/confirm")
+    @transaction.atomic
+    def confirm_verification(self, request, pk=None):
+        """Require both the customer's active QR token and shipment-bound OTP."""
+        if not request.user.is_staff:
+            return Response({"detail": "Only authorised staff can confirm shipment verification."}, status=status.HTTP_403_FORBIDDEN)
+        shipment = Shipment.objects.select_for_update().select_related("order__user").filter(pk=pk).first()
+        if shipment is None:
+            return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
+        challenge_id = request.data.get("challenge_id")
+        code = str(request.data.get("code", "")).strip()
+        qr_token = str(request.data.get("qr_token", "")).strip()
+        if not code.isdigit() or len(code) != 6 or not qr_token or len(qr_token) > 200:
+            return Response({"detail": "A six-digit OTP and customer QR token are required."}, status=status.HTTP_400_BAD_REQUEST)
+        challenge = ShipmentVerificationChallenge.objects.select_for_update().filter(
+            pk=challenge_id, shipment=shipment, consumed_at__isnull=True,
+            expires_at__gt=timezone.now(), attempts__lt=5,
+        ).first()
+        if challenge is None:
+            return Response({"detail": "Challenge is invalid, expired, consumed or belongs to another shipment."}, status=status.HTTP_409_CONFLICT)
+        from users.verification import verify_qr_token
+        credential = verify_qr_token(qr_token)
+        if credential is None or credential.user_id != shipment.order.user_id:
+            challenge.attempts += 1
+            challenge.save(update_fields=["attempts"])
+            ShipmentVerificationEvent.objects.create(
+                challenge=challenge, actor=request.user, purpose=challenge.purpose,
+                result="rejected", detail="Customer QR did not match this order.",
+            )
+            return Response({"detail": "Customer QR is invalid or does not belong to this order."}, status=status.HTTP_400_BAD_REQUEST)
+        from .verification import consume_shipment_challenge
+        if not consume_shipment_challenge(challenge=challenge, code=code):
+            ShipmentVerificationEvent.objects.create(
+                challenge=challenge, actor=request.user, purpose=challenge.purpose,
+                result="rejected", detail="OTP was invalid or expired.",
+            )
+            return Response({"detail": "OTP is invalid or the challenge has expired."}, status=status.HTTP_400_BAD_REQUEST)
+        ShipmentVerificationEvent.objects.create(
+            challenge=challenge, actor=request.user, purpose=challenge.purpose,
+            result="verified", detail="Customer QR and shipment OTP both verified.",
+        )
+        return Response({
+            "verified": True,
+            "purpose": challenge.purpose,
+            "shipment_id": shipment.pk,
+            "tracking_number": shipment.tracking_number,
+            "detail": "Customer identity and shipment-specific OTP verified. Complete the normal fulfilment status and delivery-proof workflow separately.",
+        })
 
     @action(detail=False, methods=["get"], url_path="operations-summary")
     def operations_summary(self, request):
