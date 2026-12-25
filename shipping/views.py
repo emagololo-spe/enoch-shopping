@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from django.db.models import Count, F, Q
+from django.db.models import Count, F, Max, Q
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -716,7 +716,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             row.pop("_priority_rank", None)
         driver_qs = FleetDriver.objects.filter(active=True, partner__active=True).annotate(
             active_assignment_count=Count("assignments", filter=Q(assignments__active=True), distinct=True),
-            active_shipment_id=F("assignments__shipment_id"),
+            active_shipment_id=Max("assignments__shipment_id", filter=Q(assignments__active=True)),
             completed_last_7_days=Count(
                 "assignments",
                 filter=Q(
