@@ -488,6 +488,37 @@ class AdvertiserCampaignCentreTests(TestCase):
         self.assertContains(response, "Create an advertising campaign")
         self.assertContains(response, "Your campaigns")
 
+    def test_invoice_print_view_is_available_only_to_owning_advertiser(self):
+        campaign = AdCampaign.objects.create(
+            name="Invoice privacy test", advertiser=self.advertiser,
+            budget=Decimal("42000"), status="approved",
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=5),
+        )
+        invoice = issue_campaign_invoice(campaign, self.advertiser)
+        url = reverse("advertiser_campaign_invoice", args=[invoice.pk])
+        self.client.force_login(self.advertiser)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, f"ETG-AD-{invoice.pk}")
+        self.assertContains(response, "Print / Save as PDF")
+        self.assertContains(response, "Payment not yet verified")
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_anonymous_user_cannot_open_invoice_print_view(self):
+        campaign = AdCampaign.objects.create(
+            name="Private invoice", advertiser=self.advertiser,
+            budget=Decimal("12000"), status="approved",
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=5),
+        )
+        invoice = issue_campaign_invoice(campaign, self.advertiser)
+        response = self.client.get(
+            reverse("advertiser_campaign_invoice", args=[invoice.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+
     def test_advertiser_metrics_are_scoped_to_own_campaigns(self):
         own = AdCampaign.objects.create(
             name="My measured campaign", advertiser=self.advertiser,
