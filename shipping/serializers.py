@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, DeliveryProof
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, DeliveryProof, ReturnRequestEvent
 
 
 class ShippingZoneSerializer(serializers.ModelSerializer):
@@ -85,13 +85,24 @@ class ShipmentSerializer(serializers.ModelSerializer):
         read_only_fields = ["tracking_number", "created_at", "updated_at"]
 
 
+class ReturnRequestEventSerializer(serializers.ModelSerializer):
+    actor_username = serializers.CharField(source="actor.username", read_only=True, allow_null=True)
+
+    class Meta:
+        model = ReturnRequestEvent
+        fields = ["id", "from_status", "to_status", "action", "note", "actor_username", "created_at"]
+        read_only_fields = fields
+
+
 class ReturnRequestSerializer(serializers.ModelSerializer):
+    events = ReturnRequestEventSerializer(many=True, read_only=True)
+
     class Meta:
         model = ReturnRequest
         fields = [
             "id", "order", "user", "reason", "status", "staff_note",
             "reviewed_by", "reviewed_at", "collected_by", "collected_at",
-            "received_by", "received_at", "created_at", "updated_at",
+            "received_by", "received_at", "created_at", "updated_at", "events",
         ]
         read_only_fields = [
             "id", "user", "status", "staff_note", "reviewed_by", "reviewed_at",
