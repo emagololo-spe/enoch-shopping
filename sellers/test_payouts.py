@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
-from commissions.models import CommissionEntry
+from commissions.models import CommissionEntry, RefundAdjustment
 from .models import SellerPayout, SellerProfile
 
 
@@ -17,7 +17,7 @@ class SellerPayoutAPITests(APITestCase):
             status=SellerProfile.Status.VERIFIED,
         )
         buyer = User.objects.create_user(username="payout-buyer", email="payout-buyer@example.test")
-        CommissionEntry.objects.create(
+        self.entry = CommissionEntry.objects.create(
             order_item=self._order_item(buyer), seller=self.seller, buyer=buyer,
             order_reference="ORDER-PAYOUT-1", currency="UGX",
             gross_amount=Decimal("1000.00"), commission_rate=Decimal("5.00"),
@@ -111,3 +111,34 @@ class SellerPayoutAPITests(APITestCase):
         payout.save()
         payout.refresh_from_db()
         self.assertEqual(payout.status, SellerPayout.Status.PAID)
+
+    def test_confirmed_refund_reduces_available_payout_balance(self):
+        staff = get_user_model().objects.create_superuser(
+            username="payout-refund-finance", email="payout-refund-finance@example.test",
+            password="test-password",
+        )
+        RefundAdjustment.objects.create(
+            commission_entry=self.entry,
+            refund_reference="REFUND-PAYOUT-001",
+            provider_reference="PROVIDER-PAYOUT-001",
+            evidence_reference="EVIDENCE-PAYOUT-001",
+            reason="Provider confirmed partial refund",
+            currency="UGX",
+            refunded_gross_amount=Decimal("250.00"),
+            commission_reversal_amount=Decimal("12.50"),
+            seller_net_reversal_amount=Decimal("237.50"),
+            idempotency_key="payout-refund-adjustment-001",
+            processed_by=staff,
+        )
+        too_much = self.client.post(
+            "/api/sellers/payouts/",
+            {"amount": "713.00", "currency": "UGX"},
+            format="json", HTTP_IDEMPOTENCY_KEY="after-refund-too-much",
+        )
+        self.assertEqual(too_much.status_code, 400)
+        valid = self.client.post(
+            "/api/sellers/payouts/",
+            {"amount": "712.50", "currency": "UGX"},
+            format="json", HTTP_IDEMPOTENCY_KEY="after-refund-valid",
+        )
+        self.assertEqual(valid.status_code, 201)
