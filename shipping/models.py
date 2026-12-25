@@ -269,3 +269,58 @@ class ReturnRequestEvent(models.Model):
 
     def __str__(self):
         return f"Return #{self.return_request_id}: {self.from_status} -> {self.to_status}"
+
+
+class ShipmentVerificationChallenge(models.Model):
+    """Short-lived OTP challenge bound to one shipment and its customer."""
+    class Purpose(models.TextChoices):
+        COLLECTION = "collection", "Customer collection"
+        DELIVERY = "delivery", "Delivery confirmation"
+
+    shipment = models.ForeignKey(
+        Shipment, on_delete=models.PROTECT, related_name="verification_challenges"
+    )
+    purpose = models.CharField(max_length=16, choices=Purpose.choices)
+    code_hash = models.CharField(max_length=64)
+    destination_hint = models.CharField(max_length=160, blank=True)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="shipment_verification_challenges_issued",
+    )
+    expires_at = models.DateTimeField(db_index=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["shipment", "purpose", "created_at"], name="ship_verify_scope_idx"),
+        ]
+
+
+class ShipmentVerificationEvent(models.Model):
+    """Append-only audit record; never stores the OTP or raw customer QR token."""
+    challenge = models.ForeignKey(
+        ShipmentVerificationChallenge, on_delete=models.PROTECT,
+        related_name="events",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="shipment_verification_events",
+    )
+    purpose = models.CharField(max_length=16, choices=ShipmentVerificationChallenge.Purpose.choices)
+    result = models.CharField(max_length=16, choices=[("verified", "Verified"), ("rejected", "Rejected")])
+    detail = models.CharField(max_length=160, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Shipment verification events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Shipment verification events cannot be deleted.")
