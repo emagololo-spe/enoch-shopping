@@ -44,6 +44,15 @@ class RefundAdjustmentLedgerTests(TestCase):
             order=order, product=product, product_name=product.name,
             seller_name=self.seller.store_name, unit_price=Decimal("1000.00"), quantity=1,
         )
+        from group_finance.models import LedgerAccount, MarketplaceCommissionPostingMap
+        from group_finance.services import post_marketplace_commission_entry
+        clearing = LedgerAccount.objects.create(code="REFTEST-CLEAR", name="Refund test clearing", account_type="asset", normal_balance="debit")
+        revenue = LedgerAccount.objects.create(code="REFTEST-REV", name="Refund test commission income", account_type="income", normal_balance="credit")
+        payable = LedgerAccount.objects.create(code="REFTEST-PAY", name="Refund test seller payable", account_type="liability", normal_balance="credit")
+        MarketplaceCommissionPostingMap.objects.create(
+            clearing_asset_account=clearing, commission_income_account=revenue,
+            seller_payable_account=payable,
+        )
         self.entry = CommissionEntry.objects.create(
             order_item=item, seller=self.seller, buyer=self.buyer,
             order_reference=f"ORDER-{order.pk}", currency="UGX",
@@ -53,6 +62,7 @@ class RefundAdjustmentLedgerTests(TestCase):
             idempotency_key="refund-entry-001",
             status=CommissionEntry.Status.APPROVED,
         )
+        post_marketplace_commission_entry(self.entry, self.staff)
 
     def record(self, amount, key, reference):
         return record_confirmed_refund(
