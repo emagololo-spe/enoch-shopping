@@ -54,3 +54,25 @@ def review_campaign(campaign, reviewer, decision, reason=""):
         ),
     )
     return locked
+
+@transaction.atomic
+def pause_campaign(campaign, actor):
+    """Pause only a genuinely active campaign and record the operator action."""
+    if not actor.is_authenticated:
+        raise PermissionDenied("Authentication is required.")
+    locked = AdCampaign.objects.select_for_update().get(pk=campaign.pk)
+    if locked.advertiser_id != actor.pk and not actor.is_staff:
+        raise PermissionDenied("You do not have permission to pause this campaign.")
+    if locked.status != "active":
+        raise ValidationError("Only active campaigns can be paused.")
+    locked.status = "paused"
+    locked.save(update_fields=["status", "updated_at"])
+    LogEntry.objects.create(
+        user_id=actor.pk,
+        content_type=ContentType.objects.get_for_model(locked),
+        object_id=str(locked.pk),
+        object_repr=str(locked)[:200],
+        action_flag=CHANGE,
+        change_message="Advertising campaign paused by authorised operator.",
+    )
+    return locked
