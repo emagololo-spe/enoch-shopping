@@ -49,6 +49,13 @@ class ConfirmedRefundAdjustmentView(APIView):
             )
         except CommissionEntry.DoesNotExist:
             return Response({"detail": "Commission entry not found."}, status=404)
+        except Exception as exc:
+            from orders.models import RefundRequest
+            if isinstance(exc, RefundRequest.DoesNotExist):
+                return Response({"detail": "Refund request not found."}, status=404)
+            if not isinstance(exc, ValueError):
+                raise
+            return Response({"detail": str(exc)}, status=400)
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=400)
 
