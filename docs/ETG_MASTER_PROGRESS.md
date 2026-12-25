@@ -2417,3 +2417,10 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - API response excludes courier GPS, destination coordinates, internal event descriptions and private location notes.
 - Tests cover shipment summary fields, privacy boundaries and cross-customer order access denial.
 - This is a same-backend web integration; it does not claim external carrier live tracking or a standalone mobile APK.
+
+
+## Enock Shopping customer orders page connection — 2026-12-25
+
+- Replaced the placeholder-only My Orders page behaviour with an authenticated fetch from the owner-scoped orders API.
+- Customer order cards now show order number, date, total/currency, order status and available shipment tracking/status, with a direct order-detail link.
+- Empty and API-error states provide clear next steps; no cross-customer data is requested or exposed.
