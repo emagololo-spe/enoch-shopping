@@ -387,6 +387,29 @@ class CampaignBillingApiTests(TestCase):
         invoice.refresh_from_db()
         self.assertEqual(invoice.status, "pending")
 
+    def test_advertiser_submits_payment_reference_without_marking_invoice_paid(self):
+        self.client.force_authenticate(self.advertiser)
+        invoice_request = self.client.post(self.invoice_url, {}, format="json")
+        self.assertEqual(invoice_request.status_code, 200)
+        submit_url = reverse("advertising-campaign-submit-payment-reference", args=[self.campaign.pk])
+        response = self.client.post(submit_url, {
+            "payment_method": "mobile_money",
+            "payment_reference": "UG-MOMO-CLAIM-12345",
+        }, format="json")
+        self.assertEqual(response.status_code, 202)
+        invoice = AdCampaignInvoice.objects.get(campaign=self.campaign)
+        self.assertEqual(invoice.status, "pending")
+        event = AdBillingEvent.objects.get(invoice=invoice, event_type="payment_reference_submitted")
+        self.assertIn("UG-MOMO-CLAIM-12345", event.note)
+
+    def test_duplicate_advertiser_payment_reference_is_rejected(self):
+        self.client.force_authenticate(self.advertiser)
+        self.client.post(self.invoice_url, {}, format="json")
+        submit_url = reverse("advertising-campaign-submit-payment-reference", args=[self.campaign.pk])
+        payload = {"payment_method": "bank_transfer", "payment_reference": "DUPLICATE-CLAIM-1"}
+        self.assertEqual(self.client.post(submit_url, payload, format="json").status_code, 202)
+        self.assertEqual(self.client.post(submit_url, payload, format="json").status_code, 400)
+
     def test_staff_cannot_activate_before_verified_payment(self):
         self.client.force_authenticate(self.staff)
         response = self.client.post(self.activate_url, {}, format="json")
