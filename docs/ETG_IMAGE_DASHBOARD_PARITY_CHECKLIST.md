@@ -7,7 +7,7 @@
 This checklist describes the target product, not a claim that every pictured capability is currently live.
 
 ## 1. Global shell and identity
-| Customer identity verification | Automatic QR credential, email/SMS OTP, revocation, scanner permissions and audit trail | Partial (shared ETG/Enock Shopping customer account and QR, marketplace Security Centre links, QR download/revocation, shipment-bound collection/delivery OTP, staff scanner and audit history implemented; verified-seller access, provider readiness and CI confirmation remain pending) |
+| Customer identity verification | Automatic QR credential, email/SMS OTP, revocation, scanner permissions and audit trail | Partial (shared ETG/Enock Shopping customer account and QR, marketplace Security Centre links, QR download/revocation, shipment-bound collection/delivery OTP, staff scanner, audit history and delivery-purpose completion gate with separate delivery proof implemented; verified-seller access, provider readiness and CI confirmation remain pending) |
 
 
 | Reference element | Required behaviour | Status |
@@ -184,3 +184,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Enock Shopping customer orders experience: My Orders now loads the authenticated customer's own orders, displays shipment status/tracking where available, and links to the order detail page. Backend owner-scoped access and customer-safe shipment summary are covered by automated tests; latest CI validation is pending.
 
 - Delivery completion security gate: Partial (service-level Delivered transition now requires a consumed successful delivery-purpose QR + OTP event for the exact shipment, in addition to separate delivery proof; regression test added; CI pending).
+
+- Staff scanner delivery completion: Partial (the staff console now unlocks the recipient/method proof form only after same-shipment delivery QR + OTP verification and submits the existing guarded Delivered transition; automated UI assertions added, CI pending).
