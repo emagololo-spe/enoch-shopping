@@ -120,6 +120,29 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             "detail": "Customer identity and shipment-specific OTP verified. Complete the normal fulfilment status and delivery-proof workflow separately.",
         })
 
+    @action(detail=True, methods=["get"], url_path="verification/history")
+    def verification_history(self, request, pk=None):
+        """Staff-only recent verification audit for one shipment; excludes customer PII."""
+        if not request.user.is_staff:
+            return Response({"detail": "Only authorised staff can view shipment verification history."}, status=status.HTTP_403_FORBIDDEN)
+        shipment = Shipment.objects.filter(pk=pk).first()
+        if shipment is None:
+            return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
+        events = ShipmentVerificationEvent.objects.filter(
+            challenge__shipment=shipment
+        ).select_related("actor", "challenge").order_by("-created_at")[:20]
+        return Response({
+            "shipment_id": shipment.pk,
+            "tracking_number": shipment.tracking_number,
+            "results": [{
+                "purpose": event.purpose,
+                "result": event.result,
+                "detail": event.detail,
+                "performed_by": event.actor.get_username(),
+                "timestamp": event.created_at,
+            } for event in events],
+        })
+
     @action(detail=False, methods=["get"], url_path="operations-summary")
     def operations_summary(self, request):
         """Staff-only aggregate logistics dashboard; never returns customer-level data."""
