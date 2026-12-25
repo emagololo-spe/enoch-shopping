@@ -242,11 +242,12 @@ class SellerItemFulfilmentSecurityTests(APITestCase):
     def test_seller_queue_contains_only_own_items_and_no_customer_private_data(self):
         response = self.client.get("/api/shipping/seller-fulfilments/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["id"], self.fulfilment.pk)
-        self.assertNotIn("shipping_address", str(response.data))
-        self.assertNotIn("DO NOT EXPOSE", str(response.data))
-        self.assertNotIn("customer", response.data[0])
+        results = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["id"], self.fulfilment.pk)
+        self.assertNotIn("shipping_address", str(results))
+        self.assertNotIn("DO NOT EXPOSE", str(results))
+        self.assertNotIn("customer", results[0])
 
     def test_seller_can_progress_own_item_to_handover_without_delivering_order(self):
         from .models import SellerItemFulfilment, Shipment
