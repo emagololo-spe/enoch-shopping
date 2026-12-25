@@ -1,0 +1,81 @@
+{% extends 'storefront/base.html' %}
+{% load static %}
+{% block title %}Seller Fulfilment Workspace — Enock Technologies Group{% endblock %}
+{% block content %}
+<section class="container py-4" style="max-width:1120px">
+  <div class="p-4 p-md-5 rounded-4 text-white mb-4" style="background:linear-gradient(135deg,#2563eb,#7c3aed)">
+    <div class="small fw-bold text-uppercase mb-2" style="letter-spacing:.12em">ENOCK SHOPPING · SELLER CENTER</div>
+    <h1 class="fw-bold mb-2">Item fulfilment workspace</h1>
+    <p class="mb-3 opacity-90">Accept your own order items, prepare them and hand them over to the fulfilment team. Customer delivery and shipment completion remain managed separately.</p>
+    <div class="d-flex flex-wrap gap-2"><a class="btn btn-light fw-semibold" href="{% url 'storefront:seller_orders' %}">Order overview</a><button class="btn btn-outline-light" id="refreshFulfilments" type="button">Refresh queue</button></div>
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-secondary small">Total items</div><div class="fs-3 fw-bold" id="countTotal">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-secondary small">Awaiting acceptance</div><div class="fs-3 fw-bold" id="countPending">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-secondary small">Being prepared</div><div class="fs-3 fw-bold" id="countPreparing">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-secondary small">Handed over</div><div class="fs-3 fw-bold" id="countHanded">—</div></div></div></div>
+  </div>
+  <div class="card border-0 shadow-sm rounded-4"><div class="card-body p-3 p-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h5 fw-bold mb-1">Your preparation queue</h2><p class="text-secondary small mb-0">Only products assigned to your seller account are shown.</p></div>
+      <select id="fulfilmentFilter" class="form-select" style="max-width:220px" aria-label="Filter fulfilment status"><option value="">All statuses</option><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="preparing">Preparing</option><option value="ready">Ready for handover</option><option value="handed_over">Handed over</option></select>
+    </div>
+    <div id="fulfilmentMessage" class="alert alert-info" role="status">Loading your fulfilment queue…</div>
+    <div id="fulfilmentList" class="d-grid gap-3"></div>
+    <div id="fulfilmentEmpty" class="text-center py-5" hidden><div class="fs-1 mb-2">📦</div><h3 class="h5">No fulfilment items</h3><p class="text-secondary mb-0">Seller-owned order items will appear here after checkout.</p></div>
+  </div></div>
+  <p class="small text-secondary mt-3">Privacy note: customer contact details and delivery coordinates are not displayed in this workspace.</p>
+</section>
+<style>
+.fulfilment-card{border:1px solid #e5e7eb;border-radius:16px;padding:18px;background:#fff}
+.fulfilment-pill{display:inline-flex;padding:5px 10px;border-radius:30px;background:#eff6ff;color:#1d4ed8;font-size:.75rem;font-weight:700}
+.fulfilment-events{border-left:2px solid #dbeafe;padding-left:12px;margin-top:12px}
+.fulfilment-event{font-size:.82rem;color:#64748b;margin-bottom:6px}
+.fulfilment-action{min-width:155px}
+</style>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'storefront/js/app.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const endpoint="/api/shipping/seller-fulfilments/", list=document.getElementById("fulfilmentList"), message=document.getElementById("fulfilmentMessage"), empty=document.getElementById("fulfilmentEmpty"), filter=document.getElementById("fulfilmentFilter");
+  let records=[];
+  const labels={pending:"Pending",accepted:"Accepted",preparing:"Preparing",ready:"Ready for handover",handed_over:"Handed over"};
+  const next={pending:"accepted",accepted:"preparing",preparing:"ready",ready:"handed_over"};
+  const csrfToken=()=>document.cookie.match(/(?:^|;\\s*)csrftoken=([^;]+)/)?.[1]||"";
+  const safe=value=>window.esc?window.esc(value):String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+  async function request(url,options={}) {
+    const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":decodeURIComponent(csrfToken())}:{}),...(options.headers||{})}});
+    const data=response.status===204?{}:await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.detail||"Request failed. Please try again.");
+    return data;
+  }
+  function render() {
+    const chosen=filter.value, visible=records.filter(item=>!chosen||item.status===chosen);
+    document.getElementById("countTotal").textContent=records.length;
+    document.getElementById("countPending").textContent=records.filter(x=>x.status==="pending").length;
+    document.getElementById("countPreparing").textContent=records.filter(x=>["accepted","preparing","ready"].includes(x.status)).length;
+    document.getElementById("countHanded").textContent=records.filter(x=>x.status==="handed_over").length;
+    list.innerHTML=visible.map(item=>{
+      const target=next[item.status];
+      const events=(item.events||[]).map(event=>'<div class="fulfilment-event"><strong>'+safe(labels[event.new_status]||event.new_status)+'</strong> · '+safe(new Date(event.created_at).toLocaleString())+(event.note?'<br>'+safe(event.note):"")+'</div>').join("");
+      const action=target?'<button type="button" class="btn btn-primary btn-sm fulfilment-action" data-id="'+Number(item.id)+'" data-next="'+target+'">'+(target==="handed_over"?"Hand over item":target==="ready"?"Mark ready":target==="preparing"?"Start preparation":"Accept item")+'</button>':'<span class="small text-success fw-semibold">Handover complete</span>';
+      return '<article class="fulfilment-card"><div class="d-flex flex-wrap justify-content-between gap-2"><div><div class="fw-bold">'+safe(item.product_name)+'</div><div class="small text-secondary mt-1">Order #'+safe(item.order_id)+' · Quantity '+safe(item.quantity)+' · '+safe(item.currency||"")+'</div></div><span class="fulfilment-pill">'+safe(labels[item.status]||item.status)+'</span></div><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"><div class="small text-secondary">Order: '+safe(item.order_status)+' · Payment: '+safe(item.payment_method)+'</div>'+action+'</div>'+(events?'<div class="fulfilment-events">'+events+'</div>':"")+'</article>';
+    }).join("");
+    empty.hidden=visible.length>0;
+    if(records.length===0){message.textContent="No seller-owned fulfilment items are assigned to your account yet.";message.className="alert alert-info";}else{message.hidden=true;}
+  }
+  async function load() {
+    message.hidden=false;message.textContent="Loading your fulfilment queue…";message.className="alert alert-info";
+    try{const data=await request(endpoint);records=Array.isArray(data)?data:(data.results||[]);render();}
+    catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;list.innerHTML="";empty.hidden=true;}
+  }
+  list.addEventListener("click",async event=>{
+    const button=event.target.closest("button[data-id]");if(!button)return;
+    button.disabled=true;button.textContent="Updating…";
+    try{await request(endpoint+button.dataset.id+"/transition/",{method:"POST",body:JSON.stringify({status:button.dataset.next})});await load();}
+    catch(error){button.disabled=false;button.textContent="Try again";message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}
+  });
+  document.getElementById("refreshFulfilments").addEventListener("click",load);filter.addEventListener("change",render);load();
+});
+</script>
+{% endblock %}
