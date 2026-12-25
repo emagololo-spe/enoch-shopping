@@ -144,3 +144,54 @@ class SellerPayout(models.Model):
             f"{self.seller.store_name} — "
             f"{self.amount} {self.currency}"
         )
+
+
+
+class SellerPayoutEvent(models.Model):
+    """Append-only application audit record for a seller payout lifecycle event."""
+
+    class EventType(models.TextChoices):
+        REQUESTED = "requested", "Requested"
+        STATUS_CHANGED = "status_changed", "Status changed"
+
+    payout = models.ForeignKey(
+        SellerPayout,
+        on_delete=models.PROTECT,
+        related_name="events",
+    )
+    event_type = models.CharField(max_length=20, choices=EventType.choices)
+    previous_status = models.CharField(max_length=12, blank=True)
+    new_status = models.CharField(max_length=12)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="seller_payout_events",
+    )
+    note = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="Operational note only. Do not include account credentials or full payment details.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller payout audit events are immutable.")
+        if self.event_type == self.EventType.REQUESTED:
+            if self.previous_status or self.new_status != SellerPayout.Status.PENDING:
+                raise ValueError("A payout request event must record the initial pending status.")
+        elif self.event_type == self.EventType.STATUS_CHANGED:
+            if not self.previous_status or self.previous_status == self.new_status:
+                raise ValueError("A status-change event must record two different statuses.")
+        else:
+            raise ValueError("Unsupported seller payout event type.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller payout audit events cannot be deleted.")
+
+    def __str__(self):
+        return f"Payout {self.payout_id}: {self.event_type} ({self.new_status})"
