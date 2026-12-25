@@ -2732,3 +2732,5 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Separate staff activation requires approved status, verified paid invoice, valid current schedule and at least one campaign creative. Activation then enables the campaign's creatives and records audit history.
 - Added staff finance queue at /business-os/advertising/billing/ and dashboard link. Added API/service/page tests.
 - Payment verification is a manual staff workflow, not a connected mobile-money/card/bank gateway. No payment is automatically collected or confirmed by this code. Integrated CI pending.
+
+- Additional hardening: verified payment references are protected by a conditional database uniqueness constraint and concurrent duplicate receipt verification is converted to a validation error. Added an end-to-end staff API test that verifies payment then activates the campaign and creative.
