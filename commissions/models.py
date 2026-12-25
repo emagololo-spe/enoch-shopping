@@ -172,6 +172,10 @@ class RefundAdjustment(models.Model):
     commission_entry = models.ForeignKey(
         CommissionEntry, on_delete=models.PROTECT, related_name="refund_adjustments"
     )
+    refund_request = models.OneToOneField(
+        "orders.RefundRequest", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="confirmed_adjustment",
+    )
     refund_reference = models.CharField(max_length=180)
     provider_reference = models.CharField(max_length=180, unique=True)
     evidence_reference = models.CharField(max_length=180)
