@@ -210,3 +210,64 @@ class SellerPayoutRequestValidationTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("uppercase three-letter", response.data["detail"])
+
+
+
+class SellerPayoutAuditEventTests(APITestCase):
+    def setUp(self):
+        from .models import SellerPayout, SellerPayoutEvent
+
+        self.user = User.objects.create_user(username="payout-audit-owner")
+        self.client.force_authenticate(self.user)
+        self.seller = SellerProfile.objects.create(
+            user=self.user,
+            store_name="Payout Audit Store",
+            store_slug="payout-audit-store",
+        )
+        self.payout = SellerPayout.objects.create(
+            seller=self.seller,
+            amount="25.00",
+            currency="UGX",
+            idempotency_key="payout-audit-test-key",
+        )
+        self.event = SellerPayoutEvent.objects.create(
+            payout=self.payout,
+            event_type=SellerPayoutEvent.EventType.REQUESTED,
+            new_status=SellerPayout.Status.PENDING,
+            actor=self.user,
+            note="Seller payout request submitted.",
+        )
+
+    def test_audit_events_are_immutable_and_cannot_be_deleted(self):
+        from .models import SellerPayoutEvent
+
+        self.event.note = "Altered history"
+        with self.assertRaises(ValueError):
+            self.event.save()
+        with self.assertRaises(ValueError):
+            self.event.delete()
+        self.assertEqual(SellerPayoutEvent.objects.get(pk=self.event.pk).note,
+                         "Seller payout request submitted.")
+
+    def test_seller_can_view_only_their_own_payout_event_history(self):
+        response = self.client.get("/api/sellers/payouts/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        events = response.data[0]["events"]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["event_type"], "requested")
+        self.assertEqual(events[0]["new_status"], "pending")
+        self.assertEqual(events[0]["actor"], self.user.pk)
+
+    def test_status_change_event_requires_distinct_statuses(self):
+        from .models import SellerPayoutEvent
+
+        event = SellerPayoutEvent(
+            payout=self.payout,
+            event_type=SellerPayoutEvent.EventType.STATUS_CHANGED,
+            previous_status="pending",
+            new_status="pending",
+            actor=self.user,
+        )
+        with self.assertRaises(ValueError):
+            event.save()
