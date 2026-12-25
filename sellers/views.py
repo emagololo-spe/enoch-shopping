@@ -39,7 +39,19 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
         order_ids = item_qs.values_list("order_id", flat=True).distinct()
         orders = Order.objects.filter(id__in=order_ids)
 
-        # Gross merchandise value from fulfilled/paid orders only.\n        # Multiply saved unit price by quantity; exclude pending, cancelled\n        # and refunded orders from this seller revenue snapshot.\n        revenue = item_qs.filter(\n            order__status__in=[\n                Order.Status.PAID, Order.Status.PROCESSING,\n                Order.Status.SHIPPED, Order.Status.DELIVERED,\n            ]\n        ).aggregate(total=Sum(F("unit_price") * F("quantity")))["total"] or 0
+        # Gross merchandise value from paid/fulfilled orders only.
+        # Multiply saved unit price by quantity; exclude pending, cancelled
+        # and refunded orders from this seller revenue snapshot.
+        revenue = item_qs.filter(
+            order__status__in=[
+                Order.Status.PAID,
+                Order.Status.PROCESSING,
+                Order.Status.SHIPPED,
+                Order.Status.DELIVERED,
+            ]
+        ).aggregate(
+            total=Sum(F("unit_price") * F("quantity"))
+        )["total"] or 0
         return Response({
             "seller": SellerProfileSerializer(seller).data,
             "metrics": {
