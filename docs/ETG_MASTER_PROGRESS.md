@@ -2660,3 +2660,9 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added database indexes, initial migration and regression tests for publication visibility, authenticated submission, POST-only behaviour and customer request privacy.
 - Connected the ETG Services division card and dashboard panel to `/digital-services/`.
 - This is an enquiry/workflow foundation only: no service fulfilment SLA, online service payment, contract, quotation acceptance, project workspace, or automatic customer support integration is claimed. CI pending. No production deployment, production database migration or merge to main.
+
+
+## ETG Advertising & Marketing readiness review — 2026-12-26
+- Audited the dormant advertising code before enabling it. It is not installed or routed and is missing serializers, URL configuration and migrations; legacy `shop.User` / `shop.Product` model references need reconciliation.
+- Identified an estimated ROI calculation based on a fixed UGX 50,000 per conversion. It must not be exposed as actual return; verified order attribution is required or ROI should be omitted.
+- Recorded a safe rebuild sequence and release boundary in `docs/ETG_ADVERTISING_READINESS.md` and updated the image parity checklist. No paid campaign, ad placement, provider billing or production integration is enabled.
