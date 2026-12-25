@@ -148,4 +148,18 @@ def transition_seller_item_fulfilment(fulfilment_id, seller, new_status, actor, 
         actor=actor,
         note=(note or "Seller fulfilment status updated.")[:500],
     )
+    from notifications.services import create_notification
+    product_name = fulfilment.order_item.product_name
+    status_messages = {
+        "accepted": ("Seller accepted your item", "Your seller has accepted " + product_name + " for preparation."),
+        "preparing": ("Your item is being prepared", product_name + " is now being prepared by the seller."),
+        "ready": ("Your item is ready for handover", product_name + " is ready for the delivery team to collect."),
+        "handed_over": ("Your item was handed to delivery", product_name + " has been handed over to the fulfilment team."),
+    }
+    notification_title, notification_message = status_messages[new_status]
+    create_notification(
+        order.user, notification_title,
+        notification_message + " Order #" + str(order.pk) + ".",
+        notification_type="order", related_id=order.pk, related_type="order",
+    )
     return fulfilment
