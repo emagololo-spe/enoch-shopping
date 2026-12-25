@@ -5,6 +5,9 @@ from django.shortcuts import render
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from group_finance.models import BusinessDivision, IncomeRecord, Expense, AssetEvent, Budget
+from orders.models import Order
+from catalog.models import Product
+from sellers.models import SellerProfile
 
 
 # ============================================================
@@ -139,12 +142,32 @@ def etg_dashboard(request):
     The existing Enock Shopping Center homepage remains available at
     /marketplace/.
     """
+    # Only completed/paid marketplace orders contribute to reported sales.
+    # Group by currency so UGX, USD and other currencies are never combined.
+    paid_sales_rows = list(
+        Order.objects.filter(status=Order.Status.PAID)
+        .values("currency")
+        .annotate(total=Sum("total"))
+        .order_by("currency")
+    )
+    paid_order_customers = Order.objects.filter(
+        status=Order.Status.PAID
+    ).values("user_id").distinct().count()
+
     return render(
         request,
         "storefront/etg_dashboard.html",
         {
             "site_name": "ENOCK TECHNOLOGIES GROUP",
             "currency": "UGX",
+            "paid_sales_rows": paid_sales_rows,
+            "paid_order_customers": paid_order_customers,
+            "verified_seller_count": SellerProfile.objects.filter(
+                status=SellerProfile.Status.VERIFIED
+            ).count(),
+            "active_product_count": Product.objects.filter(
+                status=Product.Status.ACTIVE
+            ).count(),
         },
     )
 
