@@ -150,6 +150,45 @@ class PaymentSecurityTests(APITestCase):
 
 
     @patch("payments.views.get_payment_provider")
+    def test_verified_success_does_not_pay_cancelled_order(self, get_provider):
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="mtn-cancelled-order",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-CANCELLED-ORDER"},
+        )
+        self.order.status = Order.Status.CANCELLED
+        self.order.save(update_fields=["status", "updated_at"])
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "status": "SUCCESSFUL",
+                "amount": "50000",
+                "currency": "UGX",
+                "externalId": "ENOCK-CANCELLED-ORDER",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+
+        self.assertEqual(response.status_code, 409)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(self.order.status, Order.Status.CANCELLED)
+        self.assertTrue(PaymentEvent.objects.filter(
+            payment=payment,
+            event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+            safe_metadata__verification_result="order_not_payable",
+        ).exists())
+
+    @patch("payments.views.get_payment_provider")
     def test_verified_payment_creates_commission_snapshot_for_approved_seller(self, get_provider):
         from catalog.models import Category, Product
         from commissions.models import CommissionEntry
