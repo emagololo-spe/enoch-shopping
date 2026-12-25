@@ -47,12 +47,12 @@ This checklist describes the target product, not a claim that every pictured cap
 
 | Reference card | Required behaviour | Status |
 |---|---|---|
-| Total Sales | Correct authorised sales aggregate, currency-aware and time-filtered | Planned |
-| Total Customers | Distinct customer count with privacy-safe aggregation | Planned |
-| Active Partners | Verified/active partner count with clear definition | Planned |
-| Available Balance + Withdraw | Reconciled withdrawable balance; withdrawal eligibility, confirmation, audit and payout status | Partial (financial ledgers/payout foundations; global KPI card not built) |
-| Growth percentages | Computed against a disclosed comparison period; never invented/static | Planned |
-| Date and local time | Accurate user/business timezone and accessible date display | Partial |
+| Total Sales | Correct authorised sales aggregate, currency-aware and time-filtered | Partial (paid-order totals are currency-separated; current-month growth vs previous month is calculated only when a prior baseline exists; date range selector still pending) |
+| Total Customers | Distinct customer count with privacy-safe aggregation | Partial (distinct customers with paid orders; monthly customer-count change shown only with prior-month baseline) |
+| Active Partners | Verified/active partner count with clear definition | Partial (counts active registered delivery organisations; broader ETG partner directory still pending) |
+| Available Balance + Withdraw | Reconciled withdrawable balance; withdrawal eligibility, confirmation, audit and payout status | Partial (owning verified seller sees canonical currency-separated wallet available balance after confirmed refunds and payout reservations; link to Seller Centre; direct payout form on seller UI and full withdrawal confirmation experience pending) |
+| Growth percentages | Computed against a disclosed comparison period; never invented/static | Partial (sales/customer monthly comparison vs previous calendar month; omitted where no prior baseline; broader dashboard time filters pending) |
+| Date and local time | Accurate user/business timezone and accessible date display | Partial (dashboard shows application timezone's live local date/time; per-user timezone preference pending) |
 
 **Important:** never insert sample monetary values, customer totals, partner counts, growth percentages or balances as if they were real account data. Show empty/loading states until authoritative data exists.
 
@@ -229,3 +229,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Global shell unread indicators: notification and messaging icons show the authenticated user's actual unread counts with accessible labels; unread messages are scoped to conversations the user participates in and exclude their own sent messages. Regression tests added; CI pending.
 
 - Global search: dashboard search now opens `/search/`, which searches active products, verified seller storefronts and active ETG divisions with bounded result counts and public-data filters. Full search across private business workspaces and all future ETG products remains planned. Tests added; CI pending.
+
+- KPI implementation added: paid sales and customers, current-vs-previous-month growth where comparable, active delivery organisation count, and verified seller's own available wallet balance. Financial balance uses the canonical seller wallet calculation and remains currency-separated. CI pending.
