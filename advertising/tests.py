@@ -14,7 +14,9 @@ from users.models import User
 from .admin import AdCampaignAdmin
 from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner
 from .services import issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign
-from .forms import AdvertiserBannerForm
+from .forms import AdvertiserBannerForm, AdvertiserProductPromotionForm
+from catalog.models import Category, Product
+from sellers.models import SellerProfile
 from .services import pause_campaign, review_campaign, submit_campaign
 
 
@@ -597,6 +599,49 @@ class AdvertiserCampaignCentreTests(TestCase):
         self.client.force_login(self.advertiser)
         response = self.client.get(self.url, {"edit": campaign.pk})
         self.assertEqual(response.status_code, 404)
+
+    def test_product_promotion_form_only_offers_own_verified_active_products(self):
+        campaign = AdCampaign.objects.create(
+            name="My product promotion", advertiser=self.advertiser,
+            budget=Decimal("20000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        category = Category.objects.create(name="Electronics", slug="electronics")
+        own_store = SellerProfile.objects.create(
+            user=self.advertiser, store_name="Enock Test Store",
+            store_slug="enock-test-store", status="verified",
+        )
+        own_product = Product.objects.create(
+            name="Solar lamp", slug="solar-lamp-ad-test",
+            category=category, seller=own_store, sku="SOLAR-AD-001",
+            price=Decimal("50000"), status="active",
+        )
+        pending_product = Product.objects.create(
+            name="Pending lamp", slug="pending-lamp-ad-test",
+            category=category, seller=own_store, sku="SOLAR-AD-002",
+            price=Decimal("30000"), status="pending",
+        )
+        other_user = User.objects.create_user(
+            username="product-owner-other", email="product-owner-other@example.com",
+            password="Strong-password-123",
+        )
+        other_store = SellerProfile.objects.create(
+            user=other_user, store_name="Other Test Store",
+            store_slug="other-test-store", status="verified",
+        )
+        other_product = Product.objects.create(
+            name="Other solar lamp", slug="other-solar-lamp-ad-test",
+            category=category, seller=other_store, sku="SOLAR-AD-003",
+            price=Decimal("40000"), status="active",
+        )
+        promotion_form = AdvertiserProductPromotionForm(user=self.advertiser)
+        product_choices = list(promotion_form.fields["product"].queryset)
+        campaign_choices = list(promotion_form.fields["campaign"].queryset)
+        self.assertEqual([product.pk for product in product_choices], [own_product.pk])
+        self.assertEqual([item.pk for item in campaign_choices], [campaign.pk])
+        self.assertNotIn(pending_product, product_choices)
+        self.assertNotIn(other_product, product_choices)
 
     def test_banner_form_only_offers_owned_draft_campaigns(self):
         own_draft = AdCampaign.objects.create(
