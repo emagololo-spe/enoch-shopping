@@ -385,3 +385,105 @@ class GroupFinanceAssetLifecycleTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("marketplace_commission_balances", response.data)
         self.assertIsInstance(response.data["marketplace_commission_balances"], list)
+
+
+class GroupFinanceGeneralLedgerTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_superuser(
+            username="ledger-staff", email="ledger-staff@example.test",
+            password="strong-test-password",
+        )
+        self.customer = User.objects.create_user(
+            username="ledger-customer", email="ledger-customer@example.test",
+            password="strong-test-password",
+        )
+        from .models import LedgerAccount
+        self.cash = LedgerAccount.objects.create(
+            code="1000-CASH", name="Cash and bank", account_type="asset",
+            normal_balance="debit",
+        )
+        self.sales = LedgerAccount.objects.create(
+            code="4000-SALES", name="Sales income", account_type="income",
+            normal_balance="credit",
+        )
+
+    def journal_payload(self, debit="125000.00", credit="125000.00"):
+        return {
+            "reference": "ETG-JRN-2026-0001",
+            "entry_date": "2026-12-25",
+            "description": "Record a verified service receipt",
+            "currency": "UGX",
+            "lines": [
+                {"account": self.cash.pk, "debit": debit, "credit": "0.00", "memo": "Cash received"},
+                {"account": self.sales.pk, "debit": "0.00", "credit": credit, "memo": "Service income"},
+            ],
+        }
+
+    def test_ledger_endpoints_are_staff_only(self):
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.get("/api/admin/group-finance/ledger/accounts/").status_code, 403)
+        self.assertEqual(self.client.get("/api/admin/group-finance/ledger/journals/").status_code, 403)
+
+    def test_balanced_journal_can_be_posted_and_becomes_immutable(self):
+        from .models import JournalEntry, JournalLine
+        self.client.force_authenticate(self.staff)
+        created = self.client.post(
+            "/api/admin/group-finance/ledger/journals/", self.journal_payload(), format="json"
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data["status"], "draft")
+        posted = self.client.post(
+            f"/api/admin/group-finance/ledger/journals/{created.data['id']}/post/", {}, format="json"
+        )
+        self.assertEqual(posted.status_code, 200, posted.data)
+        self.assertEqual(posted.data["status"], "posted")
+        journal = JournalEntry.objects.get(pk=created.data["id"])
+        self.assertEqual(journal.lines.count(), 2)
+        self.assertTrue(FinanceAuditEvent.objects.filter(
+            entity_type="journal", object_id=journal.pk, action="posted"
+        ).exists())
+        with self.assertRaises(Exception):
+            journal.description = "Altered after posting"
+            journal.save()
+        with self.assertRaises(Exception):
+            journal.delete()
+        with self.assertRaises(Exception):
+            journal.lines.first().delete()
+        self.assertEqual(JournalLine.objects.filter(journal=journal).count(), 2)
+
+    def test_unbalanced_journal_stays_draft_and_cannot_be_posted(self):
+        from .models import JournalEntry
+        self.client.force_authenticate(self.staff)
+        created = self.client.post(
+            "/api/admin/group-finance/ledger/journals/",
+            self.journal_payload(debit="125000.00", credit="120000.00"),
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        rejected = self.client.post(
+            f"/api/admin/group-finance/ledger/journals/{created.data['id']}/post/", {}, format="json"
+        )
+        self.assertEqual(rejected.status_code, 400)
+        self.assertEqual(JournalEntry.objects.get(pk=created.data["id"]).status, "draft")
+        self.assertFalse(FinanceAuditEvent.objects.filter(
+            entity_type="journal", object_id=created.data["id"], action="posted"
+        ).exists())
+
+    def test_journal_lines_must_be_one_sided_and_positive(self):
+        self.client.force_authenticate(self.staff)
+        payload = self.journal_payload()
+        payload["lines"][0]["debit"] = "0.00"
+        payload["lines"][0]["credit"] = "0.00"
+        response = self.client.post(
+            "/api/admin/group-finance/ledger/journals/", payload, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_account_normal_balance_must_match_account_type(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.post("/api/admin/group-finance/ledger/accounts/", {
+            "code": "5000-COST", "name": "Operating expenses",
+            "account_type": "expense", "normal_balance": "credit",
+        }, format="json")
+        self.assertEqual(response.status_code, 400)
