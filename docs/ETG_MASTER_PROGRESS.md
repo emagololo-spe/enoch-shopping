@@ -2308,3 +2308,31 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   seller handling and anonymous visitors. Updated the image-parity checklist.
 - CI must pass before this feature is marked verified. No schema migration,
   provider payout action, production deployment or merge to `main`.
+
+## Customer QR and OTP verification foundation — implementation awaiting CI — 2026-12-25
+
+- Added customer contact verification flags (`email_verified`, `phone_verified`)
+  and database records for hashed, expiring, revocable QR credentials and
+  hashed one-time codes.
+- Added QR credential generation as a PNG data URI after successful contact
+  OTP verification. QR tokens are random, stored only as keyed hashes, expire
+  after one year and can be revoked/rotated. No customer PII or OTP is encoded
+  in the QR.
+- Added authenticated OTP request/confirmation, QR refresh, QR revocation and
+  staff/seller QR verification endpoints under `/api/users/verification/`.
+- OTPs expire after five minutes, are single-use, allow at most five attempts
+  per code and are capped at five requests per user per hour. OTP confirmation
+  is bound to the current account email/phone value.
+- Added email delivery configuration via environment variables. SMS delivery
+  is intentionally fail-closed until an ETG SMS backend/provider is configured;
+  do not claim SMS is live yet.
+- QR scan verifies only that an active ETG account credential is valid. It is
+  not by itself proof of government identity and does not authorise payment,
+  order collection or delivery. Those workflows need separate transaction-
+  bound, one-time challenges and staff/customer confirmation.
+- Added tests for email OTP, QR issuance, invalid codes, SMS-unconfigured
+  behaviour, scanner permissions and revocation. Updated dashboard parity
+  checklist. CI initially caught escaped newline syntax in the route file; the
+  route file has been corrected and the newest workflow must be checked.
+- No production migration, deployment, SMS-provider connection or merge to
+  `main` was performed. Production DB remains untouched.
