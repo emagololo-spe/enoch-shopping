@@ -1157,3 +1157,24 @@ restored-database rehearsal, and separate approval.
 - API default-permission CI run `51808094781` passed. Public tracking privacy
   test run `51808180126` was still installing dependencies at last inspection;
   its final result remains pending.
+
+
+### ETG dashboard verified marketplace metrics — 2026-12-25
+
+- Replaced the dashboard's static group-sales/customer/partner/balance placeholders
+  with real marketplace indicators: paid-order sales by currency, distinct
+  customers with paid orders, verified seller profiles and active products.
+- Sales include only orders in the `paid` state. Currency groups are rendered
+  separately and are never added together. Pending/unpaid orders do not
+  contribute to sales. The customer count is distinct across paid orders.
+- The dashboard does not show a wallet or group available-balance figure;
+  those require a separately reconciled and authorised finance calculation.
+  Verified marketplace metrics are not a group-wide profit statement.
+- Added a regression test with paid UGX and USD orders plus an unpaid UGX
+  order to verify currency separation and exclusion of unpaid sales.
+- Shipment tracking privacy run `51808180126` completed successfully:
+  Django system check, migration consistency and automated tests all passed.
+- The new dashboard metrics commits `922332b`, `3b2e2a2` and test commit
+  `8c4a608` have been pushed to `solid-invention`. A fresh CI result for
+  these latest dashboard changes has not yet been confirmed.
+- No production database migration, main merge or Render deployment was made.
