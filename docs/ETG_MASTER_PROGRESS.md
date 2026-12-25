@@ -2734,3 +2734,9 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Payment verification is a manual staff workflow, not a connected mobile-money/card/bank gateway. No payment is automatically collected or confirmed by this code. Integrated CI pending.
 
 - Additional hardening: verified payment references are protected by a conditional database uniqueness constraint and concurrent duplicate receipt verification is converted to a validation error. Added an end-to-end staff API test that verifies payment then activates the campaign and creative.
+
+## Advertising advertiser experience milestone — 2026-12-26
+- Added /advertising/campaigns/ advertiser centre with authenticated draft campaign creation, campaign status/invoice visibility, submit-for-review, invoice request and pause actions.
+- Added banner creative upload with ownership and campaign-state restrictions. Banner creative remains inactive until the campaign is reviewed, payment verified and activation completed by staff.
+- Submission now requires at least one creative, preventing approved/paid campaigns from becoming impossible to activate due to missing creative material.
+- Dashboard Advertise with ETG link and tests for access, ownership, budget validation and banner campaign choices added. Video creative upload, product promotion authoring, campaign editing and real payment gateway integrations are still pending.
