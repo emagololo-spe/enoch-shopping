@@ -273,3 +273,14 @@ def staff_finance_reconciliation_center(request):
         "storefront/staff_finance_reconciliation.html",
         {"site_name": "ETG Finance Refund Reconciliation"},
     )
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_financial_control_center(request):
+    """Staff-only ETG group financial reporting and workflow workspace."""
+    return render(
+        request,
+        "storefront/staff_financial_control.html",
+        {"site_name": "ETG Financial Control Centre"},
+    )
