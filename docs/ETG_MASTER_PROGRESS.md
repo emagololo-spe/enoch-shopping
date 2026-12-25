@@ -823,3 +823,26 @@ restored-database rehearsal, and separate approval.
   connected. No production market was activated and no production migration
   was applied. Migration `localization.0002_countrymarketprofile` is pending
   CI verification and a separately approved deployment plan.
+
+
+### ETG jurisdictional tax-rule registry foundation — 2026-12-25
+
+- Added a country-linked tax-rule register for VAT, GST, sales tax, excise,
+  withholding and other jurisdiction-specific rule types.
+- Each draft records its percentage, inclusive/exclusive treatment, shipping
+  applicability, effective dates, legal source reference and evidence reference.
+- Tax rules are staff-only. New rules start as drafts and require approval by
+  a different staff member. Approved rules are immutable; corrections should
+  be entered as a new effective-dated rule. Deletion is blocked.
+- API: `GET|POST /api/localization/tax-rules/` and
+  `POST /api/localization/tax-rules/<id>/approve/`.
+- Added validation for percentage bounds, effective periods, and independent
+  approval, with automated tests and an admin register.
+- This is a governed configuration registry only. It does not calculate or
+  collect tax, determine legal obligations, or alter marketplace checkout.
+  No country rate has been asserted as legally correct. Checkout tax snapshots,
+  tax invoices, exemptions, returns and jurisdiction-specific calculations
+  remain future work after legal/accounting review.
+- Migration `localization.0003_taxrule` is pending CI verification. It has
+  not been applied to production. No provider integration, main-branch merge
+  or Render deployment was performed.
