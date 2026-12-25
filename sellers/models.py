@@ -1,5 +1,6 @@
 
 from decimal import Decimal
+import uuid
 
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
@@ -82,8 +83,37 @@ class SellerPayout(models.Model):
         default=Status.PENDING,
     )
     provider_reference = models.CharField(max_length=180, blank=True)
+    payout_method = models.CharField(max_length=32, default="manual")
+    destination_reference = models.CharField(
+        max_length=180, blank=True,
+        help_text="Masked account/mobile-money reference only; never store PINs or full credentials.",
+    )
+    idempotency_key = models.CharField(max_length=100, unique=True, default=uuid.uuid4, editable=False)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="reviewed_seller_payouts",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
+    settlement_evidence_reference = models.CharField(max_length=180, blank=True)
+    settled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="settled_seller_payouts",
+    )
+    settled_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        if self.status == self.Status.PAID:
+            if not self.provider_reference.strip() or not self.settlement_evidence_reference.strip():
+                raise ValueError("A payout cannot be marked paid without settlement and evidence references.")
+            if not self.settled_by_id or not self.settled_at:
+                raise ValueError("A payout cannot be marked paid without settlement audit details.")
+            self.paid_at = self.settled_at
+        elif self.status != self.Status.PAID:
+            self.paid_at = None
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ["-created_at"]
