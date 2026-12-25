@@ -997,6 +997,61 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertEqual(response.data["verification"]["rejected_today"], 1)
         self.assertNotIn("Summary Seller", str(response.data))
 
+    def test_driver_performance_reports_assignment_outcomes_without_private_customer_data(self):
+        from django.utils import timezone
+        from .models import DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentEvent
+        partner = DeliveryPartner.objects.create(name="Driver Metrics Partner", code="driver-metrics")
+        driver = FleetDriver.objects.create(
+            partner=partner, full_name="Metrics Driver", phone="+256700000088",
+            licence_number="METRICS-088",
+        )
+        vehicle = FleetVehicle.objects.create(
+            partner=partner, registration_number="UAX 088A", vehicle_type="Motorcycle",
+        )
+        now = timezone.now()
+        ShipmentAssignment.objects.create(
+            shipment=self.delivered, partner=partner, driver=driver, vehicle=vehicle,
+            assigned_by=self.staff, assigned_at=now - timedelta(hours=5),
+            released_at=now - timedelta(hours=1), active=False,
+        )
+        ShipmentAssignment.objects.create(
+            shipment=self.late_delivered, partner=partner, driver=driver, vehicle=vehicle,
+            assigned_by=self.staff, assigned_at=now - timedelta(hours=9),
+            released_at=now - timedelta(hours=2), active=False,
+        )
+        ShipmentAssignment.objects.create(
+            shipment=self.overdue, partner=partner, driver=driver, vehicle=vehicle,
+            assigned_by=self.staff, active=True,
+        )
+        ShipmentEvent.objects.create(
+            shipment=self.late_delivered,
+            event_type=ShipmentEvent.EventType.EXCEPTION,
+            title="Driver exception event",
+            description="Private customer delivery detail",
+        )
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/shipping/shipments/operations-summary/")
+        self.assertEqual(response.status_code, 200, response.data)
+        report = response.data["driver_performance"]
+        self.assertEqual(report["driver_count"], 1)
+        metrics = report["drivers"][0]
+        self.assertEqual(metrics["driver"], "Metrics Driver")
+        self.assertEqual(metrics["total_assignments"], 3)
+        self.assertEqual(metrics["active_assignments"], 1)
+        self.assertEqual(metrics["completed_deliveries"], 2)
+        self.assertEqual(metrics["completion_rate_percent"], 66.7)
+        self.assertEqual(metrics["scored_deliveries"], 2)
+        self.assertEqual(metrics["on_time_deliveries"], 1)
+        self.assertEqual(metrics["late_deliveries"], 1)
+        self.assertEqual(metrics["on_time_rate_percent"], 50.0)
+        self.assertEqual(metrics["delivery_exceptions"], 1)
+        self.assertEqual(metrics["completed_last_7_days"], 2)
+        self.assertEqual(metrics["average_assignment_hours"], 6.0)
+        self.assertNotIn("phone", str(report))
+        self.assertNotIn("destination_address", str(report))
+        self.assertNotIn("Private customer delivery detail", str(report))
+
+
 class DeliveryExceptionReviewTests(APITestCase):
     def setUp(self):
         from django.contrib.auth import get_user_model
