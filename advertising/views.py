@@ -525,8 +525,28 @@ def advertiser_campaign_center(request):
     campaigns = AdCampaign.objects.filter(
         advertiser=request.user,
     ).select_related("advertiser").prefetch_related("invoice", "banners").order_by("-created_at")
+    totals = campaigns.aggregate(
+        total_budget=Sum("budget"),
+        impressions=Sum("impressions"),
+        clicks=Sum("clicks"),
+    )
+    impressions = totals["impressions"] or 0
+    clicks = totals["clicks"] or 0
+    summary = {
+        "campaign_count": campaigns.count(),
+        "active_count": campaigns.filter(status="active").count(),
+        "review_count": campaigns.filter(status="pending_review").count(),
+        "total_budget": totals["total_budget"] or 0,
+        "impressions": impressions,
+        "clicks": clicks,
+        "ctr": round(clicks / impressions * 100, 2) if impressions else 0,
+    }
     return render(
         request,
         "advertising/advertiser_center.html",
-        {"form": form, "banner_form": banner_form, "campaigns": campaigns, "editing_campaign": editing_campaign},
+        {
+            "form": form, "banner_form": banner_form,
+            "campaigns": campaigns, "editing_campaign": editing_campaign,
+            "summary": summary,
+        },
     )
