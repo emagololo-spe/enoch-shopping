@@ -31,6 +31,7 @@
   </div>
   <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Delivery exception review</h2><p class="small text-secondary mb-0">Review failed attempts, shipment exceptions and lost-shipment alerts. Original shipment events remain immutable.</p></div><button id="refreshExceptionQueue" class="btn btn-outline-primary btn-sm" type="button">Refresh queue</button></div><div id="staffExceptionQueueMessage" class="small text-secondary mb-2" role="status">Loading exception queue…</div><div id="staffExceptionQueue" class="d-grid gap-3"><div class="text-secondary small">Loading…</div></div></div></section>
 
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Delivery performance</h2><p class="small text-secondary mb-0">On-time rate is calculated only where both promised and actual delivery dates exist.</p></div><span id="staffDeliveryScoreCoverage" class="small text-secondary">Awaiting data</span></div><div class="row g-3 mb-3"><div class="col-6 col-lg-3"><div class="small text-secondary">On-time delivery rate</div><div id="staffOnTimeRate" class="fs-3 fw-bold">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">On-time deliveries</div><div id="staffOnTimeCount" class="fs-3 fw-bold">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">Late deliveries</div><div id="staffLateCount" class="fs-3 fw-bold text-danger">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">Missing delivery estimates</div><div id="staffUnscoredCount" class="fs-3 fw-bold">—</div></div></div><div class="small fw-semibold mb-2">Delivered per day · last 7 days</div><div id="staffDeliveryTrend" class="d-flex flex-wrap gap-2"></div></div></section>
   <section class="card border-0 shadow-sm mb-4"><div class="card-body"><h2 class="h6 fw-bold mb-3">Shipment lifecycle</h2><div id="staffShipmentStatusBreakdown" class="d-flex flex-wrap gap-2 small text-secondary">Loading status totals…</div></div></section>
   <div id="staffFulfilmentMessage" class="alert alert-info" role="status">Loading shipment operations…</div>
   <div id="staffShipmentList" class="d-grid gap-3"></div>
@@ -91,6 +92,13 @@ document.addEventListener("DOMContentLoaded",()=>{
       document.getElementById("staffCarrierReady").textContent=s.ready_for_carrier_pickup??0;
       document.getElementById("staffCustomerVerification").textContent=s.awaiting_customer_verification??0;
       document.getElementById("staffVerificationRejected").textContent=data.verification?.rejected_today??0;
+      const performance=data.delivery_performance||{};
+      document.getElementById("staffOnTimeRate").textContent=performance.on_time_rate_percent===null||performance.on_time_rate_percent===undefined?"—":performance.on_time_rate_percent+"%";
+      document.getElementById("staffOnTimeCount").textContent=performance.on_time??0;
+      document.getElementById("staffLateCount").textContent=performance.late??0;
+      document.getElementById("staffUnscoredCount").textContent=performance.without_estimate??0;
+      document.getElementById("staffDeliveryScoreCoverage").textContent=(performance.delivered_with_estimate??0)+" delivered shipments scored";
+      document.getElementById("staffDeliveryTrend").innerHTML=(performance.trend_last_7_days||[]).map(day=>'<span class="badge rounded-pill text-bg-light border px-3 py-2">'+safe(day.date)+' · '+Number(day.delivered)+'</span>').join("")||"No delivery data yet.";
       const reviews=data.exception_review||{};
       document.getElementById("staffExceptionOpen").textContent=reviews.open_count??0;
       document.getElementById("staffExceptionEscalated").textContent=reviews.escalated_count??0;
