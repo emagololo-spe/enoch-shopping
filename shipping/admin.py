@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent
 
 
 @admin.register(ShippingZone)
@@ -47,3 +47,37 @@ class ReturnRequestAdmin(admin.ModelAdmin):
     list_filter = ["status", "created_at"]
     search_fields = ["order__id", "user__username"]
     readonly_fields = ["created_at", "updated_at"]
+
+
+@admin.register(SellerItemFulfilment)
+class SellerItemFulfilmentAdmin(admin.ModelAdmin):
+    list_display = ["id", "seller", "order_item", "status", "created_at", "updated_at"]
+    list_filter = ["status", "seller"]
+    search_fields = ["seller__store_name", "order_item__order__id", "order_item__product_name"]
+    readonly_fields = tuple(field.name for field in SellerItemFulfilment._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SellerItemFulfilmentEvent)
+class SellerItemFulfilmentEventAdmin(admin.ModelAdmin):
+    list_display = ["fulfilment", "previous_status", "new_status", "actor", "created_at"]
+    list_filter = ["new_status", "created_at"]
+    search_fields = ["fulfilment__seller__store_name", "fulfilment__order_item__order__id", "actor__username"]
+    readonly_fields = tuple(field.name for field in SellerItemFulfilmentEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
