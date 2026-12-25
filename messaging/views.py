@@ -62,6 +62,7 @@ class MessageViewSet(
                 Q(conversation__buyer=user) | Q(conversation__seller__user=user)
             )
             .select_related("conversation", "sender")
+            .order_by("created_at", "pk")
             .distinct()
         )
         conversation_id = self.request.query_params.get("conversation")
