@@ -252,4 +252,5 @@ class CustomerRefundRequestTests(APITestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], "approved")
-        self.assertIsNone(response.data["reviewed_at"] if response.data["reviewed_at"] is None else None)
+        self.assertEqual(response.data["reviewed_by"], self.staff.pk)
+        self.assertIsNotNone(response.data["reviewed_at"])
