@@ -2378,3 +2378,14 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Verification is an identity checkpoint only. It does not change shipment/order status or create delivery proof; existing authorised transition and delivery-proof controls remain mandatory.
 - Added API tests for successful verification, replay rejection, cross-shipment challenge rejection, unverified customer email and non-staff denial. GitHub Actions runs #724–#729 were queued/in progress when the code was committed; wait for the newest run to finish before calling it verified.
 - No production deploy, production database migration, provider activation or merge to main.
+
+
+## Staff shipment QR scanner console — 2026-12-25
+
+- Added staff-only page at `/business-os/shipment-verification/`.
+- Added mobile-friendly camera QR scan using browser BarcodeDetector where supported, with manual QR payload fallback.
+- Added shipment ID and collection/delivery purpose selection, OTP request, challenge ID display, and combined QR + OTP confirmation against the shipment API.
+- Added staff-only navigation links in the ETG dashboard and access tests for staff/customer users.
+- The UI does not store QR credentials, and a successful check does not itself change shipment status or record delivery proof.
+- Browser camera support depends on device/browser support and secure-context permissions. Manual fallback remains available.
+- CI must complete before this feature is considered verified.
