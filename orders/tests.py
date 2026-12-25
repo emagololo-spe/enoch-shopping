@@ -444,7 +444,10 @@ class CashOnDeliveryReservationCompletionTests(APITestCase):
         reservation = StockReservation.objects.create(
             order_item=item, quantity=1, expires_at=None,
         )
-        from shipping.models import Shipment
+        from shipping.models import (
+            Shipment, ShipmentVerificationChallenge, ShipmentVerificationEvent,
+        )
+        from django.utils import timezone
         shipment = Shipment.objects.create(order=order)
         shipment.status = Shipment.Status.OUT_FOR_DELIVERY
         shipment.save(update_fields=["status", "updated_at"])
@@ -452,6 +455,27 @@ class CashOnDeliveryReservationCompletionTests(APITestCase):
         request.user = staff
         model_admin = OrderAdmin(Order, admin.site)
 
+        # The legacy admin action must not bypass the customer identity checkpoint.
+        model_admin.confirm_cod_delivery(request, Order.objects.filter(pk=order.pk))
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING)
+        shipment.refresh_from_db()
+        self.assertEqual(shipment.status, Shipment.Status.OUT_FOR_DELIVERY)
+
+        now = timezone.now()
+        challenge = ShipmentVerificationChallenge.objects.create(
+            shipment=shipment,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            code_hash="b" * 64,
+            issued_by=staff,
+            expires_at=now,
+            consumed_at=now,
+        )
+        ShipmentVerificationEvent.objects.create(
+            challenge=challenge, actor=staff,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            result="verified", detail="Customer QR and shipment OTP both verified.",
+        )
         model_admin.confirm_cod_delivery(request, Order.objects.filter(pk=order.pk))
 
         order.refresh_from_db()
