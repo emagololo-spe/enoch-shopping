@@ -167,3 +167,44 @@ class AssetRecordSerializer(serializers.ModelSerializer):
         if not attrs.get("evidence_reference", "").strip():
             raise serializers.ValidationError({"evidence_reference": "An evidence reference is required."})
         return attrs
+
+from .models import AssetEvent
+
+
+class AssetEventSerializer(serializers.ModelSerializer):
+    asset_tag = serializers.CharField(source="asset.asset_tag", read_only=True)
+    submitted_by_name = serializers.CharField(source="submitted_by.username", read_only=True)
+    reviewed_by_name = serializers.CharField(source="reviewed_by.username", read_only=True)
+
+    class Meta:
+        model = AssetEvent
+        fields = [
+            "id", "asset", "asset_tag", "event_type", "event_date", "description",
+            "previous_custodian", "new_custodian", "previous_location", "new_location",
+            "condition", "service_provider", "cost", "currency", "source_reference",
+            "evidence_reference", "status", "submitted_by", "submitted_by_name",
+            "reviewed_by", "reviewed_by_name", "reviewed_at", "review_note", "created_at",
+        ]
+        read_only_fields = [
+            "id", "status", "submitted_by", "submitted_by_name", "reviewed_by",
+            "reviewed_by_name", "reviewed_at", "review_note", "created_at",
+        ]
+
+    def validate_currency(self, value):
+        value = value.strip().upper()
+        if len(value) != 3 or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter currency code.")
+        return value
+
+    def validate(self, attrs):
+        event_type = attrs.get("event_type")
+        if event_type == AssetEvent.EventType.CUSTODY_TRANSFER:
+            if not attrs.get("new_custodian", "").strip() or not attrs.get("new_location", "").strip():
+                raise serializers.ValidationError("A custody transfer requires the new custodian and location.")
+        if event_type == AssetEvent.EventType.MAINTENANCE and not attrs.get("service_provider", "").strip():
+            raise serializers.ValidationError({"service_provider": "Enter the maintenance provider."})
+        if event_type == AssetEvent.EventType.CONDITION_REVIEW and not attrs.get("condition"):
+            raise serializers.ValidationError({"condition": "Select the assessed condition."})
+        if not attrs.get("source_reference", "").strip() or not attrs.get("evidence_reference", "").strip():
+            raise serializers.ValidationError("Source and evidence references are required.")
+        return attrs
