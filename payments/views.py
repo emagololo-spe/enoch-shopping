@@ -102,7 +102,7 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({
                 "payment": PaymentSerializer(payment).data,
                 "integration_status": "configuration_required",
-                "detail": str(exc),
+                "detail": "Payment provider is unavailable or not configured. No payment confirmation was recorded.",
             }, status=503)
 
     @action(detail=True, methods=["post"], url_path="refresh-status")
@@ -186,7 +186,7 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 )
             return Response(PaymentSerializer(payment).data)
         except ProviderError as exc:
-            return Response({"detail": str(exc)}, status=503)
+            return Response({"detail": "Payment provider status could not be verified. Payment state was not changed."}, status=503)
 
 
 @api_view(["POST"])
