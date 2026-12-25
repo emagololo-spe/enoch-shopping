@@ -790,6 +790,8 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertNotIn("Secret customer address", str(response.data))
 
     def test_summary_distinguishes_handover_carrier_readiness_and_customer_checkpoint(self):
+        from datetime import timedelta
+        from django.utils import timezone
         from django.contrib.auth import get_user_model
         from catalog.models import Category, Product
         from orders.models import Order, OrderItem
