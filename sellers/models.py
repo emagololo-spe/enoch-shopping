@@ -40,6 +40,11 @@ class SellerProfile(models.Model):
         help_text="Commission percentage for this seller.",
     )
 
+    commission_agreement_approved = models.BooleanField(
+        default=False,
+        help_text="Only enable after the seller has accepted the recorded commission rate.",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
