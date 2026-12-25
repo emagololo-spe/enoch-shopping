@@ -36,10 +36,13 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def activate(self, request, pk=None):
         """Activate a campaign"""
-        campaign = self.get_object()
-        campaign.status = 'active'
-        campaign.save()
-        return Response({'status': 'campaign activated'})
+        # Self-service advertisers cannot publish paid placements. Campaign
+        # activation remains a staff moderation + billing-gate operation and
+        # is deliberately unavailable until those workflows are implemented.
+        return Response(
+            {'detail': 'Campaign activation is not available until staff approval and billing verification are implemented.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
     
     @action(detail=True, methods=['get'])
     def metrics(self, request, pk=None):
@@ -77,7 +80,13 @@ class VideoAdViewSet(viewsets.ModelViewSet):
         if not placement:
             return Response({'error': 'placement parameter required'}, status=status.HTTP_400_BAD_REQUEST)
         
-        ads = VideoAd.objects.filter(placement=placement, active=True).order_by('-priority')[:3]
+        ads = VideoAd.objects.filter(
+            placement=placement,
+            active=True,
+            campaign__status='active',
+            campaign__start_date__lte=timezone.now(),
+            campaign__end_date__gte=timezone.now(),
+        ).order_by('-priority')[:3]
         serializer = self.get_serializer(ads, many=True)
         return Response(serializer.data)
     
@@ -159,7 +168,13 @@ class BannerViewSet(viewsets.ModelViewSet):
         if not placement:
             return Response({'error': 'placement parameter required'}, status=status.HTTP_400_BAD_REQUEST)
         
-        banners = Banner.objects.filter(placement=placement, active=True).order_by('-priority')[:2]
+        banners = Banner.objects.filter(
+            placement=placement,
+            active=True,
+            campaign__status='active',
+            campaign__start_date__lte=timezone.now(),
+            campaign__end_date__gte=timezone.now(),
+        ).order_by('-priority')[:2]
         serializer = self.get_serializer(banners, many=True)
         return Response(serializer.data)
     
@@ -194,7 +209,12 @@ class ProductPromotionViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def active(self, request):
         """Get active promotions"""
-        promotions = ProductPromotion.objects.filter(active=True).select_related('product')
+        promotions = ProductPromotion.objects.filter(
+            active=True,
+            campaign__status='active',
+            campaign__start_date__lte=timezone.now(),
+            campaign__end_date__gte=timezone.now(),
+        ).select_related('product')
         serializer = self.get_serializer(promotions, many=True)
         return Response(serializer.data)
 
