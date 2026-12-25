@@ -68,7 +68,7 @@ class SellerPayoutListCreateView(APIView):
             amount = raw_amount.quantize(Decimal("0.01"))
         except (InvalidOperation, TypeError, ValueError):
             return Response({"detail": "Enter a valid payout amount."}, status=400)
-        currency = str(request.data.get("currency", seller.default_currency)).upper()
+        currency = str(request.data.get("currency", seller.default_currency)).strip()
         method = str(request.data.get("payout_method", "manual")).strip().lower()
         destination = str(request.data.get("destination_reference", "")).strip()
         if not amount.is_finite() or amount <= 0:
