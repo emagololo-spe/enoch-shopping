@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.conf import settings
 
 
@@ -309,6 +310,13 @@ class AdCampaignInvoice(models.Model):
 
     class Meta:
         ordering = ["-issued_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["payment_reference"],
+                condition=Q(status="paid") & ~Q(payment_reference=""),
+                name="unique_paid_ad_payment_reference",
+            ),
+        ]
 
     def __str__(self):
         return f"ETG-AD-{self.pk} · {self.campaign.name} · {self.status}"
