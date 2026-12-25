@@ -23,14 +23,14 @@ class SellerProfileSecurityTests(APITestCase):
                 "store_name": "Pending Store",
                 "store_slug": "pending-store",
                 "status": SellerProfile.Status.VERIFIED,
-                "commission_rate": "0.00",
+                "commission_rate": "0.00",\n                "commission_agreement_approved": True,
             },
             format="json",
         )
         self.assertEqual(response.status_code, 201)
         seller = SellerProfile.objects.get(user=self.user)
         self.assertEqual(seller.status, SellerProfile.Status.PENDING)
-        self.assertEqual(str(seller.commission_rate), "5.00")
+        self.assertEqual(str(seller.commission_rate), "5.00")\n        self.assertFalse(seller.commission_agreement_approved)
 
     def test_seller_cannot_change_verification_or_commission(self):
         seller = SellerProfile.objects.create(
