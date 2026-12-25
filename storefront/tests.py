@@ -776,7 +776,7 @@ class StaffProductModerationWorkflowTests(TestCase):
             username="moderated-seller", email="moderated-seller@example.test",
             password="test-password-123",
         )
-        seller = SellerProfile.objects.create(
+        self.seller = SellerProfile.objects.create(
             user=owner, store_name="Moderated Store", store_slug="moderated-store",
             status=SellerProfile.Status.VERIFIED,
         )
@@ -785,13 +785,13 @@ class StaffProductModerationWorkflowTests(TestCase):
         )
         self.pending = Product.objects.create(
             name="Awaiting Approval Phone", slug="awaiting-approval-phone",
-            category=category, seller=seller, sku="MODERATION-PENDING-001",
+            category=category, seller=self.seller,
             price=Decimal("300000.00"), currency="UGX",
             status=Product.Status.PENDING,
         )
         self.active = Product.objects.create(
             name="Already Published Phone", slug="already-published-phone",
-            category=category, seller=seller, sku="MODERATION-ACTIVE-001",
+            category=category, seller=self.seller,
             price=Decimal("200000.00"), currency="UGX",
             status=Product.Status.ACTIVE,
         )
@@ -812,6 +812,16 @@ class StaffProductModerationWorkflowTests(TestCase):
         self.assertRedirects(response, reverse("storefront:staff_product_moderation"))
         self.pending.refresh_from_db()
         self.assertEqual(self.pending.status, Product.Status.ACTIVE)
+        from notifications.models import Notification
+        notice = Notification.objects.get(user=self.seller.user, related_id=self.pending.pk)
+        self.assertEqual(notice.related_type, "product")
+        self.assertEqual(notice.notification_type, "system")
+        self.assertIn("approved", notice.message)
+        from django.contrib.admin.models import LogEntry
+        self.assertTrue(LogEntry.objects.filter(
+            user=self.staff, object_id=str(self.pending.pk),
+            change_message__contains="approve",
+        ).exists())
 
     def test_staff_can_reject_pending_listing(self):
         from catalog.models import Product
@@ -821,6 +831,14 @@ class StaffProductModerationWorkflowTests(TestCase):
         })
         self.pending.refresh_from_db()
         self.assertEqual(self.pending.status, Product.Status.REJECTED)
+        from notifications.models import Notification
+        notice = Notification.objects.get(user=self.seller.user, related_id=self.pending.pk)
+        self.assertIn("not approved", notice.message)
+        from django.contrib.admin.models import LogEntry
+        self.assertTrue(LogEntry.objects.filter(
+            user=self.staff, object_id=str(self.pending.pk),
+            change_message__contains="reject",
+        ).exists())
 
     def test_non_staff_cannot_access_moderation(self):
         customer = get_user_model().objects.create_user(
