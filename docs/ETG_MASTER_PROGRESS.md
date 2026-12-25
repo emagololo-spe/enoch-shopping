@@ -867,3 +867,23 @@ restored-database rehearsal, and separate approval.
   rate freshness and legal/financial suitability must be independently checked.
 - Migration `localization.0004_currencyrate_metadata` is required and has not
   been applied to production. No merge to `main` or Render deployment was run.
+
+
+### Order-time tax assessment snapshots — 2026-12-25
+
+- Added an immutable, one-per-order tax assessment snapshot and exposed it as
+  read-only order response data. It records the shipping-country text supplied
+  at checkout, currency, taxable subtotal/shipping, tax amount, assessment
+  status and explanatory note.
+- New checkout orders are explicitly marked `not_configured` with zero tax.
+  The snapshot states that tax was not calculated or collected because the
+  current checkout lacks verified jurisdiction mapping and an approved
+  applicable rule. Client-supplied tax values remain ignored.
+- Snapshot records cannot be edited or deleted through the model or Django
+  admin. Existing historical orders are not backfilled or altered.
+- This is an audit foundation, not a tax calculator. Approved rule matching,
+  legal nexus/jurisdiction decisions, exemptions, inclusive/exclusive
+  calculations, tax line items, invoices and tax collection remain disabled
+  until reviewed and implemented. The existing checkout total is unchanged.
+- Migration `orders.0004_ordertaxsnapshot` is required. It has not been
+  applied to production. CI verification is pending.

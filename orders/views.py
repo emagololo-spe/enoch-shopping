@@ -1,7 +1,6 @@
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -11,7 +10,7 @@ from catalog.models import Product
 from payments.models import Payment
 from shipping.models import Shipment, ShipmentEvent
 from commissions.models import RefundAdjustment
-from .models import Order, OrderItem, RefundRequest
+from .models import Order, OrderItem, RefundRequest, OrderTaxSnapshot
 from .serializers import OrderSerializer, RefundRequestSerializer
 
 
@@ -95,6 +94,19 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             shipping_fee=shipping_fee, tax=tax, total=subtotal + shipping_fee + tax,
             shipping_address=address, shipping_country=country,
             payment_method=payment_method, notes=notes,
+        )
+        OrderTaxSnapshot.objects.create(
+            order=order,
+            jurisdiction_country=country,
+            currency=order.currency,
+            taxable_subtotal=order.subtotal,
+            taxable_shipping=order.shipping_fee,
+            tax_amount=order.tax,
+            status=OrderTaxSnapshot.Status.NOT_CONFIGURED,
+            assessment_note=(
+                "Tax was not calculated or collected. Checkout does not yet have "
+                "a verified jurisdiction mapping and approved applicable tax rule."
+            ),
         )
         for product, quantity in prepared:
             OrderItem.objects.create(

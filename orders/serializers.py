@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Order, OrderItem, RefundRequest
+from .models import Order, OrderItem, RefundRequest, OrderTaxSnapshot
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
@@ -8,8 +8,16 @@ class OrderItemSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
+class OrderTaxSnapshotSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OrderTaxSnapshot
+        fields = "__all__"
+        read_only_fields = fields
+
+
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
+    tax_snapshot = OrderTaxSnapshotSerializer(read_only=True)
 
     class Meta:
         model = Order
