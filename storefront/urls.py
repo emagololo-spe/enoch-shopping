@@ -1,33 +1,16 @@
-from django.urls import path
-from . import views
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-urlpatterns = [
-    # Keep your existing routes.
+from . import views
 
-    path(
-        "password-reset/",
-        auth_views.PasswordResetView.as_view(
-            template_name="storefront/password_reset.html",
-            email_template_name="storefront/password_reset_email.html",
-            success_url="/password-reset/done/",
-        ),
-        name="password_reset",
-    ),
 
-    path(
-        "password-reset/done/",
-        auth_views.PasswordResetDoneView.as_view(
-            template_name="storefront/password_reset_done.html",
-        ),
-        name="password_reset_done",
-    ),
-]
 app_name = "storefront"
+
 urlpatterns = [
-    path("", views.home, name="home"),
-    path("marketplace/", views.page, {"template": "storefront/marketplace.html"}, name="marketplace"),
+    # ETG is the group-level landing page. The original shopping homepage
+    # remains available as the Marketplace division.
+    path("", views.etg_dashboard, name="etg_dashboard"),
+    path("marketplace/", views.home, name="home"),
     path("sellers/", views.page, {"template": "storefront/sellers.html"}, name="sellers"),
     path("cart/", views.page, {"template": "storefront/cart.html"}, name="cart"),
     path("wishlist/", views.page, {"template": "storefront/wishlist.html"}, name="wishlist"),
@@ -43,4 +26,20 @@ urlpatterns = [
     path("seller-center/products/", views.page, {"template": "storefront/seller_products.html"}, name="seller_products"),
     path("seller-center/orders/", views.page, {"template": "storefront/seller_orders.html"}, name="seller_orders"),
     path("returns/", views.page, {"template": "storefront/returns.html"}, name="returns"),
+    path(
+        "password-reset/",
+        auth_views.PasswordResetView.as_view(
+            template_name="storefront/password_reset.html",
+            email_template_name="storefront/password_reset_email.html",
+            success_url="/password-reset/done/",
+        ),
+        name="password_reset",
+    ),
+    path(
+        "password-reset/done/",
+        auth_views.PasswordResetDoneView.as_view(
+            template_name="storefront/password_reset_done.html",
+        ),
+        name="password_reset_done",
+    ),
 ]
