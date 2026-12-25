@@ -481,6 +481,15 @@ class StaffCampaignBillingPageTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(list(response.context["invoices"]), [self.invoice])
 
+    def test_staff_can_export_filtered_finance_records_as_csv(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(self.url, {"export": "csv", "status": "pending"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        self.assertIn("attachment;", response["Content-Disposition"])
+        self.assertIn("Finance queue campaign", response.content.decode("utf-8-sig"))
+        self.assertIn("45000", response.content.decode("utf-8-sig"))
+
     def test_finance_dashboard_filters_invoice_status(self):
         self.client.force_login(self.staff)
         response = self.client.get(self.url, {"status": "pending"})
