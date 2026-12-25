@@ -1423,3 +1423,17 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   The failed run did not apply migrations to any persistent database; it used
   the CI test environment only. A fresh run for the corrected latest commit
   must pass all checks and tests before this milestone is considered verified.
+
+
+### Seller fulfilment migration consistency fix — 2026-12-25
+
+- Corrected CI run 51811964882 reached Django checks successfully but failed
+  migration consistency because changing the index name in migration 0006
+  caused Django to detect a missing index rename migration.
+- Added explicit migration
+  `shipping.0007_rename_seller_fulfilment_index` to rename the original
+  migration-created index to the shortened cross-database-safe identifier.
+  This preserves a valid migration history for fresh databases and databases
+  that have already applied 0006.
+- CI must rerun against the latest branch tip; automated tests were skipped in
+  the failed migration-consistency run. No production database was touched.
