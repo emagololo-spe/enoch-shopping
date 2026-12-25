@@ -257,3 +257,6 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Isolated advertising test configuration and dedicated CI test step added; app remains absent from production settings/routes. Awaiting CI execution result.
 
 - [x] Advertising API router and isolated test-only URL inclusion added; campaign moderation API permission tests added. Production endpoints remain unrouted until migration and integrated verification.
+
+- [x] Advertising initial migration added; app registered in production Django settings; authenticated API router mounted at /api/advertising/.
+- [ ] Verify migration consistency, integrated test suite and API tests in CI before treating advertising integration as complete.
