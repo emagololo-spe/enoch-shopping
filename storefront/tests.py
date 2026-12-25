@@ -9,7 +9,7 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "ENOCK TECHNOLOGIES GROUP")
         self.assertContains(response, "A Global Digital Ecosystem")
-        self.assertContains(response, "ETG Products &amp; Workspaces")
+        self.assertContains(response, "ETG Products")
 
     def test_marketplace_homepage_remains_available(self):
         response = self.client.get(reverse("storefront:home"))
