@@ -2634,3 +2634,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Seller available balance reuses the canonical seller wallet ledger calculation: approved seller net less confirmed refund reversals, pending/processing payout reservations and settled payouts. It is visible only to the owning verified seller and is never aggregated across currencies or exposed to anonymous/other users.
 - Dashboard date chip now displays the application timezone's live local date/time. The withdrawal request flow remains in the existing seller payout API; dashboard card links to Seller Centre. A direct payout-request form on the seller UI remains a separate follow-up.
 - Regression tests added for active delivery-partner filtering and a verified seller balance including refund and payout reservations. CI pending. No production deployment, production database migration or merge to main.
+
+
+## Seller Centre payout request interface — 2026-12-25
+
+- Added a verified-seller-only payout request form to Seller Centre, backed by the existing authenticated seller payout endpoint.
+- Shows currency-separated canonical wallet balances, including approved earnings, provider-confirmed refund reversals, pending/processing reservations and available balance.
+- Request form collects amount, currency, payout method and masked destination reference only; sends CSRF and a fresh Idempotency-Key; backend continues to enforce seller ownership, available balance, concurrency locking and idempotent retries.
+- Clear disclosure: request creates a pending finance review and reserves funds; it does not initiate an automatic bank/mobile-money transfer. Finance settlement still requires authorised review, refund reconciliation and settlement evidence.
+- Added Seller Centre page regression test for verified seller wallet and request form. CI pending. No production deployment, production database migration or merge to main.
