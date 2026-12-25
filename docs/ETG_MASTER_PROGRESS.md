@@ -2047,3 +2047,21 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added tests for active-only product visibility, detail links, text search and
   category filtering. No new migration or external service dependency.
 - CI is pending. No production deployment or main-branch merge.
+
+
+## Verified public seller storefronts — 2026-12-25
+
+- Replaced the placeholder seller directory with a public directory of verified
+  seller profiles, including server-side search by store name and description.
+- Added public seller storefront pages at `/sellers/<store-slug>/`. Only
+  verified seller profiles can be opened publicly; pending and suspended
+  profiles return 404.
+- Storefronts show seller description, country and default currency, and only
+  active products. Draft listings and products belonging to other sellers are
+  excluded.
+- Product cards link to their existing public product detail pages.
+- Added regression tests for verified-only directory visibility, active-only
+  seller inventory and rejection of unverified storefronts.
+- No schema migration or external provider dependency. CI must complete
+  successfully before this milestone is marked verified. No production
+  deployment or main-branch merge.
