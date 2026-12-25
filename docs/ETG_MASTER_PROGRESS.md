@@ -2790,3 +2790,10 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added regression tests for staff link visibility and customer link privacy.
 - The underlying group finance services already provide income capture and independent verification, budgets and separate approval, expense submission/review/settlement, currency-separated division reporting, marketplace commission snapshots and a double-entry journal workflow.
 - The group finance UI and API are operational software foundations, not evidence of real-world bank integrations or audited financial statements.
+
+
+## ETG asset register and lifecycle workspace — 2026-12-26
+- Extended the staff Financial Control Centre with an asset register form and listing, capturing unique asset tag, division, type, description, manufacturer/model/serial, acquisition date/cost/currency, condition, location, custodian, source and evidence references.
+- Added proposed asset lifecycle events for custody transfers, maintenance, condition reviews and disposal requests. Each event is submitted pending review and requires a different staff member to approve or reject it; rejection requires a reason.
+- Asset acquisition records and lifecycle events remain immutable append-only source records. Reviews are separate workflow state changes with audit events.
+- Added asset counts and pending lifecycle review metrics. No asset disposal, depreciation or accounting valuation is automated by this UI.
