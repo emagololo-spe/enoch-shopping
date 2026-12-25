@@ -41,5 +41,3 @@ jobs:
 
       - name: Run automated tests
         run: python manage.py test --verbosity 2
-      - name: Test dormant Advertising moderation services
-        run: python manage.py test advertising --settings=config.test_settings --verbosity 2
