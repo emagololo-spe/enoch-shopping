@@ -121,3 +121,60 @@ class ReturnRequest(models.Model):
 
     def __str__(self):
         return f"Return request for order {self.order_id}"
+
+
+class SellerItemFulfilment(models.Model):
+    """Seller-scoped preparation record; it never controls the whole shipment."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending acceptance"
+        ACCEPTED = "accepted", "Accepted"
+        PREPARING = "preparing", "Preparing"
+        READY = "ready", "Ready for handover"
+        HANDED_OVER = "handed_over", "Handed to fulfilment team"
+
+    order_item = models.OneToOneField(
+        "orders.OrderItem", on_delete=models.PROTECT, related_name="seller_fulfilment"
+    )
+    seller = models.ForeignKey(
+        "sellers.SellerProfile", on_delete=models.PROTECT, related_name="item_fulfilments"
+    )
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "pk"]
+        indexes = [models.Index(fields=["seller", "status"], name="shipping_seller_item_status_idx")]
+
+    def __str__(self):
+        return f"Seller fulfilment for order item #{self.order_item_id} ({self.status})"
+
+
+class SellerItemFulfilmentEvent(models.Model):
+    fulfilment = models.ForeignKey(
+        SellerItemFulfilment, on_delete=models.PROTECT, related_name="events"
+    )
+    previous_status = models.CharField(max_length=16, blank=True)
+    new_status = models.CharField(max_length=16)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="seller_item_fulfilment_events"
+    )
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller item fulfilment events are immutable.")
+        if self.previous_status == self.new_status:
+            raise ValueError("A fulfilment event must record a status change.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller item fulfilment events cannot be deleted.")
+
+    def __str__(self):
+        return f"Item fulfilment {self.fulfilment_id}: {self.new_status}"
