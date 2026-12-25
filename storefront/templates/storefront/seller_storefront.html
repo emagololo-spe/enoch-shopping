@@ -1,0 +1,33 @@
+{% extends "storefront/base.html" %}
+{% block title %}{{ seller.store_name }} | Enock Shopping Center{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <nav aria-label="Breadcrumb" class="small mb-3"><a href="{% url 'storefront:sellers' %}">Sellers</a> / {{ seller.store_name }}</nav>
+  <header class="rounded-4 p-4 p-md-5 mb-4" style="background:linear-gradient(120deg,#eff6ff,#f5f3ff)">
+    <span class="badge text-bg-success mb-2">Verified seller</span>
+    <h1 class="fw-bold">{{ seller.store_name }}</h1>
+    <p class="text-secondary mb-0">{{ seller.description|default:"Welcome to our ETG marketplace store." }}</p>
+    <p class="small text-secondary mt-3 mb-0">Country: {{ seller.country_code }} · Currency: {{ seller.default_currency }}</p>
+  </header>
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div><h2 class="h4 fw-bold mb-1">Available products</h2><p class="text-secondary small mb-0">Only currently active listings are displayed.</p></div>
+    <span class="small text-secondary">{{ products|length }} listed</span>
+  </div>
+  <div class="row g-3">
+    {% for product in products %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <article class="card h-100 shadow-sm border-0">
+          <div class="card-body">
+            <p class="small text-secondary mb-2">{{ product.category.name|default:"Marketplace" }}</p>
+            <h3 class="h6 fw-bold">{{ product.name }}</h3>
+            <p class="fw-bold text-primary">{{ product.currency }} {{ product.price|floatformat:2 }}</p>
+            <a class="btn btn-sm btn-outline-primary w-100" href="{% url 'storefront:product_detail' product.slug %}">View product</a>
+          </div>
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="alert alert-light border">This store has no active products available right now.</div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
