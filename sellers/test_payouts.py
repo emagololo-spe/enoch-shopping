@@ -96,5 +96,18 @@ class SellerPayoutAPITests(APITestCase):
             idempotency_key="no-evidence",
         )
         payout.status = SellerPayout.Status.PAID
-        with self.assertRaises(ValueError):
+        payout.provider_reference = "BANK-TRANSFER-REF"
+        payout.settlement_evidence_reference = "FINANCE-EVIDENCE-001"
+        from django.contrib.auth import get_user_model
+        staff = get_user_model().objects.create_superuser(
+            username="payout-finance", email="finance@example.test", password="test-password"
+        )
+        payout.settled_by = staff
+        from django.utils import timezone
+        payout.settled_at = timezone.now()
+        with self.assertRaisesMessage(ValueError, "refund reconciliation"):
             payout.save()
+        payout.refund_reconciliation_reference = "REFUND-RECON-001"
+        payout.save()
+        payout.refresh_from_db()
+        self.assertEqual(payout.status, SellerPayout.Status.PAID)
