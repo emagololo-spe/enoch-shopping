@@ -74,11 +74,21 @@
         <div><div class="eyebrow">Partner · Invest · Innovate · Grow</div><h1>Welcome to ETG Global Workspace</h1><p>One connected platform for business, technology, innovation and opportunity.</p></div>
         <div class="date-chip"><i class="fa-regular fa-calendar"></i> Global workspace · Uganda</div>
       </section>
-      <section class="stats" aria-label="Business overview indicators">
-        <article class="stat"><div class="stat-head"><span>Group sales</span><span class="stat-icon"><i class="fa-solid fa-chart-line"></i></span></div><div class="stat-value">—</div><div class="stat-note">Awaiting verified finance data</div></article>
-        <article class="stat"><div class="stat-head"><span>Customers</span><span class="stat-icon"><i class="fa-solid fa-users"></i></span></div><div class="stat-value">—</div><div class="stat-note">Live count not connected</div></article>
-        <article class="stat"><div class="stat-head"><span>Partners</span><span class="stat-icon"><i class="fa-solid fa-handshake"></i></span></div><div class="stat-value">—</div><div class="stat-note">Partner registry not connected</div></article>
-        <article class="stat"><div class="stat-head"><span>Available balance</span><span class="stat-icon"><i class="fa-solid fa-wallet"></i></span></div><div class="stat-value">UGX —</div><div class="stat-note">No verified balance displayed</div></article>
+      <section class="stats" aria-label="Verified marketplace indicators">
+        <article class="stat">
+          <div class="stat-head"><span>Paid marketplace sales</span><span class="stat-icon"><i class="fa-solid fa-chart-line"></i></span></div>
+          {% if paid_sales_rows %}
+            {% for row in paid_sales_rows %}
+              <div class="stat-value" style="font-size:17px;margin:7px 0 2px">{{ row.currency }} {{ row.total|floatformat:2 }}</div>
+            {% endfor %}
+            <div class="stat-note">Paid orders only · currencies kept separate</div>
+          {% else %}
+            <div class="stat-value">—</div><div class="stat-note">No paid orders recorded yet</div>
+          {% endif %}
+        </article>
+        <article class="stat"><div class="stat-head"><span>Customers with paid orders</span><span class="stat-icon"><i class="fa-solid fa-users"></i></span></div><div class="stat-value">{{ paid_order_customers }}</div><div class="stat-note">Distinct customers · paid orders only</div></article>
+        <article class="stat"><div class="stat-head"><span>Verified sellers</span><span class="stat-icon"><i class="fa-solid fa-handshake"></i></span></div><div class="stat-value">{{ verified_seller_count }}</div><div class="stat-note">Seller profiles marked verified</div></article>
+        <article class="stat"><div class="stat-head"><span>Active products</span><span class="stat-icon"><i class="fa-solid fa-box-open"></i></span></div><div class="stat-value">{{ active_product_count }}</div><div class="stat-note">Marketplace listings marked active</div></article>
       </section>
       <section class="banner">
         <div><div class="banner-tag">ENOCK TECHNOLOGIES GROUP</div><h2>A Global Digital Ecosystem</h2><p>Building technology. Connecting Africa. Empowering the world. Discover the products, services and shared tools that bring the ETG ecosystem together.</p></div>
