@@ -37,6 +37,7 @@ urlpatterns = [
     path("seller-center/products/", views.seller_product_management, name="seller_products"),
     path("seller-center/products/add/", views.seller_product_create, name="seller_product_create"),
     path("seller-center/products/<int:product_id>/edit/", views.seller_product_edit, name="seller_product_edit"),
+    path("business-os/product-moderation/", views.staff_product_moderation, name="staff_product_moderation"),
     path("seller-center/orders/", views.page, {"template": "storefront/seller_orders.html"}, name="seller_orders"),
     path("seller-center/fulfilments/", views.page, {"template": "storefront/seller_fulfilments.html"}, name="seller_fulfilments"),
     path("notifications/", views.page, {"template": "storefront/notifications.html"}, name="notifications"),
