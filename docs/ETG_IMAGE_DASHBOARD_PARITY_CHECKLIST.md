@@ -284,3 +284,13 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Product-promotion API enforces active product + own verified seller store; regression tests added.
 - [x] Advertiser video creative upload for owned draft/rejected campaigns with file extension/size and duration checks; inactive by default.
 - [ ] Video transcoding, content scanning and media CDN integration.
+
+
+## Advertising & Marketing — advertiser workspace additions (2026-12-26)
+| Reference element | Required behaviour | Status |
+|---|---|---|
+| Advertiser campaign management | Create/edit own drafts, submit for review, view status and invoice | Partial (Advertiser Campaign Centre exists; moderation and manual finance verification gates enforced; automated payment gateway pending) |
+| Banner creative upload | Owner-scoped draft campaign selection, safe file constraints and inactive-by-default | Partial (JPG/JPEG/PNG/WebP extension and 5 MB size checks; malware scanning and deep signature validation pending) |
+| Video creative upload | Owner-scoped MP4/WebM upload, thumbnail and duration constraints | Partial (100 MB video, 5 MB thumbnail, 1–600 second duration checks; storage scanning/transcoding/CDN delivery pending) |
+| Product promotion | Promote only active products in own verified store | Partial (form/API owner and verified-store validation; no paid delivery until campaign activation) |
+| Campaign creative counts | Show creative inventory on advertiser campaign cards | Implemented (banner, video and product promotion counts displayed) |
