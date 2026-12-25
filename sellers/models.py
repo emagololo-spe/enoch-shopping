@@ -40,7 +40,12 @@ class SellerProfile(models.Model):
         help_text="Commission percentage for this seller.",
     )
 
-    commission_agreement_reference = models.CharField(\n        max_length=180, blank=True,\n        help_text="Reference to the seller-accepted commission agreement or signed document.",\n    )\n\n    commission_agreement_approved = models.BooleanField(
+    commission_agreement_reference = models.CharField(
+        max_length=180, blank=True,
+        help_text="Reference to the seller-accepted commission agreement or signed document.",
+    )
+
+    commission_agreement_approved = models.BooleanField(
         default=False,
         help_text="Only enable after the seller has accepted the recorded commission rate.",
     )
