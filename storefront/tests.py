@@ -1025,3 +1025,33 @@ class SellerDashboardTests(TestCase):
     def test_dashboard_requires_login(self):
         response = self.client.get(reverse("storefront:seller_dashboard"))
         self.assertEqual(response.status_code, 302)
+
+
+class StaffFulfilmentDashboardSummaryTests(TestCase):
+    def setUp(self):
+        self.staff = get_user_model().objects.create_user(
+            username="fulfilment-summary-staff",
+            email="fulfilment-summary-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+
+    def test_staff_dashboard_exposes_aggregate_operations_metrics(self):
+        self.client.force_login(self.staff)
+        response = self.client.get("/business-os/fulfilment/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "/api/shipping/shipments/operations-summary/")
+        self.assertContains(response, "Overdue active")
+        self.assertContains(response, "Delivery exceptions")
+        self.assertContains(response, "Delivered today")
+        self.assertContains(response, "Shipment lifecycle")
+
+    def test_customer_cannot_open_staff_dashboard(self):
+        customer = get_user_model().objects.create_user(
+            username="fulfilment-summary-customer",
+            email="fulfilment-summary-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get("/business-os/fulfilment/")
+        self.assertEqual(response.status_code, 302)
