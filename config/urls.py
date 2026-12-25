@@ -4,10 +4,10 @@ from django.conf import settings
 from django.conf.urls.static import static
 from config.health import health
 from admin_api import dashboard, finance_dashboard
-from users.views import customer_security_center
+from users.views import customer_security_center\nfrom shipping.views import shipment_verification_console
 
 urlpatterns = [
-    path("account/security/", customer_security_center, name="customer_security_center"),
+    path("account/security/", customer_security_center, name="customer_security_center"),\n    path("business-os/shipment-verification/", shipment_verification_console, name="shipment_verification_console"),
     path("", include("storefront.urls")),
     path("admin/", admin.site.urls),
     path("health/", health),
