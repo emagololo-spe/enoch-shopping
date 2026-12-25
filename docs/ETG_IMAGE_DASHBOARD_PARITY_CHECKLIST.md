@@ -231,3 +231,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Global search: dashboard search now opens `/search/`, which searches active products, verified seller storefronts and active ETG divisions with bounded result counts and public-data filters. Full search across private business workspaces and all future ETG products remains planned. Tests added; CI pending.
 
 - KPI implementation added: paid sales and customers, current-vs-previous-month growth where comparable, active delivery organisation count, and verified seller's own available wallet balance. Financial balance uses the canonical seller wallet calculation and remains currency-separated. CI pending.
+
+- Seller Centre payout request form now uses the existing owner-scoped, balance-checked, idempotent payout endpoint. Masked destination reference only; request reserves balance for finance review and does not claim an automatic transfer. Test added; CI pending.
