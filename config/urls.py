@@ -3,14 +3,14 @@ from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
 from config.health import health
-from admin_api import dashboard
+from admin_api import dashboard, finance_dashboard
 
 urlpatterns = [
     path("", include("storefront.urls")),
     path("admin/", admin.site.urls),
     path("health/", health),
     path("api/admin/dashboard/", dashboard),
-    path("api/admin/finance/", __import__("admin_api").finance_dashboard),
+    path("api/admin/finance/", finance_dashboard),
     path("api/users/", include("users.urls")),
     path("api/sellers/", include("sellers.urls")),
     path("api/catalog/", include("catalog.urls")),
