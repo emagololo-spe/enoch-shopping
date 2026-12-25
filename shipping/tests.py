@@ -169,3 +169,13 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
         self.assertEqual(response.status_code, 409)
         self.shipment.refresh_from_db()
         self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
+
+    def test_unpaid_online_order_cannot_enter_fulfilment(self):
+        from .models import Shipment
+
+        self.order.payment_method = "mtn_momo"
+        self.order.save(update_fields=["payment_method", "updated_at"])
+        response = self.transition(Shipment.Status.PROCESSING)
+        self.assertEqual(response.status_code, 409)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
