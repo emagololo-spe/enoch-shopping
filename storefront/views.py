@@ -18,6 +18,7 @@ from catalog.models import Category, Product
 from sellers.models import SellerProfile
 from commissions.models import CommissionEntry, RefundAdjustment
 from notifications.models import Notification
+from messaging.models import Message
 from .forms import SellerProductForm
 
 
@@ -432,6 +433,13 @@ def etg_dashboard(request):
         if request.user.is_authenticated else Notification.objects.none()
     )
     unread_notification_count = user_notifications.filter(is_read=False).count()
+    unread_message_count = (
+        Message.objects.filter(
+            Q(conversation__buyer=request.user) | Q(conversation__seller__user=request.user),
+            read_at__isnull=True,
+        ).exclude(sender=request.user).count()
+        if request.user.is_authenticated else 0
+    )
     latest_notifications = user_notifications.order_by("-created_at")[:5]
 
     # Seller commission snapshots are shown only to their owning verified seller.
@@ -479,6 +487,7 @@ def etg_dashboard(request):
                 status=Product.Status.ACTIVE
             ).count(),
             "unread_notification_count": unread_notification_count,
+            "unread_message_count": unread_message_count,
             "latest_notifications": latest_notifications,
             "commission_rows": commission_rows,
             "refund_rows": refund_rows,
