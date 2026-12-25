@@ -227,3 +227,56 @@ restored-database rehearsal, and separate approval.
   manifest with conflict/orphan checks before any apply path; rehearse with
   restored data. Do not enable production migrations or transfer unresolved
   identities.
+
+
+## Follow-up engineering work — 2026-12-25
+
+### Repository hygiene and runtime alignment
+
+- Removed tracked `db.sqlite3`, `django.log`, and `venv/` from the current
+  `solid-invention` branch tree. A fresh recursive tree inspection confirmed
+  these paths are absent from the branch tip.
+- Expanded `.gitignore` so runtime databases, logs, virtual environments,
+  secrets, and generated files are ignored in future changes.
+- Added `docs/ETG_SECURITY_CLEANUP_2026-12-25.md`. Earlier Git history still
+  contains the removed blobs; history rewriting and any credential rotation
+  remain separate security tasks.
+- Aligned `.python-version` and the package Python range with the Python 3.12
+  runtime declared by Render. GitHub Actions uses the maintained Python 3.12
+  patch release rather than pinning to Render's exact patch version.
+
+### Marketplace defects fixed
+
+- Cart and checkout now query `Product.Status.ACTIVE`; the previous code
+  queried a nonexistent `active` field and could fail at runtime.
+- Platform-owned products can be checked out without dereferencing a null
+  seller relationship.
+- Cart quantity parsing now returns a validation response for non-numeric
+  values, and creating a cart item no longer adds an unintended extra unit.
+- Checkout validates the item payload and supported payment method.
+- Client-submitted shipping and tax amounts are ignored. Both currently remain
+  zero until ETG implements server-side shipping and tax calculation. Do not
+  advertise final shipping/tax pricing until those rules are configured.
+
+### Automated verification
+
+- Added `orders/tests.py` for cart and checkout regressions.
+- Added `users/tests.py` for user-role escalation protections.
+- Added `.github/workflows/django-ci.yml` to run system checks, migration
+  consistency checks, and the full Django test suite on pushes and pull requests.
+- GitHub Actions run
+  `51783450384` on commit `c0e9ea04e1357b05df9e080de6598a6af9793b54`
+  completed successfully.
+- Results: Django system check passed; `makemigrations --check --dry-run`
+  reported no changes; all 12 discovered tests passed.
+
+### Still not done
+
+- The CI run used a fresh in-memory SQLite test database. It does not validate
+  the Render PostgreSQL database or the legacy-data migration.
+- No production database was accessed, no production migration was run, and
+  no Render deployment was initiated.
+- The database/log blobs remain in earlier Git history until a separately
+  planned history cleanup is approved and coordinated.
+- Shipping and tax calculation, provider payment verification, and the wider
+  API permissions audit remain open.
