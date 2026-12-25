@@ -197,3 +197,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Logistics exception accountability: Partial (escalation assigns the acting staff owner and starts a four-hour review SLA; overdue count and due-time badges appear in the staff queue; CI pending).
 
 - Logistics exception performance reporting: Partial (staff-only summary now reports open/escalated/overdue and resolution counts, with matching dashboard cards; CI pending).
+
+- Logistics delivery-performance analytics: Implemented in staff summary API and fulfilment dashboard (on-time/late scoring, unscored deliveries and seven-day volume trend); CI pending.
