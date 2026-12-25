@@ -199,6 +199,19 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         if item.order.user_id != self.request.user.pk:
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("You can request a refund only for your own order.")
+        return_request = serializer.validated_data.get("return_request")
+        if return_request is not None:
+            from shipping.models import ReturnRequest
+            return_request = ReturnRequest.objects.select_for_update().get(pk=return_request.pk)
+            if return_request.user_id != self.request.user.pk:
+                from rest_framework.exceptions import PermissionDenied
+                raise PermissionDenied("You can link only your own return request.")
+            if return_request.order_item_id != item.pk or return_request.order_id != item.order_id:
+                from rest_framework.exceptions import ValidationError
+                raise ValidationError({"return_request": "The return request must belong to this exact order item."})
+            if return_request.status != ReturnRequest.Status.RECEIVED:
+                from rest_framework.exceptions import ValidationError
+                raise ValidationError({"return_request": "The returned item must be received and inspected before linking a refund request."})
         if not order_is_refundable(item.order):
             from rest_framework.exceptions import ValidationError
             raise ValidationError("The order must be paid, or a cash-on-delivery order delivered, before a refund can be requested.")
