@@ -2695,3 +2695,8 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Implemented draft/rejected -> pending_review submission and staff-only approval/rejection workflow, using transactional row locking and Django admin audit log records. Rejection requires a reason; approved campaigns remain non-active pending billing verification.
 - Added moderation service tests for ownership, staff permissions, audit history, repeated review prevention, and expired campaign rejection.
 - API actions are authored but not yet exposed: advertising still needs an initial migration, app registration, URL routing, integrated tests and a moderation interface. Production remains unchanged.
+
+## Advertising moderation guardrails — 2026-12-26
+- Locked campaign status and ad/sponsorship active flags against direct Django admin edits, preventing moderation and billing gates from being bypassed through admin forms.
+- Campaign pause is now an audited transactional operation limited to active campaigns and the owner/staff. Regression tests cover pre-activation pause, ownership and audit log.
+- App remains intentionally dormant pending initial migration and integrated CI. Staff review UI and billing verification/activation remain next.
