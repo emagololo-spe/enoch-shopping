@@ -1061,9 +1061,8 @@ async function doLogout() {
    ============================================================ */
 
 async function loadOrderDetail(orderId) {
-  if (!state.user) {
-    throw new Error("Sign in to view your order details.");
-  }
+  // The API session is authoritative; do not depend on the asynchronous
+  // storefront profile bootstrap having completed before this page loads.
   const id = encodeURIComponent(String(orderId || "").trim());
   if (!id || id === "undefined") {
     throw new Error("A valid order number is required.");
