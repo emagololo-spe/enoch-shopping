@@ -203,3 +203,50 @@ class PublicTrackingViewSet(viewsets.ViewSet):
             "last_location_update": shipment.last_location_update,
             "events": public_events,
         })
+
+
+class SellerItemFulfilmentViewSet(viewsets.ReadOnlyModelViewSet):
+    """Seller-only item preparation queue; customer addresses and GPS are excluded."""
+    from .serializers import SellerItemFulfilmentSerializer
+    serializer_class = SellerItemFulfilmentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from .models import SellerItemFulfilment
+        user = self.request.user
+        queryset = SellerItemFulfilment.objects.select_related(
+            "seller", "order_item__order", "order_item__product"
+        ).prefetch_related("events__actor")
+        if user.is_staff:
+            return queryset
+        try:
+            seller = user.seller_profile
+        except Exception:
+            return queryset.none()
+        return queryset.filter(seller=seller)
+
+    @action(detail=True, methods=["post"], url_path="transition")
+    @transaction.atomic
+    def transition(self, request, pk=None):
+        from .services import transition_seller_item_fulfilment
+        from .models import SellerItemFulfilment
+        if request.user.is_staff:
+            return Response({"detail": "Staff shipment control remains separate from seller item preparation."}, status=status.HTTP_403_FORBIDDEN)
+        try:
+            seller = request.user.seller_profile
+        except Exception:
+            return Response({"detail": "A seller profile is required."}, status=status.HTTP_403_FORBIDDEN)
+        new_status = request.data.get("status")
+        note = request.data.get("note", "")
+        if not isinstance(note, str) or len(note) > 500:
+            return Response({"detail": "note must be text no longer than 500 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            fulfilment = transition_seller_item_fulfilment(
+                fulfilment_id=pk, seller=seller, new_status=new_status,
+                actor=request.user, note=note,
+            )
+        except SellerItemFulfilment.DoesNotExist:
+            return Response({"detail": "Fulfilment item not found."}, status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        return Response(self.get_serializer(fulfilment).data)
