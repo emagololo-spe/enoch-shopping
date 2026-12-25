@@ -3,7 +3,7 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent
 from .services import transition_shipment
 from .serializers import (
     ShippingZoneSerializer,
@@ -200,6 +200,11 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
             from rest_framework.exceptions import ValidationError
             raise ValidationError({"order": "An active return request already exists for this order."})
         return_request = serializer.save(user=self.request.user)
+        ReturnRequestEvent.objects.create(
+            return_request=return_request, from_status="",
+            to_status=ReturnRequest.Status.REQUESTED, actor=self.request.user,
+            action="customer_submitted", note="Customer submitted a return request.",
+        )
         create_notification(
             self.request.user, "Return request received",
             f"Your return request for order #{order.pk} has been submitted for review.",
@@ -212,6 +217,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         from django.utils import timezone
         from notifications.services import create_notification
         return_request = self.get_object()
+        return_request = ReturnRequest.objects.select_for_update().get(pk=return_request.pk)
         decision = str(request.data.get("decision", "")).strip().lower()
         note = str(request.data.get("staff_note", "")).strip()
         if return_request.status != ReturnRequest.Status.REQUESTED:
@@ -222,11 +228,17 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
             return Response({"detail": "A rejection explanation of at least five characters is required."}, status=status.HTTP_400_BAD_REQUEST)
         if len(note) > 3000:
             return Response({"detail": "staff_note cannot exceed 3000 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        previous_status = return_request.status
         return_request.status = ReturnRequest.Status.APPROVED if decision == "approve" else ReturnRequest.Status.REJECTED
         return_request.staff_note = note
         return_request.reviewed_by = request.user
         return_request.reviewed_at = timezone.now()
         return_request.save(update_fields=["status", "staff_note", "reviewed_by", "reviewed_at", "updated_at"])
+        ReturnRequestEvent.objects.create(
+            return_request=return_request, from_status=previous_status,
+            to_status=return_request.status, actor=request.user,
+            action="staff_review", note=note,
+        )
         create_notification(
             return_request.user,
             "Return request approved" if decision == "approve" else "Return request declined",
@@ -241,16 +253,23 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         from django.utils import timezone
         from notifications.services import create_notification
         return_request = self.get_object()
+        return_request = ReturnRequest.objects.select_for_update().get(pk=return_request.pk)
         note = str(request.data.get("staff_note", "")).strip()
         if return_request.status != ReturnRequest.Status.APPROVED:
             return Response({"detail": "Only approved returns can be marked collected."}, status=status.HTTP_409_CONFLICT)
         if len(note) < 5 or len(note) > 3000:
             return Response({"detail": "A collection note of 5 to 3000 characters is required."}, status=status.HTTP_400_BAD_REQUEST)
+        previous_status = return_request.status
         return_request.status = ReturnRequest.Status.COLLECTED
         return_request.collected_by = request.user
         return_request.collected_at = timezone.now()
         return_request.staff_note = note
         return_request.save(update_fields=["status", "collected_by", "collected_at", "staff_note", "updated_at"])
+        ReturnRequestEvent.objects.create(
+            return_request=return_request, from_status=previous_status,
+            to_status=return_request.status, actor=request.user,
+            action="collection_recorded", note=note,
+        )
         create_notification(
             return_request.user, "Returned item collected",
             f"The return for order #{return_request.order_id} has been collected.",
@@ -264,16 +283,23 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         from django.utils import timezone
         from notifications.services import create_notification
         return_request = self.get_object()
+        return_request = ReturnRequest.objects.select_for_update().get(pk=return_request.pk)
         note = str(request.data.get("inspection_note", "")).strip()
         if return_request.status != ReturnRequest.Status.COLLECTED:
             return Response({"detail": "Only collected returns can be received and inspected."}, status=status.HTTP_409_CONFLICT)
         if len(note) < 5 or len(note) > 3000:
             return Response({"detail": "An inspection note of 5 to 3000 characters is required."}, status=status.HTTP_400_BAD_REQUEST)
+        previous_status = return_request.status
         return_request.status = ReturnRequest.Status.RECEIVED
         return_request.received_by = request.user
         return_request.received_at = timezone.now()
         return_request.staff_note = (return_request.staff_note + "\\nInspection: " + note).strip()
         return_request.save(update_fields=["status", "received_by", "received_at", "staff_note", "updated_at"])
+        ReturnRequestEvent.objects.create(
+            return_request=return_request, from_status=previous_status,
+            to_status=return_request.status, actor=request.user,
+            action="inspection_recorded", note=note,
+        )
         create_notification(
             return_request.user, "Returned item received",
             f"The return for order #{return_request.order_id} has been received and inspected. Any refund is handled separately after finance/provider verification.",
