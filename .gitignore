@@ -3,23 +3,26 @@ __pycache__/
 *.py[cod]
 *.pyo
 
-# Virtual environments
+# Virtual environments (all common names and nested locations)
 venv/
 .venv/
 env/
+ENV/
+**/venv/
+**/.venv/
+**/env/
 
-# Django
+# Django runtime data
 db.sqlite3
 *.sqlite3
+*.log
+staticfiles/
+media/
 
 # Environment variables and secrets
 .env
 .env.*
 !.env.example
-
-# Static/media generated files
-staticfiles/
-media/
 
 # IDE
 .vscode/
@@ -28,9 +31,6 @@ media/
 # OS
 .DS_Store
 Thumbs.db
-
-# Logs
-*.log
 
 # Python packaging
 *.egg-info/
