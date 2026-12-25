@@ -1,0 +1,42 @@
+{% extends 'storefront/base.html' %}
+{% load static %}
+{% block title %}Notifications — Enock Technologies Group{% endblock %}
+{% block content %}
+<section class="container py-4" style="max-width:980px">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div><div class="small fw-bold text-primary text-uppercase" style="letter-spacing:.12em">ENOCK TECHNOLOGIES GROUP</div><h1 class="h2 fw-bold mb-1">Notifications</h1><p class="text-secondary mb-0">Order and account updates for your signed-in account.</p></div>
+    <button class="btn btn-outline-primary" id="markAllNotifications" type="button">Mark all as read</button>
+  </div>
+  <div id="notificationMessage" class="alert alert-info" role="status">Loading notifications…</div>
+  <div id="notificationList" class="d-grid gap-3"></div>
+  <div id="notificationEmpty" class="text-center py-5" hidden><div class="fs-1 mb-2">🔔</div><h2 class="h5 fw-bold">You’re all caught up</h2><p class="text-secondary">New order and account updates will appear here.</p></div>
+</section>
+<style>
+.notification-card{border:1px solid #e5e7eb;border-radius:16px;padding:18px;background:#fff}
+.notification-card.unread{border-color:#bfdbfe;background:#f8fbff}
+.notification-kind{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#2563eb}
+.notification-message{white-space:pre-wrap;color:#475569}
+.notification-date{font-size:.78rem;color:#64748b}
+</style>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'storefront/js/app.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+  const endpoint="/api/notifications/",list=document.getElementById("notificationList"),message=document.getElementById("notificationMessage"),empty=document.getElementById("notificationEmpty");
+  let notifications=[];
+  const csrf=()=>{const part=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("csrftoken="));return part?decodeURIComponent(part.slice(10)):"";};
+  const safe=value=>window.esc?window.esc(value):String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+  async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":csrf()}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Unable to complete this request.");return data;}
+  function render(){
+    list.innerHTML=notifications.map(n=>'<article class="notification-card '+(n.is_read?"":"unread")+'"><div class="d-flex justify-content-between align-items-start gap-2"><div><div class="notification-kind">'+safe(n.notification_type||"system")+'</div><h2 class="h6 fw-bold mt-1 mb-2">'+safe(n.title)+'</h2></div>'+(n.is_read?'':'<span class="badge text-bg-primary">New</span>')+'</div><p class="notification-message mb-2">'+safe(n.message)+'</p><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><span class="notification-date">'+safe(new Date(n.created_at).toLocaleString())+'</span>'+(n.is_read?'':'<button class="btn btn-sm btn-outline-primary" data-read="'+Number(n.id)+'">Mark as read</button>')+'</div></article>').join("");
+    empty.hidden=notifications.length>0;
+    if(notifications.length){message.hidden=true;}else{message.hidden=false;message.className="alert alert-info";message.textContent="No notifications yet.";}
+  }
+  async function load(){message.hidden=false;message.className="alert alert-info";message.textContent="Loading notifications…";try{const data=await api(endpoint);notifications=Array.isArray(data)?data:(data.results||[]);render();}catch(error){message.className="alert alert-warning";message.textContent=error.message;}}
+  list.addEventListener("click",async event=>{const button=event.target.closest("button[data-read]");if(!button)return;button.disabled=true;try{await api(endpoint+button.dataset.read+"/mark-read/",{method:"POST",body:"{}"});await load();}catch(error){button.disabled=false;message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}});
+  document.getElementById("markAllNotifications").addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;try{await api(endpoint+"mark-all-read/",{method:"POST",body:"{}"});await load();}catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}finally{button.disabled=false;}});
+  load();
+});
+</script>
+{% endblock %}
