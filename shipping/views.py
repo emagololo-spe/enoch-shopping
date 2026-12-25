@@ -344,16 +344,19 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             active_assignments=Count("pk", filter=Q(active=True), distinct=True),
             completed_deliveries=Count("pk", filter=Q(
                 active=False, released_at__isnull=False,
+                events__action="released",
                 shipment__status=Shipment.Status.DELIVERED,
             ), distinct=True),
             scored_deliveries=Count("pk", filter=Q(
                 active=False, released_at__isnull=False,
+                events__action="released",
                 shipment__status=Shipment.Status.DELIVERED,
                 shipment__actual_delivery_date__isnull=False,
                 shipment__estimated_delivery__isnull=False,
             ), distinct=True),
             on_time_deliveries=Count("pk", filter=Q(
                 active=False, released_at__isnull=False,
+                events__action="released",
                 shipment__status=Shipment.Status.DELIVERED,
                 shipment__actual_delivery_date__isnull=False,
                 shipment__estimated_delivery__isnull=False,
@@ -361,6 +364,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             ), distinct=True),
             late_deliveries=Count("pk", filter=Q(
                 active=False, released_at__isnull=False,
+                events__action="released",
                 shipment__status=Shipment.Status.DELIVERED,
                 shipment__actual_delivery_date__isnull=False,
                 shipment__estimated_delivery__isnull=False,
@@ -382,6 +386,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         driver_durations = {}
         completed_assignments = ShipmentAssignment.objects.filter(
             active=False, released_at__isnull=False,
+            events__action="released",
             shipment__status=Shipment.Status.DELIVERED,
         ).values("driver_id", "assigned_at", "released_at")
         for assignment in completed_assignments:
@@ -566,6 +571,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"detail": "This account is not linked to an active ETG driver profile."}, status=status.HTTP_403_FORBIDDEN)
         assignments = ShipmentAssignment.objects.filter(
             driver=driver, active=False, released_at__isnull=False,
+            events__action="released",
             shipment__status=Shipment.Status.DELIVERED,
         ).select_related("shipment", "partner", "vehicle").order_by("-released_at")[:50]
         results = []
