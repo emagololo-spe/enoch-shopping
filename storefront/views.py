@@ -496,6 +496,42 @@ def etg_dashboard(request):
     )
 
 
+@ensure_csrf_cookie
+def global_search(request):
+    """Search public ETG marketplace, verified sellers and active division directory."""
+    query = request.GET.get("q", "").strip()[:100]
+    products = Product.objects.none()
+    sellers = SellerProfile.objects.none()
+    divisions = BusinessDivision.objects.none()
+    if len(query) >= 2:
+        products = Product.objects.filter(
+            status=Product.Status.ACTIVE
+        ).filter(
+            Q(name__icontains=query)
+            | Q(description__icontains=query)
+            | Q(category__name__icontains=query)
+            | Q(seller__store_name__icontains=query)
+        ).select_related("category", "seller")[:12]
+        sellers = SellerProfile.objects.filter(
+            status=SellerProfile.Status.VERIFIED
+        ).filter(
+            Q(store_name__icontains=query) | Q(description__icontains=query)
+        )[:8]
+        divisions = BusinessDivision.objects.filter(
+            is_active=True
+        ).filter(
+            Q(name__icontains=query) | Q(description__icontains=query) | Q(code__icontains=query)
+        )[:8]
+    return render(request, "storefront/global_search.html", {
+        "site_name": "ETG Global Search",
+        "search_query": query,
+        "products": products,
+        "sellers": sellers,
+        "divisions": divisions,
+        "has_searched": bool(query),
+    })
+
+
 @staff_member_required
 def business_os(request):
     """
