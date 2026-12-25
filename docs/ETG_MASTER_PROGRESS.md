@@ -1352,3 +1352,25 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - Latest test commit `f9a0bbe` triggered GitHub Actions Django CI run
   `51811080596`, which was in progress at the last check. Do not mark this
   milestone CI-passed until the run completes successfully.
+
+
+### Fulfilment CI failure analysis and test-fixture correction — 2026-12-25
+
+- Django CI run `51811080596` completed with failure on commit
+  `f9a0bbe`. The Django system check and migration consistency steps passed,
+  and all five shipping migrations applied successfully in the test database.
+- The test step ran 129 tests and failed because the new order-cancellation
+  and fulfilment test fixtures created users without unique email addresses;
+  the custom user table enforces unique email values. A pre-existing COD admin
+  delivery test also needed its shipment placed in the required
+  `out_for_delivery` state before invoking the guarded delivery action.
+- Corrected both test fixture sets with unique test email addresses and
+  updated the COD delivery test to begin from `out_for_delivery`.
+  Corrections are committed on `solid-invention`:
+  `4a8d1b7`, `dead843`, and `ba78d25`.
+- The failed run is not evidence of a production defect in migration loading;
+  it is a genuine failing test suite and must remain recorded as such. A new
+  CI run for the corrected latest commit has not yet appeared in the GitHub
+  Actions lookup. Recheck before declaring tests green.
+- No production migration, main merge, Render deployment, or data mutation
+  was performed.
