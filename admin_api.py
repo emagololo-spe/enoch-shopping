@@ -10,6 +10,7 @@ from catalog.models import Product
 from orders.models import Order
 from sellers.models import SellerProfile, SellerPayout
 from commissions.models import CommissionEntry, RefundAdjustment
+from commissions.finance import money_string
 
 
 ZERO = Decimal("0.00")
@@ -69,17 +70,17 @@ def finance_dashboard(request):
         rows.append({
             "currency": currency,
             "paid_order_count": orders.count(),
-            "gross_sales": str(sales),
-            "approved_platform_commission": str(commission),
-            "commission_refund_reversals": str(commission_reversal),
-            "net_platform_commission": str(commission - commission_reversal),
-            "approved_seller_earnings": str(seller_earnings),
-            "seller_refund_reversals": str(seller_reversal),
-            "settled_seller_payouts": str(paid),
-            "pending_seller_payouts": str(pending),
-            "processing_seller_payouts": str(processing),
-            "unpaid_seller_liability": str(liability),
-            "available_seller_balance": str(max(liability - pending - processing, ZERO)),
+            "gross_sales": money_string(sales),
+            "approved_platform_commission": money_string(commission),
+            "commission_refund_reversals": money_string(commission_reversal),
+            "net_platform_commission": money_string(commission - commission_reversal),
+            "approved_seller_earnings": money_string(seller_earnings),
+            "seller_refund_reversals": money_string(seller_reversal),
+            "settled_seller_payouts": money_string(paid),
+            "pending_seller_payouts": money_string(pending),
+            "processing_seller_payouts": money_string(processing),
+            "unpaid_seller_liability": money_string(liability),
+            "available_seller_balance": money_string(max(liability - pending - processing, ZERO)),
         })
     return Response({
         "accounting_basis": "Approved order-item commission ledger and provider-confirmed refund adjustments",
