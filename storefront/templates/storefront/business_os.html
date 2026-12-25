@@ -37,6 +37,7 @@
   <h1>ETG Business OS</h1>
   <p class="intro">A central workspace for company divisions and staff access governance. This first release is read-only: it displays existing registered divisions and Django access groups without changing financial records or granting permissions.</p>
   <div class="actions">
+    <a class="btn" href="{% url 'storefront:staff_fulfilment_center' %}">Open fulfilment control centre</a>
     {% if perms.group_finance.add_businessdivision or perms.group_finance.change_businessdivision %}
       <a class="btn" href="/admin/group_finance/businessdivision/">Manage division records</a>
     {% endif %}
