@@ -236,3 +236,75 @@ class AssetRecord(models.Model):
 
     def __str__(self):
         return f"{self.asset_tag} — {self.name}"
+
+class AssetEvent(models.Model):
+    """Append-only proposed lifecycle event for a registered ETG asset."""
+    class EventType(models.TextChoices):
+        CUSTODY_TRANSFER = "custody_transfer", "Custody transfer"
+        MAINTENANCE = "maintenance", "Maintenance"
+        CONDITION_REVIEW = "condition_review", "Condition review"
+        DISPOSAL_REQUEST = "disposal_request", "Disposal request"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending independent review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    asset = models.ForeignKey(AssetRecord, on_delete=models.PROTECT, related_name="events")
+    event_type = models.CharField(max_length=24, choices=EventType.choices)
+    event_date = models.DateField()
+    description = models.TextField()
+    previous_custodian = models.CharField(max_length=160, blank=True)
+    new_custodian = models.CharField(max_length=160, blank=True)
+    previous_location = models.CharField(max_length=180, blank=True)
+    new_location = models.CharField(max_length=180, blank=True)
+    condition = models.CharField(max_length=12, choices=AssetRecord.Condition.choices, blank=True)
+    service_provider = models.CharField(max_length=180, blank=True)
+    cost = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True,
+                               validators=[MinValueValidator(Decimal("0.00"))])
+    currency = models.CharField(max_length=3, default="UGX")
+    source_reference = models.CharField(max_length=180)
+    evidence_reference = models.CharField(max_length=180)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                     related_name="submitted_etg_asset_events")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    null=True, blank=True, related_name="reviewed_etg_asset_events")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-event_date", "-created_at"]
+        indexes = [
+            models.Index(fields=["asset", "event_type", "event_date"], name="etg_asset_event_type_idx"),
+            models.Index(fields=["status", "event_date"], name="etg_asset_event_status_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(cost__isnull=True) | models.Q(cost__gte=0),
+                                   name="etg_asset_event_nonnegative_cost"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Asset lifecycle events are immutable; use the review workflow.")
+        if self.status != self.Status.PENDING:
+            raise ValidationError("New asset events must begin pending review.")
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isalpha():
+            raise ValidationError("Use a three-letter currency code.")
+        if not self.source_reference.strip() or not self.evidence_reference.strip():
+            raise ValidationError("Source and evidence references are required.")
+        if self.event_type == self.EventType.CUSTODY_TRANSFER and not (self.new_custodian.strip() and self.new_location.strip()):
+            raise ValidationError("A custody transfer requires the new custodian and location.")
+        if self.event_type == self.EventType.MAINTENANCE and not self.service_provider.strip():
+            raise ValidationError("A maintenance event requires a service provider.")
+        if self.event_type == self.EventType.CONDITION_REVIEW and not self.condition:
+            raise ValidationError("A condition review requires the assessed condition.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Asset lifecycle events cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.asset.asset_tag} — {self.get_event_type_display()} ({self.status})"
