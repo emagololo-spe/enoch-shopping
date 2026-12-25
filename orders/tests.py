@@ -430,3 +430,108 @@ class CashOnDeliveryReservationCompletionTests(APITestCase):
             reservation=reservation,
             event_type=StockReservationEvent.EventType.CONSUMED,
         ).exists())
+
+
+
+class CustomerOrderCancellationTests(APITestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        self.user = User.objects.create_user(username="order-cancel-customer")
+        self.other = User.objects.create_user(username="other-order-cancel-customer")
+        self.category = Category.objects.create(name="Cancel Goods", slug="cancel-goods")
+        self.product = Product.objects.create(
+            name="Cancel phone", slug="cancel-phone", category=self.category,
+            sku="CANCEL-PHONE-001", price=Decimal("80000.00"),
+            currency="UGX", stock_quantity=4, status=Product.Status.ACTIVE,
+        )
+        self.client.force_authenticate(self.user)
+
+    def checkout(self, method="cash_on_delivery"):
+        return self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 2}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+                "payment_method": method,
+            },
+            format="json",
+        )
+
+    def cancel(self, order_id):
+        return self.client.post(reverse("orders-cancel", kwargs={"pk": order_id}), {}, format="json")
+
+    def test_customer_can_cancel_pending_cod_order_and_restore_stock_once(self):
+        from orders.models import StockReservation, StockReservationEvent
+        from shipping.models import Shipment, ShipmentEvent
+        checkout = self.checkout()
+        order_id = checkout.data["id"]
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 2)
+
+        response = self.cancel(order_id)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], Order.Status.CANCELLED)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+        reservation = StockReservation.objects.get(order_item__order_id=order_id)
+        self.assertEqual(reservation.state, StockReservation.State.RELEASED)
+        self.assertTrue(StockReservationEvent.objects.filter(
+            reservation=reservation,
+            event_type=StockReservationEvent.EventType.RELEASED,
+        ).exists())
+        shipment = Shipment.objects.get(order_id=order_id)
+        self.assertEqual(shipment.status, Shipment.Status.CANCELLED)
+        self.assertTrue(ShipmentEvent.objects.filter(
+            shipment=shipment, event_type=ShipmentEvent.EventType.CANCELLED
+        ).exists())
+
+        repeated = self.cancel(order_id)
+        self.assertEqual(repeated.status_code, 409)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+    def test_customer_can_cancel_online_order_only_before_payment_attempt(self):
+        checkout = self.checkout("card")
+        response = self.cancel(checkout.data["id"])
+        self.assertEqual(response.status_code, 200)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+    def test_customer_cannot_cancel_when_payment_outcome_is_uncertain(self):
+        from payments.models import Payment
+        checkout = self.checkout("mtn_momo")
+        order = Order.objects.get(pk=checkout.data["id"])
+        Payment.objects.create(
+            order=order, user=self.user, provider="mtn_momo",
+            amount=order.total, currency=order.currency,
+            status=Payment.Status.CREATED,
+        )
+        response = self.cancel(order.pk)
+        self.assertEqual(response.status_code, 409)
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING)
+        self.assertEqual(self.product.stock_quantity, 2)
+
+    def test_customer_cannot_cancel_another_customers_order(self):
+        checkout = self.checkout()
+        self.client.force_authenticate(self.other)
+        response = self.cancel(checkout.data["id"])
+        self.assertIn(response.status_code, (404, 403))
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 2)
+
+    def test_customer_cannot_cancel_after_shipment_pickup(self):
+        from shipping.models import Shipment
+        checkout = self.checkout()
+        shipment = Shipment.objects.get(order_id=checkout.data["id"])
+        shipment.status = Shipment.Status.PICKED_UP
+        shipment.save(update_fields=["status", "updated_at"])
+        response = self.cancel(checkout.data["id"])
+        self.assertEqual(response.status_code, 409)
+        order = Order.objects.get(pk=checkout.data["id"])
+        self.product.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING)
+        self.assertEqual(self.product.stock_quantity, 2)
