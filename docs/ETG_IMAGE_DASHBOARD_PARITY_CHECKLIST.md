@@ -7,7 +7,7 @@
 This checklist describes the target product, not a claim that every pictured capability is currently live.
 
 ## 1. Global shell and identity
-| Customer identity verification | Automatic QR credential, email/SMS OTP, revocation, scanner permissions and audit trail | Partial (QR/email OTP APIs, Security Centre, QR download, shipment-bound collection/delivery OTP + customer QR verification API, staff camera/manual scanner console and staff-only verification audit history implemented; verified-seller access, provider readiness and CI confirmation remain pending) |
+| Customer identity verification | Automatic QR credential, email/SMS OTP, revocation, scanner permissions and audit trail | Partial (shared ETG/Enock Shopping customer account and QR, marketplace Security Centre links, QR download/revocation, shipment-bound collection/delivery OTP, staff scanner and audit history implemented; verified-seller access, provider readiness and CI confirmation remain pending) |
 
 
 | Reference element | Required behaviour | Status |
