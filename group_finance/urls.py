@@ -5,7 +5,7 @@ from .views import (
     BudgetApproveView, ExpenseListCreateView, ExpenseReviewView,
     ExpenseSettleView, FinanceAuditEventListView, GroupFinanceDashboardView,
     IncomeRecordListCreateView, IncomeRecordReviewView, AssetRecordListCreateView, AssetEventListCreateView, AssetEventReviewView,
-    LedgerAccountListCreateView, JournalEntryListCreateView, JournalEntryPostView, LedgerTrialBalanceView, LedgerReconciliationView,
+    LedgerAccountListCreateView, JournalEntryListCreateView, JournalEntryPostView, LedgerTrialBalanceView, LedgerReconciliationView, LedgerProfitAndLossView, LedgerBalanceSheetView,
 )
 
 urlpatterns = [
@@ -26,6 +26,8 @@ urlpatterns = [
     path("ledger/journals/", JournalEntryListCreateView.as_view(), name="group-finance-journals"),
     path("ledger/journals/<int:pk>/post/", JournalEntryPostView.as_view(), name="group-finance-journal-post"),
     path("ledger/trial-balance/", LedgerTrialBalanceView.as_view(), name="group-finance-trial-balance"),
+    path("ledger/profit-and-loss/", LedgerProfitAndLossView.as_view(), name="group-finance-profit-and-loss"),
+    path("ledger/balance-sheet/", LedgerBalanceSheetView.as_view(), name="group-finance-balance-sheet"),
     path("ledger/reconciliation/", LedgerReconciliationView.as_view(), name="group-finance-ledger-reconciliation"),
     path("audit-events/", FinanceAuditEventListView.as_view(), name="group-finance-audit-events"),
 ]
