@@ -405,3 +405,28 @@ class StaffCampaignBillingPageTests(TestCase):
         self.invoice.refresh_from_db()
         self.assertEqual(self.invoice.status, "paid")
         self.assertEqual(self.invoice.verified_by, self.staff)
+
+
+    def test_staff_verifies_payment_then_activates_campaign_through_api(self):
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        Banner.objects.create(
+            campaign=self.campaign, title="API launch banner",
+            image="ads/banners/api-launch.png",
+            link_url="https://example.com", placement="header",
+        )
+        verify_url = reverse(
+            "advertising-campaign-verify-payment", args=[self.campaign.pk],
+        )
+        self.client.force_authenticate(self.staff)
+        verified = self.client.post(
+            verify_url,
+            {"payment_method": "bank_transfer", "payment_reference": "API-PAID-REF-991"},
+            format="json",
+        )
+        self.assertEqual(verified.status_code, 200)
+        activated = self.client.post(self.activate_url, {}, format="json")
+        self.assertEqual(activated.status_code, 200)
+        self.campaign.refresh_from_db()
+        invoice.refresh_from_db()
+        self.assertEqual(self.campaign.status, "active")
+        self.assertEqual(invoice.status, "paid")
