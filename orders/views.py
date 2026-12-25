@@ -149,6 +149,21 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                     actor=request.user,
                     note="Seller fulfilment task created at checkout.",
                 )
+            if product.seller_id:
+                from notifications.services import create_notification
+                payment_message = (
+                    "A cash-on-delivery order item is ready for your preparation workflow."
+                    if payment_method == "cash_on_delivery"
+                    else "An order item has been reserved. Preparation unlocks after verified payment."
+                )
+                create_notification(
+                    product.seller.user,
+                    "New order item assigned",
+                    f"{product.name} · Order #{order.pk} · Quantity {quantity}. {payment_message}",
+                    notification_type="order",
+                    related_id=seller_fulfilment.pk,
+                    related_type="seller_item_fulfilment",
+                )
             product.stock_quantity -= quantity
             product.save(update_fields=["stock_quantity", "updated_at"])
         shipment = Shipment.objects.create(
