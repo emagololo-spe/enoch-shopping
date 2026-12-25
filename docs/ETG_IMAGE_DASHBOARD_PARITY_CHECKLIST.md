@@ -188,3 +188,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Staff scanner delivery completion: Partial (the staff console now unlocks the recipient/method proof form only after same-shipment delivery QR + OTP verification and submits the existing guarded Delivered transition; automated UI assertions added, CI pending).
 
 - Seller fulfilment payment integrity: Implemented at service level for online orders. Preparation requires a successful Payment record matching order, customer, provider, total and currency, not merely a PAID order flag. Regression tests added; CI pending.
+
+- Logistics control centre now distinguishes shipment counts awaiting seller handover from those genuinely ready for carrier pickup; it also surfaces out-for-delivery customer-verification backlog and daily rejected QR/OTP checks. Aggregate-only staff API and regression coverage added; CI pending.
