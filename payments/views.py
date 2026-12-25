@@ -217,6 +217,7 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 record_order_commissions(
                     order=order,
                     eligibility_event="payment_confirmed",
+                    actor=request.user,
                 )
             elif provider_status in {"FAILED", "REJECTED"}:
                 payment.status = Payment.Status.FAILED
