@@ -2672,3 +2672,9 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Corrected dormant advertising model foreign-key labels to the active `users.User` setting and `catalog.Product` model, removing legacy `shop.User` / `shop.Product` references.
 - Removed the fabricated fixed-order-value ROI calculation. Campaign ROI now returns unavailable (`None`) until verified order attribution and finance reconciliation are implemented.
 - This is a model-source correction only. The advertising app remains intentionally uninstalled and unrouted because serializers, migrations, campaign permissions, billing safeguards and tests are not yet complete. Do not run migrations or enable paid ads based on this cleanup alone.
+
+
+## Advertising catalogue relation verification correction — 2026-12-26
+- A direct fetch of the actual `advertising/models.py` revealed that the earlier catalogue relation correction had not persisted in the source: `ProductPromotion.product` still referenced `shop.Product`. Corrected the real model to `catalog.Product` in commit `04f802ef`.
+- Made `AdCampaign.roi` consistently return `None`, including zero-spend campaigns, because no verified revenue attribution exists. A zero value could be misread as a measured return.
+- Rechecked the active `catalog.Product` model and confirmed the correct app/model label. Advertising remains dormant and unrouted; migrations, serializers, role controls, event safeguards and automated tests remain outstanding.
