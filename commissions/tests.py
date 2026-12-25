@@ -69,8 +69,8 @@ class OrderItemCommissionLedgerTests(TestCase):
         from sellers.models import SellerProfile
 
         User = get_user_model()
-        self.seller_user = User.objects.create_user(username="ledger-seller")
-        self.buyer = User.objects.create_user(username="ledger-buyer")
+        self.seller_user = User.objects.create_user(username="ledger-seller", email="ledger-seller@example.test")
+        self.buyer = User.objects.create_user(username="ledger-buyer", email="ledger-buyer@example.test")
         self.seller = SellerProfile.objects.create(
             user=self.seller_user,
             store_name="Ledger Store",
