@@ -206,8 +206,11 @@ class ETGBusinessOSTests(TestCase):
 
 
 class StaffFulfilmentCenterTests(TestCase):
+    def setUp(self):
+        self.User = get_user_model()
+
     def test_staff_can_open_fulfilment_control_centre(self):
-        staff = User.objects.create_user(
+        staff = self.User.objects.create_user(
             username="fulfilment-centre-staff", email="fulfilment-centre-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
@@ -217,7 +220,7 @@ class StaffFulfilmentCenterTests(TestCase):
         self.assertContains(response, "Fulfilment control centre")
 
     def test_non_staff_cannot_open_fulfilment_control_centre(self):
-        user = User.objects.create_user(
+        user = self.User.objects.create_user(
             username="fulfilment-centre-customer", email="fulfilment-centre-customer@example.test",
             password="Strong-test-password-123",
         )
