@@ -3,7 +3,6 @@ from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-from django.test import TestCase
 from rest_framework.test import APITestCase
 
 from orders.models import Order
