@@ -1,0 +1,81 @@
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+from django.db.models import Sum
+from rest_framework import permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from commissions.models import CommissionEntry
+from .models import SellerProfile, SellerPayout
+from .payout_serializers import SellerPayoutSerializer
+
+
+class SellerPayoutListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_seller(self):
+        try:
+            return SellerProfile.objects.get(user=self.request.user)
+        except SellerProfile.DoesNotExist:
+            return None
+
+    def get(self, request):
+        seller = self.get_seller()
+        if seller is None:
+            return Response({"detail": "Create a seller profile first."}, status=400)
+        records = SellerPayout.objects.filter(seller=seller).order_by("-created_at")
+        return Response(SellerPayoutSerializer(records, many=True).data)
+
+    @transaction.atomic
+    def post(self, request):
+        seller = self.get_seller()
+        if seller is None:
+            return Response({"detail": "Create a seller profile first."}, status=400)
+        key = request.headers.get("Idempotency-Key", "").strip()
+        if not key or len(key) > 100:
+            return Response({"detail": "Provide an Idempotency-Key header (maximum 100 characters)."}, status=400)
+
+        # Lock the seller row so concurrent requests cannot reserve the same balance.
+        seller = SellerProfile.objects.select_for_update().get(pk=seller.pk)
+        existing = SellerPayout.objects.filter(idempotency_key=key).first()
+        if existing:
+            if existing.seller_id != seller.pk:
+                return Response({"detail": "Idempotency key already belongs to another request."}, status=409)
+            return Response(SellerPayoutSerializer(existing).data, status=200)
+
+        try:
+            amount = Decimal(str(request.data.get("amount", ""))).quantize(Decimal("0.01"))
+        except (InvalidOperation, TypeError, ValueError):
+            return Response({"detail": "Enter a valid payout amount."}, status=400)
+        currency = str(request.data.get("currency", seller.default_currency)).upper()
+        method = str(request.data.get("payout_method", "manual")).strip().lower()
+        destination = str(request.data.get("destination_reference", "")).strip()
+        if amount <= 0 or len(currency) != 3:
+            return Response({"detail": "Amount must be positive and currency must be a 3-letter code."}, status=400)
+        if not method or len(method) > 32 or len(destination) > 180:
+            return Response({"detail": "Invalid payout method or destination reference."}, status=400)
+        if seller.status != SellerProfile.Status.VERIFIED:
+            return Response({"detail": "Only verified sellers can request payouts."}, status=403)
+
+        earned = CommissionEntry.objects.filter(
+            seller=seller, status=CommissionEntry.Status.APPROVED, currency=currency
+        ).aggregate(total=Sum("seller_net_amount"))["total"] or Decimal("0.00")
+        reserved = SellerPayout.objects.filter(
+            seller=seller, currency=currency,
+            status__in=[SellerPayout.Status.PENDING, SellerPayout.Status.PROCESSING, SellerPayout.Status.PAID],
+        ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+        available = earned - reserved
+        if amount > available:
+            return Response({
+                "detail": "Requested amount exceeds the available approved commission balance.",
+                "available_balance": str(max(available, Decimal("0.00"))),
+                "currency": currency,
+            }, status=400)
+
+        payout = SellerPayout.objects.create(
+            seller=seller, amount=amount, currency=currency,
+            payout_method=method, destination_reference=destination,
+            idempotency_key=key,
+        )
+        return Response(SellerPayoutSerializer(payout).data, status=status.HTTP_201_CREATED)
