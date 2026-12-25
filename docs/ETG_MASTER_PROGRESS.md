@@ -2480,3 +2480,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added regression coverage for overdue detection, escalation ownership and the refreshed SLA deadline.
 - Assignment and SLA metadata are retained in the Django admin audit log; no shipment event mutation or schema migration is required.
 - CI validation pending. No production deployment, production migration or merge to main.
+
+
+## Logistics exception performance reporting — 2026-12-25
+
+- Extended the staff-only logistics operations summary with aggregate exception-review workload metrics: open, escalated, overdue, resolved today and resolved this month.
+- The four-hour review SLA is reported as a named metric so the dashboard can communicate the actual threshold.
+- Added four control-centre cards for open, escalated, overdue and resolved-today cases.
+- Summary calculation reads staff review audit entries while keeping customer identifiers, addresses and private shipment descriptions out of the report.
+- Removed a duplicate exception-review panel from the fulfilment template.
+- Regression assertions added for the aggregate report. CI validation pending; no production deployment, production migration or merge to main.
