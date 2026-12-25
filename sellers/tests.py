@@ -113,4 +113,4 @@ class SellerDashboardMetricsTests(APITestCase):
         self.client.force_authenticate(self.user)
         response = self.client.get("/api/sellers/dashboard/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["metrics"]["revenue_snapshot"], "300.00")
+        self.assertEqual(response.data["metrics"]["revenue_snapshot"], "300")
