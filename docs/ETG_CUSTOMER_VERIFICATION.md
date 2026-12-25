@@ -71,3 +71,14 @@ SMS requires an approved provider integration and protected API credentials. It 
 4. Create transaction-bound one-time QR/OTP challenges for order pickup and delivery. Bind challenges to order/shipment, customer, authorised staff, purpose, expiry and one-time consumption.
 5. Add login/device-risk MFA and recovery controls.
 6. Configure real email and SMS providers, verify delivery, monitor abuse, and complete security review before production activation.
+
+
+## Shipment-bound QR + OTP challenge (implementation milestone)
+
+Staff-only API endpoints:
+- `POST /api/shipping/shipments/{id}/verification/request/` with `{"purpose":"collection"}` or `{"purpose":"delivery"}`.
+- `POST /api/shipping/shipments/{id}/verification/confirm/` with `{"challenge_id":123,"code":"123456","qr_token":"..."}`.
+
+A challenge is bound to one shipment, its order's customer and a purpose. It expires after five minutes, allows at most five OTP attempts, and issuance is limited per shipment/purpose. The OTP is delivered only to the customer's verified email; SMS is not used for this workflow. Confirmation requires both the active customer QR credential and the matching OTP. Raw OTP and QR tokens are never stored in the challenge or audit event. Staff identity and verification outcomes are recorded in append-only events. Replays, expired challenges, cross-shipment challenge IDs and non-staff access are rejected.
+
+Important: this verifies identity for the selected shipment but does not itself change shipment/order status or create delivery proof. Staff must still use the existing authorised fulfilment transition and delivery-proof workflow. Collection and delivery verification are separate purposes. The customer must have a verified email and an active account. Camera scanner UI and real-world staff device rollout remain pending.
