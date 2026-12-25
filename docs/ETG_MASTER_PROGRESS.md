@@ -1547,3 +1547,18 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - The notification center is available at `/notifications/`, linked by the
   authenticated header bell. It supports individual and bulk read-state updates.
 - No production database migration, main merge or Render deployment occurred.
+
+
+### Staff fulfilment control centre — implementation awaiting CI — 2026-12-25
+
+- Added a staff-only operations page at `/business-os/fulfilment/`, linked
+  from ETG Business OS. Non-staff users are redirected by Django's staff
+  access guard.
+- The workspace reads staff-authorised shipment records and all seller item
+  handover records, groups them by order, shows seller names and task states,
+  and offers the next legal shipment transition only.
+- Carrier pickup is still enforced server-side: if any seller item is not
+  handed over, the API rejects pickup. The page displays the API error rather
+  than bypassing this gate.
+- Added a staff-only route test and non-staff access test. CI is pending; the
+  staff control centre is not yet considered verified until all checks pass.
