@@ -800,3 +800,26 @@ restored-database rehearsal, and separate approval.
 - Asset creation and its audit event now share a database transaction.
 - Migration `group_finance.0004_assetevent` is required; it has not been
   applied to production or an existing deployment database.
+
+### Global market readiness foundation — 2026-12-25
+
+- Added a country-level market profile with planned, pilot, live and suspended
+  stages. New profiles default to planned; creating a profile does not enable
+  sales, payments, shipping or third-party providers.
+- Live launch validation requires verified legal, privacy, tax, payment and
+  customer-support gates; logistics must be verified or explicitly marked not
+  applicable. Public terms and privacy URLs, support contact, supported
+  languages/currencies and payment methods are required.
+- Added staff-only market profile administration and API:
+  `/api/localization/market-profiles/`. The endpoint does not permit deletion.
+- Hardened currency conversion input validation to reject malformed, zero,
+  negative and non-finite amounts. Exchange rates remain manually configured;
+  no live FX feed or rate guarantee is claimed.
+- Added automated tests for staff-only access, launch-gate enforcement and
+  invalid FX input, plus `docs/ETG_GLOBAL_MARKET_READINESS.md` covering legal,
+  privacy, tax, payments, logistics, localisation, security, partner and
+  support launch checks.
+- No external payment, carrier, tax, identity, FX or compliance provider was
+  connected. No production market was activated and no production migration
+  was applied. Migration `localization.0002_countrymarketprofile` is pending
+  CI verification and a separately approved deployment plan.
