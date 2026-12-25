@@ -2589,3 +2589,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - The endpoint does not expose customer identity, phone, destination, GPS coordinates or private delivery notes; another driver cannot view the history.
 - Added completed-delivery history panel and refresh action to the mobile driver portal, plus permission/privacy regression coverage.
 - CI validation pending. No production deployment, production migration or merge to main.
+
+
+## ETG dispatch prioritisation and live resource workload — 2026-12-25
+
+- Dispatch board now orders eligible processing/picked-up shipments by overdue estimate, due today, missing estimate, then future scheduled date; longest-waiting shipments are prioritised within each group.
+- Each queue row reports estimated delivery and waiting hours without exposing destination address or GPS.
+- Driver and vehicle resource lists now expose active assignment state and the associated shipment ID to staff; driver list also includes completed deliveries over the last seven days.
+- Staff UI filters out busy drivers and vehicles from other shipments while allowing the current shipment's existing resources to remain selectable for reassignment. Backend double-booking checks remain authoritative.
+- Route optimisation, route geometry, traffic-aware ETAs and external carrier feeds remain future integrations; current prioritisation is dispatch queue planning, not an automated route solver.
+- Regression coverage extended for live resource workload and dispatch queue metadata. CI pending. No production deployment, production migration or merge to main.
