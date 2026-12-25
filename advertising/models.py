@@ -278,3 +278,60 @@ class AdRequest(models.Model):
 
     def __str__(self):
         return f"{self.title} - {self.advertiser.username}"
+
+
+class AdCampaignInvoice(models.Model):
+    """Billing record for an approved campaign; payment is staff-verified."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting Payment"
+        PAID = "paid", "Payment Verified"
+        VOID = "void", "Voided"
+
+    campaign = models.OneToOneField(
+        AdCampaign, on_delete=models.PROTECT, related_name="invoice"
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=10, default="UGX")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    payment_method = models.CharField(max_length=40, blank=True)
+    payment_reference = models.CharField(max_length=160, blank=True)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="issued_ad_invoices",
+    )
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="verified_ad_invoices",
+    )
+    issued_at = models.DateTimeField(auto_now_add=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-issued_at"]
+
+    def __str__(self):
+        return f"ETG-AD-{self.pk} · {self.campaign.name} · {self.status}"
+
+
+class AdBillingEvent(models.Model):
+    """Append-only audit history for invoice issue and payment verification."""
+
+    invoice = models.ForeignKey(
+        AdCampaignInvoice, on_delete=models.PROTECT, related_name="events"
+    )
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    event_type = models.CharField(max_length=32)
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValueError("Advertising billing events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Advertising billing events cannot be deleted.")
