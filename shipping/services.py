@@ -59,7 +59,19 @@ def transition_shipment(shipment_id, new_status, actor, note="", delivery_proof=
     if new_status == Shipment.Status.DELIVERED:
         if not isinstance(delivery_proof, dict):
             raise ValueError("Delivery confirmation requires recipient_name and method.")
-        from .models import DeliveryProof
+        from .models import (
+            DeliveryProof, ShipmentVerificationChallenge, ShipmentVerificationEvent,
+        )
+        verified_customer_checkpoint = ShipmentVerificationEvent.objects.filter(
+            challenge__shipment=shipment,
+            challenge__purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            challenge__consumed_at__isnull=False,
+            result="verified",
+        ).exists()
+        if not verified_customer_checkpoint:
+            raise ValueError(
+                "Customer delivery QR and shipment-specific OTP must be verified before delivery can be completed."
+            )
         recipient_name = str(delivery_proof.get("recipient_name") or "").strip()
         method = str(delivery_proof.get("method") or "").strip()
         delivery_note = str(delivery_proof.get("delivery_note") or "").strip()
