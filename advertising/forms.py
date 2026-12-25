@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from .models import AdCampaign, Banner, ProductPromotion
+from .models import AdCampaign, Banner, ProductPromotion, VideoAd
 from catalog.models import Product
 
 
@@ -106,3 +106,54 @@ class AdvertiserProductPromotionForm(forms.ModelForm):
         if discount_type == "fixed" and product and value is not None and value > product.price:
             self.add_error("discount_value", "Fixed discount cannot exceed the product price.")
         return cleaned
+
+
+
+class AdvertiserVideoAdForm(forms.ModelForm):
+    class Meta:
+        model = VideoAd
+        fields = (
+            "campaign", "title", "description", "video_file", "thumbnail",
+            "duration_seconds", "placement", "call_to_action_url",
+            "call_to_action_text",
+        )
+        widgets = {
+            "campaign": forms.Select(attrs={"class": "form-select"}),
+            "title": forms.TextInput(attrs={"class": "form-control", "maxlength": 255}),
+            "description": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+            "video_file": forms.ClearableFileInput(attrs={"class": "form-control", "accept": ".mp4,.webm,video/mp4,video/webm"}),
+            "thumbnail": forms.ClearableFileInput(attrs={"class": "form-control", "accept": "image/*"}),
+            "duration_seconds": forms.NumberInput(attrs={"class": "form-control", "min": "1", "max": "600"}),
+            "placement": forms.Select(attrs={"class": "form-select"}),
+            "call_to_action_url": forms.URLInput(attrs={"class": "form-control", "placeholder": "https://"}),
+            "call_to_action_text": forms.TextInput(attrs={"class": "form-control", "maxlength": 100}),
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if user and user.is_authenticated:
+            self.fields["campaign"].queryset = AdCampaign.objects.filter(
+                advertiser=user, status__in=("draft", "rejected"),
+            )
+        else:
+            self.fields["campaign"].queryset = AdCampaign.objects.none()
+
+    def clean_duration_seconds(self):
+        duration = self.cleaned_data["duration_seconds"]
+        if duration < 1 or duration > 600:
+            raise forms.ValidationError("Video duration must be between 1 and 600 seconds.")
+        return duration
+
+    def clean_video_file(self):
+        video = self.cleaned_data["video_file"]
+        if not video.name.lower().endswith((".mp4", ".webm")):
+            raise forms.ValidationError("Upload an MP4 or WebM video file.")
+        if video.size > 100 * 1024 * 1024:
+            raise forms.ValidationError("Video file cannot exceed 100 MB.")
+        return video
+
+    def clean_thumbnail(self):
+        thumbnail = self.cleaned_data["thumbnail"]
+        if thumbnail.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("Thumbnail cannot exceed 5 MB.")
+        return thumbnail
