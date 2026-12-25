@@ -70,6 +70,37 @@ class RefundRequest(models.Model):
         return f"Refund request #{self.pk} — order item {self.order_item_id}"
 
 
+class RefundRequestEvent(models.Model):
+    """Append-only audit history for customer and finance refund decisions."""
+
+    refund_request = models.ForeignKey(
+        RefundRequest, on_delete=models.PROTECT, related_name="events"
+    )
+    from_status = models.CharField(max_length=16, blank=True)
+    to_status = models.CharField(max_length=16, choices=RefundRequest.Status.choices)
+    action = models.CharField(max_length=48)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.PROTECT, related_name="refund_request_events",
+    )
+    note = models.CharField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Refund request events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Refund request events cannot be deleted.")
+
+    def __str__(self):
+        return f"Refund #{self.refund_request_id}: {self.from_status} -> {self.to_status}"
+
+
 class OrderTaxSnapshot(models.Model):
     """Immutable record of the tax assessment state captured when an order is placed."""
 
