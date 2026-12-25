@@ -44,7 +44,11 @@ class SellerPayoutListCreateView(APIView):
                 return Response({"detail": "Idempotency key already belongs to another request."}, status=409)
             requested_currency = str(request.data.get("currency", seller.default_currency)).upper()
             try:
-                requested_amount = Decimal(str(request.data.get("amount", ""))).quantize(Decimal("0.01"))
+                raw_requested_amount = Decimal(str(request.data.get("amount", "")))
+                requested_amount = (
+                    raw_requested_amount.quantize(Decimal("0.01"))
+                    if raw_requested_amount.is_finite() else None
+                )
             except (InvalidOperation, TypeError, ValueError):
                 requested_amount = None
             if (
@@ -57,7 +61,10 @@ class SellerPayoutListCreateView(APIView):
             return Response(SellerPayoutSerializer(existing).data, status=200)
 
         try:
-            amount = Decimal(str(request.data.get("amount", ""))).quantize(Decimal("0.01"))
+            raw_amount = Decimal(str(request.data.get("amount", "")))
+            if not raw_amount.is_finite():
+                return Response({"detail": "Amount must be a finite positive monetary value."}, status=400)
+            amount = raw_amount.quantize(Decimal("0.01"))
         except (InvalidOperation, TypeError, ValueError):
             return Response({"detail": "Enter a valid payout amount."}, status=400)
         currency = str(request.data.get("currency", seller.default_currency)).upper()
