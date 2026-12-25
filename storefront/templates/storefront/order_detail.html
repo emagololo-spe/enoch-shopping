@@ -1341,7 +1341,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 ? quantityValue
                 : 1;
 
-            const price = formatMoney(item.price ?? 0);
+            const price = formatMoney(item.price ?? item.unit_price ?? 0);
             const imageUrl = safeImageUrl(item.image);
 
             const imageMarkup = imageUrl
