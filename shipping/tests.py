@@ -1452,3 +1452,43 @@ class ETGDriverOperationsPortalTests(APITestCase):
         self.assertEqual(self.client.get("/driver/operations/").status_code, 200)
         self.client.force_login(self.other_user)
         self.assertEqual(self.client.get("/driver/operations/").status_code, 403)
+
+
+    def test_assigned_driver_can_advance_next_shipment_stage(self):
+        self.client.force_authenticate(self.driver_user)
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/driver/progress/",
+            {"status": "out_for_delivery", "note": "Reached final delivery area"}, format="json",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["allowed_next_status"], "out_for_delivery")
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, "in_transit")
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/driver/progress/",
+            {"status": "out_for_delivery", "note": "Reached final delivery area"}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, "out_for_delivery")
+
+    def test_driver_cannot_mark_shipment_delivered_or_skip_a_stage(self):
+        self.client.force_authenticate(self.driver_user)
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/driver/progress/",
+            {"status": "delivered"}, format="json",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["allowed_next_status"], "out_for_delivery")
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, "in_transit")
+
+    def test_unassigned_driver_cannot_change_shipment_progress(self):
+        self.client.force_authenticate(self.other_user)
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/driver/progress/",
+            {"status": "out_for_delivery"}, format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, "in_transit")
