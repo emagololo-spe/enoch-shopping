@@ -41,9 +41,14 @@ class CartViewSet(viewsets.ModelViewSet):
 
         if quantity < 1 or quantity > product.stock_quantity:
             return Response({"detail": "Invalid quantity or insufficient stock."}, status=400)
-        item, _ = CartItem.objects.get_or_create(cart=cart, product=product)
-        item.quantity = min(item.quantity + quantity, product.stock_quantity)
-        item.save(update_fields=["quantity"])
+        item, created = CartItem.objects.get_or_create(
+            cart=cart,
+            product=product,
+            defaults={"quantity": quantity},
+        )
+        if not created:
+            item.quantity = min(item.quantity + quantity, product.stock_quantity)
+            item.save(update_fields=["quantity"])
         return Response(self.get_serializer(cart).data)
 
     @action(detail=False, methods=["patch"], url_path="items/(?P<item_id>[^/.]+)")
