@@ -26,10 +26,10 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="paymentevent",
-            index=models.Index(fields=["payment", "created_at"], name="payments_pe_payment_4f0a2d_idx"),
+            index=models.Index(fields=["payment", "created_at"], name="pay_evt_pay_created_idx"),
         ),
         migrations.AddIndex(
             model_name="paymentevent",
-            index=models.Index(fields=["event_type", "created_at"], name="payments_pe_event_t_8a8e1f_idx"),
+            index=models.Index(fields=["event_type", "created_at"], name="pay_evt_type_created_idx"),
         ),
     ]
