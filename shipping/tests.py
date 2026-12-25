@@ -497,8 +497,21 @@ class DeliveryProofWorkflowTests(APITestCase):
     def test_staff_delivery_records_immutable_proof_and_notifies_customer(self):
         from shipping.models import Shipment, DeliveryProof
         from notifications.models import Notification
+        from shipping.models import DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
         self.advance_to_out_for_delivery()
         self.record_verified_delivery_checkpoint()
+        partner = DeliveryPartner.objects.create(name="Delivery release partner", code="release-partner")
+        driver = FleetDriver.objects.create(
+            partner=partner, full_name="Release Driver", phone="+256700000041",
+            licence_number="RELEASE-041",
+        )
+        vehicle = FleetVehicle.objects.create(
+            partner=partner, registration_number="UAX 041A", vehicle_type="Van",
+        )
+        assignment = ShipmentAssignment.objects.create(
+            shipment=self.shipment, partner=partner, driver=driver,
+            vehicle=vehicle, assigned_by=self.staff,
+        )
         response = self.client.post(
             f"/api/shipping/shipments/{self.shipment.pk}/transition/",
             {
@@ -517,6 +530,12 @@ class DeliveryProofWorkflowTests(APITestCase):
         self.assertEqual(proof.recorded_by, self.staff)
         self.assertEqual(proof.recipient_name, "Customer at address")
         self.assertEqual(response.data["delivery_proof"]["method"], "recipient")
+        assignment.refresh_from_db()
+        self.assertFalse(assignment.active)
+        self.assertIsNotNone(assignment.released_at)
+        release_event = ShipmentAssignmentEvent.objects.get(assignment=assignment, action="released")
+        self.assertEqual(release_event.actor, self.staff)
+        self.assertIn("verified delivery", release_event.detail)
         self.assertEqual(
             Notification.objects.filter(user=self.customer, related_type="order", related_id=self.order.pk).count(),
             1,
