@@ -2769,3 +2769,10 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Staff finance queue displays submitted reference and actor/time; staff independently verifies actual receipt before paid status or campaign activation.
 - Regression tests cover successful submission and duplicate prevention. Latest CI for this change is pending; do not treat as passed until confirmed.
 - Real payment providers and webhooks remain pending; no fabricated payment instructions and no production rollout.
+
+
+## Advertising finance reconciliation dashboard — 2026-12-26
+- Staff billing page extended with currency-separated verified collections and pending invoice totals, invoice counts, submitted-reference count, search and status filtering.
+- Invoice audit history displayed to staff. Verified collections are derived only from paid invoices; pending customer claims remain separate.
+- Automated tests added for totals, search and status filtering. CI is still pending for the latest dashboard commits.
+- Scope is advertising invoice reconciliation only; ETG-wide general ledger, refunds, provider feeds, bank reconciliation and payment gateway integration remain planned.
