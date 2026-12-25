@@ -308,3 +308,136 @@ class AssetEvent(models.Model):
 
     def __str__(self):
         return f"{self.asset.asset_tag} — {self.get_event_type_display()} ({self.status})"
+
+
+class LedgerAccount(models.Model):
+    class AccountType(models.TextChoices):
+        ASSET = "asset", "Asset"
+        LIABILITY = "liability", "Liability"
+        EQUITY = "equity", "Equity"
+        INCOME = "income", "Income"
+        EXPENSE = "expense", "Expense"
+
+    class NormalBalance(models.TextChoices):
+        DEBIT = "debit", "Debit"
+        CREDIT = "credit", "Credit"
+
+    code = models.CharField(max_length=24, unique=True)
+    name = models.CharField(max_length=140)
+    account_type = models.CharField(max_length=12, choices=AccountType.choices)
+    normal_balance = models.CharField(max_length=6, choices=NormalBalance.choices)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    is_system = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["code"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(code__regex=r"^[A-Z0-9][A-Z0-9._-]{1,23}$"), name="etg_ledger_account_code_format"),
+        ]
+
+    def clean(self):
+        expected = (
+            self.NormalBalance.DEBIT
+            if self.account_type in {self.AccountType.ASSET, self.AccountType.EXPENSE}
+            else self.NormalBalance.CREDIT
+        )
+        if self.normal_balance != expected:
+            raise ValidationError("Normal balance must match the account type.")
+
+    def save(self, *args, **kwargs):
+        self.code = (self.code or "").strip().upper()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.is_system or self.journal_lines.exists():
+            raise ValidationError("System or used ledger accounts cannot be deleted.")
+        super().delete(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.code} — {self.name}"
+
+
+class JournalEntry(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        POSTED = "posted", "Posted"
+
+    reference = models.CharField(max_length=64, unique=True)
+    entry_date = models.DateField()
+    description = models.CharField(max_length=240)
+    currency = models.CharField(max_length=3, default="UGX")
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.DRAFT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_etg_journals")
+    posted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="posted_etg_journals")
+    posted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-entry_date", "-created_at"]
+        indexes = [models.Index(fields=["status", "entry_date"], name="etg_journal_status_date_idx")]
+
+    def clean(self):
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isalpha():
+            raise ValidationError("Use a three-letter currency code.")
+        if self.status == self.Status.POSTED and (not self.posted_by_id or not self.posted_at):
+            raise ValidationError("Posted journals require posting actor and timestamp.")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous = JournalEntry.objects.get(pk=self.pk)
+            if previous.status == self.Status.POSTED:
+                raise ValidationError("Posted journal entries are immutable.")
+        self.reference = (self.reference or "").strip().upper()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.status == self.Status.POSTED:
+            raise ValidationError("Posted journal entries cannot be deleted.")
+        super().delete(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.reference} — {self.currency}"
+
+
+class JournalLine(models.Model):
+    journal = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="lines")
+    account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="journal_lines")
+    debit = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    credit = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    memo = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(debit__gte=0), name="etg_journal_line_debit_nonnegative"),
+            models.CheckConstraint(condition=models.Q(credit__gte=0), name="etg_journal_line_credit_nonnegative"),
+            models.CheckConstraint(
+                condition=(models.Q(debit__gt=0, credit=0) | models.Q(credit__gt=0, debit=0)),
+                name="etg_journal_line_one_sided_positive",
+            ),
+        ]
+
+    def clean(self):
+        if self.journal_id and self.journal.status == JournalEntry.Status.POSTED:
+            raise ValidationError("Lines cannot be changed after a journal is posted.")
+        if self.account_id and not self.account.is_active:
+            raise ValidationError("Select an active ledger account.")
+
+    def save(self, *args, **kwargs):
+        if self.pk and JournalLine.objects.filter(pk=self.pk, journal__status=JournalEntry.Status.POSTED).exists():
+            raise ValidationError("Posted journal lines are immutable.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.journal.status == JournalEntry.Status.POSTED:
+            raise ValidationError("Posted journal lines cannot be deleted.")
+        super().delete(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.journal.reference} — {self.account.code}"
