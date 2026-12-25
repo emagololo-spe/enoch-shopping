@@ -1392,3 +1392,63 @@ class ETGFleetDispatchAssignmentTests(APITestCase):
         self.shipment.save(update_fields=["status"])
         response = self.assign()
         self.assertEqual(response.status_code, 409)
+
+
+class ETGDriverOperationsPortalTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order
+        from shipping.models import DeliveryPartner, FleetDriver, FleetVehicle, Shipment, ShipmentAssignment
+        User = get_user_model()
+        self.driver_user = User.objects.create_user(username="portal-driver", email="portal-driver@example.test", password="pass12345")
+        self.other_user = User.objects.create_user(username="other-driver", email="other-driver@example.test", password="pass12345")
+        self.partner = DeliveryPartner.objects.create(name="Portal Courier", code="portal-courier")
+        self.driver = FleetDriver.objects.create(partner=self.partner, user=self.driver_user, full_name="Portal Driver", phone="+256700000010", licence_number="PORTAL-001")
+        self.vehicle = FleetVehicle.objects.create(partner=self.partner, registration_number="UAX 010A", vehicle_type="Motorcycle")
+        customer = User.objects.create_user(username="portal-customer", email="portal-customer@example.test")
+        order = Order.objects.create(user=customer, payment_method="cash_on_delivery")
+        self.shipment = Shipment.objects.create(order=order, status=Shipment.Status.IN_TRANSIT)
+        self.assignment = ShipmentAssignment.objects.create(shipment=self.shipment, partner=self.partner, driver=self.driver, vehicle=self.vehicle, assigned_by=self.driver_user)
+
+    def test_driver_sees_only_their_active_assigned_shipments(self):
+        self.client.force_authenticate(self.driver_user)
+        response = self.client.get("/api/shipping/shipments/driver/assignments/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["shipment_id"], self.shipment.pk)
+        self.assertNotIn("destination_address", str(response.data))
+        self.assertNotIn("customer", str(response.data))
+
+    def test_unlinked_account_cannot_view_driver_assignments(self):
+        self.client.force_authenticate(self.other_user)
+        self.assertEqual(self.client.get("/api/shipping/shipments/driver/assignments/").status_code, 403)
+
+    def test_driver_can_share_location_only_for_their_active_assignment(self):
+        from shipping.models import ShipmentLocation
+        self.client.force_authenticate(self.driver_user)
+        response = self.client.post(f"/api/shipping/shipments/{self.shipment.pk}/driver/location/", {"latitude": 0.315, "longitude": 32.582, "accuracy": 12.5}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(ShipmentLocation.objects.filter(shipment=self.shipment).count(), 1)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.current_latitude, 0.315)
+        self.assertEqual(self.shipment.current_longitude, 32.582)
+
+    def test_driver_cannot_share_location_for_another_drivers_shipment(self):
+        from shipping.models import ShipmentLocation
+        self.client.force_authenticate(self.other_user)
+        response = self.client.post(f"/api/shipping/shipments/{self.shipment.pk}/driver/location/", {"latitude": 0.315, "longitude": 32.582}, format="json")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(ShipmentLocation.objects.filter(shipment=self.shipment).count(), 0)
+
+    def test_invalid_coordinates_are_rejected(self):
+        from shipping.models import ShipmentLocation
+        self.client.force_authenticate(self.driver_user)
+        response = self.client.post(f"/api/shipping/shipments/{self.shipment.pk}/driver/location/", {"latitude": 120, "longitude": 32.582}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(ShipmentLocation.objects.filter(shipment=self.shipment).count(), 0)
+
+    def test_driver_portal_requires_linked_driver_account(self):
+        self.client.force_login(self.driver_user)
+        self.assertEqual(self.client.get("/driver/operations/").status_code, 200)
+        self.client.force_login(self.other_user)
+        self.assertEqual(self.client.get("/driver/operations/").status_code, 403)
