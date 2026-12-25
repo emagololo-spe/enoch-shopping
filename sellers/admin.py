@@ -8,7 +8,7 @@ from .models import SellerProfile
 class SellerProfileAdmin(admin.ModelAdmin):
     list_display = (
         "store_name", "user", "status", "commission_rate",
-        "commission_agreement_approved", "country_code",
+        "commission_agreement_approved", "commission_agreement_reference", "country_code",
     )
     list_filter = ("status", "commission_agreement_approved", "country_code")
     search_fields = ("store_name", "user__username", "user__email")
