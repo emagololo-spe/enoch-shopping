@@ -1,4 +1,4 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.db import transaction
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied
@@ -15,25 +15,50 @@ class OrderAdmin(admin.ModelAdmin):
 
     @admin.action(description="Confirm delivery for COD shipments out for delivery")
     def confirm_cod_delivery(self, request, queryset):
-        from shipping.models import Shipment
+        from shipping.models import (
+            Shipment, ShipmentVerificationChallenge, ShipmentVerificationEvent,
+        )
         from shipping.services import transition_shipment
 
+        completed = 0
+        skipped = 0
         for order in queryset:
             if order.payment_method != "cash_on_delivery":
                 continue
             shipment = Shipment.objects.filter(order=order).first()
             if not shipment or shipment.status != Shipment.Status.OUT_FOR_DELIVERY:
                 continue
-            transition_shipment(
-                shipment_id=shipment.pk,
-                new_status=Shipment.Status.DELIVERED,
-                actor=request.user,
-                note="COD delivery confirmed by authorised staff in Django admin.",
-                delivery_proof={
-                    "recipient_name": order.user.get_full_name().strip() or order.user.username or "Customer",
-                    "method": "recipient",
-                    "delivery_note": "Recipient details recorded by staff during COD delivery confirmation.",
-                },
+            verified = ShipmentVerificationEvent.objects.filter(
+                challenge__shipment=shipment,
+                challenge__purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+                challenge__consumed_at__isnull=False,
+                result="verified",
+            ).exists()
+            if not verified:
+                skipped += 1
+                continue
+            try:
+                transition_shipment(
+                    shipment_id=shipment.pk,
+                    new_status=Shipment.Status.DELIVERED,
+                    actor=request.user,
+                    note="COD delivery confirmed by authorised staff in Django admin.",
+                    delivery_proof={
+                        "recipient_name": order.user.get_full_name().strip() or order.user.username or "Customer",
+                        "method": "recipient",
+                        "delivery_note": "Recipient details recorded by staff during COD delivery confirmation.",
+                    },
+                )
+                completed += 1
+            except ValueError:
+                skipped += 1
+        if completed:
+            self.message_user(request, f"{completed} COD delivery record(s) completed.", messages.SUCCESS)
+        if skipped:
+            self.message_user(
+                request,
+                f"{skipped} COD delivery record(s) skipped: shipment QR + OTP verification and valid delivery proof are required.",
+                messages.WARNING,
             )
 
 
