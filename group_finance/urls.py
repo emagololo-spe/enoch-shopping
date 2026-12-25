@@ -3,7 +3,8 @@ from django.urls import path
 from .views import (
     DivisionListView, ExpenseCategoryListView, BudgetListCreateView,
     BudgetApproveView, ExpenseListCreateView, ExpenseReviewView,
-    ExpenseSettleView, FinanceAuditEventListView, GroupFinanceDashboardView,\n    IncomeRecordListCreateView, IncomeRecordReviewView,
+    ExpenseSettleView, FinanceAuditEventListView, GroupFinanceDashboardView,
+    IncomeRecordListCreateView, IncomeRecordReviewView,
 )
 
 urlpatterns = [
@@ -15,5 +16,7 @@ urlpatterns = [
     path("expenses/", ExpenseListCreateView.as_view(), name="group-finance-expenses"),
     path("expenses/<int:pk>/review/", ExpenseReviewView.as_view(), name="group-finance-expense-review"),
     path("expenses/<int:pk>/settle/", ExpenseSettleView.as_view(), name="group-finance-expense-settle"),
-    path("income/", IncomeRecordListCreateView.as_view(), name="group-finance-income"),\n    path("income/<int:pk>/review/", IncomeRecordReviewView.as_view(), name="group-finance-income-review"),\n    path("audit-events/", FinanceAuditEventListView.as_view(), name="group-finance-audit-events"),
+    path("income/", IncomeRecordListCreateView.as_view(), name="group-finance-income"),
+    path("income/<int:pk>/review/", IncomeRecordReviewView.as_view(), name="group-finance-income-review"),
+    path("audit-events/", FinanceAuditEventListView.as_view(), name="group-finance-audit-events"),
 ]
