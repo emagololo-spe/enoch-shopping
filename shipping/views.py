@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest
+from .services import transition_shipment
 from .serializers import (
     ShippingZoneSerializer,
     ShipmentSerializer,
@@ -28,6 +29,28 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if user.is_staff:
             return Shipment.objects.all().prefetch_related("locations", "events")
         return Shipment.objects.filter(order__user=user).prefetch_related("locations", "events")
+
+    @action(detail=True, methods=["post"], url_path="transition")
+    @transaction.atomic
+    def transition(self, request, pk=None):
+        if not request.user.is_staff:
+            return Response({"detail": "Only authorised staff can update fulfilment status."}, status=status.HTTP_403_FORBIDDEN)
+        new_status = request.data.get("status")
+        note = request.data.get("note", "")
+        if not isinstance(note, str) or len(note) > 2000:
+            return Response({"detail": "note must be text no longer than 2000 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            shipment = transition_shipment(
+                shipment_id=pk,
+                new_status=new_status,
+                actor=request.user,
+                note=note,
+            )
+        except Shipment.DoesNotExist:
+            return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        return Response(ShipmentSerializer(shipment).data)
 
     @action(detail=True, methods=["get"], url_path="track")
     def track(self, request, pk=None):
@@ -79,6 +102,11 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 {"detail": "Cancel the order through its order-cancellation workflow."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if status_value != shipment.status:
+            return Response(
+                {"detail": "Location updates cannot change fulfilment status. Use the authorised transition endpoint."},
+                status=status.HTTP_409_CONFLICT,
+            )
         if status_value not in valid_statuses:
             return Response(
                 {"detail": "Invalid shipment status.", "allowed_statuses": list(valid_statuses.keys())},
@@ -114,6 +142,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
 
         event_type_by_status = {
             Shipment.Status.PENDING: ShipmentEvent.EventType.CREATED,
+            Shipment.Status.PROCESSING: ShipmentEvent.EventType.PROCESSING,
             Shipment.Status.PICKED_UP: ShipmentEvent.EventType.PICKED_UP,
             Shipment.Status.IN_TRANSIT: ShipmentEvent.EventType.DEPARTURE,
             Shipment.Status.OUT_FOR_DELIVERY: ShipmentEvent.EventType.OUT_FOR_DELIVERY,
