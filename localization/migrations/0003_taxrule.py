@@ -37,7 +37,7 @@ class Migration(migrations.Migration):
                 "constraints": [
                     models.UniqueConstraint(fields=("country", "code", "effective_from"), name="etg_tax_country_code_start_uniq"),
                     models.CheckConstraint(condition=models.Q(("rate__gte", 0), ("rate__lte", 100)), name="etg_tax_rate_0_100"),
-                    models.CheckConstraint(condition=models.Q(("effective_until__isnull", True), models.Q(("effective_until__gte", models.F("effective_from"))), _connector="OR"), name="etg_tax_valid_period"),
+                    models.CheckConstraint(condition=models.Q(("effective_until__isnull", True), ("effective_until__gte", models.F("effective_from")), _connector="OR"), name="etg_tax_valid_period"),
                 ],
             },
         ),
