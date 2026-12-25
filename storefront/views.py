@@ -251,3 +251,14 @@ def staff_fulfilment_center(request):
         "storefront/staff_fulfilment.html",
         {"site_name": "ETG Staff Fulfilment Control", "currency": "UGX"},
     )
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_returns_refunds_center(request):
+    """Staff-only operational console for return inspection and refund review."""
+    return render(
+        request,
+        "storefront/staff_returns_refunds.html",
+        {"site_name": "ETG Returns and Refunds Control"},
+    )
