@@ -87,6 +87,14 @@ class OrderItemCommissionLedgerTests(TestCase):
             seller=self.seller, sku="LEDGER-001", price=Decimal("100.00"),
             currency="UGX", stock_quantity=10, status=Product.Status.ACTIVE,
         )
+        from group_finance.models import LedgerAccount, MarketplaceCommissionPostingMap
+        clearing = LedgerAccount.objects.create(code="MKT-CLEAR", name="Marketplace clearing", account_type="asset", normal_balance="debit")
+        revenue = LedgerAccount.objects.create(code="MKT-REV", name="Marketplace commission revenue", account_type="income", normal_balance="credit")
+        payable = LedgerAccount.objects.create(code="MKT-PAY", name="Seller payable", account_type="liability", normal_balance="credit")
+        MarketplaceCommissionPostingMap.objects.create(
+            clearing_asset_account=clearing, commission_income_account=revenue,
+            seller_payable_account=payable,
+        )
         self.order = Order.objects.create(
             user=self.buyer, status=Order.Status.PAID, currency="UGX",
             subtotal=Decimal("300.00"), total=Decimal("300.00"),
@@ -105,8 +113,7 @@ class OrderItemCommissionLedgerTests(TestCase):
             amount=Decimal("300.00"), currency="UGX", status=Payment.Status.SUCCEEDED,
         )
         entries = record_order_commissions(
-            order=self.order,
-            eligibility_event="payment_confirmed",
+            order=self.order, eligibility_event="payment_confirmed", actor=self.buyer,
         )
         self.assertEqual(len(entries), 1)
         entry = entries[0]
@@ -114,6 +121,15 @@ class OrderItemCommissionLedgerTests(TestCase):
         self.assertEqual(entry.commission_rate, Decimal("7.50"))
         self.assertEqual(entry.commission_amount, Decimal("22.50"))
         self.assertEqual(entry.seller_net_amount, Decimal("277.50"))
+        from group_finance.models import JournalEntry, JournalLine
+        journal = JournalEntry.objects.get(reference=f"AUTO-MARKETPLACE-COMMISSION-{entry.pk}")
+        self.assertEqual(journal.status, JournalEntry.Status.POSTED)
+        lines = list(JournalLine.objects.filter(journal=journal).select_related("account"))
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(sum((line.debit for line in lines)), Decimal("300.00"))
+        self.assertEqual(sum((line.credit for line in lines)), Decimal("300.00"))
+        self.assertEqual(next(line.credit for line in lines if line.account.account_type == "liability"), Decimal("277.50"))
+        self.assertEqual(next(line.credit for line in lines if line.account.account_type == "income"), Decimal("22.50"))
 
     def test_recording_same_order_item_twice_is_idempotent(self):
         from payments.models import Payment
@@ -122,11 +138,13 @@ class OrderItemCommissionLedgerTests(TestCase):
             order=self.order, user=self.buyer, provider="mtn_momo",
             amount=Decimal("300.00"), currency="UGX", status=Payment.Status.SUCCEEDED,
         )
-        first = record_order_commissions(order=self.order, eligibility_event="payment_confirmed")
+        first = record_order_commissions(order=self.order, eligibility_event="payment_confirmed", actor=self.buyer)
         second = record_order_commissions(order=self.order, eligibility_event="payment_confirmed")
         self.assertEqual(len(first), 1)
         self.assertEqual(second, [])
         self.assertEqual(CommissionEntry.objects.count(), 1)
+        from group_finance.models import JournalEntry
+        self.assertEqual(JournalEntry.objects.filter(reference__startswith="AUTO-MARKETPLACE-COMMISSION-").count(), 1)
 
     def test_order_without_verified_payment_cannot_create_commission(self):
         from .services import record_order_commissions
@@ -205,7 +223,7 @@ class OrderItemCommissionLedgerTests(TestCase):
         self.order.status = self.order.Status.PENDING
         self.order.save(update_fields=["payment_method", "status"])
         with self.assertRaises(ValueError):
-            record_order_commissions(order=self.order, eligibility_event="cod_delivered")
+            record_order_commissions(order=self.order, eligibility_event="cod_delivered", actor=self.buyer)
         self.order.status = self.order.Status.DELIVERED
         self.order.save(update_fields=["status"])
         entries = record_order_commissions(order=self.order, eligibility_event="cod_delivered")
