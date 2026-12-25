@@ -125,6 +125,7 @@ def transition_shipment(shipment_id, new_status, actor, note="", delivery_proof=
             record_order_commissions(
                 order=order,
                 eligibility_event=CommissionEntry.EligibilityEvent.COD_DELIVERED,
+                actor=actor,
             )
 
     return shipment
