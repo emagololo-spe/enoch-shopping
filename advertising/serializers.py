@@ -44,7 +44,14 @@ class AdCampaignSerializer(serializers.ModelSerializer):
 
 
 class CampaignOwnedSerializer(serializers.ModelSerializer):
-    """Only accepts campaigns owned by the signed-in advertiser while draft."""
+    """Only accepts and edits creatives for campaigns still in draft/rejected."""
+
+    def validate(self, attrs):
+        if self.instance and self.instance.campaign.status not in {"draft", "rejected"}:
+            raise serializers.ValidationError(
+                "Creatives cannot be edited after campaign submission."
+            )
+        return super().validate(attrs)
 
     def get_fields(self):
         fields = super().get_fields()
