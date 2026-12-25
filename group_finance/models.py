@@ -333,11 +333,9 @@ class LedgerAccount(models.Model):
 
     class Meta:
         ordering = ["code"]
-        constraints = [
-            models.CheckConstraint(condition=models.Q(code__regex=r"^[A-Z0-9][A-Z0-9._-]{1,23}$"), name="etg_ledger_account_code_format"),
-        ]
-
     def clean(self):
+        if not self.code or not self.code[0].isalnum() or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in self.code):
+            raise ValidationError("Account code must use uppercase letters, numbers, dots, underscores or hyphens.")
         expected = (
             self.NormalBalance.DEBIT
             if self.account_type in {self.AccountType.ASSET, self.AccountType.EXPENSE}
