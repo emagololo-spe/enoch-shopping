@@ -189,6 +189,10 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         if order.status != Order.Status.DELIVERED:
             from rest_framework.exceptions import ValidationError
             raise ValidationError({"order": "A return can be requested only after the order is delivered."})
+        order_item = serializer.validated_data.get("order_item")
+        if order_item is not None and order_item.order_id != order.pk:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"order_item": "The selected item must belong to the selected order."})
         active_statuses = [
             ReturnRequest.Status.REQUESTED,
             ReturnRequest.Status.APPROVED,
@@ -196,9 +200,16 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
             ReturnRequest.Status.RECEIVED,
             ReturnRequest.Status.REFUNDED,
         ]
-        if ReturnRequest.objects.select_for_update().filter(order=order, status__in=active_statuses).exists():
+        active = ReturnRequest.objects.select_for_update().filter(order=order, status__in=active_statuses)
+        if order_item is None:
+            conflict = active.exists()
+        else:
+            from django.db.models import Q
+            conflict = active.filter(Q(order_item=order_item) | Q(order_item__isnull=True)).exists()
+        if conflict:
             from rest_framework.exceptions import ValidationError
-            raise ValidationError({"order": "An active return request already exists for this order."})
+            detail = "An active return request already exists for this order item." if order_item is not None else "An active return request already exists for this order."
+            raise ValidationError({"order_item" if order_item is not None else "order": detail})
         return_request = serializer.save(user=self.request.user)
         ReturnRequestEvent.objects.create(
             return_request=return_request, from_status="",
