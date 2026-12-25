@@ -21,7 +21,7 @@ class MessageSerializer(serializers.ModelSerializer):
 
 
 class ConversationSerializer(serializers.ModelSerializer):
-    messages = MessageSerializer(many=True, read_only=True)
+    unread_count = serializers.IntegerField(read_only=True)
     seller_name = serializers.CharField(source="seller.store_name", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True)
 
