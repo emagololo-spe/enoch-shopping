@@ -332,6 +332,67 @@ def seller_order_management(request):
     })
 
 
+
+@login_required
+@ensure_csrf_cookie
+def seller_dashboard(request):
+    """Seller-only overview backed by this seller's verified commerce ledgers."""
+    from django.db.models import Count, Sum
+    from sellers.models import SellerPayout
+
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to access the seller centre.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can access the seller centre.")
+
+    products = Product.objects.filter(seller=seller)
+    seller_orders = Order.objects.filter(items__product__seller=seller).distinct()
+    entries = CommissionEntry.objects.filter(seller=seller)
+    entry_rows = entries.values("currency").annotate(
+        order_count=Count("order_item", distinct=True),
+        gross=Sum("gross_amount"),
+        commission=Sum("commission_amount"),
+        seller_net=Sum("seller_net_amount"),
+    ).order_by("currency")
+    refund_rows = RefundAdjustment.objects.filter(
+        commission_entry__seller=seller
+    ).values("currency").annotate(
+        refunded_gross=Sum("refunded_gross_amount"),
+        seller_net_reversed=Sum("seller_net_reversal_amount"),
+    )
+    payout_rows = SellerPayout.objects.filter(seller=seller).values(
+        "currency", "status"
+    ).annotate(total=Sum("amount"), count=Count("id")).order_by("currency", "status")
+
+    refunds_by_currency = {row["currency"]: row for row in refund_rows}
+    performance_rows = []
+    for row in entry_rows:
+        refund = refunds_by_currency.get(row["currency"], {})
+        performance_rows.append({
+            "currency": row["currency"],
+            "order_count": row["order_count"],
+            "gross": row["gross"] or 0,
+            "commission": row["commission"] or 0,
+            "seller_net": (row["seller_net"] or 0) - (refund.get("seller_net_reversed") or 0),
+            "refunded_gross": refund.get("refunded_gross") or 0,
+        })
+
+    return render(request, "storefront/seller_dashboard.html", {
+        "site_name": "Seller centre",
+        "seller": seller,
+        "product_count": products.count(),
+        "active_product_count": products.filter(status=Product.Status.ACTIVE).count(),
+        "pending_product_count": products.filter(status=Product.Status.PENDING).count(),
+        "order_count": seller_orders.count(),
+        "pending_order_count": seller_orders.filter(status=Order.Status.PENDING).count(),
+        "performance_rows": performance_rows,
+        "payout_rows": payout_rows,
+        "commission_pending_count": entries.filter(status=CommissionEntry.Status.PENDING).count(),
+        "commission_approved_count": entries.filter(status=CommissionEntry.Status.APPROVED).count(),
+    })
+
 def page(request, template):
     """
     Generic storefront page renderer.
