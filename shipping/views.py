@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
@@ -185,6 +186,33 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             ]
         ).distinct().count()
 
+        # Separate the seller preparation queue from carrier-ready shipments.
+        # Only processing shipments can be awaiting carrier pickup.
+        incomplete_order_ids = SellerItemFulfilment.objects.exclude(
+            status=SellerItemFulfilment.Status.HANDED_OVER
+        ).values_list("order_item__order_id", flat=True).distinct()
+        processing_shipments = Shipment.objects.filter(
+            status=Shipment.Status.PROCESSING
+        )
+        awaiting_seller_handover = processing_shipments.filter(
+            order_id__in=incomplete_order_ids
+        ).count()
+        ready_for_carrier_pickup = processing_shipments.exclude(
+            order_id__in=incomplete_order_ids
+        ).count()
+
+        recent_verified_delivery_ids = ShipmentVerificationEvent.objects.filter(
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            result="verified",
+            created_at__gte=timezone.now() - timedelta(minutes=15),
+        ).values_list("challenge__shipment_id", flat=True)
+        awaiting_customer_verification = Shipment.objects.filter(
+            status=Shipment.Status.OUT_FOR_DELIVERY
+        ).exclude(pk__in=recent_verified_delivery_ids).count()
+        rejected_verifications_today = ShipmentVerificationEvent.objects.filter(
+            result="rejected", created_at__date=today
+        ).count()
+
         return Response({
             "as_of": timezone.now(),
             "shipments": {
@@ -200,6 +228,12 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                     actual_delivery_date__lte=today,
                 ).count(),
                 "with_delivery_exceptions": exception_shipments,
+                "awaiting_seller_handover": awaiting_seller_handover,
+                "ready_for_carrier_pickup": ready_for_carrier_pickup,
+                "awaiting_customer_verification": awaiting_customer_verification,
+            },
+            "verification": {
+                "rejected_today": rejected_verifications_today,
             },
             "seller_handover": {
                 "total_items": SellerItemFulfilment.objects.count(),
