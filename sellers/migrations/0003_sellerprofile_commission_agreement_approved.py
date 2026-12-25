@@ -1,4 +1,4 @@
-# Generated for seller commission agreement approval.
+# Generated for seller commission agreement approval and evidence reference.
 from django.db import migrations, models
 
 
@@ -8,6 +8,15 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AddField(
+            model_name="sellerprofile",
+            name="commission_agreement_reference",
+            field=models.CharField(
+                blank=True,
+                help_text="Reference to the seller-accepted commission agreement or signed document.",
+                max_length=180,
+            ),
+        ),
         migrations.AddField(
             model_name="sellerprofile",
             name="commission_agreement_approved",
