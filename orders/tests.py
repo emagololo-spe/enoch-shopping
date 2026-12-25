@@ -207,6 +207,7 @@ class CustomerRefundRequestTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data["status"], "pending")
         self.assertEqual(response.data["order_id"], self.order.pk)
+        self.assertEqual(response.data["events"][0]["action"], "customer_submitted")
 
     def test_customer_cannot_request_refund_for_another_customers_item(self):
         from orders.models import OrderItem
@@ -279,6 +280,8 @@ class CustomerRefundRequestTests(APITestCase):
         self.assertEqual(response.data["status"], "approved")
         self.assertEqual(response.data["reviewed_by"], self.staff.pk)
         self.assertIsNotNone(response.data["reviewed_at"])
+        self.assertEqual(response.data["events"][-1]["action"], "staff_review")
+        self.assertEqual(response.data["events"][-1]["actor_username"], self.staff.username)
 
 
 
