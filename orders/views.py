@@ -11,15 +11,12 @@ from catalog.models import Product
 from shipping.models import Shipment, ShipmentEvent
 
 
-class OrderViewSet(viewsets.ModelViewSet):
+class OrderViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = OrderSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
         return Order.objects.filter(user=self.request.user).prefetch_related("items").order_by("-created_at")
-
-    def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
 
     @action(detail=False, methods=["post"], url_path="checkout")
     @transaction.atomic
