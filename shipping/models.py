@@ -345,6 +345,7 @@ class DeliveryPartner(models.Model):
 
 class FleetDriver(models.Model):
     partner = models.ForeignKey(DeliveryPartner, on_delete=models.PROTECT, related_name="drivers")
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="fleet_driver")
     full_name = models.CharField(max_length=160)
     phone = models.CharField(max_length=40)
     licence_number = models.CharField(max_length=80, unique=True)
