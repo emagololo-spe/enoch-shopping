@@ -233,3 +233,6 @@ This checklist describes the target product, not a claim that every pictured cap
 - KPI implementation added: paid sales and customers, current-vs-previous-month growth where comparable, active delivery organisation count, and verified seller's own available wallet balance. Financial balance uses the canonical seller wallet calculation and remains currency-separated. CI pending.
 
 - Seller Centre payout request form now uses the existing owner-scoped, balance-checked, idempotent payout endpoint. Masked destination reference only; request reserves balance for finance review and does not claim an automatic transfer. Test added; CI pending.
+
+
+- **ETG Education & Digital Learning — foundation implemented:** dashboard division now links to `/learn/`; published course catalogue, course detail, staff-managed course/lesson publishing, authenticated enrolment, private My Learning progress and idempotent lesson completion are available in the new `education` app. Lesson material is hidden until enrolment; unpublished material is not publicly accessible. Automated tests and CI pending. Payments, certificates, live classes, learner assessments, instructor self-service and external LMS integrations remain future work.
