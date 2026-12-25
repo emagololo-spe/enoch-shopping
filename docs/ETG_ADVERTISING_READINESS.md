@@ -36,3 +36,11 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Verified `ProductPromotion.product` references `catalog.Product` and `Sponsorship.sponsor` uses `settings.AUTH_USER_MODEL`; a direct source inspection caught and corrected a stale `shop.Product` reference in the actual model file.
 - Removed the assumed UGX 50,000 conversion-value ROI estimate. The model now returns no ROI value until verified order attribution is available.
 - These changes do not activate the app. The migration and test plan remains a release blocker.
+
+
+## Advertiser serializer and activation safeguards — 2026-12-26
+- Added `advertising/serializers.py` with validated positive budgets, campaign date ordering, draft-only campaign edits, advertiser-owned draft campaign selection for child creatives, verified-own-store product promotion checks, and read-only analytics fields.
+- Ad event metrics are read-only through the API serializer. Advertiser identity, campaign status, spend and counters are not client-writable.
+- Removed the advertiser self-service campaign activation path: it now returns HTTP 403 until staff approval and billing verification exist.
+- Public placement querysets now require an active campaign inside its scheduled date window as well as an active creative. This is a defensive filter, not a payment verification system.
+- The app remains uninstalled and unrouted. Serializer integration, API routing, migrations, staff moderation workflow, billing evidence, consent/rate limits and automated tests are still release blockers. No paid ad delivery is claimed.
