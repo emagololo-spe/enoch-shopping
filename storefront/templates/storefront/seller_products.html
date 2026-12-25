@@ -7,13 +7,24 @@
     <a class="btn btn-primary" href="{% url 'storefront:seller_product_create' %}"><i class="fa-solid fa-plus me-1"></i>Add product</a>
   </div>
   {% for message in messages %}<div class="alert alert-success">{{ message }}</div>{% endfor %}
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Live in marketplace</div><div class="fs-3 fw-bold text-success">{{ active_product_count }}</div><div class="small text-secondary">Customers can view these listings.</div></div></div></div>
+    <div class="col-12 col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Awaiting staff review</div><div class="fs-3 fw-bold text-warning">{{ pending_product_count }}</div><div class="small text-secondary">New and edited listings stay private until approved.</div></div></div></div>
+    <div class="col-12 col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Not approved</div><div class="fs-3 fw-bold text-danger">{{ rejected_product_count }}</div><div class="small text-secondary">Review the details and edit to submit again.</div></div></div></div>
+  </div>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <p class="small text-secondary mb-0">Check the listing status below. Staff approval is required before a product becomes public.</p>
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'storefront:notifications' %}"><i class="fa-regular fa-bell me-1"></i>View notifications</a>
+  </div>
   <div class="card border-0 shadow-sm"><div class="table-responsive">
     <table class="table align-middle mb-0">
       <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead>
       <tbody>
       {% for product in products %}
         <tr><td class="fw-semibold">{{ product.name }}</td><td>{{ product.category.name }}</td><td>{{ product.currency }} {{ product.price|floatformat:2 }}</td><td>{{ product.stock_quantity }}</td>
-          <td><span class="badge {% if product.status == 'active' %}text-bg-success{% elif product.status == 'pending' %}text-bg-warning{% elif product.status == 'rejected' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ product.get_status_display }}</span></td>
+          <td><span class="badge {% if product.status == 'active' %}text-bg-success{% elif product.status == 'pending' %}text-bg-warning{% elif product.status == 'rejected' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ product.get_status_display }}</span>
+            {% if product.status == 'pending' %}<div class="small text-secondary mt-1">Waiting for staff approval.</div>{% elif product.status == 'rejected' %}<div class="small text-danger mt-1">Edit this listing to correct it and request another review.</div>{% elif product.status == 'active' %}<div class="small text-success mt-1">Visible to marketplace customers.</div>{% endif %}
+          </td>
           <td><a class="btn btn-sm btn-outline-primary" href="{% url 'storefront:seller_product_edit' product.id %}">Edit</a></td></tr>
       {% empty %}<tr><td colspan="6" class="text-center py-5 text-secondary">You have not added any products yet.</td></tr>{% endfor %}
       </tbody>
