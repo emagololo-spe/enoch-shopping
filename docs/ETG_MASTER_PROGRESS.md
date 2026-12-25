@@ -2776,3 +2776,9 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Invoice audit history displayed to staff. Verified collections are derived only from paid invoices; pending customer claims remain separate.
 - Automated tests added for totals, search and status filtering. CI is still pending for the latest dashboard commits.
 - Scope is advertising invoice reconciliation only; ETG-wide general ledger, refunds, provider feeds, bank reconciliation and payment gateway integration remain planned.
+
+
+## Advertising finance CSV export — 2026-12-26
+- Added staff-only UTF-8 CSV export from the finance dashboard; export follows current search and status filters.
+- Export includes invoice, campaign, advertiser, amount/currency, payment reference and verification audit fields.
+- Regression test covers staff export response and content. CI pending for latest commits.
