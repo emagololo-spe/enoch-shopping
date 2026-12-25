@@ -101,6 +101,8 @@ class GroupFinanceAPITests(APITestCase):
         self.assertEqual(paid.status_code, 200, paid.data)
         self.assertEqual(paid.data["status"], Expense.Status.PAID)
         self.assertEqual(paid.data["paid_by"], self.payer.pk)
+        self.assertTrue(JournalEntry.objects.filter(reference=f"AUTO-PAID_EXPENSE-{expense_id}", status="posted").exists())
+        self.assertEqual(JournalLine.objects.filter(journal__reference=f"AUTO-PAID_EXPENSE-{expense_id}").count(), 2)
 
     def test_rejected_expense_cannot_be_settled(self):
         response = self.create_expense()
