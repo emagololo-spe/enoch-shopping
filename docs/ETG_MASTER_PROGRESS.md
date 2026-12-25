@@ -2407,3 +2407,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Shipment verification continues to bind the same customer credential and email OTP to the exact Enock Shopping order's shipment via the Shipment → Order → User relationship.
 - Staff-only scanner and audit history remain inside ETG Business OS. The marketplace customer can manage identity and track orders, but cannot use staff verification actions.
 - This is an in-project integration, not a separate mobile APK or an external app-to-app API. SMS and production email delivery still require provider configuration.
+
+
+## Enock Shopping order detail ↔ ETG Logistics integration — 2026-12-25
+
+- Connected the existing customer order-detail loader to the authenticated owner-scoped order API.
+- Added a customer-safe shipment_summary to order API responses: tracking number, shipment status, estimated/actual delivery dates, latest event title/time and delivery-proof confirmation indicator.
+- Order detail page now displays shipment tracking and latest logistics progress within the Enock Shopping customer journey.
+- API response excludes courier GPS, destination coordinates, internal event descriptions and private location notes.
+- Tests cover shipment summary fields, privacy boundaries and cross-customer order access denial.
+- This is a same-backend web integration; it does not claim external carrier live tracking or a standalone mobile APK.
