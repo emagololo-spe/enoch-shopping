@@ -2118,3 +2118,23 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   notification-centre link. No schema migration or provider integration.
 - CI must pass before this milestone is marked verified. No production
   deployment, main-branch merge or production database change.
+
+
+## Seller-owned order overview — 2026-12-25
+
+- Connected `/seller-center/orders/` to a verified-seller-only server view.
+- Orders are discovered through the seller's own product lines; each order card
+  includes only that seller's item names, quantities, line subtotal and
+  fulfilment status. Mixed-seller orders never expose another seller's items.
+- The page does not expose buyer names, contact details, shipping addresses,
+  delivery coordinates or the full order total. Seller subtotal is calculated
+  only from that seller's own order lines.
+- Added real order counts for pending, processing and delivered orders, plus
+  client-side search, status filtering and date/order sorting.
+- Existing seller item preparation and handover controls remain in the
+  dedicated fulfilment workspace; sellers cannot change the whole order or
+  shipment status from this overview.
+- Added tests for seller ownership, mixed-seller isolation, private address
+  protection, seller-only subtotals, empty states and unverified/non-seller access.
+- No schema migration or payment/shipping provider integration. CI pending;
+  no production deployment, main-branch merge or production database change.
