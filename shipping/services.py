@@ -27,8 +27,9 @@ EVENT_FOR_STATUS = {
 @transaction.atomic
 def transition_shipment(shipment_id, new_status, actor, note=""):
     """Apply one legal staff fulfilment transition and synchronize the order."""
-    shipment = Shipment.objects.select_for_update().select_related("order").get(pk=shipment_id)
-    order = Order.objects.select_for_update().get(pk=shipment.order_id)
+    shipment_ref = Shipment.objects.only("order_id").get(pk=shipment_id)
+    order = Order.objects.select_for_update().get(pk=shipment_ref.order_id)
+    shipment = Shipment.objects.select_for_update().get(pk=shipment_id)
 
     if new_status not in dict(Shipment.Status.choices):
         raise ValueError("Unknown shipment status.")
