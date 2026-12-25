@@ -76,6 +76,35 @@
       {% endfor %}
     </section>
   </div>
+  <section class="panel" id="finance-register" style="margin-top:16px">
+    <h2>Verified finance registers</h2>
+    <p class="sub">Evidence-backed verified income and recorded paid expenses. Amounts remain separated by currency; this is not a profit statement or double-entry ledger.</p>
+    <div class="columns">
+      <div>
+        <h2 style="font-size:14px">Verified income</h2>
+        {% for row in verified_income_rows %}
+          <div class="item">
+            <div><strong>{{ row.division__name }}</strong><small>Verified income register</small></div>
+            <span class="pill">{{ row.total|floatformat:2 }} {{ row.currency }}</span>
+          </div>
+        {% empty %}
+          <div class="empty">No verified income records are available yet. Unverified submissions are excluded.</div>
+        {% endfor %}
+      </div>
+      <div>
+        <h2 style="font-size:14px">Paid expenses</h2>
+        {% for row in paid_expense_rows %}
+          <div class="item">
+            <div><strong>{{ row.division__name }}</strong><small>Evidence-recorded paid expenses</small></div>
+            <span class="pill">{{ row.total|floatformat:2 }} {{ row.currency }}</span>
+          </div>
+        {% empty %}
+          <div class="empty">No paid expense records are available yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+    <p class="sub" style="margin-top:14px">For full finance controls, use the <a href="/admin/group_finance/incomerecord/">income register</a> and <a href="/api/admin/group-finance/dashboard/">staff finance report API</a>.</p>
+  </section>
   <div class="notice"><strong>Security boundary:</strong> only authenticated staff can open this workspace. Group and account changes are delegated to Django's permission-controlled admin. This page does not elevate accounts, create memberships, approve finance activity or expose customer records.</div>
   <footer>ENOCK TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
 </main>
