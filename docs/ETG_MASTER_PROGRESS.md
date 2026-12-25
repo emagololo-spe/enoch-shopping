@@ -630,3 +630,36 @@ restored-database rehearsal, and separate approval.
   and live provider refunds have not been tested. The refund API only records
   externally confirmed provider evidence; it does not initiate transfers.
 - No production migration, merge to `main`, or Render deployment was run.
+
+
+### Seller wallet statements and group finance dashboard — 2026-12-25
+
+- Added a read-only seller wallet statement at `GET /api/sellers/wallet/`.
+  It is scoped to the authenticated seller and returns approved commission
+  entries, provider-confirmed refund reversals, payout history and per-currency
+  balances. Optional currency and bounded result-limit filters are supported.
+- Wallet balances separately show approved seller earnings, refund reversals,
+  pending and processing payout reservations, settled payouts, unpaid seller
+  liability and available balance. Failed/cancelled payout requests do not
+  reserve funds. Refund reversals are included only for approved commission
+  entries in the wallet balance.
+- Added a staff-only, read-only group finance endpoint at
+  `GET /api/admin/finance/`. It groups by currency and reports eligible paid
+  order value, approved platform commissions, commission reversals, seller
+  earnings, seller refund reversals, settled/pending/processing payouts,
+  unpaid seller liabilities and available seller balances.
+- The dashboard explicitly identifies its accounting basis and limitations.
+  It is not audited profit: operating expenses, taxes, provider fees, legacy
+  order-level commissions and unrecorded refunds are excluded. It does not
+  initiate provider payments or refunds.
+- Added regression tests for staff-only access, currency-level ledger totals
+  and seller wallet reconciliation after a refund and payout reservation.
+- GitHub Actions run
+  https://github.com/emagololo-spe/enoch-shopping/actions/runs/51790372168
+  completed successfully on commit
+  `fc28d13bdc00905e341a3ff75e146c39045ea618`: Django system check passed,
+  migration consistency passed, and all 57 automated tests passed.
+- CI uses a fresh in-memory SQLite database. PostgreSQL row-lock concurrency,
+  production data, statutory accounting and live provider settlement remain
+  unverified. No production migration, merge to `main`, or Render deployment
+  was performed.
