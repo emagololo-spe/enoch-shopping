@@ -1975,3 +1975,26 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   not presented as a finished messaging application.
 - No database migration, production deployment, main-branch merge or provider
   integration was performed.
+
+
+## ETG secure messaging workspace — 2026-12-25
+
+- Added the authenticated inbox page at `/messages/`; anonymous visitors are
+  redirected to sign-in. The global dashboard's message icon, navigation and
+  Messages card now lead to this workspace for signed-in users.
+- The workspace loads only conversations visible to the authenticated buyer or
+  seller participant, supports conversation search, message history and replies,
+  and uses text-only DOM rendering for message content to avoid HTML injection.
+- Conversation summaries expose seller/product display names and an unread
+  count without embedding the full message history in every conversation row.
+  Message history is loaded separately and can be filtered by conversation ID.
+- Added a participant-only `mark-read` action. It marks only unread messages
+  sent by the other participant; it cannot mark another user's conversation,
+  and the sender/read timestamp remain server-controlled.
+- Added page access tests and API tests for participant visibility, outsider
+  denial, sender/read-state protection, and participant-only read receipts.
+- Messaging is an initial text inbox, not a full enterprise communications
+  suite. Conversation creation from product pages, attachments, typing status,
+  realtime delivery, notifications and moderation workflows remain outstanding.
+- No new database migration, production deployment, main-branch merge or
+  external messaging provider was used.
