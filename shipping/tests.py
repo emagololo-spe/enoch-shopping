@@ -908,6 +908,9 @@ class ShipmentBoundQrOtpVerificationTests(APITestCase):
         issued = self._issue()
         self.assertEqual(issued.status_code, 201, issued.data)
         challenge = ShipmentVerificationChallenge.objects.get(pk=issued.data["challenge_id"])
+        from .verification import _digest
+        challenge.code_hash = _digest("482951")
+        challenge.save(update_fields=["code_hash"])
         response = self.client.post(
             self.url + "confirm/",
             {"challenge_id": challenge.pk, "code": "000000", "qr_token": self.raw_qr},
