@@ -271,3 +271,65 @@ def post_marketplace_commission_entry(commission_entry, actor):
         ))
     JournalLine.objects.bulk_create(lines)
     return post_journal_entry(journal.pk, actor)
+
+
+@transaction.atomic
+def post_marketplace_refund_adjustment(adjustment, actor):
+    """Reverse the original marketplace commission journal after confirmed refund evidence."""
+    from decimal import Decimal
+    from commissions.models import RefundAdjustment
+
+    adjustment = RefundAdjustment.objects.select_for_update().select_related(
+        "commission_entry__order_item__order"
+    ).get(pk=adjustment.pk)
+    reference = f"AUTO-MARKETPLACE-REFUND-{adjustment.pk}"
+    existing = JournalEntry.objects.filter(reference=reference).first()
+    if existing:
+        if existing.status != JournalEntry.Status.POSTED:
+            raise ValidationError("A marketplace refund journal exists but is not posted; staff review is required.")
+        return existing
+
+    original_reference = f"AUTO-MARKETPLACE-COMMISSION-{adjustment.commission_entry_id}"
+    original = JournalEntry.objects.filter(reference=original_reference, status=JournalEntry.Status.POSTED).first()
+    if not original:
+        raise ValidationError("The original marketplace commission journal is missing; finance review is required before refund completion.")
+    original_lines = list(JournalLine.objects.select_related("account").filter(journal=original))
+    accounts = {line.account.account_type: line.account for line in original_lines}
+    clearing = accounts.get("asset")
+    seller_payable = accounts.get("liability")
+    commission_income = accounts.get("income")
+    if not clearing or not seller_payable:
+        raise ValidationError("The original marketplace journal is missing clearing or seller liability accounts.")
+    if adjustment.commission_reversal_amount > 0 and not commission_income:
+        raise ValidationError("The original marketplace journal has no commission income account to reverse.")
+    if adjustment.currency != original.currency:
+        raise ValidationError("Refund currency does not match the original marketplace journal.")
+
+    journal = JournalEntry.objects.create(
+        reference=reference,
+        entry_date=adjustment.created_at.date(),
+        description=f"Confirmed marketplace refund reversal {adjustment.refund_reference}"[:240],
+        currency=adjustment.currency,
+        created_by=actor,
+    )
+    lines = [
+        JournalLine(
+            journal=journal, account=clearing,
+            debit=Decimal("0.00"), credit=adjustment.refunded_gross_amount,
+            memo=f"Reverse gross proceeds for {adjustment.refund_reference}",
+        ),
+    ]
+    if adjustment.seller_net_reversal_amount > 0:
+        lines.append(JournalLine(
+            journal=journal, account=seller_payable,
+            debit=adjustment.seller_net_reversal_amount, credit=Decimal("0.00"),
+            memo=f"Reduce seller liability for {adjustment.refund_reference}",
+        ))
+    if adjustment.commission_reversal_amount > 0:
+        lines.append(JournalLine(
+            journal=journal, account=commission_income,
+            debit=adjustment.commission_reversal_amount, credit=Decimal("0.00"),
+            memo=f"Reverse platform commission for {adjustment.refund_reference}",
+        ))
+    JournalLine.objects.bulk_create(lines)
+    return post_journal_entry(journal.pk, actor)
