@@ -1882,3 +1882,15 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added regression coverage for automatic income posting, balanced entries, duplicate prevention and unverified-income rejection. Expense settlement uses the configured paid-expense map.
 - Configure the two mappings in Django admin only after reviewing the correct ETG chart of accounts and actual settlement accounts. No default chart, opening balance or historical backfill is fabricated.
 - This is an initial source integration only. Commission, seller liability, refund and payout posting remain separate follow-up work. No production migration, deployment or main-branch merge was performed.
+
+
+## Marketplace commission and seller-liability ledger — 2026-12-25
+
+- Added a configurable marketplace posting map requiring three distinct active accounts: a clearing asset, platform commission income, and seller payable liability.
+- Verified online payments and delivered COD orders now create immutable balanced journal entries for each eligible seller order item, within the same transaction as commission snapshot creation.
+- Accounting treatment: debit gross proceeds to the configured clearing asset; credit seller net earnings to seller payable; credit platform commission to commission income. Zero-commission agreements omit the zero-value income line while preserving balance.
+- Journal references are deterministic per commission snapshot. Existing posted journals are reused; a draft collision fails closed for staff review.
+- Payment confirmation attributes the automated posting to the authenticated request actor; COD delivery uses the authorised fulfilment actor.
+- Tests verify gross/debit equality, seller liability, commission revenue, journal posting and duplicate prevention. Existing commission snapshots remain immutable.
+- The clearing account represents proceeds/settlement clearing, not proof that a provider has paid ETG's bank account. No provider transfer or seller payout is initiated.
+- No historical commission snapshots were backfilled. Refund reversal and seller payout journals remain the next accounting stages. No production migration, main merge or deployment was performed.
