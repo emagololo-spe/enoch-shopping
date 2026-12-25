@@ -1107,6 +1107,20 @@ class ShipmentBoundQrOtpVerificationTests(APITestCase):
 
 
 
+class StaffFulfilmentExceptionPanelTests(APITestCase):
+    def test_staff_fulfilment_page_includes_exception_review_queue(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user(
+            username="fulfilment-exception-staff", password="pass12345", is_staff=True
+        )
+        self.client.force_login(user)
+        response = self.client.get("/business-os/fulfilment/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Delivery exception review")
+        self.assertContains(response, "/api/shipping/shipments/exceptions/")
+        self.assertContains(response, "Save review")
+
+
 class ShipmentVerificationConsoleAccessTests(APITestCase):
     def test_customer_cannot_access_staff_scanner_console(self):
         from django.contrib.auth import get_user_model
