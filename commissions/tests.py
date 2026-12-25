@@ -349,6 +349,15 @@ class ConfirmedRefundAuditTests(TestCase):
             order=order, product=product, product_name=product.name,
             seller_name=seller.store_name, unit_price=Decimal("100.00"), quantity=1,
         )
+        from group_finance.models import LedgerAccount, MarketplaceCommissionPostingMap
+        from group_finance.services import post_marketplace_commission_entry
+        clearing = LedgerAccount.objects.create(code="REF-CLEAR", name="Refund clearing", account_type="asset", normal_balance="debit")
+        revenue = LedgerAccount.objects.create(code="REF-REV", name="Refund commission revenue", account_type="income", normal_balance="credit")
+        payable = LedgerAccount.objects.create(code="REF-PAY", name="Refund seller payable", account_type="liability", normal_balance="credit")
+        MarketplaceCommissionPostingMap.objects.create(
+            clearing_asset_account=clearing, commission_income_account=revenue,
+            seller_payable_account=payable,
+        )
         self.entry = CommissionEntry.objects.create(
             order_item=item, seller=seller, buyer=self.customer,
             order_reference=f"ORDER-{order.pk}", currency="UGX",
@@ -357,6 +366,7 @@ class ConfirmedRefundAuditTests(TestCase):
             eligibility_event=CommissionEntry.EligibilityEvent.COD_DELIVERED,
             idempotency_key=f"refund-audit-entry:{item.pk}",
         )
+        post_marketplace_commission_entry(self.entry, self.finance_user)
         self.refund = RefundRequest.objects.create(
             order_item=item, customer=self.customer,
             requested_amount=Decimal("40.00"), reason="Item arrived damaged.",
@@ -396,6 +406,14 @@ class ConfirmedRefundAuditTests(TestCase):
         )
         self.assertEqual(adjustment.commission_reversal_amount, Decimal("2.00"))
         self.assertEqual(adjustment.seller_net_reversal_amount, Decimal("38.00"))
+        from group_finance.models import JournalEntry, JournalLine
+        journal = JournalEntry.objects.get(reference=f"AUTO-MARKETPLACE-REFUND-{adjustment.pk}")
+        self.assertEqual(journal.status, JournalEntry.Status.POSTED)
+        lines = list(JournalLine.objects.filter(journal=journal).select_related("account"))
+        self.assertEqual(sum((line.debit for line in lines)), Decimal("40.00"))
+        self.assertEqual(sum((line.credit for line in lines)), Decimal("40.00"))
+        self.assertEqual(next(line.debit for line in lines if line.account.account_type == "liability"), Decimal("38.00"))
+        self.assertEqual(next(line.debit for line in lines if line.account.account_type == "income"), Decimal("2.00"))
         with self.assertRaisesMessage(ValueError, "immutable"):
             event.save()
         with self.assertRaisesMessage(ValueError, "cannot be deleted"):
@@ -411,6 +429,8 @@ class ConfirmedRefundAuditTests(TestCase):
         self.assertFalse(created_second)
         self.assertEqual(first.pk, second.pk)
         self.assertEqual(RefundAdjustment.objects.count(), 1)
+        from group_finance.models import JournalEntry
+        self.assertEqual(JournalEntry.objects.filter(reference__startswith="AUTO-MARKETPLACE-REFUND-").count(), 1)
         self.assertEqual(RefundRequestEvent.objects.filter(refund_request=self.refund).count(), 1)
         self.assertEqual(
             Notification.objects.filter(
