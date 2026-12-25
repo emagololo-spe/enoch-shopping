@@ -182,6 +182,24 @@ def record_confirmed_refund(
         processed_by=processed_by,
     )
     if refund_request is not None:
+        from orders.models import RefundRequestEvent
         refund_request.status = RefundRequest.Status.REFUNDED
         refund_request.save(update_fields=["status", "updated_at"])
+        RefundRequestEvent.objects.create(
+            refund_request=refund_request,
+            from_status=RefundRequest.Status.APPROVED,
+            to_status=RefundRequest.Status.REFUNDED,
+            action="finance_provider_refund_confirmed",
+            actor=processed_by,
+            note="Provider-confirmed refund evidence recorded and commission reversal reconciled.",
+        )
+        from notifications.services import create_notification
+        create_notification(
+            refund_request.customer,
+            "Your refund has been confirmed",
+            f"Your refund for order item #{refund_request.order_item_id} has been confirmed and recorded.",
+            notification_type="order",
+            related_id=refund_request.pk,
+            related_type="refund_request",
+        )
     return adjustment, True
