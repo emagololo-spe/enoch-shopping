@@ -434,3 +434,76 @@ class StaffCampaignBillingPageTests(TestCase):
         invoice.refresh_from_db()
         self.assertEqual(self.campaign.status, "active")
         self.assertEqual(invoice.status, "paid")
+
+
+
+class AdvertiserCampaignCentreTests(TestCase):
+    def setUp(self):
+        self.advertiser = User.objects.create_user(
+            username="self-service-advertiser",
+            email="self-service-advertiser@example.com",
+            password="Strong-password-123",
+        )
+        self.other = User.objects.create_user(
+            username="another-advertiser",
+            email="another-advertiser@example.com",
+            password="Strong-password-123",
+        )
+        self.url = reverse("advertiser_campaign_center")
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+
+    def test_advertiser_can_open_campaign_centre(self):
+        self.client.force_login(self.advertiser)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Create an advertising campaign")
+        self.assertContains(response, "Your campaigns")
+
+    def test_advertiser_can_create_owned_draft_campaign(self):
+        self.client.force_login(self.advertiser)
+        start = (timezone.localtime(timezone.now()) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
+        end = (timezone.localtime(timezone.now()) + timedelta(days=6)).strftime("%Y-%m-%dT%H:%M")
+        response = self.client.post(self.url, {
+            "action": "create",
+            "name": "Butaleja business launch",
+            "description": "Promote local products and services.",
+            "budget": "65000.00",
+            "start_date": start,
+            "end_date": end,
+            "target_country": "Uganda",
+        })
+        self.assertRedirects(response, self.url)
+        campaign = AdCampaign.objects.get(name="Butaleja business launch")
+        self.assertEqual(campaign.advertiser, self.advertiser)
+        self.assertEqual(campaign.status, "draft")
+        self.assertEqual(campaign.budget, Decimal("65000.00"))
+
+    def test_campaign_cannot_be_created_with_zero_budget(self):
+        self.client.force_login(self.advertiser)
+        start = (timezone.localtime(timezone.now()) + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
+        end = (timezone.localtime(timezone.now()) + timedelta(days=6)).strftime("%Y-%m-%dT%H:%M")
+        response = self.client.post(self.url, {
+            "action": "create", "name": "Invalid budget",
+            "budget": "0", "start_date": start, "end_date": end,
+            "target_country": "Uganda",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(AdCampaign.objects.filter(name="Invalid budget").exists())
+
+    def test_advertiser_cannot_submit_another_users_campaign(self):
+        campaign = AdCampaign.objects.create(
+            name="Private campaign", advertiser=self.other,
+            budget=Decimal("15000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=3),
+        )
+        self.client.force_login(self.advertiser)
+        response = self.client.post(self.url, {
+            "action": "submit", "campaign_id": campaign.pk,
+        })
+        self.assertEqual(response.status_code, 404)
+        campaign.refresh_from_db()
+        self.assertEqual(campaign.status, "draft")
