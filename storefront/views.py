@@ -2,7 +2,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group
 from django.db.models import Count, Sum
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from group_finance.models import BusinessDivision, IncomeRecord, Expense, AssetEvent, Budget
@@ -319,4 +319,20 @@ def messaging_workspace(request):
         request,
         "storefront/messaging_workspace.html",
         {"site_name": "ETG Messages"},
+    )
+
+
+
+@ensure_csrf_cookie
+def product_detail(request, slug):
+    """Public detail page for an active marketplace product."""
+    product = get_object_or_404(
+        Product.objects.select_related("category", "seller", "seller__user"),
+        slug=slug,
+        status=Product.Status.ACTIVE,
+    )
+    return render(
+        request,
+        "storefront/product_detail.html",
+        {"site_name": "Enock Shopping Center", "product": product},
     )
