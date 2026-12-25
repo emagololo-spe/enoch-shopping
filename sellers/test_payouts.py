@@ -17,6 +17,15 @@ class SellerPayoutAPITests(APITestCase):
             status=SellerProfile.Status.VERIFIED,
         )
         buyer = User.objects.create_user(username="payout-buyer", email="payout-buyer@example.test")
+        from group_finance.models import LedgerAccount, MarketplaceCommissionPostingMap
+        from group_finance.services import post_marketplace_commission_entry
+        clearing = LedgerAccount.objects.create(code="PAYOUT-CLEAR", name="Payout clearing", account_type="asset", normal_balance="debit")
+        revenue = LedgerAccount.objects.create(code="PAYOUT-REV", name="Payout commission revenue", account_type="income", normal_balance="credit")
+        payable = LedgerAccount.objects.create(code="PAYOUT-PAY", name="Payout seller payable", account_type="liability", normal_balance="credit")
+        MarketplaceCommissionPostingMap.objects.create(
+            clearing_asset_account=clearing, commission_income_account=revenue,
+            seller_payable_account=payable,
+        )
         self.entry = CommissionEntry.objects.create(
             order_item=self._order_item(buyer), seller=self.seller, buyer=buyer,
             order_reference="ORDER-PAYOUT-1", currency="UGX",
@@ -26,6 +35,7 @@ class SellerPayoutAPITests(APITestCase):
             idempotency_key="payout-entry-1",
             status=CommissionEntry.Status.APPROVED,
         )
+        post_marketplace_commission_entry(self.entry, buyer)
         self.client.force_authenticate(self.user)
 
     def _order_item(self, buyer):
@@ -143,6 +153,34 @@ class SellerPayoutAPITests(APITestCase):
         )
         self.assertEqual(valid.status_code, 201)
 
+
+
+    def test_paid_payout_posts_balanced_seller_liability_reduction_once(self):
+        from django.utils import timezone
+        from group_finance.models import JournalEntry, JournalLine
+        from group_finance.services import settle_seller_payout
+        staff = get_user_model().objects.create_superuser(
+            username="payout-ledger-staff", email="payout-ledger@example.test",
+            password="test-password",
+        )
+        payout = SellerPayout.objects.create(
+            seller=self.seller, amount=Decimal("100.00"), currency="UGX",
+            idempotency_key="ledger-paid-payout", status=SellerPayout.Status.PAID,
+            provider_reference="BANK-PAID-100",
+            settlement_evidence_reference="BANK-STATEMENT-100",
+            refund_reconciliation_reference="REFUND-CHECK-100",
+            settled_by=staff, settled_at=timezone.now(),
+        )
+        first = settle_seller_payout(payout.pk, staff)
+        second = settle_seller_payout(payout.pk, staff)
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(first.status, JournalEntry.Status.POSTED)
+        lines = list(JournalLine.objects.filter(journal=first).select_related("account"))
+        self.assertEqual(sum((line.debit for line in lines)), Decimal("100.00"))
+        self.assertEqual(sum((line.credit for line in lines)), Decimal("100.00"))
+        self.assertEqual(next(line.debit for line in lines if line.account.account_type == "liability"), Decimal("100.00"))
+        self.assertEqual(next(line.credit for line in lines if line.account.account_type == "asset"), Decimal("100.00"))
+        self.assertEqual(JournalEntry.objects.filter(reference=f"AUTO-SELLER-PAYOUT-{payout.pk}").count(), 1)
 
     def test_wallet_statement_reconciles_earnings_refunds_and_payout_reservations(self):
         staff = get_user_model().objects.create_superuser(
