@@ -1458,7 +1458,7 @@ class ETGDriverOperationsPortalTests(APITestCase):
         self.client.force_authenticate(self.driver_user)
         response = self.client.post(
             f"/api/shipping/shipments/{self.shipment.pk}/driver/progress/",
-            {"status": "out_for_delivery", "note": "Reached final delivery area"}, format="json",
+            {"status": "picked_up", "note": "Attempt to skip required stage"}, format="json",
         )
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.data["allowed_next_status"], "out_for_delivery")
