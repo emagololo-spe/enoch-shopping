@@ -1437,3 +1437,12 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   that have already applied 0006.
 - CI must rerun against the latest branch tip; automated tests were skipped in
   the failed migration-consistency run. No production database was touched.
+
+
+- Follow-up run 51812162683 passed Django system checks and migration
+  consistency, then exposed that the temporary 0007 index rename was invalid
+  on a fresh database because corrected migration 0006 already creates the
+  short index name. Removed the redundant 0007 migration. The final migration
+  history now keeps the cross-database-safe index name in 0006 and has no
+  unnecessary rename step. Rerun CI and confirm the full suite before calling
+  seller fulfilment verified.
