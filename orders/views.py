@@ -53,7 +53,7 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
     def cancel(self, request, pk=None):
         order = self.get_object()
         try:
-            cancel_pending_order(order.pk, actor=request.user)
+            cancel_pending_order(order.pk)
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         order.refresh_from_db()
