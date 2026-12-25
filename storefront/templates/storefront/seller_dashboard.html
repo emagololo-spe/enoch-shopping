@@ -10,6 +10,24 @@
 </div>
 <section class="seller-panel"><div class="panel-heading"><div><span class="panel-eyebrow">FINANCIAL PERFORMANCE</span><h2>Sales and commission ledger</h2></div></div><p>Amounts are grouped by currency. Adjusted seller net subtracts provider-confirmed refund reversals; it is not proof of cash received.</p>
 {% if performance_rows %}<div class="table-responsive"><table class="table"><thead><tr><th>Currency</th><th>Orders</th><th>Gross sales</th><th>Commission</th><th>Refunded gross</th><th>Adjusted seller net</th></tr></thead><tbody>{% for row in performance_rows %}<tr><td>{{ row.currency }}</td><td>{{ row.order_count }}</td><td>{{ row.gross|floatformat:2 }}</td><td>{{ row.commission|floatformat:2 }}</td><td>{{ row.refunded_gross|floatformat:2 }}</td><td>{{ row.seller_net|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No commission snapshots have been recorded for your store yet.</p>{% endif %}</section>
+
+<section class="seller-panel seller-withdraw-panel">
+<div class="panel-heading"><div><span class="panel-eyebrow">AVAILABLE WALLET</span><h2>Request a seller payout</h2></div></div>
+<p>Balances are calculated from approved seller earnings, provider-confirmed refund reversals and existing payout reservations. Amounts stay separate by currency.</p>
+{% if wallet_balances %}
+<div class="table-responsive"><table class="table"><thead><tr><th>Currency</th><th>Approved earnings</th><th>Refund reversals</th><th>Pending / processing</th><th>Available</th></tr></thead><tbody>
+{% for balance in wallet_balances %}<tr><td>{{ balance.currency }}</td><td>{{ balance.approved_seller_earnings }}</td><td>{{ balance.refund_reversals }}</td><td>{{ balance.pending_payouts }} / {{ balance.processing_payouts }}</td><td><strong>{{ balance.available_balance }}</strong></td></tr>{% endfor %}
+</tbody></table></div>
+<form id="seller-payout-request" class="row g-3 mt-2">
+<div class="col-12 col-md-3"><label class="form-label" for="payout-amount">Amount</label><input class="form-control" id="payout-amount" name="amount" type="number" min="0.01" step="0.01" required></div>
+<div class="col-12 col-md-2"><label class="form-label" for="payout-currency">Currency</label><select class="form-select" id="payout-currency" name="currency" required>{% for balance in wallet_balances %}<option value="{{ balance.currency }}">{{ balance.currency }} · {{ balance.available_balance }} available</option>{% endfor %}</select></div>
+<div class="col-12 col-md-3"><label class="form-label" for="payout-method">Payout method</label><select class="form-select" id="payout-method" name="payout_method"><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="manual">Manual / other</option></select></div>
+<div class="col-12 col-md-4"><label class="form-label" for="payout-destination">Masked destination reference</label><input class="form-control" id="payout-destination" name="destination_reference" maxlength="180" placeholder="e.g. ******1234" required><small class="text-muted">Enter a masked reference only. Never enter a PIN, password or full account credentials.</small></div>
+<div class="col-12"><button class="btn btn-primary" id="payout-submit" type="submit">Submit payout request</button><p id="payout-result" class="small mt-2 mb-0" role="status" aria-live="polite"></p></div>
+</form>
+<p class="small text-muted mt-3 mb-0">Submitting reserves the requested amount and creates a pending finance review. It does not transfer money automatically. Payment is completed only after authorised finance review, refund reconciliation and recorded settlement evidence.</p>
+{% else %}<p>No approved commission balance is currently available for withdrawal.</p>{% endif %}
+</section>
 <section class="seller-panel"><div class="panel-heading"><div><span class="panel-eyebrow">SETTLEMENT TRACKING</span><h2>Payout records</h2></div></div><p>Only payout records belonging to this seller are shown.</p>
 {% if payout_rows %}<div class="table-responsive"><table class="table"><thead><tr><th>Currency</th><th>Status</th><th>Records</th><th>Amount</th></tr></thead><tbody>{% for row in payout_rows %}<tr><td>{{ row.currency }}</td><td>{{ row.status }}</td><td>{{ row.count }}</td><td>{{ row.total|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No payout records yet.</p>{% endif %}</section>
 <nav class="seller-tool-grid" aria-label="Seller tools"><a class="seller-tool" href="{% url 'storefront:seller_products' %}"><strong>Products</strong><small>Add and update listings</small></a><a class="seller-tool" href="{% url 'storefront:seller_orders' %}"><strong>Orders</strong><small>Review your order lines</small></a><a class="seller-tool" href="{% url 'storefront:notifications' %}"><strong>Notifications</strong><small>Read account updates</small></a></nav>
