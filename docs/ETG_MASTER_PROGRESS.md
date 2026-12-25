@@ -1708,3 +1708,19 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   retry. GitHub Actions run `51816766016` passed Django system checks,
   migration consistency and all 160 automated tests.
 - No production migration, main merge or Render deployment occurred.
+
+
+### Item-scoped customer returns — implementation awaiting CI — 2026-12-25
+
+- Added an optional order-item reference to each return request. Existing
+  order-level requests remain valid for backward compatibility.
+- Customers may submit separate active return requests for different items in
+  the same delivered order. Duplicate active requests for the same item are
+  blocked; an existing whole-order request also blocks item-level duplicates.
+- The API validates that the selected item belongs to the selected order.
+  Return status, collection/inspection audit events and finance refund
+  reconciliation remain separate; this change does not initiate any refund.
+- No return deadline was invented: an approved jurisdiction/business return
+  policy is still required before enforcing a time window.
+- CI is pending. No production migration, main merge or Render deployment
+  occurred.
