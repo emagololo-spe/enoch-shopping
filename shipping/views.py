@@ -656,3 +656,14 @@ class SellerItemFulfilmentViewSet(viewsets.ReadOnlyModelViewSet):
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
         return Response(self.get_serializer(fulfilment).data)
+
+
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.shortcuts import render
+
+
+@login_required
+@user_passes_test(lambda user: user.is_staff)
+def shipment_verification_console(request):
+    """Staff-only QR scanner and shipment OTP verification console."""
+    return render(request, "shipping/verification_console.html")
