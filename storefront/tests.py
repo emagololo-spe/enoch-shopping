@@ -982,3 +982,46 @@ class StaffProductModerationWorkflowTests(TestCase):
             "product_id": self.active.pk, "decision": "reject",
         })
         self.assertEqual(response.status_code, 404)
+
+
+class SellerDashboardTests(TestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from sellers.models import SellerProfile
+        User = get_user_model()
+        self.owner = User.objects.create_user(username="seller-dashboard-owner", password="test-password-123")
+        self.other_owner = User.objects.create_user(username="seller-dashboard-other", password="test-password-123")
+        self.buyer = User.objects.create_user(username="seller-dashboard-buyer", password="test-password-123")
+        self.seller = SellerProfile.objects.create(user=self.owner, store_name="Dashboard Store", store_slug="dashboard-store", status=SellerProfile.Status.VERIFIED)
+        self.other_seller = SellerProfile.objects.create(user=self.other_owner, store_name="Other Dashboard Store", store_slug="other-dashboard-store", status=SellerProfile.Status.VERIFIED)
+        category = Category.objects.create(name="Dashboard Goods", slug="dashboard-goods")
+        self.product = Product.objects.create(name="Dashboard Product", slug="dashboard-product", category=category, seller=self.seller, sku="DASH-001", price=Decimal("100000.00"), currency="UGX", status=Product.Status.ACTIVE)
+        Product.objects.create(name="Other Dashboard Product", slug="other-dashboard-product", category=category, seller=self.other_seller, sku="DASH-002", price=Decimal("50000.00"), currency="UGX", status=Product.Status.ACTIVE)
+        from orders.models import Order, OrderItem
+        self.order = Order.objects.create(user=self.buyer, status=Order.Status.PAID, currency="UGX", subtotal=Decimal("100000.00"), total=Decimal("100000.00"))
+        self.item = OrderItem.objects.create(order=self.order, product=self.product, product_name=self.product.name, seller_name=self.seller.store_name, unit_price=Decimal("100000.00"), quantity=1)
+
+    def test_dashboard_uses_only_seller_ledgers_and_separates_currency(self):
+        from decimal import Decimal
+        from commissions.models import CommissionEntry
+        CommissionEntry.objects.create(order_item=self.item, seller=self.seller, buyer=self.buyer, order_reference=f"ORDER-{self.order.pk}", currency="UGX", gross_amount=Decimal("100000.00"), commission_rate=Decimal("5.00"), commission_amount=Decimal("5000.00"), seller_net_amount=Decimal("95000.00"), eligibility_event=CommissionEntry.EligibilityEvent.PAYMENT_CONFIRMED, idempotency_key="seller-dashboard-entry")
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("storefront:seller_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["product_count"], 1)
+        self.assertEqual(response.context["order_count"], 1)
+        self.assertEqual(len(response.context["performance_rows"]), 1)
+        self.assertEqual(response.context["performance_rows"][0]["gross"], Decimal("100000.00"))
+        self.assertContains(response, "100000.00")
+        self.assertNotContains(response, "Other Dashboard Store")
+
+    def test_dashboard_requires_verified_seller(self):
+        self.seller.status = "pending"
+        self.seller.save(update_fields=["status", "updated_at"])
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(reverse("storefront:seller_dashboard")).status_code, 403)
+
+    def test_dashboard_requires_login(self):
+        response = self.client.get(reverse("storefront:seller_dashboard"))
+        self.assertEqual(response.status_code, 302)
