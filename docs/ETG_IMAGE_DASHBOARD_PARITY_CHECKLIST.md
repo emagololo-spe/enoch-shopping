@@ -215,3 +215,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Driver operations portal: Implemented initial mobile web portal and driver-scoped assignment/location APIs. Driver account linking is configured by staff in Django Admin. Location sharing is tap-to-share only; background tracking and delivery completion by driver are not enabled. CI validation pending.
 
 - Driver shipment progress: Initial driver-scoped next-stage controls implemented through the existing shipment state machine (pickup, in-transit and out-for-delivery); driver delivery completion remains prohibited and requires customer QR + OTP plus staff proof. CI validation pending.
+
+- Fleet lifecycle: active driver/vehicle assignment is automatically released after a verified delivery transition, retaining historical allocation and an immutable release audit event. Failed delivery cannot release resources. CI validation pending.
