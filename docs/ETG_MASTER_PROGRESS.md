@@ -2625,3 +2625,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Products/sellers/divisions are filtered to public/active records; pending or suspended seller profiles and inactive divisions are excluded. Search starts at two characters and has a clear empty state.
 - Added tests for product, seller and division matches, inactive division exclusion and short-query behaviour.
 - This is the first cross-division directory/search layer, not yet full-text search across private finance, orders, messages or every ETG service. CI pending. No production deployment, production DB migration or merge to main.
+
+
+## ETG dashboard KPI and financial summary — 2026-12-25
+
+- Replaced the first four global dashboard indicators with database-backed total paid sales (currency-separated), distinct customers with paid orders, active registered delivery organisations, and the signed-in verified seller's available wallet balance.
+- Sales and customer growth indicators compare the current calendar month with the previous calendar month. Percentages are omitted when no previous-month baseline exists; no invented growth values are shown.
+- Seller available balance reuses the canonical seller wallet ledger calculation: approved seller net less confirmed refund reversals, pending/processing payout reservations and settled payouts. It is visible only to the owning verified seller and is never aggregated across currencies or exposed to anonymous/other users.
+- Dashboard date chip now displays the application timezone's live local date/time. The withdrawal request flow remains in the existing seller payout API; dashboard card links to Seller Centre. A direct payout-request form on the seller UI remains a separate follow-up.
+- Regression tests added for active delivery-partner filtering and a verified seller balance including refund and payout reservations. CI pending. No production deployment, production database migration or merge to main.
