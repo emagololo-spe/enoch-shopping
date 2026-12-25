@@ -179,3 +179,134 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
         self.assertEqual(response.status_code, 409)
         self.shipment.refresh_from_db()
         self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
+
+
+class SellerItemFulfilmentSecurityTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem
+        from sellers.models import SellerProfile
+        from .models import SellerItemFulfilment, SellerItemFulfilmentEvent
+
+        User = get_user_model()
+        self.seller_user = User.objects.create_user(
+            username="item-seller-one", email="item-seller-one@example.test", password="test-password-123"
+        )
+        self.other_user = User.objects.create_user(
+            username="item-seller-two", email="item-seller-two@example.test", password="test-password-123"
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.seller_user, store_name="Item Seller One", store_slug="item-seller-one",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        self.other_seller = SellerProfile.objects.create(
+            user=self.other_user, store_name="Item Seller Two", store_slug="item-seller-two",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(name="Seller Fulfilment Goods", slug="seller-fulfilment-goods")
+        self.product = Product.objects.create(
+            name="Seller-owned item", slug="seller-owned-item", category=category,
+            seller=self.seller, sku="SELLER-FULFIL-001", price="120.00", currency="UGX",
+            stock_quantity=5, status=Product.Status.ACTIVE,
+        )
+        self.other_product = Product.objects.create(
+            name="Other seller item", slug="other-seller-item", category=category,
+            seller=self.other_seller, sku="SELLER-FULFIL-002", price="90.00", currency="UGX",
+            stock_quantity=5, status=Product.Status.ACTIVE,
+        )
+        self.buyer = User.objects.create_user(
+            username="item-fulfilment-buyer", email="item-fulfilment-buyer@example.test"
+        )
+        self.order = Order.objects.create(
+            user=self.buyer, status=Order.Status.PENDING, payment_method="cash_on_delivery",
+            currency="UGX", shipping_address="DO NOT EXPOSE - private customer address",
+        )
+        self.item = OrderItem.objects.create(
+            order=self.order, product=self.product, product_name=self.product.name,
+            seller_name=self.seller.store_name, unit_price="120.00", quantity=2,
+        )
+        self.other_item = OrderItem.objects.create(
+            order=self.order, product=self.other_product, product_name=self.other_product.name,
+            seller_name=self.other_seller.store_name, unit_price="90.00", quantity=1,
+        )
+        self.fulfilment = SellerItemFulfilment.objects.create(order_item=self.item, seller=self.seller)
+        self.other_fulfilment = SellerItemFulfilment.objects.create(order_item=self.other_item, seller=self.other_seller)
+        SellerItemFulfilmentEvent.objects.create(
+            fulfilment=self.fulfilment, previous_status="", new_status="pending", actor=self.seller_user,
+            note="Created for seller preparation.",
+        )
+        self.client.force_authenticate(self.seller_user)
+
+    def test_seller_queue_contains_only_own_items_and_no_customer_private_data(self):
+        response = self.client.get("/api/shipping/seller-fulfilments/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["id"], self.fulfilment.pk)
+        self.assertNotIn("shipping_address", str(response.data))
+        self.assertNotIn("DO NOT EXPOSE", str(response.data))
+        self.assertNotIn("customer", response.data[0])
+
+    def test_seller_can_progress_own_item_to_handover_without_delivering_order(self):
+        from .models import SellerItemFulfilment, Shipment
+        for new_status in ["accepted", "preparing", "ready", "handed_over"]:
+            response = self.client.post(
+                f"/api/shipping/seller-fulfilments/{self.fulfilment.pk}/transition/",
+                {"status": new_status, "note": "Packed safely"}, format="json",
+            )
+            self.assertEqual(response.status_code, 200, response.data)
+        self.fulfilment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(self.fulfilment.status, SellerItemFulfilment.Status.HANDED_OVER)
+        self.assertEqual(self.order.status, "pending")
+        self.assertFalse(Shipment.objects.filter(order=self.order).exists())
+        self.assertEqual(self.fulfilment.events.count(), 5)
+
+    def test_seller_cannot_access_another_sellers_item(self):
+        response = self.client.get(f"/api/shipping/seller-fulfilments/{self.other_fulfilment.pk}/")
+        self.assertEqual(response.status_code, 404)
+        response = self.client.post(
+            f"/api/shipping/seller-fulfilments/{self.other_fulfilment.pk}/transition/",
+            {"status": "accepted"}, format="json",
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_unverified_seller_cannot_advance_item(self):
+        from sellers.models import SellerProfile
+        self.seller.status = SellerProfile.Status.PENDING
+        self.seller.save(update_fields=["status", "updated_at"])
+        response = self.client.post(
+            f"/api/shipping/seller-fulfilments/{self.fulfilment.pk}/transition/",
+            {"status": "accepted"}, format="json",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.fulfilment.refresh_from_db()
+        self.assertEqual(self.fulfilment.status, "pending")
+
+    def test_unpaid_online_order_cannot_be_prepared(self):
+        self.order.payment_method = "mtn_momo"
+        self.order.save(update_fields=["payment_method", "updated_at"])
+        response = self.client.post(
+            f"/api/shipping/seller-fulfilments/{self.fulfilment.pk}/transition/",
+            {"status": "accepted"}, format="json",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.fulfilment.refresh_from_db()
+        self.assertEqual(self.fulfilment.status, "pending")
+
+    def test_seller_cannot_skip_item_states_or_modify_shipment(self):
+        response = self.client.post(
+            f"/api/shipping/seller-fulfilments/{self.fulfilment.pk}/transition/",
+            {"status": "handed_over"}, format="json",
+        )
+        self.assertEqual(response.status_code, 409)
+
+    def test_fulfilment_event_records_are_immutable(self):
+        from .models import SellerItemFulfilmentEvent
+        event = self.fulfilment.events.first()
+        event.note = "Changed audit history"
+        with self.assertRaises(ValueError):
+            event.save()
+        with self.assertRaises(ValueError):
+            event.delete()
+        self.assertEqual(SellerItemFulfilmentEvent.objects.get(pk=event.pk).note, "Created for seller preparation.")
