@@ -5,5 +5,5 @@ from .models import User
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "username", "email", "role", "phone", "country", "currency"]
-        read_only_fields = ["id", "role"]
+        fields = ["id", "username", "email", "role", "phone", "country", "currency", "email_verified", "phone_verified"]
+        read_only_fields = ["id", "role", "email_verified", "phone_verified"]
