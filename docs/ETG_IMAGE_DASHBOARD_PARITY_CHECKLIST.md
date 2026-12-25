@@ -315,3 +315,11 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Pending asset lifecycle events appear in a review queue; approval/rejection is recorded by server-side workflow and audit.
 - [x] Asset and pending-event metrics added to finance centre.
 - [ ] Depreciation schedules, disposals posting, asset revaluation and automated general-ledger integration remain future work.
+
+
+## ETG Finance — ledger reporting
+- [x] Staff-only date-range Profit & Loss report from posted journals, separated by currency.
+- [x] Staff-only as-at Balance Sheet with assets, liabilities, recorded equity and unclosed earnings.
+- [x] Financial statement controls and report tables integrated into ETG Financial Control Centre.
+- [x] Statement totals include only posted journal entries; draft journals excluded.
+- [ ] Formal period close, depreciation, tax, statutory/audited reporting and retained-earnings transfer remain planned.
