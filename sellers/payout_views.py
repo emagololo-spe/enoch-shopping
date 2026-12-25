@@ -43,7 +43,7 @@ class SellerPayoutListCreateView(APIView):
         if existing:
             if existing.seller_id != seller.pk:
                 return Response({"detail": "Idempotency key already belongs to another request."}, status=409)
-            requested_currency = str(request.data.get("currency", seller.default_currency)).upper()
+            requested_currency = str(request.data.get("currency", seller.default_currency)).strip()
             try:
                 raw_requested_amount = Decimal(str(request.data.get("amount", "")))
                 requested_amount = (
@@ -52,6 +52,13 @@ class SellerPayoutListCreateView(APIView):
                 )
             except (InvalidOperation, TypeError, ValueError):
                 requested_amount = None
+            if (
+                len(requested_currency) != 3
+                or not requested_currency.isascii()
+                or not requested_currency.isalpha()
+                or requested_currency != requested_currency.upper()
+            ):
+                return Response({"detail": "Currency must be an uppercase three-letter code."}, status=400)
             if (
                 requested_amount != existing.amount
                 or requested_currency != existing.currency
