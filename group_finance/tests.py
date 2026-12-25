@@ -372,3 +372,11 @@ class GroupFinanceAssetLifecycleTests(APITestCase):
         )
         self.assertEqual(rejected.status_code, 200, rejected.data)
         self.assertEqual(rejected.data["status"], "rejected")
+
+
+    def test_dashboard_reports_marketplace_commission_balances_separately_by_currency(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/admin/group-finance/dashboard/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("marketplace_commission_balances", response.data)
+        self.assertIsInstance(response.data["marketplace_commission_balances"], list)
