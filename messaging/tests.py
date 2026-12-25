@@ -11,13 +11,13 @@ class ConversationAccessTests(APITestCase):
     def setUp(self):
         User = get_user_model()
         self.buyer = User.objects.create_user(
-            username="message-buyer", password="Strong-test-password-123"
+            username="message-buyer", email="message-buyer@example.test", password="Strong-test-password-123"
         )
         self.seller_user = User.objects.create_user(
-            username="message-seller", password="Strong-test-password-123"
+            username="message-seller", email="message-seller@example.test", password="Strong-test-password-123"
         )
         self.other_user = User.objects.create_user(
-            username="message-outsider", password="Strong-test-password-123"
+            username="message-outsider", email="message-outsider@example.test", password="Strong-test-password-123"
         )
         self.seller = SellerProfile.objects.create(
             user=self.seller_user,
