@@ -1060,6 +1060,17 @@ async function doLogout() {
    CUSTOMER ORDERS
    ============================================================ */
 
+async function loadOrderDetail(orderId) {
+  if (!state.user) {
+    throw new Error("Sign in to view your order details.");
+  }
+  const id = encodeURIComponent(String(orderId || "").trim());
+  if (!id || id === "undefined") {
+    throw new Error("A valid order number is required.");
+  }
+  return api(`${CONFIG.ordersUrl}${id}/`);
+}
+
 async function openOrders() {
   if (!state.user) {
     openAccount("login");
@@ -1384,6 +1395,7 @@ Object.assign(window, {
   doRegister,
   doLogout,
   openOrders,
+  loadOrderDetail,
   openSellerDashboard,
   openSell,
   submitSellerApplication,
