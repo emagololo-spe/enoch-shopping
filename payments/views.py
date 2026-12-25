@@ -7,7 +7,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 
 from orders.models import Order
-from .models import Payment
+from .models import Payment, PaymentEvent
 from .providers import ProviderError, get_payment_provider
 from .serializers import PaymentSerializer
 
@@ -49,6 +49,14 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 "status": Payment.Status.CREATED,
             },
         )
+        if created:
+            PaymentEvent.objects.create(
+                payment=payment,
+                event_type=PaymentEvent.EventType.INITIALIZED,
+                current_status=payment.status,
+                provider_reference=payment.reference,
+                note="Payment record created; provider collection has not yet been confirmed.",
+            )
         if payment.status == Payment.Status.SUCCEEDED:
             return Response(PaymentSerializer(payment).data)
         if payment.status == Payment.Status.PENDING:
@@ -129,6 +137,15 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                     or confirmed_amount != payment.amount
                     or str(provider_data.get("currency", "")).upper() != payment.currency.upper()
                 ):
+                    PaymentEvent.objects.create(
+                        payment=payment,
+                        event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+                        previous_status=payment.status,
+                        current_status=payment.status,
+                        provider_reference=payment.reference,
+                        note="Provider transaction did not match the expected payment; status unchanged.",
+                        safe_metadata={"verification_result": "mismatch"},
+                    )
                     return Response({
                         "detail": "Provider transaction details do not match this order. Payment remains pending for manual review."
                     }, status=409)
@@ -136,6 +153,15 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 payment.status = Payment.Status.SUCCEEDED
                 payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
                 payment.save(update_fields=["status", "metadata", "updated_at"])
+                PaymentEvent.objects.create(
+                    payment=payment,
+                    event_type=PaymentEvent.EventType.SUCCEEDED,
+                    previous_status=Payment.Status.PENDING,
+                    current_status=payment.status,
+                    provider_reference=payment.reference,
+                    note="Provider status, amount, currency and external reference matched.",
+                    safe_metadata={"provider_status": "SUCCESSFUL", "verification_result": "matched"},
+                )
                 order = Order.objects.select_for_update().get(pk=payment.order_id)
                 if order.status == Order.Status.PENDING:
                     order.status = Order.Status.PAID
@@ -149,6 +175,15 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 payment.status = Payment.Status.FAILED
                 payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
                 payment.save(update_fields=["status", "metadata", "updated_at"])
+                PaymentEvent.objects.create(
+                    payment=payment,
+                    event_type=PaymentEvent.EventType.FAILED,
+                    previous_status=Payment.Status.PENDING,
+                    current_status=payment.status,
+                    provider_reference=payment.reference,
+                    note="Provider returned a terminal failed or rejected status.",
+                    safe_metadata={"provider_status": provider_status},
+                )
             return Response(PaymentSerializer(payment).data)
         except ProviderError as exc:
             return Response({"detail": str(exc)}, status=503)
