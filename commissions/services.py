@@ -189,6 +189,8 @@ def record_confirmed_refund(
         idempotency_key=key,
         processed_by=processed_by,
     )
+    from group_finance.services import post_marketplace_refund_adjustment
+    post_marketplace_refund_adjustment(adjustment, processed_by)
     if refund_request is not None:
         from orders.models import RefundRequestEvent
         refund_request.status = RefundRequest.Status.REFUNDED
