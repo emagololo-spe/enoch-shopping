@@ -33,6 +33,8 @@ class ConfirmedRefundAdjustmentView(APIView):
             entry_id = int(request.data.get("commission_entry_id"))
         except (TypeError, ValueError):
             return Response({"detail": "A valid commission_entry_id is required."}, status=400)
+        if not request.data.get("refund_request_id"):
+            return Response({"detail": "An approved refund_request_id is required."}, status=400)
         try:
             adjustment, created = record_confirmed_refund(
                 commission_entry_id=entry_id,
@@ -43,6 +45,7 @@ class ConfirmedRefundAdjustmentView(APIView):
                 reason=request.data.get("reason"),
                 idempotency_key=request.headers.get("Idempotency-Key"),
                 processed_by=request.user,
+                refund_request_id=request.data.get("refund_request_id"),
             )
         except CommissionEntry.DoesNotExist:
             return Response({"detail": "Commission entry not found."}, status=404)
