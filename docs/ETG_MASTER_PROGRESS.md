@@ -2678,3 +2678,10 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - A direct fetch of the actual `advertising/models.py` revealed that the earlier catalogue relation correction had not persisted in the source: `ProductPromotion.product` still referenced `shop.Product`. Corrected the real model to `catalog.Product` in commit `04f802ef`.
 - Made `AdCampaign.roi` consistently return `None`, including zero-spend campaigns, because no verified revenue attribution exists. A zero value could be misread as a measured return.
 - Rechecked the active `catalog.Product` model and confirmed the correct app/model label. Advertising remains dormant and unrouted; migrations, serializers, role controls, event safeguards and automated tests remain outstanding.
+
+
+## Advertising advertiser-serializer safety foundation — 2026-12-26
+- Added serializer definitions for campaigns, video ads, banners, product promotions, metrics, sponsorships and ad requests. Campaign budgets must be positive; campaign dates are ordered; only draft campaigns are editable; creative serializers accept only the advertiser's own draft campaigns; product promotions are limited to the advertiser's own verified seller catalogue.
+- Campaign owner, lifecycle status, spend, counters and timestamps are read-only in the relevant API serializers. Ad metrics are entirely read-only through the API.
+- Blocked advertiser self-service campaign activation with HTTP 403 pending staff moderation and verified billing. Public creative queries now also require the parent campaign to be active and within its date window.
+- These are dormant code foundations only: advertising is still not in `INSTALLED_APPS` or URL routing. Migrations, integrated endpoints, staff approval/billing gates, consent-aware event collection, rate limits, idempotency and automated tests remain outstanding. No paid ad delivery or production changes.
