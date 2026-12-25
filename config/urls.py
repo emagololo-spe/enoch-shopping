@@ -6,13 +6,14 @@ from config.health import health
 from admin_api import dashboard, finance_dashboard
 from users.views import customer_security_center
 from shipping.views import shipment_verification_console, driver_operations_portal
-from advertising.views import staff_campaign_moderation, staff_campaign_billing, advertiser_campaign_center
+from advertising.views import (staff_campaign_moderation, staff_campaign_billing, advertiser_campaign_center, advertiser_campaign_invoice)
 
 urlpatterns = [
     path("account/security/", customer_security_center, name="customer_security_center"),
     path("business-os/shipment-verification/", shipment_verification_console, name="shipment_verification_console"),
     path("driver/operations/", driver_operations_portal, name="driver_operations_portal"),
     path("advertising/campaigns/", advertiser_campaign_center, name="advertiser_campaign_center"),
+    path("advertising/invoices/<int:invoice_id>/", advertiser_campaign_invoice, name="advertiser_campaign_invoice"),
     path("business-os/advertising/moderation/", staff_campaign_moderation, name="advertising_staff_moderation"),
     path("business-os/advertising/billing/", staff_campaign_billing, name="advertising_staff_billing"),
     path("learn/", include("education.urls")),
