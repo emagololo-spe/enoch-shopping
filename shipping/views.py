@@ -193,6 +193,8 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
             ReturnRequest.Status.REQUESTED,
             ReturnRequest.Status.APPROVED,
             ReturnRequest.Status.COLLECTED,
+            ReturnRequest.Status.RECEIVED,
+            ReturnRequest.Status.REFUNDED,
         ]
         if ReturnRequest.objects.select_for_update().filter(order=order, status__in=active_statuses).exists():
             from rest_framework.exceptions import ValidationError
