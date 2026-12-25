@@ -10,6 +10,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("health/", health),
     path("api/admin/dashboard/", dashboard),
+    path("api/admin/finance/", __import__("admin_api").finance_dashboard),
     path("api/users/", include("users.urls")),
     path("api/sellers/", include("sellers.urls")),
     path("api/catalog/", include("catalog.urls")),
