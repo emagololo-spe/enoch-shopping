@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.utils import timezone
-from .models import Country, CurrencyRate, CountryMarketProfile
+from .models import Country, CurrencyRate, CountryMarketProfile, TaxRule
 
 
 @admin.register(Country)
@@ -26,3 +26,13 @@ class CountryMarketProfileAdmin(admin.ModelAdmin):
         obj.reviewed_by = request.user
         obj.reviewed_at = timezone.now()
         super().save_model(request, obj, form, change)
+
+
+@admin.register(TaxRule)
+class TaxRuleAdmin(admin.ModelAdmin):
+    list_display = ("country", "code", "tax_type", "rate", "effective_from", "status")
+    list_filter = ("country", "tax_type", "status", "is_inclusive")
+    search_fields = ("country__name", "code", "name")
+    readonly_fields = ("created_by", "approved_by", "approved_at", "created_at")
+    def has_delete_permission(self, request, obj=None):
+        return False

@@ -1,13 +1,14 @@
 from decimal import Decimal, InvalidOperation
 
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .models import Country, CurrencyRate, CountryMarketProfile
+from .models import Country, CurrencyRate, CountryMarketProfile, TaxRule
 from .serializers import (
-    CountrySerializer, CurrencyRateSerializer, CountryMarketProfileSerializer,
+    CountrySerializer, CurrencyRateSerializer, CountryMarketProfileSerializer, TaxRuleSerializer,
 )
 
 
@@ -63,3 +64,30 @@ class CountryMarketProfileViewSet(viewsets.ModelViewSet):
         profile = serializer.save(reviewed_by=self.request.user)
         profile.reviewed_at = timezone.now()
         profile.save(update_fields=["reviewed_by", "reviewed_at", "updated_at"])
+
+
+class TaxRuleViewSet(viewsets.ReadOnlyModelViewSet):
+    """Staff-only list of tax rules; creation and approval use controlled endpoints."""
+    queryset = TaxRule.objects.select_related("country", "created_by", "approved_by").all()
+    serializer_class = TaxRuleSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        rule = serializer.save(created_by=request.user, status=TaxRule.Status.DRAFT)
+        return Response(self.get_serializer(rule).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="approve")
+    @transaction.atomic
+    def approve(self, request, pk=None):
+        rule = TaxRule.objects.select_for_update().get(pk=pk)
+        if rule.status != TaxRule.Status.DRAFT:
+            return Response({"detail": "Only draft tax rules can be approved."}, status=409)
+        if rule.created_by_id == request.user.pk:
+            return Response({"detail": "The rule creator cannot approve their own tax rule."}, status=400)
+        rule.status = TaxRule.Status.APPROVED
+        rule.approved_by = request.user
+        rule.approved_at = timezone.now()
+        rule.save()
+        return Response(self.get_serializer(rule).data)

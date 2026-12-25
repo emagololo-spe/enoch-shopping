@@ -1,9 +1,9 @@
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from rest_framework.test import APITestCase
 from rest_framework import status
-from django.core.exceptions import ValidationError
 
-from .models import Country, CountryMarketProfile, CurrencyRate
+from .models import Country, CountryMarketProfile, CurrencyRate, TaxRule
 
 
 class CountryMarketReadinessTests(APITestCase):
@@ -39,3 +39,47 @@ class CountryMarketReadinessTests(APITestCase):
         for amount in ("abc", "-10", "NaN", "Infinity", "0"):
             response = self.client.get(url, {"base": "UGX", "quote": "USD", "amount": amount})
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, amount)
+
+
+class TaxRuleGovernanceTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.creator = User.objects.create_user(username="tax-creator", password="test-password", is_staff=True)
+        self.reviewer = User.objects.create_user(username="tax-reviewer", password="test-password", is_staff=True)
+        self.country = Country.objects.create(code="UGA", name="Uganda", currency="UGX")
+        self.url = "/api/localization/tax-rules/"
+
+    def payload(self):
+        return {
+            "country": self.country.pk, "code": "VAT-STANDARD",
+            "name": "Standard VAT (configured after legal review)", "tax_type": "vat",
+            "rate": "0.0000", "is_inclusive": False, "applies_to_shipping": False,
+            "effective_from": "2026-01-01", "source_reference": "Pending jurisdiction review",
+            "evidence_reference": "ETG-LEGAL-REVIEW-001",
+        }
+
+    def test_tax_rules_are_staff_only(self):
+        self.assertEqual(self.client.get(self.url).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_tax_rule_requires_independent_approval_and_is_immutable(self):
+        self.client.force_authenticate(self.creator)
+        response = self.client.post(self.url, self.payload(), format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        rule_id = response.data["id"]
+        self.assertEqual(response.data["status"], "draft")
+        self.assertEqual(self.client.post(f"{self.url}{rule_id}/approve/").status_code, 400)
+        self.client.force_authenticate(self.reviewer)
+        approved = self.client.post(f"{self.url}{rule_id}/approve/")
+        self.assertEqual(approved.status_code, 200, approved.data)
+        rule = TaxRule.objects.get(pk=rule_id)
+        self.assertEqual(rule.status, TaxRule.Status.APPROVED)
+        rule.name = "Changed after approval"
+        with self.assertRaises(ValidationError):
+            rule.save()
+
+    def test_tax_rate_and_period_validation(self):
+        self.client.force_authenticate(self.creator)
+        payload = self.payload()
+        payload["rate"] = "101.0000"
+        response = self.client.post(self.url, payload, format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

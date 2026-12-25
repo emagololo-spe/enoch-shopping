@@ -98,3 +98,77 @@ class CountryMarketProfile(models.Model):
 
     def __str__(self):
         return f"{self.country.name} — {self.get_stage_display()}"
+
+
+class TaxRule(models.Model):
+    """Evidence-backed, effective-dated tax rule; not automatically applied at checkout."""
+    class TaxType(models.TextChoices):
+        VAT = "vat", "Value-added tax"
+        GST = "gst", "Goods and services tax"
+        SALES = "sales", "Sales tax"
+        EXCISE = "excise", "Excise"
+        WITHHOLDING = "withholding", "Withholding"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        APPROVED = "approved", "Approved"
+        RETIRED = "retired", "Retired"
+
+    country = models.ForeignKey(Country, on_delete=models.PROTECT, related_name="tax_rules")
+    code = models.CharField(max_length=48)
+    name = models.CharField(max_length=160)
+    tax_type = models.CharField(max_length=16, choices=TaxType.choices)
+    rate = models.DecimalField(max_digits=7, decimal_places=4)
+    is_inclusive = models.BooleanField(default=False)
+    applies_to_shipping = models.BooleanField(default=False)
+    effective_from = models.DateField()
+    effective_until = models.DateField(null=True, blank=True)
+    source_reference = models.CharField(max_length=240)
+    evidence_reference = models.CharField(max_length=240)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                   related_name="created_etg_tax_rules")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    null=True, blank=True, related_name="approved_etg_tax_rules")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["country__name", "code", "-effective_from"]
+        constraints = [
+            models.UniqueConstraint(fields=["country", "code", "effective_from"], name="etg_tax_country_code_start_uniq"),
+            models.CheckConstraint(condition=Q(rate__gte=0) & Q(rate__lte=100), name="etg_tax_rate_0_100"),
+            models.CheckConstraint(condition=Q(effective_until__isnull=True) | Q(effective_until__gte=models.F("effective_from")), name="etg_tax_valid_period"),
+        ]
+        indexes = [models.Index(fields=["country", "status", "effective_from"], name="etg_tax_country_status_idx")]
+
+    def clean(self):
+        errors = {}
+        if self.rate is None or self.rate < 0 or self.rate > 100:
+            errors["rate"] = "Tax rate must be between 0 and 100 percent."
+        if self.effective_until and self.effective_until < self.effective_from:
+            errors["effective_until"] = "End date cannot be earlier than start date."
+        if not self.source_reference.strip() or not self.evidence_reference.strip():
+            errors["evidence_reference"] = "A legal source and supporting evidence reference are required."
+        if self.status == self.Status.APPROVED:
+            if not self.approved_by_id or not self.approved_at:
+                errors["approved_by"] = "Approved rules require reviewer and approval timestamp."
+            if self.approved_by_id == self.created_by_id:
+                errors["approved_by"] = "The rule creator cannot approve their own tax rule."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous = TaxRule.objects.filter(pk=self.pk).values_list("status", flat=True).first()
+            if previous == self.Status.APPROVED:
+                raise ValidationError("Approved tax rules are immutable; create a new effective-dated rule.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Tax rules cannot be deleted; retire or supersede them.")
+
+    def __str__(self):
+        return f"{self.country.code} — {self.code} ({self.rate}%)"
