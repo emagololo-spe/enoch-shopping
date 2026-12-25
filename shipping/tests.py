@@ -264,6 +264,12 @@ class SellerItemFulfilmentSecurityTests(APITestCase):
         self.shipment.refresh_from_db()
         self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
         self.assertEqual(self.fulfilment.events.count(), 5)
+        from notifications.models import Notification
+        buyer_updates = Notification.objects.filter(
+            user=self.buyer, notification_type="order",
+            related_type="order", related_id=self.order.pk,
+        )
+        self.assertEqual(buyer_updates.count(), 4)
 
     def test_seller_cannot_access_another_sellers_item(self):
         response = self.client.get(f"/api/shipping/seller-fulfilments/{self.other_fulfilment.pk}/")
