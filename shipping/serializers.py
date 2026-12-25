@@ -82,12 +82,10 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
 
 
 class SellerItemFulfilmentEventSerializer(serializers.ModelSerializer):
-    actor_username = serializers.CharField(source="actor.username", read_only=True)
-
     class Meta:
         from .models import SellerItemFulfilmentEvent
         model = SellerItemFulfilmentEvent
-        fields = ["id", "previous_status", "new_status", "actor_username", "note", "created_at"]
+        fields = ["id", "previous_status", "new_status", "note", "created_at"]
 
 
 class SellerItemFulfilmentSerializer(serializers.ModelSerializer):
