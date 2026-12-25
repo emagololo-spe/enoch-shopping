@@ -15,6 +15,7 @@ class ShippingZone(models.Model):
 class Shipment(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
         PICKED_UP = "picked_up", "Picked up"
         IN_TRANSIT = "in_transit", "In transit"
         OUT_FOR_DELIVERY = "out_for_delivery", "Out for delivery"
@@ -92,6 +93,7 @@ class ShipmentEvent(models.Model):
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
     timestamp = models.DateTimeField(default=timezone.now)
+    actor = models.ForeignKey("users.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="shipment_events")
 
     class Meta:
         ordering = ['-timestamp']
