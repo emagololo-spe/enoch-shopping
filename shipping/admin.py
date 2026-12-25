@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 
 
 @admin.register(ShippingZone)
@@ -147,6 +147,60 @@ class ShipmentVerificationEventAdmin(admin.ModelAdmin):
     list_display = ["challenge", "purpose", "result", "actor", "created_at"]
     list_filter = ["purpose", "result", "created_at"]
     readonly_fields = tuple(field.name for field in ShipmentVerificationEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DeliveryPartner)
+class DeliveryPartnerAdmin(admin.ModelAdmin):
+    list_display = ["name", "code", "phone", "active", "created_at"]
+    list_filter = ["active"]
+    search_fields = ["name", "code", "phone", "email"]
+
+
+@admin.register(FleetDriver)
+class FleetDriverAdmin(admin.ModelAdmin):
+    list_display = ["full_name", "partner", "phone", "licence_number", "active"]
+    list_filter = ["partner", "active"]
+    search_fields = ["full_name", "phone", "licence_number"]
+
+
+@admin.register(FleetVehicle)
+class FleetVehicleAdmin(admin.ModelAdmin):
+    list_display = ["registration_number", "partner", "vehicle_type", "capacity_kg", "active"]
+    list_filter = ["partner", "vehicle_type", "active"]
+    search_fields = ["registration_number", "vehicle_type"]
+
+
+@admin.register(ShipmentAssignment)
+class ShipmentAssignmentAdmin(admin.ModelAdmin):
+    list_display = ["shipment", "partner", "driver", "vehicle", "active", "assigned_at", "released_at"]
+    list_filter = ["active", "partner", "assigned_at"]
+    search_fields = ["shipment__tracking_number", "driver__full_name", "vehicle__registration_number"]
+    readonly_fields = tuple(field.name for field in ShipmentAssignment._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ShipmentAssignmentEvent)
+class ShipmentAssignmentEventAdmin(admin.ModelAdmin):
+    list_display = ["assignment", "action", "actor", "created_at"]
+    list_filter = ["action", "created_at"]
+    readonly_fields = tuple(field.name for field in ShipmentAssignmentEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
