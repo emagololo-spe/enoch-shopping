@@ -10,7 +10,7 @@ from django.db.models import Q, Sum, Count
 from django.core.exceptions import PermissionDenied, ValidationError
 from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied, ValidationError as ApiValidationError
 from .models import (
-    AdCampaign, VideoAd, Banner, ProductPromotion,
+    AdCampaign, VideoAd, Banner, ProductPromotion, AdBillingEvent,
     AdMetrics, Sponsorship, AdRequest
 )
 from .services import (submit_campaign, review_campaign, pause_campaign, issue_campaign_invoice, submit_campaign_payment_reference, verify_campaign_payment, activate_paid_campaign)
@@ -462,12 +462,54 @@ def staff_campaign_billing(request):
             messages.error(request, detail)
         return redirect("advertising_staff_billing")
 
-    invoices = AdCampaignInvoice.objects.select_related(
+    base_invoices = AdCampaignInvoice.objects.select_related(
         "campaign", "campaign__advertiser", "verified_by"
-    ).filter(status__in=("pending", "paid")).order_by("status", "-issued_at")
+    ).prefetch_related("events__actor")
+    search_term = request.GET.get("q", "").strip()[:120]
+    status_filter = request.GET.get("status", "all")
+    invoices = base_invoices
+    if status_filter in ("pending", "paid", "void"):
+        invoices = invoices.filter(status=status_filter)
+    if search_term:
+        invoices = invoices.filter(
+            Q(campaign__name__icontains=search_term)
+            | Q(campaign__advertiser__username__icontains=search_term)
+            | Q(campaign__advertiser__email__icontains=search_term)
+            | Q(payment_reference__icontains=search_term)
+            | Q(pk__icontains=search_term)
+            | Q(events__note__icontains=search_term)
+        ).distinct()
+    invoices = invoices.order_by("status", "-issued_at")
+    currency_totals = list(
+        base_invoices.filter(status=AdCampaignInvoice.Status.PAID)
+        .values("currency")
+        .annotate(total=Sum("amount"), invoice_count=Count("pk"))
+        .order_by("currency")
+    )
+    pending_totals = list(
+        base_invoices.filter(status=AdCampaignInvoice.Status.PENDING)
+        .values("currency")
+        .annotate(total=Sum("amount"), invoice_count=Count("pk"))
+        .order_by("currency")
+    )
+    submitted_reference_count = AdBillingEvent.objects.filter(
+        event_type="payment_reference_submitted",
+        invoice__status=AdCampaignInvoice.Status.PENDING,
+    ).values("invoice_id").distinct().count()
+    summary = {
+        "paid_count": base_invoices.filter(status="paid").count(),
+        "pending_count": base_invoices.filter(status="pending").count(),
+        "void_count": base_invoices.filter(status="void").count(),
+        "submitted_reference_count": submitted_reference_count,
+        "paid_totals": currency_totals,
+        "pending_totals": pending_totals,
+    }
     return render(
         request, "advertising/staff_billing.html",
-        {"invoices": invoices},
+        {
+            "invoices": invoices, "summary": summary,
+            "search_term": search_term, "status_filter": status_filter,
+        },
     )
 
 
