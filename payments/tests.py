@@ -20,6 +20,14 @@ class PaymentSecurityTests(APITestCase):
             password="Strong-test-password-123",
         )
         self.client.force_authenticate(self.user)
+        from group_finance.models import LedgerAccount, MarketplaceCommissionPostingMap
+        clearing = LedgerAccount.objects.create(code="PAY-MKT-CLEAR", name="Marketplace clearing", account_type="asset", normal_balance="debit")
+        revenue = LedgerAccount.objects.create(code="PAY-MKT-REV", name="Marketplace commission revenue", account_type="income", normal_balance="credit")
+        payable = LedgerAccount.objects.create(code="PAY-MKT-PAY", name="Seller payable", account_type="liability", normal_balance="credit")
+        MarketplaceCommissionPostingMap.objects.create(
+            clearing_asset_account=clearing, commission_income_account=revenue,
+            seller_payable_account=payable,
+        )
         self.order = Order.objects.create(
             user=self.user,
             currency="UGX",
