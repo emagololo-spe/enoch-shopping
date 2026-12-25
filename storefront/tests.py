@@ -785,13 +785,13 @@ class StaffProductModerationWorkflowTests(TestCase):
         )
         self.pending = Product.objects.create(
             name="Awaiting Approval Phone", slug="awaiting-approval-phone",
-            category=category, seller=self.seller,
+            category=category, seller=self.seller, sku="MODERATION-PENDING-001",
             price=Decimal("300000.00"), currency="UGX",
             status=Product.Status.PENDING,
         )
         self.active = Product.objects.create(
             name="Already Published Phone", slug="already-published-phone",
-            category=category, seller=self.seller,
+            category=category, seller=self.seller, sku="MODERATION-ACTIVE-001",
             price=Decimal("200000.00"), currency="UGX",
             status=Product.Status.ACTIVE,
         )
