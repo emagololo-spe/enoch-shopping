@@ -121,6 +121,7 @@ INSTALLED_APPS = [
     "shipping",
     "notifications",
     "commissions",
+    "group_finance",
     "storefront",
 ]
 
