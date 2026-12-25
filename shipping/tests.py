@@ -900,3 +900,22 @@ class ShipmentBoundQrOtpVerificationTests(APITestCase):
         self.client.force_authenticate(self.staff)
         response = self._issue()
         self.assertEqual(response.status_code, 409)
+
+
+class ShipmentVerificationConsoleAccessTests(APITestCase):
+    def test_customer_cannot_access_staff_scanner_console(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user(username="scanner-customer", password="pass12345")
+        self.client.force_login(user)
+        response = self.client.get("/business-os/shipment-verification/")
+        self.assertEqual(response.status_code, 302)
+
+    def test_staff_can_access_shipment_scanner_console(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user(username="scanner-staff", password="pass12345", is_staff=True)
+        self.client.force_login(user)
+        response = self.client.get("/business-os/shipment-verification/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Shipment QR & OTP Verification")
+        self.assertContains(response, "Start camera scanner")
+        self.assertContains(response, "Verify customer + shipment")
