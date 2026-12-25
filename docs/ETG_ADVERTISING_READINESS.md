@@ -50,3 +50,10 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Product-promotion validation now safely rejects requests without an authenticated request context instead of assuming one exists.
 - A schema migration is required for the changed defaults before the advertising app can be enabled; the app remains deliberately uninstalled and unrouted. Existing database rows are not changed by this source edit.
 - Staff review and billing evidence are still required before any creative or sponsorship is activated. No ad serving or billing is live.
+
+## Campaign moderation workflow foundation — 2026-12-26
+- Added campaign states: pending_review, approved (awaiting billing), and rejected (changes required). Existing database field is already CharField(max_length=20); no schema change is needed for these choice values.
+- Added transactional submit_campaign and review_campaign services. Submission is owner-scoped and rejects expired/invalid campaign periods. Review is staff-only, permits only pending_review campaigns, requires a rejection reason, and records reviewer/decision/reason in Django's admin LogEntry audit trail.
+- Added advertiser submit_for_review and staff-only review API actions in the dormant viewset. Staff can query all campaigns; advertisers remain limited to their own campaigns.
+- Rejected campaigns can be edited and resubmitted. Approval does not activate delivery or verify payment. Campaigns remain absent from public placements unless separately activated through a future billing-controlled process.
+- Added moderation service tests. They are not yet runnable through the project's normal test command because advertising remains intentionally absent from INSTALLED_APPS and has no initial migration or URL registration.
