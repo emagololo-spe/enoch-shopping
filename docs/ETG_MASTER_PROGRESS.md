@@ -1998,3 +1998,20 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   realtime delivery, notifications and moderation workflows remain outstanding.
 - No new database migration, production deployment, main-branch merge or
   external messaging provider was used.
+
+
+## Buyer-initiated seller conversations — implementation awaiting CI — 2026-12-25
+
+- Added authenticated `POST /api/messages/conversations/start/`. Buyers provide
+  an active seller-owned product ID; the seller profile is derived from that
+  product on the server, never trusted from client input.
+- The action rejects inactive listings, platform-owned products without an
+  external seller inbox, and attempts by a seller to contact their own store.
+- Repeated starts for the same buyer/product reuse the existing conversation.
+  A database row lock on the product serializes concurrent starts for that
+  listing, avoiding duplicate conversations without a schema migration.
+- Existing participant-only conversation visibility and message permissions
+  remain in force. The inbox is the destination for the returned conversation.
+- Added API tests for creation, reuse, inactive listings and seller self-contact.
+- Product-page button wiring remains the next UI step; this API is the secure
+  creation foundation. CI is pending. No production deployment or main merge.
