@@ -55,6 +55,37 @@ class Shipment(models.Model):
         return f"Shipment {self.tracking_number} - {self.get_status_display()}"
 
 
+class DeliveryProof(models.Model):
+    """Staff-attested delivery record; not a substitute for a signed/photo evidence system."""
+
+    class Method(models.TextChoices):
+        RECIPIENT = "recipient", "Received by customer"
+        AUTHORISED_PERSON = "authorised_person", "Received by authorised person"
+        SAFE_PLACE = "safe_place", "Left at agreed safe place"
+
+    shipment = models.OneToOneField(
+        "shipping.Shipment", on_delete=models.PROTECT, related_name="delivery_proof"
+    )
+    recipient_name = models.CharField(max_length=120)
+    method = models.CharField(max_length=24, choices=Method.choices)
+    delivery_note = models.CharField(max_length=1000, blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="delivery_proofs_recorded"
+    )
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Delivery proof records are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Delivery proof records cannot be deleted.")
+
+    def __str__(self):
+        return f"Delivery proof for {self.shipment.tracking_number}"
+
+
 class ShipmentLocation(models.Model):
     shipment = models.ForeignKey(Shipment, on_delete=models.CASCADE, related_name="locations")
     latitude = models.FloatField()
