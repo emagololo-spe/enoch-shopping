@@ -158,6 +158,42 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
             ).count(), 1
         )
 
+    def test_stale_delivery_verification_cannot_complete_shipment(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import (
+            Shipment, ShipmentVerificationChallenge, ShipmentVerificationEvent,
+        )
+        from shipping.services import transition_shipment
+        self.transition(Shipment.Status.PROCESSING)
+        self.transition(Shipment.Status.PICKED_UP)
+        self.transition(Shipment.Status.IN_TRANSIT)
+        self.transition(Shipment.Status.OUT_FOR_DELIVERY)
+        now = timezone.now()
+        challenge = ShipmentVerificationChallenge.objects.create(
+            shipment=self.shipment,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            code_hash="c" * 64,
+            issued_by=self.staff,
+            expires_at=now - timedelta(minutes=20),
+            consumed_at=now - timedelta(minutes=20),
+        )
+        event = ShipmentVerificationEvent.objects.create(
+            challenge=challenge, actor=self.staff,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            result="verified", detail="Previously verified customer.",
+        )
+        ShipmentVerificationEvent.objects.filter(pk=event.pk).update(
+            created_at=now - timedelta(minutes=20)
+        )
+        with self.assertRaisesMessage(ValueError, "must be verified"):
+            transition_shipment(
+                self.shipment.pk, Shipment.Status.DELIVERED, self.staff,
+                delivery_proof={"recipient_name": "Test Recipient", "method": "recipient"},
+            )
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.OUT_FOR_DELIVERY)
+
     def test_customer_cannot_transition_shipment(self):
         from .models import Shipment
 
