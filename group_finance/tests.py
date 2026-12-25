@@ -375,7 +375,12 @@ class GroupFinanceAssetLifecycleTests(APITestCase):
 
 
     def test_dashboard_reports_marketplace_commission_balances_separately_by_currency(self):
-        self.client.force_authenticate(self.staff)
+        staff = get_user_model().objects.create_superuser(
+            username="asset-lifecycle-dashboard-staff",
+            email="asset-lifecycle-dashboard@example.test",
+            password="strong-test-password",
+        )
+        self.client.force_authenticate(staff)
         response = self.client.get("/api/admin/group-finance/dashboard/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("marketplace_commission_balances", response.data)
