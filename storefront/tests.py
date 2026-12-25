@@ -363,7 +363,8 @@ class ETGDashboardNotificationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Your order update")
-        self.assertContains(response, "1 unread notification")
+        self.assertContains(response, "unread notification")
+        self.assertContains(response, "<strong>1</strong>")
         self.assertNotContains(response, "Private account alert")
         self.assertContains(response, 'href="/notifications/"')
 
