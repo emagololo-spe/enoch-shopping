@@ -1,0 +1,69 @@
+from rest_framework import serializers
+
+from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent
+
+
+class BusinessDivisionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BusinessDivision
+        fields = ["id", "code", "name", "description", "is_active", "created_at"]
+        read_only_fields = fields
+
+
+class ExpenseCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExpenseCategory
+        fields = ["id", "code", "name", "description", "is_active"]
+        read_only_fields = fields
+
+
+class BudgetSerializer(serializers.ModelSerializer):
+    division_name = serializers.CharField(source="division.name", read_only=True)
+    category_name = serializers.CharField(source="category.name", read_only=True)
+
+    class Meta:
+        model = Budget
+        fields = [
+            "id", "division", "division_name", "category", "category_name",
+            "period_start", "period_end", "amount", "currency", "status",
+            "created_by", "approved_by", "approved_at", "created_at",
+        ]
+        read_only_fields = ["id", "status", "created_by", "approved_by", "approved_at", "created_at"]
+
+
+class ExpenseSerializer(serializers.ModelSerializer):
+    division_name = serializers.CharField(source="division.name", read_only=True)
+    category_name = serializers.CharField(source="category.name", read_only=True)
+    submitted_by_name = serializers.CharField(source="submitted_by.username", read_only=True)
+    reviewed_by_name = serializers.CharField(source="reviewed_by.username", read_only=True)
+    paid_by_name = serializers.CharField(source="paid_by.username", read_only=True)
+
+    class Meta:
+        model = Expense
+        fields = [
+            "id", "division", "division_name", "category", "category_name",
+            "description", "amount", "currency", "expense_date", "status",
+            "submitted_by", "submitted_by_name", "reviewed_by", "reviewed_by_name",
+            "reviewed_at", "review_note", "paid_by", "paid_by_name", "paid_at",
+            "payment_reference", "evidence_reference", "created_at", "updated_at",
+        ]
+        read_only_fields = [
+            "id", "status", "submitted_by", "reviewed_by", "reviewed_by_name",
+            "reviewed_at", "review_note", "paid_by", "paid_by_name", "paid_at",
+            "payment_reference", "evidence_reference", "created_at", "updated_at",
+        ]
+
+    def validate_currency(self, value):
+        value = value.strip().upper()
+        if len(value) != 3 or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter currency code.")
+        return value
+
+
+class FinanceAuditEventSerializer(serializers.ModelSerializer):
+    actor_name = serializers.CharField(source="actor.username", read_only=True)
+
+    class Meta:
+        model = FinanceAuditEvent
+        fields = ["id", "entity_type", "object_id", "action", "actor", "actor_name", "note", "metadata", "created_at"]
+        read_only_fields = fields
