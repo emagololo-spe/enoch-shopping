@@ -58,7 +58,7 @@ class SellerPayoutAdmin(admin.ModelAdmin):
     fields = (
         "seller", "amount", "currency", "status", "payout_method",
         "destination_reference", "idempotency_key", "provider_reference",
-        "settlement_evidence_reference", "rejection_reason",
+        "settlement_evidence_reference", "refund_reconciliation_reference", "rejection_reason",
         "reviewed_by", "reviewed_at", "settled_by", "settled_at",
         "created_at", "paid_at",
     )
