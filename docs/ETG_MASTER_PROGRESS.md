@@ -492,3 +492,26 @@ restored-database rehearsal, and separate approval.
     mocked. PostgreSQL and live payment rails were not tested.
 - No production database migration, live payment call, merge to `main`, or
   Render deployment was performed.
+
+
+### Seller payout request and finance review foundation — 2026-12-25
+
+- Added a seller-authenticated payout request/list endpoint at
+  `/api/sellers/payouts/`. Sellers can see only their own payout requests.
+- A request requires a client-supplied `Idempotency-Key`, positive amount,
+  three-letter currency and optional payout method/destination reference.
+  Destination data is documented as masked reference only; never store PINs,
+  passwords or full payment credentials.
+- The payout calculation uses approved order-item commission seller-net
+  entries, subtracts pending/processing/paid payouts as reserved funds, and
+  serializes concurrent requests by locking the seller row. Failed/cancelled
+  requests release the reservation. Currency balances are kept separate.
+- Added finance-admin review fields and settlement audit references. A payout
+  cannot be marked paid unless an external settlement reference, evidence
+  reference, settling staff member and settlement timestamp are recorded.
+  No provider transfer is initiated by this workflow.
+- Important limitation: refund and partial-refund reversals are not yet
+  implemented. The available balance is therefore a preliminary approved
+  commission balance, not a final refundable/withdrawable balance. Finance
+  must not execute real payouts until refund adjustments, reconciliation and
+  provider settlement controls are complete.
