@@ -642,6 +642,18 @@ class AdvertiserCampaignCentreTests(TestCase):
         self.assertEqual([item.pk for item in campaign_choices], [campaign.pk])
         self.assertNotIn(pending_product, product_choices)
         self.assertNotIn(other_product, product_choices)
+        form = AdvertiserProductPromotionForm(
+            data={
+                "campaign": campaign.pk, "product": own_product.pk,
+                "discount_type": "percentage", "discount_value": "10",
+                "promotion_text": "Save on solar lighting",
+                "badge_text": "10% OFF",
+            },
+            user=self.advertiser,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        promotion = form.save()
+        self.assertFalse(promotion.active)
 
     def test_banner_form_only_offers_owned_draft_campaigns(self):
         own_draft = AdCampaign.objects.create(
