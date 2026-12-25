@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Budget, Expense, FinanceAuditEvent
+from .models import Budget, Expense, FinanceAuditEvent, LedgerPostingMap, JournalEntry, JournalLine
 
 
 @transaction.atomic
@@ -66,6 +66,7 @@ def settle_expense(expense_id, actor, payment_reference, evidence_reference):
         "status", "payment_reference", "evidence_reference",
         "paid_by", "paid_at", "updated_at",
     ])
+    post_finance_source("paid_expense", expense, actor)
     FinanceAuditEvent.objects.create(
         entity_type="expense", object_id=expense.pk, action="paid",
         actor=actor, note="Payment recorded with supporting evidence.",
@@ -96,6 +97,8 @@ def review_income_record(record_id, actor, decision, note=""):
         status=new_status, verified_by=actor, verified_at=timezone.now(), verification_note=note
     )
     record.refresh_from_db()
+    if record.status == IncomeRecord.Status.VERIFIED:
+        post_finance_source("verified_income", record, actor)
     FinanceAuditEvent.objects.create(
         entity_type="income", object_id=record.pk, action=new_status, actor=actor, note=note,
         metadata={"division": record.division.code, "amount": str(record.amount),
@@ -164,3 +167,56 @@ def post_journal_entry(journal_id, actor):
         },
     )
     return journal
+
+
+@transaction.atomic
+def post_finance_source(source_type, source, actor):
+    """Create and post one balanced journal for a verified income or paid expense."""
+    from decimal import Decimal
+    from .models import IncomeRecord
+
+    allowed = {
+        LedgerPostingMap.SourceType.VERIFIED_INCOME: IncomeRecord,
+        LedgerPostingMap.SourceType.PAID_EXPENSE: Expense,
+    }
+    source_model = allowed.get(source_type)
+    if source_model is None or not isinstance(source, source_model):
+        raise ValidationError("Unsupported finance source for automatic ledger posting.")
+    if source_type == LedgerPostingMap.SourceType.VERIFIED_INCOME:
+        if source.status != IncomeRecord.Status.VERIFIED or not source.evidence_reference.strip():
+            raise ValidationError("Only independently verified, evidenced income can be posted.")
+        entry_date = source.income_date
+        description = f"Verified income: {source.description}"[:240]
+    else:
+        if source.status != Expense.Status.PAID or not source.payment_reference.strip() or not source.evidence_reference.strip():
+            raise ValidationError("Only evidenced paid expenses can be posted.")
+        entry_date = source.expense_date
+        description = f"Paid expense: {source.description}"[:240]
+
+    reference = f"AUTO-{source_type.upper()}-{source.pk}"
+    existing = JournalEntry.objects.filter(reference=reference).first()
+    if existing:
+        if existing.status != JournalEntry.Status.POSTED:
+            raise ValidationError("An automatic source journal exists but is not posted; staff review is required.")
+        return existing
+
+    try:
+        mapping = LedgerPostingMap.objects.select_related("debit_account", "credit_account").get(
+            source_type=source_type, is_active=True
+        )
+    except LedgerPostingMap.DoesNotExist:
+        raise ValidationError(f"Configure an active {source_type} ledger posting map before completing this action.")
+    if not mapping.debit_account.is_active or not mapping.credit_account.is_active:
+        raise ValidationError("Both mapped ledger accounts must remain active.")
+    journal = JournalEntry.objects.create(
+        reference=reference, entry_date=entry_date, description=description,
+        currency=source.currency, created_by=actor,
+    )
+    amount = source.amount.quantize(Decimal("0.01"))
+    JournalLine.objects.bulk_create([
+        JournalLine(journal=journal, account=mapping.debit_account, debit=amount,
+                    credit=Decimal("0.00"), memo=f"Source {source_type} #{source.pk}"),
+        JournalLine(journal=journal, account=mapping.credit_account, debit=Decimal("0.00"),
+                    credit=amount, memo=f"Source {source_type} #{source.pk}"),
+    ])
+    return post_journal_entry(journal.pk, actor)
