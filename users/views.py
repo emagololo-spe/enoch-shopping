@@ -207,6 +207,7 @@ def revoke_customer_qr(request):
 
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
+from django.utils import timezone
 
 
 @login_required
@@ -214,7 +215,7 @@ def customer_security_center(request):
     from .models import CustomerVerificationCredential
     active_credential = CustomerVerificationCredential.objects.filter(
         user=request.user, revoked_at__isnull=True,
-        expires_at__gt=__import__("django.utils.timezone", fromlist=["now"]).now(),
+        expires_at__gt=timezone.now(),
     ).first()
     return render(request, "users/security_center.html", {
         "active_credential": active_credential,
