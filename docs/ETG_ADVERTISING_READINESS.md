@@ -100,3 +100,5 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Added Business OS → Advertising Billing page for finance staff, dashboard navigation, API actions, immutable admin records, and service/API/page tests.
 - This is manual finance verification, not a live Airtel Money, MTN MoMo, card or bank gateway. No funds are collected by the app. Do not treat an entered reference as proof without checking the provider's actual transaction record.
 - Latest integrated CI and migration check are pending for these changes.
+
+- Additional hardening: verified payment references are protected by a conditional database uniqueness constraint and concurrent duplicate receipt verification is converted to a validation error. Added an end-to-end staff API test that verifies payment then activates the campaign and creative.
