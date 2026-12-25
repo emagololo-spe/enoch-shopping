@@ -38,7 +38,6 @@ class ShipmentEventSerializer(serializers.ModelSerializer):
             "latitude",
             "longitude",
             "timestamp",
-            "actor",
         ]
 
 
