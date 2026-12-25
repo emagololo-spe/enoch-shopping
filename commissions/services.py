@@ -129,6 +129,10 @@ def record_confirmed_refund(
             raise ValueError("Idempotency key was reused with different refund details.")
         return existing, False
 
+    provider_reference_value = str(provider_reference or "").strip()
+    if provider_reference_value and RefundAdjustment.objects.filter(provider_reference=provider_reference_value).exists():
+        raise ValueError("This provider refund reference has already been recorded.")
+
     try:
         gross_refund = money(refunded_gross_amount)
     except Exception as exc:
@@ -136,7 +140,7 @@ def record_confirmed_refund(
     if gross_refund <= 0:
         raise ValueError("Refund amount must be greater than zero.")
     refund_reference = str(refund_reference or "").strip()
-    provider_reference = str(provider_reference or "").strip()
+    provider_reference = provider_reference_value
     evidence_reference = str(evidence_reference or "").strip()
     reason = str(reason or "").strip()
     if not all((refund_reference, provider_reference, evidence_reference, reason)):
