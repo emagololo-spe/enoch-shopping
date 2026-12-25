@@ -213,6 +213,55 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             result="rejected", created_at__date=today
         ).count()
 
+        # Aggregate exception workload and SLA performance without exposing
+        # shipment descriptions, addresses or customer identifiers.
+        exception_events = list(ShipmentEvent.objects.filter(
+            event_type__in=[
+                ShipmentEvent.EventType.EXCEPTION,
+                ShipmentEvent.EventType.ATTEMPTED_DELIVERY,
+                ShipmentEvent.EventType.LOST,
+            ]
+        ).only("pk", "timestamp"))
+        exception_content_type = ContentType.objects.get_for_model(ShipmentEvent)
+        exception_ids = [str(event.pk) for event in exception_events]
+        audit_rows = LogEntry.objects.filter(
+            content_type=exception_content_type,
+            object_id__in=exception_ids,
+            action_flag=CHANGE,
+        ).order_by("action_time") if exception_ids else []
+        latest_reviews = {}
+        for audit in audit_rows:
+            try:
+                payload = json.loads(audit.change_message)
+                if payload:
+                    latest_reviews[audit.object_id] = (audit, payload[0])
+            except (TypeError, ValueError, IndexError):
+                continue
+        exception_open = exception_escalated = exception_overdue = 0
+        exception_resolved_today = exception_resolved_month = 0
+        now = timezone.now()
+        for event in exception_events:
+            review = latest_reviews.get(str(event.pk))
+            if review:
+                audit, payload = review
+                if payload.get("decision") == "resolved":
+                    exception_resolved_today += int(audit.action_time.date() == today)
+                    exception_resolved_month += int(audit.action_time.date() >= month_start)
+                    continue
+                if payload.get("decision") == "escalated":
+                    exception_escalated += 1
+            else:
+                payload = {}
+            exception_open += 1
+            due_value = payload.get("due_at")
+            try:
+                due_at = datetime.fromisoformat(due_value) if due_value else event.timestamp + timedelta(hours=4)
+                if timezone.is_naive(due_at):
+                    due_at = timezone.make_aware(due_at, timezone.get_current_timezone())
+                exception_overdue += int(now > due_at)
+            except (TypeError, ValueError):
+                exception_overdue += int(now > event.timestamp + timedelta(hours=4))
+
         return Response({
             "as_of": timezone.now(),
             "shipments": {
@@ -234,6 +283,14 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             },
             "verification": {
                 "rejected_today": rejected_verifications_today,
+            },
+            "exception_review": {
+                "open_count": exception_open,
+                "escalated_count": exception_escalated,
+                "overdue_count": exception_overdue,
+                "resolved_today": exception_resolved_today,
+                "resolved_this_month": exception_resolved_month,
+                "review_sla_hours": 4,
             },
             "seller_handover": {
                 "total_items": SellerItemFulfilment.objects.count(),
