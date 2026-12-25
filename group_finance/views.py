@@ -381,7 +381,7 @@ class LedgerProfitAndLossView(StaffAPIView):
             account_type = row["account__account_type"]
             if account_type not in {"income", "expense"}:
                 continue
-            amount = max(credit - debit, ZERO) if account_type == "income" else max(debit - credit, ZERO)
+            amount = credit - debit if account_type == "income" else debit - credit
             bucket["revenue" if account_type == "income" else "expenses"] += amount
             accounts.append({
                 "code": row["account__code"], "account": row["account__name"],
@@ -415,16 +415,16 @@ class LedgerBalanceSheetView(StaffAPIView):
             if account_type not in {"asset", "liability", "equity", "income", "expense"}:
                 continue
             if account_type == "asset":
-                amount = max(debit - credit, ZERO)
+                amount = debit - credit
                 bucket["assets"] += amount
             elif account_type == "liability":
-                amount = max(credit - debit, ZERO)
+                amount = credit - debit
                 bucket["liabilities"] += amount
             elif account_type == "equity":
-                amount = max(credit - debit, ZERO)
+                amount = credit - debit
                 bucket["equity"] += amount
             else:
-                amount = max(credit - debit, ZERO) if account_type == "income" else -max(debit - credit, ZERO)
+                amount = credit - debit if account_type == "income" else debit - credit
                 bucket["earnings"] += amount
             accounts.append({
                 "code": row["account__code"], "account": row["account__name"],
