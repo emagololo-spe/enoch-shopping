@@ -14,6 +14,7 @@ from users.models import User
 from .admin import AdCampaignAdmin
 from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner
 from .services import issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign
+from .forms import AdvertiserBannerForm
 from .services import pause_campaign, review_campaign, submit_campaign
 
 
@@ -507,3 +508,30 @@ class AdvertiserCampaignCentreTests(TestCase):
         self.assertEqual(response.status_code, 404)
         campaign.refresh_from_db()
         self.assertEqual(campaign.status, "draft")
+
+
+    def test_banner_form_only_offers_owned_draft_campaigns(self):
+        own_draft = AdCampaign.objects.create(
+            name="My draft creative", advertiser=self.advertiser,
+            budget=Decimal("10000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        approved = AdCampaign.objects.create(
+            name="My approved creative", advertiser=self.advertiser,
+            budget=Decimal("20000"), status="approved",
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        other_draft = AdCampaign.objects.create(
+            name="Other advertiser draft", advertiser=self.other,
+            budget=Decimal("30000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        choices = list(
+            AdvertiserBannerForm(user=self.advertiser).fields["campaign"].queryset
+        )
+        self.assertEqual([item.pk for item in choices], [own_draft.pk])
+        self.assertNotIn(approved, choices)
+        self.assertNotIn(other_draft, choices)
