@@ -128,3 +128,11 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - The invoice page is inaccessible to anonymous users and other advertisers (404 for non-owners).
 - Pending invoices explicitly say payment is not verified and direct advertisers to wait for official ETG payment instructions. No bank/mobile-money number or payment destination is fabricated.
 - The invoice remains a billing record, not proof of payment. Payment confirmation remains a separate staff-only workflow.
+
+
+## Advertiser payment-reference submission — 2026-12-26
+- Advertisers can submit a payment method and provider/bank reference against their own pending invoice from Campaign Centre or the campaign API.
+- Submission creates an immutable billing event and returns HTTP 202; invoice status remains pending. The submitted reference is visible to staff in the finance queue and to the invoice owner in invoice history.
+- Repeated references are rejected case-insensitively, including references submitted using another payment method.
+- Finance staff still must independently verify receipt in the provider/bank account before marking the invoice paid. Submission alone cannot activate a campaign.
+- Payment gateway webhooks, live mobile-money/card/bank connections and provider reconciliation remain unconnected.
