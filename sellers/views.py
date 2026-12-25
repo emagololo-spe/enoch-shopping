@@ -1,12 +1,16 @@
 from django.db.models import Count, Sum
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
-from .models import SellerProfile
-from .serializers import SellerProfileSerializer
-from .permissions import SellerOwnerOrReadOnly
+
 from catalog.models import Product
-from orders.models import OrderItem, Order
+from orders.models import Order, OrderItem
+
+from .models import SellerProfile
+from .permissions import SellerOwnerOrReadOnly
+from .serializers import SellerProfileSerializer
+
 
 class SellerProfileViewSet(viewsets.ModelViewSet):
     queryset = SellerProfile.objects.select_related("user").all().order_by("-created_at")
@@ -14,18 +18,21 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
     permission_classes = [SellerOwnerOrReadOnly]
 
     def perform_create(self, serializer):
+        if not self.request.user.is_authenticated:
+            raise PermissionDenied("Authentication is required to create a seller profile.")
         if hasattr(self.request.user, "seller_profile"):
-            raise permissions.PermissionDenied("You already have a seller profile.")
+            raise PermissionDenied("You already have a seller profile.")
+        # The serializer makes verification status and commission rate read-only.
         serializer.save(user=self.request.user)
 
     @action(detail=False, methods=["get"], url_path="dashboard")
     def dashboard(self, request):
         if not request.user.is_authenticated:
-            return Response({"detail":"Authentication required."}, status=401)
+            return Response({"detail": "Authentication required."}, status=401)
         try:
             seller = request.user.seller_profile
-        except Exception:
-            return Response({"detail":"Create a seller profile first."}, status=400)
+        except SellerProfile.DoesNotExist:
+            return Response({"detail": "Create a seller profile first."}, status=400)
 
         products = Product.objects.filter(seller=seller)
         item_qs = OrderItem.objects.filter(product__seller=seller)
@@ -41,5 +48,7 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
                 "orders": orders.count(),
                 "revenue_snapshot": str(revenue),
             },
-            "products": list(products.values("id","name","price","currency","stock_quantity","active")[:50]),
+            "products": list(products.values(
+                "id", "name", "price", "currency", "stock_quantity", "status"
+            )[:50]),
         })
