@@ -34,3 +34,49 @@ class SellerProfileAdmin(admin.ModelAdmin):
     @admin.action(description="Revoke commission agreement approval for selected sellers")
     def revoke_commission_agreement(self, request, queryset):
         queryset.update(commission_agreement_approved=False, updated_at=timezone.now())
+
+
+from .models import SellerPayout
+
+
+@admin.register(SellerPayout)
+class SellerPayoutAdmin(admin.ModelAdmin):
+    list_display = (
+        "id", "seller", "amount", "currency", "status", "payout_method",
+        "created_at", "reviewed_at", "settled_at",
+    )
+    list_filter = ("status", "currency", "payout_method", "created_at")
+    search_fields = (
+        "seller__store_name", "seller__user__username",
+        "idempotency_key", "provider_reference", "settlement_evidence_reference",
+    )
+    readonly_fields = (
+        "seller", "amount", "currency", "payout_method",
+        "destination_reference", "idempotency_key", "created_at",
+        "paid_at",
+    )
+    fields = (
+        "seller", "amount", "currency", "status", "payout_method",
+        "destination_reference", "idempotency_key", "provider_reference",
+        "settlement_evidence_reference", "rejection_reason",
+        "reviewed_by", "reviewed_at", "settled_by", "settled_at",
+        "created_at", "paid_at",
+    )
+
+    def save_model(self, request, obj, form, change):
+        if obj.status in (SellerPayout.Status.PROCESSING, SellerPayout.Status.FAILED, SellerPayout.Status.CANCELLED):
+            if obj.reviewed_by_id is None:
+                obj.reviewed_by = request.user
+            if obj.reviewed_at is None:
+                obj.reviewed_at = timezone.now()
+        if obj.status == SellerPayout.Status.PAID:
+            if not obj.provider_reference.strip() or not obj.settlement_evidence_reference.strip():
+                self.message_user(
+                    request,
+                    "Cannot mark paid: enter the external settlement reference and evidence reference.",
+                    level=messages.ERROR,
+                )
+                return
+            obj.settled_by = request.user
+            obj.settled_at = timezone.now()
+        super().save_model(request, obj, form, change)
