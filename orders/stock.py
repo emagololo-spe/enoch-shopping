@@ -35,21 +35,27 @@ def consume_order_reservations(order):
 def release_order_reservations(order_id, reason, now=None, require_expired=False):
     """Release eligible unpaid online stock once; uncertain provider attempts are never released."""
     now = now or timezone.now()
+    # Keep the same lock order as payment confirmation (payment, then order).
+    # This prevents an expiry worker from restoring stock while a successful
+    # provider verification is waiting to mark the order paid.
+    payment = Payment.objects.select_for_update().filter(order_id=order_id).first()
     order = Order.objects.select_for_update().filter(pk=order_id).first()
     if order is None or order.status != Order.Status.PENDING:
         return 0
     if order.payment_method not in ONLINE_METHODS:
+        return 0
+    if payment is None:
+        # Payment initialization also locks the order. Re-check after acquiring
+        # that lock so a just-created attempt is not mistaken for no attempt.
+        payment = Payment.objects.select_for_update().filter(order_id=order_id).first()
+    if payment is not None and payment.status != Payment.Status.FAILED:
+        # CREATED, PENDING, SUCCEEDED and REFUNDED all require reconciliation/review.
         return 0
     if require_expired and not StockReservation.objects.filter(
         order_item__order=order,
         state=StockReservation.State.ACTIVE,
         expires_at__lte=now,
     ).exists():
-        return 0
-
-    payment = Payment.objects.filter(order=order).only("status").first()
-    if payment is not None and payment.status != Payment.Status.FAILED:
-        # CREATED, PENDING, SUCCEEDED and REFUNDED all require reconciliation/review.
         return 0
 
     reservations = list(
