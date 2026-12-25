@@ -1062,3 +1062,14 @@ restored-database rehearsal, and separate approval.
 - The failed run does not include the final correction commit. A CI run for the
   final commit has not yet been confirmed, so payout request edge-case tests
   remain pending verification. Do not treat the sprint as fully green yet.
+
+
+### Payout idempotency retry validation — 2026-12-25
+
+- Closed an additional edge case in the existing-payout replay path: retries
+  now validate the supplied currency string strictly instead of silently
+  converting lowercase input to uppercase.
+- Added a regression test proving a lowercase currency cannot replay an
+  existing payout idempotency key.
+- Code and test commits: `85415f76` and `0b68c5e5` on
+  `solid-invention`. CI for these latest commits has not yet been confirmed.
