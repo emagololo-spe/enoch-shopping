@@ -15,7 +15,7 @@ from .models import (
 )
 from .services import (submit_campaign, review_campaign, pause_campaign, issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign)
 from .models import AdCampaignInvoice
-from .forms import AdvertiserCampaignForm
+from .forms import AdvertiserCampaignForm, AdvertiserBannerForm
 from .serializers import (
     AdCampaignSerializer, VideoAdSerializer, BannerSerializer,
     ProductPromotionSerializer, AdMetricsSerializer, SponsorshipSerializer,
@@ -454,7 +454,10 @@ def staff_campaign_billing(request):
 @login_required
 @require_http_methods(["GET", "POST"])
 def advertiser_campaign_center(request):
-    """Advertiser self-service campaign creation, submission and invoice access."""
+    """Advertiser self-service campaign creation, creative upload and billing."""
+    form = AdvertiserCampaignForm()
+    banner_form = AdvertiserBannerForm(user=request.user)
+
     if request.method == "POST":
         action_name = request.POST.get("action")
         if action_name == "create":
@@ -465,7 +468,18 @@ def advertiser_campaign_center(request):
                 campaign.save()
                 messages.success(
                     request,
-                    f"Campaign “{campaign.name}” saved as a draft. Add creative material before submitting for review.",
+                    f"Campaign “{campaign.name}” saved as a draft. Add at least one creative before submitting for review.",
+                )
+                return redirect("advertiser_campaign_center")
+        elif action_name == "create_banner":
+            banner_form = AdvertiserBannerForm(
+                request.POST, request.FILES, user=request.user,
+            )
+            if banner_form.is_valid():
+                banner = banner_form.save()
+                messages.success(
+                    request,
+                    f"Banner creative “{banner.title}” saved to {banner.campaign.name}. It remains inactive until the campaign is reviewed, paid and activated.",
                 )
                 return redirect("advertiser_campaign_center")
         else:
@@ -492,14 +506,12 @@ def advertiser_campaign_center(request):
                 detail = str(exc) if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
                 messages.error(request, detail)
             return redirect("advertiser_campaign_center")
-    else:
-        form = AdvertiserCampaignForm()
 
     campaigns = AdCampaign.objects.filter(
         advertiser=request.user,
-    ).select_related("advertiser").prefetch_related("invoice").order_by("-created_at")
+    ).select_related("advertiser").prefetch_related("invoice", "banners").order_by("-created_at")
     return render(
         request,
         "advertising/advertiser_center.html",
-        {"form": form, "campaigns": campaigns},
+        {"form": form, "banner_form": banner_form, "campaigns": campaigns},
     )
