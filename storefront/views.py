@@ -1,13 +1,13 @@
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group
-from django.db.models import Count, Sum
+from django.db.models import Count, Sum, Q
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from group_finance.models import BusinessDivision, IncomeRecord, Expense, AssetEvent, Budget
 from orders.models import Order
-from catalog.models import Product
+from catalog.models import Category, Product
 from sellers.models import SellerProfile
 from commissions.models import CommissionEntry, RefundAdjustment
 from notifications.models import Notification
@@ -106,6 +106,31 @@ def home(request):
             },
         ],
     }
+
+    products = Product.objects.filter(
+        status=Product.Status.ACTIVE
+    ).select_related("category", "seller").order_by(
+        "-is_featured", "-created_at", "-pk"
+    )
+    search_query = request.GET.get("q", "").strip()
+    category_slug = request.GET.get("category", "").strip()
+    if search_query:
+        products = products.filter(
+            Q(name__icontains=search_query)
+            | Q(description__icontains=search_query)
+            | Q(category__name__icontains=search_query)
+            | Q(seller__store_name__icontains=search_query)
+        )
+    if category_slug:
+        products = products.filter(category__slug=category_slug)
+    context.update({
+        "featured_products": products[:24],
+        "search_query": search_query,
+        "selected_category": category_slug,
+        "active_categories": Category.objects.filter(
+            is_active=True
+        ).order_by("name"),
+    })
 
     return render(
         request,
