@@ -32,7 +32,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="selleritemfulfilment",
-            index=models.Index(fields=["seller", "status"], name="shipping_seller_item_status_idx"),
+            index=models.Index(fields=["seller", "status"], name="sh_seller_item_status_idx"),
         ),
         migrations.CreateModel(
             name="SellerItemFulfilmentEvent",
