@@ -9,17 +9,20 @@ from .serializers import UserSerializer
 
 User = get_user_model()
 
+
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all().order_by("-date_joined")
     serializer_class = UserSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated]
+    # Account creation is handled by the dedicated registration endpoint.
+    # Users may only view/update their own profile; staff may list users.
+    http_method_names = ["get", "put", "patch", "head", "options"]
 
     def get_queryset(self):
-        if self.request.user.is_authenticated and self.request.user.is_staff:
+        if self.request.user.is_staff:
             return User.objects.all().order_by("-date_joined")
-        if self.request.user.is_authenticated:
-            return User.objects.filter(pk=self.request.user.pk)
-        return User.objects.none()
+        return User.objects.filter(pk=self.request.user.pk)
+
 
 def _username_for(email, name=""):
     base = "".join(c for c in (name or email.split("@")[0]).lower() if c.isalnum() or c in "._-")[:100] or "user"
@@ -30,11 +33,13 @@ def _username_for(email, name=""):
         username = f"{base}{i}"
     return username
 
+
 @ensure_csrf_cookie
 @api_view(["GET"])
 @permission_classes([permissions.AllowAny])
 def csrf(request):
     return JsonResponse({"ok": True})
+
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
@@ -58,6 +63,7 @@ def register(request):
     login(request, user)
     return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
+
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 def login_view(request):
@@ -71,11 +77,13 @@ def login_view(request):
     login(request, authenticated)
     return Response(UserSerializer(authenticated).data)
 
+
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
 def logout_view(request):
     logout(request)
     return Response({"ok": True})
+
 
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
