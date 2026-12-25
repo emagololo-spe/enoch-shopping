@@ -236,3 +236,6 @@ This checklist describes the target product, not a claim that every pictured cap
 
 
 - **ETG Education & Digital Learning — foundation implemented:** dashboard division now links to `/learn/`; published course catalogue, course detail, staff-managed course/lesson publishing, authenticated enrolment, private My Learning progress and idempotent lesson completion are available in the new `education` app. Lesson material is hidden until enrolment; unpublished material is not publicly accessible. Automated tests and CI pending. Payments, certificates, live classes, learner assessments, instructor self-service and external LMS integrations remain future work.
+
+
+- **ETG Digital Services — foundation implemented:** dashboard links to `/digital-services/`; active service catalogue and detail pages, staff-managed offerings, authenticated project-enquiry submission and private customer request history are implemented. Inactive services are hidden; staff manage request statuses/notes in Django Admin. Initial migration and access-control/publication tests added; CI pending. Online service payment, contracts, quotations/acceptance, project delivery workspace and external support integrations remain future work.
