@@ -1295,8 +1295,12 @@ class ETGFleetDispatchAssignmentTests(APITestCase):
         from orders.models import Order
         from shipping.models import DeliveryPartner, FleetDriver, FleetVehicle, Shipment
         User = get_user_model()
-        self.staff = User.objects.create_user(username="dispatch-staff", is_staff=True)
-        self.customer = User.objects.create_user(username="dispatch-customer")
+        self.staff = User.objects.create_user(
+            username="dispatch-staff", email="dispatch-staff@example.test", is_staff=True
+        )
+        self.customer = User.objects.create_user(
+            username="dispatch-customer", email="dispatch-customer@example.test"
+        )
         self.partner = DeliveryPartner.objects.create(name="ETG Local Delivery", code="etg-local")
         self.driver = FleetDriver.objects.create(
             partner=self.partner, full_name="Driver One", phone="+256700000001",
