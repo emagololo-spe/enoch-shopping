@@ -2690,3 +2690,8 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Changed VideoAd, Banner, ProductPromotion and Sponsorship model defaults from active to inactive. Advertiser serializers keep active flags read-only, preventing API submissions from self-publishing creative or sponsorship content.
 - Hardened ProductPromotionSerializer so a missing/anonymous request context is rejected safely.
 - Migration generation and integrated app tests remain pending because advertising is intentionally not registered in INSTALLED_APPS or URL routing. No production migration, deployment, paid ad delivery or billing activation.
+
+## Advertising campaign moderation — 2026-12-26
+- Implemented draft/rejected -> pending_review submission and staff-only approval/rejection workflow, using transactional row locking and Django admin audit log records. Rejection requires a reason; approved campaigns remain non-active pending billing verification.
+- Added moderation service tests for ownership, staff permissions, audit history, repeated review prevention, and expired campaign rejection.
+- API actions are authored but not yet exposed: advertising still needs an initial migration, app registration, URL routing, integrated tests and a moderation interface. Production remains unchanged.
