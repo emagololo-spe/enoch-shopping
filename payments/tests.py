@@ -175,3 +175,61 @@ class MTNProviderIdempotencyTests(TestCase):
             json_request.call_args_list[0].kwargs["headers"]["X-Reference-Id"],
             json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
         )
+
+
+    @patch("payments.views.get_payment_provider")
+    def test_verified_payment_creates_commission_snapshot_for_approved_seller(self, get_provider):
+        from catalog.models import Category, Product
+        from commissions.models import CommissionEntry
+        from orders.models import OrderItem
+        from sellers.models import SellerProfile
+
+        seller_user = User.objects.create_user(username="payment-ledger-seller")
+        seller = SellerProfile.objects.create(
+            user=seller_user,
+            store_name="Payment Ledger Store",
+            store_slug="payment-ledger-store",
+            status=SellerProfile.Status.VERIFIED,
+            commission_rate=Decimal("5.00"),
+            commission_agreement_approved=True,
+        )
+        category = Category.objects.create(name="Payment Ledger Category", slug="payment-ledger-category")
+        product = Product.objects.create(
+            name="Payment Ledger Product", slug="payment-ledger-product",
+            category=category, seller=seller, sku="PAYMENT-LEDGER-001",
+            price=Decimal("50000.00"), currency="UGX", stock_quantity=2,
+            status=Product.Status.ACTIVE,
+        )
+        OrderItem.objects.create(
+            order=self.order, product=product, product_name=product.name,
+            seller_name=seller.store_name, unit_price=Decimal("50000.00"), quantity=1,
+        )
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="mtn-ledger-payment",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-1-LEDGER"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "status": "SUCCESSFUL",
+                "amount": "50000",
+                "currency": "UGX",
+                "externalId": "ENOCK-1-LEDGER",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(CommissionEntry.objects.count(), 1)
+        entry = CommissionEntry.objects.get()
+        self.assertEqual(entry.gross_amount, Decimal("50000.00"))
+        self.assertEqual(entry.commission_amount, Decimal("2500.00"))
