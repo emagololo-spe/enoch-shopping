@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from commissions.models import CommissionEntry, RefundAdjustment
 
-from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent, LedgerAccount, JournalEntry
+from .models import JournalLine, BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent, LedgerAccount, JournalEntry
 from .serializers import (
     BusinessDivisionSerializer, ExpenseCategorySerializer,
     BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer, IncomeRecordSerializer, AssetRecordSerializer, AssetEventSerializer,
@@ -332,3 +332,42 @@ class JournalEntryPostView(StaffAPIView):
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=400)
         return Response(JournalEntryReadSerializer(journal).data)
+
+
+class LedgerTrialBalanceView(StaffAPIView):
+    def get(self, request):
+        rows = JournalLine.objects.filter(
+            journal__status=JournalEntry.Status.POSTED
+        ).values(
+            "account_id", "account__code", "account__name",
+            "account__account_type", "account__normal_balance", "journal__currency",
+        ).annotate(
+            debit_total=Sum("debit"), credit_total=Sum("credit")
+        ).order_by("journal__currency", "account__code")
+        balances = []
+        totals = {}
+        for row in rows:
+            debit = row["debit_total"] or ZERO
+            credit = row["credit_total"] or ZERO
+            currency = row["journal__currency"]
+            bucket = totals.setdefault(currency, {"debits": ZERO, "credits": ZERO})
+            bucket["debits"] += debit
+            bucket["credits"] += credit
+            balances.append({
+                "account_id": row["account_id"], "code": row["account__code"],
+                "account": row["account__name"], "account_type": row["account__account_type"],
+                "normal_balance": row["account__normal_balance"], "currency": currency,
+                "debits": format(debit, ".2f"), "credits": format(credit, ".2f"),
+                "net_debit": format(max(debit - credit, ZERO), ".2f"),
+                "net_credit": format(max(credit - debit, ZERO), ".2f"),
+            })
+        totals_by_currency = [{
+            "currency": currency, "debits": format(values["debits"], ".2f"),
+            "credits": format(values["credits"], ".2f"),
+            "balanced": values["debits"] == values["credits"],
+        } for currency, values in sorted(totals.items())]
+        return Response({
+            "basis": "Posted journal entries only; draft journals are excluded.",
+            "balances": balances,
+            "totals_by_currency": totals_by_currency,
+        })
