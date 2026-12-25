@@ -1257,3 +1257,24 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   completed.
 - No Render cron was configured, no database migration was applied, no merge
   to `main`, and no production deployment or order/stock data was changed.
+
+
+### Stock reservation hardening follow-up — 2026-12-25
+
+- Payment/expiry concurrency review found that stock release must serialize with
+  provider status refresh. The release service now locks the payment row before
+  the order row, matching the payment verification lock order; when no payment
+  exists it rechecks after acquiring the order lock to catch an initialization
+  committed while it waited.
+- The COD delivery admin action now consumes its held reservation when delivery
+  is confirmed. This closes the non-expiring COD reservation lifecycle without
+  restoring stock.
+- Added read-only Django admin registers for reservations and reservation
+  events, plus a regression test for COD delivery consumption.
+- Follow-up commits: `00a7bac` (payment/expiry serialization),
+  `03e891e` (admin audit and COD consumption),
+  `d90b9eb` (COD delivery regression test).
+- GitHub Actions still reports no workflow run/status for the latest branch
+  commits despite the workflow declaring push triggers for this branch. Treat
+  all newly added stock lifecycle tests as unverified until an actual CI run or
+  local test execution is available.
