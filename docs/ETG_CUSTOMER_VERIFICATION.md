@@ -92,3 +92,10 @@ Staff access: `/business-os/shipment-verification/`. The console supports shipme
 ## Verification audit history
 
 Staff can read the latest 20 shipment verification events through `GET /api/shipping/shipments/{id}/verification/history/` or the scanner console. The response contains purpose, result, event detail, staff username and timestamp; it excludes customer contact information and QR/OTP secrets. Access is staff-only.
+
+
+## Enock Shopping Center customer order integration
+
+The authenticated marketplace order detail page loads the order through the existing owner-scoped GET /api/orders/{id}/ endpoint. The response includes a shipment_summary when a shipment exists: tracking number, status, estimated/actual delivery dates and the latest event title/time. The customer sees this information inside Enock Shopping Center's order progress panel.
+
+The summary deliberately excludes courier GPS coordinates, destination coordinates, internal event descriptions, private location notes and verification secrets. Order ownership remains enforced by the order API queryset; another customer's order returns not found. The shipment-bound QR + OTP scanner remains a staff-only ETG Business OS operation.
