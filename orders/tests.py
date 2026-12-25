@@ -676,10 +676,12 @@ class CustomerOrderShipmentSummaryTests(APITestCase):
     def setUp(self):
         self.customer = User.objects.create_user(
             username="shipment-summary-customer",
+            email="shipment-summary-customer@example.com",
             password="Strong-test-password-123",
         )
         self.other_customer = User.objects.create_user(
             username="shipment-summary-other",
+            email="shipment-summary-other@example.com",
             password="Strong-test-password-123",
         )
         self.order = Order.objects.create(
