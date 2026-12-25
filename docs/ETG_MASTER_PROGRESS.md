@@ -392,3 +392,29 @@ restored-database rehearsal, and separate approval.
   Payout settlement remains a separate, not-yet-enabled workflow.
 - These tests ran against a fresh in-memory SQLite database and mocked provider
   calls. They do not certify live MTN, Airtel, Stripe, PostgreSQL, or Render.
+
+
+## Financial reporting and group architecture — 2026-12-25
+
+- Corrected the seller dashboard revenue snapshot: it now sums saved order-item
+  unit price multiplied by quantity, and includes only paid, processing,
+  shipped and delivered orders. Pending, cancelled and refunded orders are
+  excluded. This is gross merchandise value for eligible orders, not the
+  seller's post-commission payout balance.
+- Added a dashboard regression test covering quantity multiplication and
+  exclusion of cancelled orders.
+- Added docs/ETG_GROUP_ARCHITECTURE_AND_ROADMAP.md to preserve the parent
+  company vision and independent divisions: commerce/fintech, AI/software,
+  connectivity/infrastructure, hardware/IoT, media/communications,
+  partnerships/distribution and digital services. It defines shared platform
+  capabilities, security rules and staged delivery from Uganda to international
+  markets.
+- Commission creation is deliberately not yet attached to checkout or payment
+  success. The current commission model is one record per seller/order, while
+  the marketplace must first support order-item-level rate snapshots,
+  COD collection confirmation, refunds/partial reversals and settlement
+  evidence. Creating payable commission before those rules exist could
+  overstate seller liabilities. The next finance phase must implement these
+  controls rather than treating approval as payment.
+- No payout execution, live provider call, production database migration,
+  merge to main, or Render deployment was performed in this work batch.
