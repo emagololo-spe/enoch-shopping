@@ -1,9 +1,13 @@
+from django.db import transaction
 from django.db.models import Count, Q
-from rest_framework import mixins, permissions, viewsets
-from rest_framework.decorators import action
-from rest_framework.response import Response
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework import mixins, permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
 
+from catalog.models import Product
 from .models import Conversation, Message
 from .serializers import ConversationSerializer, MessageSerializer
 
@@ -37,6 +41,40 @@ class ConversationViewSet(
 
     def perform_create(self, serializer):
         serializer.save(buyer=self.request.user)
+
+    @action(detail=False, methods=["post"], url_path="start")
+    def start(self, request):
+        """Start or reuse a buyer conversation for an active seller product."""
+        product_id = request.data.get("product")
+        if not product_id:
+            raise ValidationError({"product": "A product ID is required."})
+
+        with transaction.atomic():
+            product = get_object_or_404(
+                Product.objects.select_for_update().select_related("seller"),
+                pk=product_id,
+                status=Product.Status.ACTIVE,
+            )
+            if product.seller_id is None:
+                raise ValidationError(
+                    {"product": "This platform-owned listing has no external seller inbox."}
+                )
+            if product.seller.user_id == request.user.pk:
+                raise ValidationError(
+                    {"product": "You cannot start a buyer conversation with your own store."}
+                )
+
+            conversation, created = Conversation.objects.get_or_create(
+                buyer=request.user,
+                seller=product.seller,
+                product=product,
+            )
+            conversation = self.get_queryset().get(pk=conversation.pk)
+            serializer = self.get_serializer(conversation)
+            return Response(
+                serializer.data,
+                status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+            )
 
     @action(detail=True, methods=["post"], url_path="mark-read")
     def mark_read(self, request, pk=None):
