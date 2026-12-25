@@ -1904,3 +1904,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Refund posting is idempotent by refund-adjustment ID. A missing or unposted original commission journal blocks refund completion for finance review; legacy snapshots are not silently reversed without a corresponding original journal.
 - Tests cover partial refund allocation (UGX 40.00 gross = UGX 38.00 seller liability + UGX 2.00 commission), balanced journal totals, and duplicate retry prevention.
 - No customer refund is initiated by this accounting entry. External provider confirmation and evidence remain mandatory. Seller payout accounting is the next stage.
+
+
+## Evidence-backed seller payout ledger — 2026-12-25
+
+- Staff completion of a payout as PAID now triggers a balanced journal in the same admin transaction: debit seller payable and credit marketplace clearing for the evidenced payout amount.
+- Posting requires provider reference, settlement evidence, refund-reconciliation reference, settlement actor and timestamp.
+- The service verifies every approved seller earning has its original posted commission journal, every refund adjustment has its posted reversal journal, and prior paid payouts have posted settlement journals.
+- It verifies the current seller-payable and clearing accounts match the accounts used by the original commission journals, and prevents payouts exceeding the remaining posted seller liability after refunds and previous payouts.
+- Journal reference is deterministic per payout; retries reuse the existing posted journal. No provider transfer is initiated by this ledger entry.
+- Added tests for balanced payout journals, liability reduction and idempotent retries. No historical payout or commission records were backfilled.
