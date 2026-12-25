@@ -701,6 +701,7 @@ class SellerProductManagementWorkflowTests(TestCase):
         self.assertTrue(created.slug.startswith("new-seller-laptop-"))
 
     def test_seller_can_edit_own_product_and_edit_requires_reapproval(self):
+        from catalog.models import Product
         self.client.force_login(self.owner)
         response = self.client.post(
             reverse("storefront:seller_product_edit", args=[self.product.pk]),
