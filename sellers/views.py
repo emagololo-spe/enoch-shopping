@@ -1,4 +1,4 @@
-from django.db.models import Count, Sum
+from django.db.models import F, Sum
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -39,7 +39,7 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
         order_ids = item_qs.values_list("order_id", flat=True).distinct()
         orders = Order.objects.filter(id__in=order_ids)
 
-        revenue = item_qs.aggregate(total=Sum("unit_price"))["total"] or 0
+        # Gross merchandise value from fulfilled/paid orders only.\n        # Multiply saved unit price by quantity; exclude pending, cancelled\n        # and refunded orders from this seller revenue snapshot.\n        revenue = item_qs.filter(\n            order__status__in=[\n                Order.Status.PAID, Order.Status.PROCESSING,\n                Order.Status.SHIPPED, Order.Status.DELIVERED,\n            ]\n        ).aggregate(total=Sum(F("unit_price") * F("quantity")))["total"] or 0
         return Response({
             "seller": SellerProfileSerializer(seller).data,
             "metrics": {
