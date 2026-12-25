@@ -260,3 +260,7 @@ This checklist describes the target product, not a claim that every pictured cap
 
 - [x] Advertising initial migration added; app registered in production Django settings; authenticated API router mounted at /api/advertising/.
 - [ ] Verify migration consistency, integrated test suite and API tests in CI before treating advertising integration as complete.
+
+- [x] Staff-only advertising moderation queue page with approve/reject forms, mandatory rejection reason, dashboard staff link and access/approval regression tests.
+- [x] Reviewed campaigns are fully read-only in Django admin, not just their status field.
+- [ ] Confirm latest integrated CI run after migration index-name correction and staff page changes.
