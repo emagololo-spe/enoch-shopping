@@ -103,3 +103,31 @@ def review_income_record(record_id, actor, decision, note=""):
                   "evidence_reference": record.evidence_reference},
     )
     return record
+
+@transaction.atomic
+def review_asset_event(event_id, actor, decision, note=""):
+    from .models import AssetEvent
+
+    event = AssetEvent.objects.select_for_update().get(pk=event_id)
+    if event.status != AssetEvent.Status.PENDING:
+        raise ValidationError("Only pending asset events can be reviewed.")
+    if event.submitted_by_id == actor.pk:
+        raise ValidationError("The person submitting an asset event cannot review it.")
+    if decision not in {"approve", "reject"}:
+        raise ValidationError("Decision must be approve or reject.")
+    note = (note or "").strip()
+    if decision == "reject" and not note:
+        raise ValidationError("A reason is required when rejecting an asset event.")
+    new_status = AssetEvent.Status.APPROVED if decision == "approve" else AssetEvent.Status.REJECTED
+    AssetEvent.objects.filter(pk=event.pk, status=AssetEvent.Status.PENDING).update(
+        status=new_status, reviewed_by=actor, reviewed_at=timezone.now(), review_note=note
+    )
+    event.refresh_from_db()
+    FinanceAuditEvent.objects.create(
+        entity_type="asset_event", object_id=event.pk, action=new_status, actor=actor, note=note,
+        metadata={
+            "asset_tag": event.asset.asset_tag, "event_type": event.event_type,
+            "source_reference": event.source_reference, "evidence_reference": event.evidence_reference,
+        },
+    )
+    return event
