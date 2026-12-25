@@ -187,7 +187,7 @@ class SellerItemFulfilmentSecurityTests(APITestCase):
         from catalog.models import Category, Product
         from orders.models import Order, OrderItem
         from sellers.models import SellerProfile
-        from .models import SellerItemFulfilment, SellerItemFulfilmentEvent
+        from .models import SellerItemFulfilment, SellerItemFulfilmentEvent, Shipment
 
         User = get_user_model()
         self.seller_user = User.objects.create_user(
@@ -232,6 +232,7 @@ class SellerItemFulfilmentSecurityTests(APITestCase):
         )
         self.fulfilment = SellerItemFulfilment.objects.create(order_item=self.item, seller=self.seller)
         self.other_fulfilment = SellerItemFulfilment.objects.create(order_item=self.other_item, seller=self.other_seller)
+        self.shipment = Shipment.objects.create(order=self.order)
         SellerItemFulfilmentEvent.objects.create(
             fulfilment=self.fulfilment, previous_status="", new_status="pending", actor=self.seller_user,
             note="Created for seller preparation.",
@@ -259,7 +260,8 @@ class SellerItemFulfilmentSecurityTests(APITestCase):
         self.order.refresh_from_db()
         self.assertEqual(self.fulfilment.status, SellerItemFulfilment.Status.HANDED_OVER)
         self.assertEqual(self.order.status, "pending")
-        self.assertFalse(Shipment.objects.filter(order=self.order).exists())
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
         self.assertEqual(self.fulfilment.events.count(), 5)
 
     def test_seller_cannot_access_another_sellers_item(self):
@@ -310,3 +312,51 @@ class SellerItemFulfilmentSecurityTests(APITestCase):
         with self.assertRaises(ValueError):
             event.delete()
         self.assertEqual(SellerItemFulfilmentEvent.objects.get(pk=event.pk).note, "Created for seller preparation.")
+
+
+class SellerHandoverShipmentGateTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order, OrderItem
+        from sellers.models import SellerProfile
+        from catalog.models import Category, Product
+        from .models import SellerItemFulfilment, Shipment
+        from .services import transition_shipment
+
+        User = get_user_model()
+        self.staff = User.objects.create_user(
+            username="handover-gate-staff", email="handover-gate-staff@example.test", is_staff=True
+        )
+        seller_user = User.objects.create_user(
+            username="handover-gate-seller", email="handover-gate-seller@example.test"
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user, store_name="Handover Gate Store", store_slug="handover-gate-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        buyer = User.objects.create_user(
+            username="handover-gate-buyer", email="handover-gate-buyer@example.test"
+        )
+        category = Category.objects.create(name="Handover Gate Category", slug="handover-gate-category")
+        product = Product.objects.create(
+            name="Handover Gate Product", slug="handover-gate-product", category=category,
+            seller=seller, sku="HANDOVER-GATE-001", price="10.00", currency="UGX",
+            stock_quantity=2, status=Product.Status.ACTIVE,
+        )
+        self.order = Order.objects.create(
+            user=buyer, status=Order.Status.PENDING, payment_method="cash_on_delivery"
+        )
+        item = OrderItem.objects.create(
+            order=self.order, product=product, product_name=product.name,
+            seller_name=seller.store_name, unit_price="10.00", quantity=1,
+        )
+        self.item_fulfilment = SellerItemFulfilment.objects.create(order_item=item, seller=seller)
+        self.shipment = Shipment.objects.create(order=self.order)
+        self.transition_shipment = transition_shipment
+
+    def test_staff_cannot_pick_up_before_all_seller_items_are_handed_over(self):
+        self.transition_shipment(self.shipment.pk, "processing", self.staff)
+        with self.assertRaisesMessage(ValueError, "Every seller-owned order item"):
+            self.transition_shipment(self.shipment.pk, "picked_up", self.staff)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, "processing")
