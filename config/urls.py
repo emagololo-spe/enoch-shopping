@@ -6,13 +6,14 @@ from config.health import health
 from admin_api import dashboard, finance_dashboard
 from users.views import customer_security_center
 from shipping.views import shipment_verification_console, driver_operations_portal
-from advertising.views import staff_campaign_moderation
+from advertising.views import staff_campaign_moderation, staff_campaign_billing
 
 urlpatterns = [
     path("account/security/", customer_security_center, name="customer_security_center"),
     path("business-os/shipment-verification/", shipment_verification_console, name="shipment_verification_console"),
     path("driver/operations/", driver_operations_portal, name="driver_operations_portal"),
     path("business-os/advertising/moderation/", staff_campaign_moderation, name="advertising_staff_moderation"),
+    path("business-os/advertising/billing/", staff_campaign_billing, name="advertising_staff_billing"),
     path("learn/", include("education.urls")),
     path("digital-services/", include("digital_services.urls")),
     path("", include("storefront.urls")),
