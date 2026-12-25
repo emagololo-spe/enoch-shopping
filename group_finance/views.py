@@ -9,12 +9,12 @@ from rest_framework.views import APIView
 
 from commissions.models import CommissionEntry, RefundAdjustment
 
-from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent
+from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent, LedgerAccount, JournalEntry
 from .serializers import (
     BusinessDivisionSerializer, ExpenseCategorySerializer,
     BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer, IncomeRecordSerializer, AssetRecordSerializer, AssetEventSerializer,
 )
-from .services import approve_budget, review_expense, settle_expense, review_income_record, review_asset_event
+from .services import approve_budget, review_expense, settle_expense, review_income_record, review_asset_event, post_journal_entry
 
 
 ZERO = Decimal("0.00")
@@ -288,3 +288,46 @@ class AssetEventReviewView(StaffAPIView):
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=400)
         return Response(AssetEventSerializer(event).data)
+
+
+class LedgerAccountListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = LedgerAccountSerializer
+    queryset = LedgerAccount.objects.all()
+
+
+class JournalEntryListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    queryset = JournalEntry.objects.select_related("created_by", "posted_by").prefetch_related("lines__account")
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return JournalEntryWriteSerializer
+        return JournalEntryReadSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        status_value = self.request.query_params.get("status")
+        currency = self.request.query_params.get("currency")
+        if status_value:
+            queryset = queryset.filter(status=status_value)
+        if currency:
+            queryset = queryset.filter(currency=currency.strip().upper())
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        journal = serializer.save()
+        return Response(JournalEntryReadSerializer(journal).data, status=status.HTTP_201_CREATED)
+
+
+class JournalEntryPostView(StaffAPIView):
+    def post(self, request, pk):
+        try:
+            journal = post_journal_entry(pk, request.user)
+        except JournalEntry.DoesNotExist:
+            return Response({"detail": "Journal entry not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response(JournalEntryReadSerializer(journal).data)
