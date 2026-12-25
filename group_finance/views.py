@@ -7,6 +7,8 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from commissions.models import CommissionEntry, RefundAdjustment
+
 from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent
 from .serializers import (
     BusinessDivisionSerializer, ExpenseCategorySerializer,
@@ -152,10 +154,33 @@ class GroupFinanceDashboardView(StaffAPIView):
                     "paid_expenses": format(paid, ".2f"),
                     "approved_budget_remaining_after_approved_and_paid": format(allocated - approved - paid, ".2f"),
                 })
+        commission_currencies = set(CommissionEntry.objects.values_list("currency", flat=True))
+        commission_currencies.update(RefundAdjustment.objects.values_list("currency", flat=True))
+        commission_rows = []
+        for currency in sorted(commission_currencies):
+            entries = CommissionEntry.objects.filter(currency=currency)
+            adjustments = RefundAdjustment.objects.filter(currency=currency)
+            gross = entries.aggregate(total=Sum("gross_amount"))["total"] or ZERO
+            commission = entries.aggregate(total=Sum("commission_amount"))["total"] or ZERO
+            seller_net = entries.aggregate(total=Sum("seller_net_amount"))["total"] or ZERO
+            commission_reversed = adjustments.aggregate(total=Sum("commission_reversal_amount"))["total"] or ZERO
+            seller_net_reversed = adjustments.aggregate(total=Sum("seller_net_reversal_amount"))["total"] or ZERO
+            commission_rows.append({
+                "currency": currency,
+                "entry_count": entries.count(),
+                "gross_order_value": format(gross, ".2f"),
+                "commission_snapshot_total": format(commission, ".2f"),
+                "commission_reversals": format(commission_reversed, ".2f"),
+                "net_commission_after_refunds": format(commission - commission_reversed, ".2f"),
+                "seller_net_snapshot_total": format(seller_net, ".2f"),
+                "seller_net_refund_reversals": format(seller_net_reversed, ".2f"),
+                "seller_net_after_refunds": format(seller_net - seller_net_reversed, ".2f"),
+            })
         return Response({
             "company": "ENOCK TECHNOLOGIES GROUP",
             "accounting_basis": "Approved budgets and expense records in the ETG group finance ledger.",
             "division_balances": rows,
+            "marketplace_commission_balances": commission_rows,
             "limitations": [
                 "This is an operational management report, not audited profit or a statutory financial statement.",
                 "Tax, depreciation, inventory valuation, payroll and bank reconciliation are not yet implemented. Verified income is an evidence-backed register, not a double-entry general ledger.",
