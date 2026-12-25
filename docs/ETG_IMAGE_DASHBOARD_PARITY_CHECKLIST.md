@@ -245,3 +245,5 @@ This checklist describes the target product, not a claim that every pictured cap
 
 
 - **Advertising & Marketing — API safety groundwork added:** advertiser-safe serializers now restrict campaign edits to drafts, bind creatives to the advertiser's own draft campaigns, validate campaign budgets/dates, and make spend/metrics read-only. Advertiser self-activation is blocked pending staff approval and billing verification. Advertising remains dormant and unrouted; migrations, integrated API endpoints, moderation/billing, consent-aware tracking and tests are still pending.
+
+- [x] Advertising creative and sponsorship default-off safeguard: video ads, banners, product promotions and sponsorships default inactive; advertiser API serializers cannot set active; product promotion ownership validation fails closed without an authenticated request context. Migration and integrated testing remain pending while the app stays dormant.
