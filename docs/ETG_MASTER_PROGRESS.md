@@ -1649,3 +1649,20 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   collection evidence/photo uploads and configurable jurisdiction-specific
   return windows remain future work. No production migration, main merge or
   Render deployment occurred.
+
+
+### Append-only return audit history — CI verified — 2026-12-25
+
+- Added `ReturnRequestEvent` with previous/new status, action, actor, note and
+  timestamp. Customer submission, staff review, collection and inspection each
+  create a separate event in the same database transaction as the status update.
+- Return actions now acquire a row lock before transition, preventing concurrent
+  staff actions from silently overwriting each other.
+- The customer/staff return API includes the read-only event history. Admin
+  access is read-only; model-level save/delete guards prevent ordinary edits
+  and deletion. This is application-level immutability, not protection against
+  privileged direct database manipulation.
+- Migration `shipping.0009_returnrequestevent` passed in CI. GitHub Actions
+  run `51816147850` passed Django system checks, migration consistency and
+  all 157 automated tests.
+- No production migration, main merge or Render deployment occurred.
