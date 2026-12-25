@@ -33,6 +33,15 @@
             <div class="small text-muted">Campaign budget</div>
           </div>
         </div>
+        {% for event in invoice.events.all %}
+          {% if event.event_type == "payment_reference_submitted" %}
+            <div class="alert alert-info mt-3 mb-0">
+              <strong>Advertiser submitted payment details — not yet verified</strong>
+              <div class="small mt-1">{{ event.note }}</div>
+              <div class="small text-muted">Submitted {{ event.created_at|date:"d M Y H:i" }} by {{ event.actor.username }}</div>
+            </div>
+          {% endif %}
+        {% endfor %}
         {% if invoice.status == "pending" %}
           <form method="post" class="row g-2 align-items-end border-top mt-3 pt-3">
             {% csrf_token %}
