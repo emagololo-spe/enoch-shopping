@@ -416,3 +416,20 @@ class ConfirmedRefundAuditTests(TestCase):
         linked_return.save(update_fields=["status"])
         with self.assertRaisesMessage(ValueError, "must remain received and inspected"):
             self.settle()
+
+
+    def test_staff_finance_reconciliation_api_lists_approved_refund_and_commission_snapshot(self):
+        self.client.force_login(self.finance_user)
+        response = self.client.get("/api/commissions/refund-reconciliation/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        row = response.data["results"][0]
+        self.assertEqual(row["refund_request_id"], self.refund.pk)
+        self.assertEqual(row["commission_entry_id"], self.entry.pk)
+        self.assertEqual(row["status"], "approved")
+        self.assertEqual(row["requested_amount"], "40.00")
+
+    def test_non_staff_cannot_read_finance_reconciliation_api(self):
+        self.client.force_login(self.customer)
+        response = self.client.get("/api/commissions/refund-reconciliation/")
+        self.assertEqual(response.status_code, 403)
