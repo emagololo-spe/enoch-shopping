@@ -53,7 +53,7 @@
       <div class="side-label">WORKSPACE</div>
       <a class="side-link active" href="/"><i class="fa-solid fa-grid-2"></i> Global Overview</a>
       <a class="side-link" href="/marketplace/"><i class="fa-solid fa-store"></i> Marketplace</a>
-      {% if request.user.is_staff %}<a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a><a class="side-link" href="/business-os/advertising/moderation/"><i class="fa-solid fa-bullhorn"></i> Advertising Review</a>{% endif %}
+      {% if request.user.is_staff %}<a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a><a class="side-link" href="/business-os/advertising/moderation/"><i class="fa-solid fa-bullhorn"></i> Advertising Review</a><a class="side-link" href="/business-os/advertising/billing/"><i class="fa-solid fa-file-invoice-dollar"></i> Advertising Billing</a>{% endif %}
       <a class="side-link" href="#finance"><i class="fa-solid fa-wallet"></i> Finance & Commissions</a>
       <div class="side-label">ETG DIVISIONS</div>
       <a class="side-link" href="#modules"><i class="fa-solid fa-layer-group"></i> All divisions</a>
@@ -69,7 +69,7 @@
     <main>
       <details class="module-list" id="mobile-modules">
         <summary>Open ETG navigation and divisions</summary>
-        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/">Business OS</a><a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a>{% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a><a class="side-link" href="/account/security/">Security Centre & QR</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/">Shipment QR Scanner</a>{% endif %}
+        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/">Business OS</a><a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a><a class="side-link" href="/business-os/advertising/billing/">Advertising Billing</a>{% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a><a class="side-link" href="/account/security/">Security Centre & QR</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/">Shipment QR Scanner</a>{% endif %}
       </details>
       <section class="welcome">
         <div><div class="eyebrow">Partner · Invest · Innovate · Grow</div><h1>Welcome to ETG Global Workspace</h1><p>One connected platform for business, technology, innovation and opportunity.</p></div>
