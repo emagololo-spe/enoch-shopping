@@ -375,3 +375,20 @@ restored-database rehearsal, and separate approval.
   treating this change set as verified.
 - No live payment credentials, provider endpoints, production database, or
   Render deployment were used.
+
+
+### Final verification — payment hardening
+- GitHub Actions run
+  https://github.com/emagololo-spe/enoch-shopping/actions/runs/51784704642
+  completed successfully on commit
+  `b1c973e40ba393b4d64f1d229e113bf449a69144`.
+- All 24 automated tests passed, including the new provider idempotency test.
+- Django system check passed and the migration consistency check reported no
+  pending model changes.
+- MTN MoMo collection now derives a stable provider transaction UUID from the
+  payment's external reference, so retrying a request after an ambiguous
+  network failure reuses the same transaction identifier.
+- The commission admin screen no longer offers a manual "mark paid" shortcut.
+  Payout settlement remains a separate, not-yet-enabled workflow.
+- These tests ran against a fresh in-memory SQLite database and mocked provider
+  calls. They do not certify live MTN, Airtel, Stripe, PostgreSQL, or Render.
