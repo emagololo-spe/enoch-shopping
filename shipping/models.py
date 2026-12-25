@@ -226,3 +226,34 @@ class SellerItemFulfilmentEvent(models.Model):
 
     def __str__(self):
         return f"Item fulfilment {self.fulfilment_id}: {self.new_status}"
+
+
+class ReturnRequestEvent(models.Model):
+    """Append-only audit trail for every customer/staff return lifecycle action."""
+
+    return_request = models.ForeignKey(
+        ReturnRequest, on_delete=models.PROTECT, related_name="events"
+    )
+    from_status = models.CharField(max_length=20, blank=True)
+    to_status = models.CharField(max_length=20, choices=ReturnRequest.Status.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.PROTECT, related_name="return_request_events",
+    )
+    action = models.CharField(max_length=40)
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Return request events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Return request events cannot be deleted.")
+
+    def __str__(self):
+        return f"Return #{self.return_request_id}: {self.from_status} -> {self.to_status}"
