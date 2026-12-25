@@ -268,3 +268,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Staff moderation page routed under Business OS, separate from the API router; dashboard links updated.
 - [x] Initial migration consistency confirmed by CI's makemigrations check; corrected duplicate test email fixtures and removed temporary isolated settings.
 - [ ] Awaiting fresh full CI confirmation for final advertising API and staff moderation tests.
+
+- [x] Advertising billing schema, advertiser invoice request, staff-only receipt verification, staff finance queue, and guarded campaign activation added. Payment gateway is not yet connected; manual staff verification only. CI verification pending.
