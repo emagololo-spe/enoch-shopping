@@ -555,3 +555,31 @@ class AutomaticLedgerPostingTests(APITestCase):
         )
         with self.assertRaises(ValidationError):
             post_finance_source("verified_income", record, self.actor)
+
+
+
+class LedgerReconciliationAPITests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_superuser(
+            username="ledger-audit-staff", email="ledger-audit@example.test",
+            password="strong-test-password",
+        )
+        self.user = User.objects.create_user(
+            username="ledger-audit-user", email="ledger-audit-user@example.test",
+            password="strong-test-password",
+        )
+
+    def test_reconciliation_is_staff_only(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get("/api/admin/group-finance/ledger/reconciliation/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_reconciliation_is_read_only_and_reports_currency_scoped_totals(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/admin/group-finance/ledger/reconciliation/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data["read_only"])
+        self.assertEqual(response.data["summary"]["source_records_checked"], 0)
+        self.assertEqual(response.data["discrepancies"], [])
+        self.assertEqual(response.data["orphan_journals"], [])
