@@ -375,8 +375,8 @@ class DeliveryProofWorkflowTests(APITestCase):
         from orders.models import Order
         from shipping.models import Shipment
         User = get_user_model()
-        self.customer = User.objects.create_user(username="pod-customer")
-        self.staff = User.objects.create_user(username="pod-staff", is_staff=True)
+        self.customer = User.objects.create_user(username="pod-customer", email="pod-customer@example.test")
+        self.staff = User.objects.create_user(username="pod-staff", email="pod-staff@example.test", is_staff=True)
         self.order = Order.objects.create(
             user=self.customer, payment_method="cash_on_delivery",
             status=Order.Status.PENDING, shipping_address="Private delivery address",
