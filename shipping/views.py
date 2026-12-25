@@ -165,14 +165,119 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class ReturnRequestViewSet(viewsets.ModelViewSet):
+    """Customer return initiation and staff-controlled collection/inspection."""
+
     serializer_class = ReturnRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
-        return ReturnRequest.objects.filter(user=self.request.user).order_by("-created_at")
+        queryset = ReturnRequest.objects.select_related("order", "user", "reviewed_by", "collected_by", "received_by")
+        if self.request.user.is_staff:
+            return queryset.order_by("-created_at")
+        return queryset.filter(user=self.request.user).order_by("-created_at")
 
+    @transaction.atomic
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        from orders.models import Order
+        from notifications.services import create_notification
+        order = serializer.validated_data["order"]
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.user_id != self.request.user.pk:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("You can request a return only for your own order.")
+        if order.status != Order.Status.DELIVERED:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"order": "A return can be requested only after the order is delivered."})
+        active_statuses = [
+            ReturnRequest.Status.REQUESTED,
+            ReturnRequest.Status.APPROVED,
+            ReturnRequest.Status.COLLECTED,
+        ]
+        if ReturnRequest.objects.select_for_update().filter(order=order, status__in=active_statuses).exists():
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"order": "An active return request already exists for this order."})
+        return_request = serializer.save(user=self.request.user)
+        create_notification(
+            self.request.user, "Return request received",
+            f"Your return request for order #{order.pk} has been submitted for review.",
+            notification_type="order", related_id=return_request.pk, related_type="return_request",
+        )
+
+    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAdminUser])
+    @transaction.atomic
+    def review(self, request, pk=None):
+        from django.utils import timezone
+        from notifications.services import create_notification
+        return_request = self.get_object()
+        decision = str(request.data.get("decision", "")).strip().lower()
+        note = str(request.data.get("staff_note", "")).strip()
+        if return_request.status != ReturnRequest.Status.REQUESTED:
+            return Response({"detail": "Only requested returns can be reviewed."}, status=status.HTTP_409_CONFLICT)
+        if decision not in {"approve", "reject"}:
+            return Response({"detail": "decision must be approve or reject."}, status=status.HTTP_400_BAD_REQUEST)
+        if decision == "reject" and len(note) < 5:
+            return Response({"detail": "A rejection explanation of at least five characters is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if len(note) > 3000:
+            return Response({"detail": "staff_note cannot exceed 3000 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        return_request.status = ReturnRequest.Status.APPROVED if decision == "approve" else ReturnRequest.Status.REJECTED
+        return_request.staff_note = note
+        return_request.reviewed_by = request.user
+        return_request.reviewed_at = timezone.now()
+        return_request.save(update_fields=["status", "staff_note", "reviewed_by", "reviewed_at", "updated_at"])
+        create_notification(
+            return_request.user,
+            "Return request approved" if decision == "approve" else "Return request declined",
+            f"Your return request for order #{return_request.order_id} was {decision}d. {note}".strip(),
+            notification_type="order", related_id=return_request.pk, related_type="return_request",
+        )
+        return Response(self.get_serializer(return_request).data)
+
+    @action(detail=True, methods=["post"], url_path="mark-collected", permission_classes=[permissions.IsAdminUser])
+    @transaction.atomic
+    def mark_collected(self, request, pk=None):
+        from django.utils import timezone
+        from notifications.services import create_notification
+        return_request = self.get_object()
+        note = str(request.data.get("staff_note", "")).strip()
+        if return_request.status != ReturnRequest.Status.APPROVED:
+            return Response({"detail": "Only approved returns can be marked collected."}, status=status.HTTP_409_CONFLICT)
+        if len(note) < 5 or len(note) > 3000:
+            return Response({"detail": "A collection note of 5 to 3000 characters is required."}, status=status.HTTP_400_BAD_REQUEST)
+        return_request.status = ReturnRequest.Status.COLLECTED
+        return_request.collected_by = request.user
+        return_request.collected_at = timezone.now()
+        return_request.staff_note = note
+        return_request.save(update_fields=["status", "collected_by", "collected_at", "staff_note", "updated_at"])
+        create_notification(
+            return_request.user, "Returned item collected",
+            f"The return for order #{return_request.order_id} has been collected.",
+            notification_type="order", related_id=return_request.pk, related_type="return_request",
+        )
+        return Response(self.get_serializer(return_request).data)
+
+    @action(detail=True, methods=["post"], url_path="mark-received", permission_classes=[permissions.IsAdminUser])
+    @transaction.atomic
+    def mark_received(self, request, pk=None):
+        from django.utils import timezone
+        from notifications.services import create_notification
+        return_request = self.get_object()
+        note = str(request.data.get("inspection_note", "")).strip()
+        if return_request.status != ReturnRequest.Status.COLLECTED:
+            return Response({"detail": "Only collected returns can be received and inspected."}, status=status.HTTP_409_CONFLICT)
+        if len(note) < 5 or len(note) > 3000:
+            return Response({"detail": "An inspection note of 5 to 3000 characters is required."}, status=status.HTTP_400_BAD_REQUEST)
+        return_request.status = ReturnRequest.Status.RECEIVED
+        return_request.received_by = request.user
+        return_request.received_at = timezone.now()
+        return_request.staff_note = (return_request.staff_note + "\\nInspection: " + note).strip()
+        return_request.save(update_fields=["status", "received_by", "received_at", "staff_note", "updated_at"])
+        create_notification(
+            return_request.user, "Returned item received",
+            f"The return for order #{return_request.order_id} has been received and inspected. Any refund is handled separately after finance/provider verification.",
+            notification_type="order", related_id=return_request.pk, related_type="return_request",
+        )
+        return Response(self.get_serializer(return_request).data)
 
 
 class PublicTrackingViewSet(viewsets.ViewSet):
