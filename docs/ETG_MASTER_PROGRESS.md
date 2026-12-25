@@ -2398,3 +2398,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added audit-history panel to staff scanner console with manual refresh and refresh after challenge issue / successful verification.
 - Added an API test asserting staff can read the recorded verification event and actor.
 - CI must pass on the latest commit before this milestone is marked verified. No production deployment or database changes.
+
+
+## Enock Shopping Center ↔ ETG shared identity connection — 2026-12-25
+
+- Enock Shopping Center and ETG use the same Django project, authentication user model and database. The existing customer QR credential is therefore the shared ETG customer identity credential, not a second marketplace-specific QR.
+- Added a customer-facing Security & QR entry to the authenticated marketplace navigation and My Account page. Customers can reach the existing Security Centre from the shopping app to verify contact details, issue/download/refresh/revoke their shared QR.
+- Shipment verification continues to bind the same customer credential and email OTP to the exact Enock Shopping order's shipment via the Shipment → Order → User relationship.
+- Staff-only scanner and audit history remain inside ETG Business OS. The marketplace customer can manage identity and track orders, but cannot use staff verification actions.
+- This is an in-project integration, not a separate mobile APK or an external app-to-app API. SMS and production email delivery still require provider configuration.
