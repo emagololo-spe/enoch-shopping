@@ -333,3 +333,90 @@ def post_marketplace_refund_adjustment(adjustment, actor):
         ))
     JournalLine.objects.bulk_create(lines)
     return post_journal_entry(journal.pk, actor)
+
+
+@transaction.atomic
+def settle_seller_payout(payout_id, actor):
+    """Post a seller payout only against reconciled, already-posted seller liabilities."""
+    from decimal import Decimal
+    from commissions.models import CommissionEntry, RefundAdjustment
+    from sellers.models import SellerPayout
+    from .models import MarketplaceCommissionPostingMap
+
+    payout = SellerPayout.objects.select_for_update().select_related("seller").get(pk=payout_id)
+    if payout.status != SellerPayout.Status.PAID or payout.settled_by_id != actor.pk:
+        raise ValidationError("Only the recorded payout settlement actor can post a paid payout.")
+    if not all((payout.provider_reference.strip(), payout.settlement_evidence_reference.strip(),
+                payout.refund_reconciliation_reference.strip(), payout.settled_at)):
+        raise ValidationError("A paid payout requires provider, settlement, refund reconciliation and audit evidence.")
+    reference = f"AUTO-SELLER-PAYOUT-{payout.pk}"
+    existing = JournalEntry.objects.filter(reference=reference).first()
+    if existing:
+        if existing.status != JournalEntry.Status.POSTED:
+            raise ValidationError("A seller payout journal exists but is not posted; staff review is required.")
+        return existing
+
+    entries = list(CommissionEntry.objects.select_for_update().filter(
+        seller=payout.seller, currency=payout.currency, status=CommissionEntry.Status.APPROVED
+    ))
+    if not entries:
+        raise ValidationError("No approved seller commission entries exist for this payout.")
+    entry_ids = [entry.pk for entry in entries]
+    mapping = MarketplaceCommissionPostingMap.objects.select_for_update().select_related(
+        "clearing_asset_account", "seller_payable_account"
+    ).filter(is_active=True).first()
+    if not mapping or not mapping.clearing_asset_account.is_active or not mapping.seller_payable_account.is_active:
+        raise ValidationError("An active marketplace clearing and seller payable mapping is required.")
+    for entry in entries:
+        original = JournalEntry.objects.filter(
+            reference=f"AUTO-MARKETPLACE-COMMISSION-{entry.pk}", status=JournalEntry.Status.POSTED
+        ).first()
+        if not original:
+            raise ValidationError("An approved seller earning has no posted original journal; finance review is required.")
+        original_lines = list(JournalLine.objects.filter(journal=original).select_related("account"))
+        if not any(line.account_id == mapping.seller_payable_account_id and line.credit == entry.seller_net_amount for line in original_lines):
+            raise ValidationError("Seller payable account mapping differs from the original commission journal.")
+        if not any(line.account_id == mapping.clearing_asset_account_id and line.debit == entry.gross_amount for line in original_lines):
+            raise ValidationError("Clearing account mapping differs from the original commission journal.")
+
+    refunds = list(RefundAdjustment.objects.filter(commission_entry_id__in=entry_ids))
+    refund_total = Decimal("0.00")
+    for adjustment in refunds:
+        reversal = JournalEntry.objects.filter(
+            reference=f"AUTO-MARKETPLACE-REFUND-{adjustment.pk}", status=JournalEntry.Status.POSTED
+        ).first()
+        if not reversal:
+            raise ValidationError("A seller refund adjustment has no posted reversal journal; finance review is required.")
+        refund_total += adjustment.seller_net_reversal_amount
+
+    prior_paid = SellerPayout.objects.select_for_update().filter(
+        seller=payout.seller, currency=payout.currency, status=SellerPayout.Status.PAID
+    ).exclude(pk=payout.pk)
+    prior_paid_total = Decimal("0.00")
+    for previous_payout in prior_paid:
+        prior_journal = JournalEntry.objects.filter(
+            reference=f"AUTO-SELLER-PAYOUT-{previous_payout.pk}", status=JournalEntry.Status.POSTED
+        ).first()
+        if not prior_journal:
+            raise ValidationError("A previously paid seller payout has no posted journal; finance review is required.")
+        prior_paid_total += previous_payout.amount
+
+    liability_total = sum((entry.seller_net_amount for entry in entries), Decimal("0.00"))
+    available_liability = liability_total - refund_total - prior_paid_total
+    if payout.amount > available_liability:
+        raise ValidationError("Payout exceeds the reconciled posted seller liability.")
+
+    journal = JournalEntry.objects.create(
+        reference=reference, entry_date=payout.settled_at.date(),
+        description=f"Seller payout #{payout.pk} settlement",
+        currency=payout.currency, created_by=actor,
+    )
+    JournalLine.objects.bulk_create([
+        JournalLine(journal=journal, account=mapping.seller_payable_account,
+                    debit=payout.amount, credit=Decimal("0.00"),
+                    memo=f"Reduce seller payable for payout #{payout.pk}"),
+        JournalLine(journal=journal, account=mapping.clearing_asset_account,
+                    debit=Decimal("0.00"), credit=payout.amount,
+                    memo=f"Record evidenced payout settlement #{payout.pk}"),
+    ])
+    return post_journal_entry(journal.pk, actor)
