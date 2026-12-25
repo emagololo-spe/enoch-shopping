@@ -70,9 +70,23 @@ class SellerPayoutListCreateView(APIView):
         if seller.status != SellerProfile.Status.VERIFIED:
             return Response({"detail": "Only verified sellers can request payouts."}, status=403)
 
-        earned = CommissionEntry.objects.filter(
-            seller=seller, status=CommissionEntry.Status.APPROVED, currency=currency
-        ).aggregate(total=Sum("seller_net_amount"))["total"] or Decimal("0.00")
+        # Lock the eligible commission rows as well as the seller row. Refund
+        # adjustments lock the same commission rows, preventing a payout request
+        # from racing a confirmed refund reversal.
+        eligible_entries = list(
+            CommissionEntry.objects.select_for_update().filter(
+                seller=seller, status=CommissionEntry.Status.APPROVED, currency=currency
+            )
+        )
+        entry_ids = [entry.pk for entry in eligible_entries]
+        earned = sum((entry.seller_net_amount for entry in eligible_entries), Decimal("0.00"))
+        reversed_amount = Decimal("0.00")
+        if entry_ids:
+            from commissions.models import RefundAdjustment
+            reversed_amount = RefundAdjustment.objects.filter(
+                commission_entry_id__in=entry_ids
+            ).aggregate(total=Sum("seller_net_reversal_amount"))["total"] or Decimal("0.00")
+        earned -= reversed_amount
         reserved = SellerPayout.objects.filter(
             seller=seller, currency=currency,
             status__in=[SellerPayout.Status.PENDING, SellerPayout.Status.PROCESSING, SellerPayout.Status.PAID],
