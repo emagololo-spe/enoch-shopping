@@ -1,7 +1,9 @@
+import csv
 from rest_framework import viewsets, permissions, status
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import HttpResponse
 from django.views.decorators.http import require_http_methods
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -482,6 +484,26 @@ def staff_campaign_billing(request):
             search_filter |= Q(pk=int(search_term))
         invoices = invoices.filter(search_filter).distinct()
     invoices = invoices.order_by("status", "-issued_at")
+    if request.GET.get("export") == "csv":
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="etg-advertising-finance-reconciliation.csv"'
+        response.write("\\ufeff")
+        writer = csv.writer(response)
+        writer.writerow([
+            "Invoice ID", "Campaign", "Advertiser", "Advertiser email",
+            "Currency", "Amount", "Invoice status", "Payment method",
+            "Payment reference", "Issued at", "Verified at", "Verified by",
+        ])
+        for invoice in invoices:
+            writer.writerow([
+                invoice.pk, invoice.campaign.name, invoice.campaign.advertiser.username,
+                invoice.campaign.advertiser.email, invoice.currency, invoice.amount,
+                invoice.get_status_display(), invoice.payment_method,
+                invoice.payment_reference, invoice.issued_at.isoformat(),
+                invoice.verified_at.isoformat() if invoice.verified_at else "",
+                invoice.verified_by.username if invoice.verified_by else "",
+            ])
+        return response
     currency_totals = list(
         base_invoices.filter(status=AdCampaignInvoice.Status.PAID)
         .values("currency")
