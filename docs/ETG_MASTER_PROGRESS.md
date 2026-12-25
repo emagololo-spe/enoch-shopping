@@ -1075,3 +1075,30 @@ restored-database rehearsal, and separate approval.
   `solid-invention`. GitHub Actions run `51807500803` was confirmed in progress;
   source checkout completed and Python setup was underway. Final test result
   must be checked before this change is marked CI-passed.
+
+
+### Seller payout audit history — 2026-12-25
+
+- Added `SellerPayoutEvent` and migration
+  `sellers.0006_sellerpayoutevent`. Payout requests create a `requested`
+  event; staff status changes create a `status_changed` event with actor,
+  previous/new status, timestamp and a bounded operational note.
+- Seller payout responses now include their own read-only event history. The
+  list query prefetches events; payout records remain filtered to the signed-in
+  seller.
+- Django admin exposes payout events as read-only and blocks add/change/delete.
+  Payout status transitions are constrained: pending can move to processing or
+  cancelled; processing can move to paid, failed or cancelled; paid, failed
+  and cancelled are terminal.
+- Added tests for immutable event save/delete, seller-visible history and
+  invalid same-status events.
+- Important limitation: model-level save/delete guards and admin restrictions
+  do not prevent privileged direct SQL or bulk QuerySet updates. Database-level
+  tamper evidence/immutability is not yet implemented.
+- CI run `51807500803` completed successfully after the strict payout retry
+  validation changes: system check, migration consistency and automated test
+  steps all passed. This run predates the new payout audit event implementation.
+- The audit-event migration and tests are committed on `solid-invention`;
+  a fresh CI run is required before this latest work is considered verified.
+- No production database migration, main merge, provider payout transfer or
+  Render deployment was performed.
