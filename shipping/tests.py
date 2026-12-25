@@ -543,6 +543,8 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.assertGreaterEqual(
             Notification.objects.filter(user=self.customer, related_type="return_request").count(), 4
         )
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.submit().status_code, 400)
 
     def test_customer_cannot_review_return_and_rejection_requires_explanation(self):
         self.assertEqual(self.submit().status_code, 201)
