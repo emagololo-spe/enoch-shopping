@@ -292,3 +292,110 @@ class CommissionEntryAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 405)
+
+
+class ConfirmedRefundAuditTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem, RefundRequest
+        from sellers.models import SellerProfile
+        from .models import CommissionEntry
+
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username="refund-audit-customer", email="refund-audit-customer@example.test"
+        )
+        self.seller_user = User.objects.create_user(
+            username="refund-audit-seller", email="refund-audit-seller@example.test"
+        )
+        self.finance_user = User.objects.create_user(
+            username="refund-audit-finance", email="refund-audit-finance@example.test", is_staff=True
+        )
+        seller = SellerProfile.objects.create(
+            user=self.seller_user, store_name="Refund Audit Store",
+            store_slug="refund-audit-store",
+        )
+        category = Category.objects.create(name="Refund Audit Category", slug="refund-audit-category")
+        product = Product.objects.create(
+            name="Refund Audit Product", slug="refund-audit-product", category=category,
+            seller=seller, sku="REFUND-AUDIT-001", price=Decimal("100.00"),
+            currency="UGX", stock_quantity=1, status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED, currency="UGX",
+            subtotal=Decimal("100.00"), total=Decimal("100.00"),
+            payment_method="cash_on_delivery",
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            seller_name=seller.store_name, unit_price=Decimal("100.00"), quantity=1,
+        )
+        self.entry = CommissionEntry.objects.create(
+            order_item=item, seller=seller, buyer=self.customer,
+            order_reference=f"ORDER-{order.pk}", currency="UGX",
+            gross_amount=Decimal("100.00"), commission_rate=Decimal("5.00"),
+            commission_amount=Decimal("5.00"), seller_net_amount=Decimal("95.00"),
+            eligibility_event=CommissionEntry.EligibilityEvent.COD_DELIVERED,
+            idempotency_key=f"refund-audit-entry:{item.pk}",
+        )
+        self.refund = RefundRequest.objects.create(
+            order_item=item, customer=self.customer,
+            requested_amount=Decimal("40.00"), reason="Item arrived damaged.",
+            status=RefundRequest.Status.APPROVED, reviewed_by=self.finance_user,
+        )
+
+    def settle(self):
+        from .services import record_confirmed_refund
+        return record_confirmed_refund(
+            commission_entry_id=self.entry.pk,
+            refunded_gross_amount="40.00",
+            refund_reference="REFUND-AUDIT-001",
+            provider_reference="PROVIDER-AUDIT-001",
+            evidence_reference="BANK-STATEMENT-ROW-77",
+            reason="Provider confirmed the partial refund.",
+            idempotency_key="refund-audit-idempotency-001",
+            processed_by=self.finance_user,
+            refund_request_id=self.refund.pk,
+        )
+
+    def test_provider_confirmed_refund_records_event_and_customer_notification(self):
+        from orders.models import RefundRequest, RefundRequestEvent
+        from notifications.models import Notification
+        adjustment, created = self.settle()
+        self.assertTrue(created)
+        self.refund.refresh_from_db()
+        self.assertEqual(self.refund.status, RefundRequest.Status.REFUNDED)
+        event = RefundRequestEvent.objects.get(refund_request=self.refund)
+        self.assertEqual(event.from_status, RefundRequest.Status.APPROVED)
+        self.assertEqual(event.to_status, RefundRequest.Status.REFUNDED)
+        self.assertEqual(event.action, "finance_provider_refund_confirmed")
+        self.assertEqual(event.actor, self.finance_user)
+        self.assertEqual(
+            Notification.objects.filter(
+                user=self.customer, related_type="refund_request", related_id=self.refund.pk
+            ).count(), 1
+        )
+        self.assertEqual(adjustment.commission_reversal_amount, Decimal("2.00"))
+        self.assertEqual(adjustment.seller_net_reversal_amount, Decimal("38.00"))
+        with self.assertRaisesMessage(ValueError, "immutable"):
+            event.save()
+        with self.assertRaisesMessage(ValueError, "cannot be deleted"):
+            event.delete()
+
+    def test_confirmed_refund_retry_is_idempotent_and_does_not_duplicate_audit(self):
+        from orders.models import RefundRequestEvent
+        from commissions.models import RefundAdjustment
+        from notifications.models import Notification
+        first, created_first = self.settle()
+        second, created_second = self.settle()
+        self.assertTrue(created_first)
+        self.assertFalse(created_second)
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(RefundAdjustment.objects.count(), 1)
+        self.assertEqual(RefundRequestEvent.objects.filter(refund_request=self.refund).count(), 1)
+        self.assertEqual(
+            Notification.objects.filter(
+                user=self.customer, related_type="refund_request", related_id=self.refund.pk
+            ).count(), 1
+        )
