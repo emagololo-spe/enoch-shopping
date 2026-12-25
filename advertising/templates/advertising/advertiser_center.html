@@ -135,7 +135,7 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center border-top pt-3 mt-2 gap-2">
               <div>
                 <strong>UGX {{ campaign.budget|floatformat:2 }}</strong>
-                <div class="small text-muted">Campaign budget · {{ campaign.banners.count }} banner(s)</div>
+                <div class="small text-muted">Campaign budget · {{ campaign.banners.count }} banner(s) · {{ campaign.video_ads.count }} video(s) · {{ campaign.product_promotions.count }} product promotion(s)</div>
               </div>
               <div class="d-flex flex-wrap gap-2">
                 {% if campaign.status == "draft" or campaign.status == "rejected" %}
