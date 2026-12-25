@@ -14,6 +14,7 @@ from .serializers import (
 
 
 class ShippingZoneViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [permissions.AllowAny]
     queryset = ShippingZone.objects.filter(active=True)
     serializer_class = ShippingZoneSerializer
 
