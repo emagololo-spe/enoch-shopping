@@ -801,3 +801,102 @@ class DeliveryExceptionReviewTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 404)
+
+
+class ShipmentBoundQrOtpVerificationTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.utils import timezone
+        from datetime import timedelta
+        from orders.models import Order
+        from users.verification import create_qr_credential
+        from users.models import CustomerVerificationCredential
+        from .models import Shipment
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username="shipment-verify-customer", email="shipment-verify@example.test",
+            password="customer-password",
+        )
+        self.customer.email_verified = True
+        self.customer.save(update_fields=["email_verified"])
+        self.staff = User.objects.create_user(
+            username="shipment-verify-staff", is_staff=True, password="staff-password",
+        )
+        self.order = Order.objects.create(
+            user=self.customer, status=Order.Status.PAID, payment_method="card",
+        )
+        self.shipment = Shipment.objects.create(
+            order=self.order, status=Shipment.Status.OUT_FOR_DELIVERY,
+        )
+        self.credential, self.qr_image = create_qr_credential(self.customer)
+        # Keep the raw token only in this test fixture; production stores only its digest.
+        import secrets
+        from django.conf import settings
+        import hashlib, hmac
+        self.raw_qr = secrets.token_urlsafe(32)
+        digest = hmac.new(settings.SECRET_KEY.encode(), self.raw_qr.encode(), hashlib.sha256).hexdigest()
+        self.credential.token_hash = digest
+        self.credential.save(update_fields=["token_hash"])
+        self.url = f"/api/shipping/shipments/{self.shipment.pk}/verification/"
+
+    def _issue(self, purpose="delivery"):
+        from unittest.mock import patch
+        with patch("shipping.verification.deliver_code"):
+            return self.client.post(self.url + "request/", {"purpose": purpose}, format="json")
+
+    def test_staff_issues_shipment_bound_code_and_customer_qr_plus_code_verifies_once(self):
+        from .models import ShipmentVerificationEvent, ShipmentVerificationChallenge
+        from .verification import _digest
+        self.client.force_authenticate(self.staff)
+        issued = self._issue()
+        self.assertEqual(issued.status_code, 201, issued.data)
+        challenge = ShipmentVerificationChallenge.objects.get(pk=issued.data["challenge_id"])
+        code = "482951"
+        challenge.code_hash = _digest(code)
+        challenge.save(update_fields=["code_hash"])
+        confirmed = self.client.post(
+            self.url + "confirm/",
+            {"challenge_id": challenge.pk, "code": code, "qr_token": self.raw_qr},
+            format="json",
+        )
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        self.assertTrue(confirmed.data["verified"])
+        challenge.refresh_from_db()
+        self.assertIsNotNone(challenge.consumed_at)
+        self.assertEqual(ShipmentVerificationEvent.objects.filter(challenge=challenge, result="verified").count(), 1)
+        replay = self.client.post(
+            self.url + "confirm/",
+            {"challenge_id": challenge.pk, "code": code, "qr_token": self.raw_qr},
+            format="json",
+        )
+        self.assertEqual(replay.status_code, 409)
+
+    def test_challenge_cannot_be_used_for_another_shipment_or_customer(self):
+        from orders.models import Order
+        from .models import Shipment, ShipmentVerificationChallenge
+        self.client.force_authenticate(self.staff)
+        issued = self._issue()
+        challenge = ShipmentVerificationChallenge.objects.get(pk=issued.data["challenge_id"])
+        other_order = Order.objects.create(user=self.customer, status=Order.Status.PAID)
+        other_shipment = Shipment.objects.create(order=other_order, status=Shipment.Status.OUT_FOR_DELIVERY)
+        response = self.client.post(
+            f"/api/shipping/shipments/{other_shipment.pk}/verification/confirm/",
+            {"challenge_id": challenge.pk, "code": "123456", "qr_token": self.raw_qr},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 409)
+
+    def test_non_staff_cannot_issue_or_confirm_challenge(self):
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self._issue().status_code, 403)
+        self.assertEqual(self.client.post(
+            self.url + "confirm/", {"challenge_id": 1, "code": "123456", "qr_token": self.raw_qr},
+            format="json",
+        ).status_code, 403)
+
+    def test_unverified_customer_email_cannot_receive_challenge(self):
+        self.customer.email_verified = False
+        self.customer.save(update_fields=["email_verified"])
+        self.client.force_authenticate(self.staff)
+        response = self._issue()
+        self.assertEqual(response.status_code, 409)
