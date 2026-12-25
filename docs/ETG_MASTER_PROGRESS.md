@@ -2157,3 +2157,14 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Cash-on-delivery order assignment remains a separate checkout notification and is not described as paid.
 - Added a payment workflow assertion for the seller notification. Fixed unique test email addresses in the seller dashboard tests after CI exposed collisions.
 - CI re-run pending. Provider webhooks remain fail-closed until provider-specific signature verification is implemented. No production deployment or main-branch merge.
+
+## Shipment location audit attribution — 2026-12-25
+
+- Staff-authenticated shipment location updates now attach the acting staff
+  account to the immutable ShipmentEvent record, closing an audit gap where
+  status-transition events had actors but location-update events did not.
+- Added regression coverage for the recorded actor, location and operational
+  note. The existing customer-facing tracking privacy boundary is unchanged.
+- Reuses the existing ShipmentEvent schema; no migration required.
+- CI must pass before this milestone is marked verified. No production
+  deployment, main-branch merge or production database change.
