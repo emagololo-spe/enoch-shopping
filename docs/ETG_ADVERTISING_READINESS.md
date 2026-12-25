@@ -86,3 +86,9 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Added a staff-only ETG dashboard navigation link and page access/approval tests.
 - Reviewed campaign fields become read-only in Django admin once a campaign leaves draft/rejected, preventing edits after submission or approval.
 - CI for the corrected migration index names and moderation screen is still running; do not treat the feature as verified until the latest integrated run passes.
+
+## Staff moderation page routing and CI fixture correction — 2026-12-26
+- Moved the staff moderation page out of the API router to the Business OS route /business-os/advertising/moderation/. The API router now contains API endpoints only; the ETG dashboard staff links point to the Business OS page.
+- Integrated CI confirmed the initial migration is consistent ("No changes detected"). The advertising API test class initially exposed duplicate blank email fixtures due to the custom User model's unique email constraint; test users now have unique email addresses.
+- Removed the obsolete isolated test settings/URL files now that advertising is part of the normal installed app and standard test suite.
+- Latest integrated CI after these fixes is pending.
