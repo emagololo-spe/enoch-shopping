@@ -2065,3 +2065,21 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - No schema migration or external provider dependency. CI must complete
   successfully before this milestone is marked verified. No production
   deployment or main-branch merge.
+
+
+## Seller-owned product management — 2026-12-25
+
+- Added a restricted seller inventory page and create/edit routes under
+  `/seller-center/products/`.
+- Added a ModelForm that exposes only name, description, active category,
+  price and stock quantity. Seller identity, SKU, slug, currency, commission
+  and publication status are controlled by the server.
+- Product creation assigns the authenticated verified seller, generates a
+  unique SKU and slug, applies the seller's default currency and commission,
+  and submits the listing as pending staff review.
+- Editing is scoped to the current seller's product. Every edit moves the
+  listing to pending review, so changed details are not silently republished.
+- Added tests for create/edit, ownership isolation, non-seller access,
+  unverified sellers and anonymous access.
+- Product images, deletion, bulk inventory updates and staff moderation UI
+  remain future work. No schema migration or production deployment was made.
