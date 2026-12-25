@@ -1,0 +1,31 @@
+{% extends "storefront/base.html" %}
+{% block title %}Discover Sellers | Enock Shopping Center{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <header class="mb-4">
+    <p class="text-primary fw-bold small mb-2">ETG MARKETPLACE</p>
+    <h1 class="fw-bold">Discover verified sellers</h1>
+    <p class="text-secondary">Explore independent businesses and their product collections.</p>
+  </header>
+  <form method="get" class="row g-2 mb-4" role="search">
+    <div class="col"><label class="visually-hidden" for="seller-search">Search sellers</label><input id="seller-search" class="form-control" type="search" name="q" value="{{ search_query }}" placeholder="Search stores or descriptions"></div>
+    <div class="col-auto"><button class="btn btn-primary" type="submit">Search</button></div>
+  </form>
+  <div class="row g-3">
+    {% for seller in sellers %}
+      <div class="col-12 col-md-6 col-lg-4">
+        <article class="card h-100 border-0 shadow-sm">
+          <div class="card-body">
+            <span class="badge text-bg-success mb-2">Verified seller</span>
+            <h2 class="h5 fw-bold">{{ seller.store_name }}</h2>
+            <p class="text-secondary">{{ seller.description|default:"Discover products from this ETG marketplace seller."|truncatewords:28 }}</p>
+            <a class="btn btn-outline-primary" href="{% url 'storefront:seller_storefront' seller.store_slug %}">Visit store</a>
+          </div>
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="alert alert-light border">No verified sellers match your search yet.</div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
