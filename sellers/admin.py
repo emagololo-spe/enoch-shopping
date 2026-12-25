@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.utils import timezone
 
-from .models import SellerProfile
+from .models import SellerProfile, SellerPayout
 
 
 @admin.register(SellerProfile)
@@ -36,9 +36,6 @@ class SellerProfileAdmin(admin.ModelAdmin):
         queryset.update(commission_agreement_approved=False, updated_at=timezone.now())
 
 
-from .models import SellerPayout
-
-
 @admin.register(SellerPayout)
 class SellerPayoutAdmin(admin.ModelAdmin):
     list_display = (
@@ -52,25 +49,33 @@ class SellerPayoutAdmin(admin.ModelAdmin):
     )
     readonly_fields = (
         "seller", "amount", "currency", "payout_method",
-        "destination_reference", "idempotency_key", "created_at",
-        "paid_at",
+        "destination_reference", "idempotency_key", "created_at", "paid_at",
     )
     fields = (
         "seller", "amount", "currency", "status", "payout_method",
         "destination_reference", "idempotency_key", "provider_reference",
-        "settlement_evidence_reference", "refund_reconciliation_reference", "rejection_reason",
-        "reviewed_by", "reviewed_at", "settled_by", "settled_at",
-        "created_at", "paid_at",
+        "settlement_evidence_reference", "refund_reconciliation_reference",
+        "rejection_reason", "reviewed_by", "reviewed_at",
+        "settled_by", "settled_at", "created_at", "paid_at",
     )
 
     def save_model(self, request, obj, form, change):
-        if obj.status in (SellerPayout.Status.PROCESSING, SellerPayout.Status.FAILED, SellerPayout.Status.CANCELLED):
+        if obj.status in (
+            SellerPayout.Status.PROCESSING,
+            SellerPayout.Status.FAILED,
+            SellerPayout.Status.CANCELLED,
+        ):
             if obj.reviewed_by_id is None:
                 obj.reviewed_by = request.user
             if obj.reviewed_at is None:
                 obj.reviewed_at = timezone.now()
         if obj.status == SellerPayout.Status.PAID:
-            if (not obj.provider_reference.strip() or not obj.settlement_evidence_reference.strip()\n                    or not obj.refund_reconciliation_reference.strip()):
+            evidence_complete = all((
+                obj.provider_reference.strip(),
+                obj.settlement_evidence_reference.strip(),
+                obj.refund_reconciliation_reference.strip(),
+            ))
+            if not evidence_complete:
                 self.message_user(
                     request,
                     "Cannot mark paid: enter settlement, evidence and refund-reconciliation references.",
