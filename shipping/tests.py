@@ -691,3 +691,113 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertNotIn("customer", response.data)
         self.assertNotIn("Private courier note", str(response.data))
         self.assertNotIn("Secret customer address", str(response.data))
+
+class DeliveryExceptionReviewTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order
+        from .models import Shipment, ShipmentEvent
+
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username="exception-customer", email="exception-customer@example.test"
+        )
+        self.staff = User.objects.create_user(
+            username="exception-staff", email="exception-staff@example.test", is_staff=True
+        )
+        order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery",
+            status=Order.Status.PENDING, shipping_address="Private customer address",
+        )
+        self.shipment = Shipment.objects.create(
+            order=order, destination_address="Private customer address"
+        )
+        self.event = ShipmentEvent.objects.create(
+            shipment=self.shipment,
+            event_type=ShipmentEvent.EventType.EXCEPTION,
+            title="Delivery address could not be verified",
+            description="Private courier details must not be copied to the public review feed.",
+        )
+
+    def test_exception_queue_is_staff_only_and_does_not_expose_customer_data(self):
+        response = self.client.get("/api/shipping/shipments/exceptions/")
+        self.assertEqual(response.status_code, 403)
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/shipping/shipments/exceptions/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["count"], 1)
+        item = response.data["results"][0]
+        self.assertEqual(item["event_id"], self.event.pk)
+        self.assertEqual(item["review_status"], "open")
+        self.assertNotIn("destination_address", str(response.data))
+        self.assertNotIn("Private customer address", str(response.data))
+        self.assertNotIn("Private courier details", str(response.data))
+
+    def test_staff_resolution_is_a_separate_audit_record_and_closes_queue_item(self):
+        from django.contrib.admin.models import CHANGE, LogEntry
+        from django.contrib.contenttypes.models import ContentType
+        from .models import ShipmentEvent
+
+        self.client.force_authenticate(self.customer)
+        denied = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/resolve-exception/",
+            {"event_id": self.event.pk, "decision": "resolved", "note": "Address confirmed."},
+            format="json",
+        )
+        self.assertEqual(denied.status_code, 403)
+
+        self.client.force_authenticate(self.staff)
+        invalid = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/resolve-exception/",
+            {"event_id": self.event.pk, "decision": "resolved", "note": "No"},
+            format="json",
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/resolve-exception/",
+            {"event_id": self.event.pk, "decision": "resolved", "note": "Address confirmed with recipient."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["decision"], "resolved")
+
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.title, "Delivery address could not be verified")
+        with self.assertRaisesMessage(ValueError, "immutable"):
+            self.event.save()
+
+        content_type = ContentType.objects.get_for_model(ShipmentEvent)
+        audit = LogEntry.objects.get(
+            content_type=content_type, object_id=str(self.event.pk), action_flag=CHANGE
+        )
+        self.assertEqual(audit.user, self.staff)
+        self.assertIn("Address confirmed with recipient.", audit.change_message)
+
+        queue = self.client.get("/api/shipping/shipments/exceptions/")
+        self.assertEqual(queue.status_code, 200)
+        self.assertEqual(queue.data["count"], 0)
+
+        duplicate = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/resolve-exception/",
+            {"event_id": self.event.pk, "decision": "resolved", "note": "Resolved again."},
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 409)
+
+    def test_exception_cannot_be_resolved_through_another_shipment(self):
+        from orders.models import Order
+        from .models import Shipment
+
+        other_order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery",
+            status=Order.Status.PENDING,
+        )
+        other_shipment = Shipment.objects.create(order=other_order)
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            f"/api/shipping/shipments/{other_shipment.pk}/resolve-exception/",
+            {"event_id": self.event.pk, "decision": "escalated", "note": "Escalated for review."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 404)
