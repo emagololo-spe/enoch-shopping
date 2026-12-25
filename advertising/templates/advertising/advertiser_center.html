@@ -43,8 +43,29 @@
           </form>
         </div>
       </section>
+      <section class="card border-0 shadow-sm rounded-4 mt-3">
+        <div class="card-body p-4">
+          <h2 class="h5 mb-1">Add a banner creative</h2>
+          <p class="small text-muted mb-3">Upload a banner to one of your draft campaigns. It stays inactive until the full review and payment process is complete.</p>
+          <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_banner">
+            {% for field in banner_form %}
+              <div class="mb-3">
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="small text-danger mt-1">{{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            {% if banner_form.non_field_errors %}
+              {% for error in banner_form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+            {% endif %}
+            <button class="btn btn-outline-primary w-100" type="submit">Save banner creative</button>
+          </form>
+        </div>
+      </section>
       <div class="alert alert-info mt-3 small">
-        <strong>How it works:</strong> Create draft → prepare creative → submit for ETG review → receive approval → request invoice → pay using the instructed channel → ETG finance verifies receipt → authorised staff activates the campaign.
+        <strong>How it works:</strong> Create draft → upload at least one creative → submit for ETG review → receive approval → request invoice → pay using the instructed channel → ETG finance verifies receipt → authorised staff activates the campaign.
       </div>
     </div>
 
@@ -63,7 +84,7 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center border-top pt-3 mt-2 gap-2">
               <div>
                 <strong>UGX {{ campaign.budget|floatformat:2 }}</strong>
-                <div class="small text-muted">Campaign budget</div>
+                <div class="small text-muted">Campaign budget · {{ campaign.banners.count }} banner(s)</div>
               </div>
               <div class="d-flex flex-wrap gap-2">
                 {% if campaign.status == "draft" or campaign.status == "rejected" %}
