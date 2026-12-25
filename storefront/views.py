@@ -1,6 +1,10 @@
-from django.http import HttpResponse
+from django.contrib.auth.decorators import staff_member_required
+from django.contrib.auth.models import Group
+from django.db.models import Count
 from django.shortcuts import render
 from django.views.decorators.csrf import ensure_csrf_cookie
+
+from group_finance.models import BusinessDivision
 
 
 # ============================================================
@@ -141,5 +145,36 @@ def etg_dashboard(request):
         {
             "site_name": "ENOCK TECHNOLOGIES GROUP",
             "currency": "UGX",
+        },
+    )
+
+
+
+@staff_member_required
+def business_os(request):
+    """
+    Read-only ETG Business OS overview.
+
+    Access is limited to authenticated staff. Role and group changes remain
+    in Django's permission-managed admin until the dedicated workflow is built.
+    """
+    divisions = BusinessDivision.objects.annotate(
+        budget_count=Count("budgets", distinct=True),
+        expense_count=Count("expenses", distinct=True),
+    ).order_by("name")
+    access_groups = Group.objects.annotate(
+        member_count=Count("user", distinct=True),
+        permission_count=Count("permissions", distinct=True),
+    ).order_by("name")
+
+    return render(
+        request,
+        "storefront/business_os.html",
+        {
+            "site_name": "ETG Business OS",
+            "divisions": divisions,
+            "access_groups": access_groups,
+            "active_division_count": divisions.filter(is_active=True).count(),
+            "staff_group_count": access_groups.count(),
         },
     )
