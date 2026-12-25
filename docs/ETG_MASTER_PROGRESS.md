@@ -1710,7 +1710,7 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - No production migration, main merge or Render deployment occurred.
 
 
-### Item-scoped customer returns — implementation awaiting CI — 2026-12-25
+### Item-scoped customer returns — CI verified — 2026-12-25
 
 - Added an optional order-item reference to each return request. Existing
   order-level requests remain valid for backward compatibility.
@@ -1722,8 +1722,9 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   reconciliation remain separate; this change does not initiate any refund.
 - No return deadline was invented: an approved jurisdiction/business return
   policy is still required before enforcing a time window.
-- CI is pending. No production migration, main merge or Render deployment
-  occurred.
+- GitHub Actions run `51818051485` passed Django system checks, migration
+  consistency and the full automated test suite. No production migration,
+  main merge or Render deployment occurred.
 
 
 ### Return-to-refund linkage — implementation awaiting CI — 2026-12-25
@@ -1739,3 +1740,19 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   not initiate payment-provider refunds.
 - Migration and regression tests added; CI pending. No production migration,
   main merge or Render deployment occurred.
+
+
+### Return-to-refund linkage — implementation awaiting CI — 2026-12-25
+
+- Refund requests now accept an optional one-to-one link to a customer return.
+  A return can therefore be used by no more than one refund request.
+- When supplied, the return must belong to the same customer, order and exact
+  order item, and must have reached the received-and-inspected state.
+- Refund requests without a return link remain supported for the existing
+  refund workflow. The finance service continues to record only provider-
+  confirmed refunds and does not initiate a provider payment.
+- Added migration `orders.0007_refundrequest_return_request` and regression
+  coverage for valid links, pre-inspection rejection, mismatched items,
+  duplicate links and backward compatibility.
+- CI is pending. No production migration, main merge or Render deployment
+  occurred.
