@@ -335,6 +335,83 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             item["on_time_rate_percent"] = round((item["on_time"] / item["scored"]) * 100, 1) if item["scored"] else None
             carrier_performance.append(item)
 
+        # Driver performance is calculated from retained dispatch history and
+        # shipment outcomes; no customer contact or destination data is exposed.
+        driver_rows = ShipmentAssignment.objects.values(
+            "driver_id", "driver__full_name", "partner__name"
+        ).annotate(
+            total_assignments=Count("pk", distinct=True),
+            active_assignments=Count("pk", filter=Q(active=True), distinct=True),
+            completed_deliveries=Count("pk", filter=Q(
+                active=False, released_at__isnull=False,
+                shipment__status=Shipment.Status.DELIVERED,
+            ), distinct=True),
+            scored_deliveries=Count("pk", filter=Q(
+                active=False, released_at__isnull=False,
+                shipment__status=Shipment.Status.DELIVERED,
+                shipment__actual_delivery_date__isnull=False,
+                shipment__estimated_delivery__isnull=False,
+            ), distinct=True),
+            on_time_deliveries=Count("pk", filter=Q(
+                active=False, released_at__isnull=False,
+                shipment__status=Shipment.Status.DELIVERED,
+                shipment__actual_delivery_date__isnull=False,
+                shipment__estimated_delivery__isnull=False,
+                shipment__actual_delivery_date__lte=F("shipment__estimated_delivery"),
+            ), distinct=True),
+            late_deliveries=Count("pk", filter=Q(
+                active=False, released_at__isnull=False,
+                shipment__status=Shipment.Status.DELIVERED,
+                shipment__actual_delivery_date__isnull=False,
+                shipment__estimated_delivery__isnull=False,
+                shipment__actual_delivery_date__gt=F("shipment__estimated_delivery"),
+            ), distinct=True),
+            delivery_exceptions=Count("pk", filter=Q(
+                shipment__events__event_type__in=[
+                    ShipmentEvent.EventType.EXCEPTION,
+                    ShipmentEvent.EventType.ATTEMPTED_DELIVERY,
+                    ShipmentEvent.EventType.LOST,
+                ]
+            ), distinct=True),
+            completed_last_7_days=Count("pk", filter=Q(
+                active=False, released_at__date__gte=trend_start,
+                released_at__date__lte=today,
+                shipment__status=Shipment.Status.DELIVERED,
+            ), distinct=True),
+        ).order_by("driver__full_name", "driver_id")
+        driver_durations = {}
+        completed_assignments = ShipmentAssignment.objects.filter(
+            active=False, released_at__isnull=False,
+            shipment__status=Shipment.Status.DELIVERED,
+        ).values("driver_id", "assigned_at", "released_at")
+        for assignment in completed_assignments:
+            elapsed = (assignment["released_at"] - assignment["assigned_at"]).total_seconds() / 3600
+            bucket = driver_durations.setdefault(assignment["driver_id"], [])
+            if elapsed >= 0:
+                bucket.append(elapsed)
+        driver_performance = []
+        for row in driver_rows:
+            total = row["total_assignments"] or 0
+            completed = row["completed_deliveries"] or 0
+            scored = row["scored_deliveries"] or 0
+            durations = driver_durations.get(row["driver_id"], [])
+            driver_performance.append({
+                "driver_id": row["driver_id"],
+                "driver": row["driver__full_name"],
+                "partner": row["partner__name"],
+                "total_assignments": total,
+                "active_assignments": row["active_assignments"] or 0,
+                "completed_deliveries": completed,
+                "completion_rate_percent": round((completed / total) * 100, 1) if total else None,
+                "scored_deliveries": scored,
+                "on_time_deliveries": row["on_time_deliveries"] or 0,
+                "late_deliveries": row["late_deliveries"] or 0,
+                "on_time_rate_percent": round((row["on_time_deliveries"] / scored) * 100, 1) if scored else None,
+                "delivery_exceptions": row["delivery_exceptions"] or 0,
+                "completed_last_7_days": row["completed_last_7_days"] or 0,
+                "average_assignment_hours": round(sum(durations) / len(durations), 1) if durations else None,
+            })
+
         # Measure seller preparation from the first accepted event to handover.
         # Event timestamps are append-only; current updated_at is not a historical metric.
         handover_events = SellerItemFulfilmentEvent.objects.filter(
@@ -390,6 +467,11 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 "carrier_count": len(carrier_performance),
                 "carriers": carrier_performance,
                 "measurement_note": "Groups use the shipment's recorded carrier label. On-time rate includes delivered shipments with both estimated and actual dates; external carrier feeds are not connected.",
+            },
+            "driver_performance": {
+                "driver_count": len(driver_performance),
+                "drivers": driver_performance,
+                "measurement_note": "Completed delivery and timing metrics use released assignment records linked to delivered shipments. On-time rates exclude deliveries without both actual and estimated dates. Exceptions count distinct shipments with recorded exception, attempted-delivery or lost events. Assignment duration is elapsed time from dispatch assignment to recorded release.",
             },
             "delivery_performance": {
                 "delivered_with_estimate": scored_total,
