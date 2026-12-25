@@ -3,7 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied
 
-from .models import Order, OrderItem, OrderTaxSnapshot, StockReservation, StockReservationEvent
+from .models import Order, OrderItem, OrderTaxSnapshot, StockReservation, StockReservationEvent, RefundRequest, RefundRequestEvent
 
 
 @admin.register(Order)
@@ -82,6 +82,40 @@ class StockReservationEventAdmin(admin.ModelAdmin):
     list_filter = ("event_type",)
     search_fields = ("reservation__order_item__order__id", "reason")
     readonly_fields = tuple(field.name for field in StockReservationEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RefundRequest)
+class RefundRequestAdmin(admin.ModelAdmin):
+    list_display = ("id", "order_item", "customer", "requested_amount", "status", "created_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("order_item__order__id", "customer__username", "reason")
+    readonly_fields = tuple(field.name for field in RefundRequest._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RefundRequestEvent)
+class RefundRequestEventAdmin(admin.ModelAdmin):
+    list_display = ("refund_request", "action", "from_status", "to_status", "actor", "created_at")
+    list_filter = ("action", "to_status", "created_at")
+    search_fields = ("refund_request__order_item__order__id", "actor__username", "note")
+    readonly_fields = tuple(field.name for field in RefundRequestEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
