@@ -1,4 +1,5 @@
 from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group
 from django.db.models import Count, Sum
 from django.shortcuts import render
@@ -307,4 +308,15 @@ def staff_ledger_reconciliation_center(request):
         request,
         "storefront/staff_ledger_reconciliation.html",
         {"site_name": "ETG Ledger Reconciliation and Audit Centre"},
+    )
+
+
+@login_required
+@ensure_csrf_cookie
+def messaging_workspace(request):
+    """Authenticated inbox for the user's buyer and seller conversations."""
+    return render(
+        request,
+        "storefront/messaging_workspace.html",
+        {"site_name": "ETG Messages"},
     )
