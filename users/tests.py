@@ -156,3 +156,24 @@ class CustomerOtpAndQrVerificationTests(APITestCase):
         self.assertFalse(self.customer.email_verified)
         self.assertTrue(self.customer.phone_verified)
         self.assertIsNotNone(credential.revoked_at)
+
+class CustomerSecurityCentrePageTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="security-centre-user",
+            email="security-centre@example.test",
+            password="Strong-test-password-123",
+        )
+
+    def test_security_centre_requires_login(self):
+        response = self.client.get("/account/security/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+
+    def test_authenticated_customer_can_open_security_centre(self):
+        self.client.force_login(self.user)
+        response = self.client.get("/account/security/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Customer Security Centre")
+        self.assertContains(response, "Verify email or phone")
+        self.assertContains(response, "Generate / refresh QR")
