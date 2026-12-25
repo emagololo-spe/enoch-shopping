@@ -1914,3 +1914,23 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - It verifies the current seller-payable and clearing accounts match the accounts used by the original commission journals, and prevents payouts exceeding the remaining posted seller liability after refunds and previous payouts.
 - Journal reference is deterministic per payout; retries reuse the existing posted journal. No provider transfer is initiated by this ledger entry.
 - Added tests for balanced payout journals, liability reduction and idempotent retries. No historical payout or commission records were backfilled.
+
+
+## Finance reconciliation and audit centre — 2026-12-25
+
+- Added the staff-only read-only API endpoint
+  `/api/admin/group-finance/ledger/reconciliation/` and staff workspace
+  `/business-os/ledger-reconciliation/`.
+- The report checks deterministic posted journals for marketplace commission
+  snapshots, provider-confirmed refund adjustments, and paid seller payouts.
+  It flags missing or unposted journals, currency/amount mismatches,
+  unbalanced journals, and posted automatic journals without a matching source
+  record.
+- Source totals are grouped by currency and source type; unlike currencies are
+  never combined. The report does not write or repair accounting records.
+- Seller-level wallet-to-ledger reconciliation is explicitly not claimed:
+  current journal lines do not yet carry a validated seller allocation key.
+  Bank/mobile-money statement reconciliation is also not implemented.
+- Added staff-access and read-only empty-state API tests.
+- No historical journal backfill, automatic correction, production migration,
+  main-branch merge, or deployment was performed.
