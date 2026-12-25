@@ -452,6 +452,17 @@ def staff_campaign_billing(request):
 
 
 @login_required
+def advertiser_campaign_invoice(request, invoice_id):
+    """Display an invoice only to its owning advertiser; print-friendly HTML."""
+    invoice = get_object_or_404(
+        AdCampaignInvoice.objects.select_related("campaign", "campaign__advertiser")
+        .prefetch_related("events__actor"),
+        pk=invoice_id, campaign__advertiser=request.user,
+    )
+    return render(request, "advertising/advertiser_invoice.html", {"invoice": invoice})
+
+
+@login_required
 @require_http_methods(["GET", "POST"])
 def advertiser_campaign_center(request):
     """Advertiser self-service campaign creation, creative upload and billing."""
