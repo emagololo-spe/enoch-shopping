@@ -1,0 +1,87 @@
+from django.db import transaction
+from django.utils import timezone
+
+from orders.models import Order
+from orders.stock import consume_order_reservations
+
+from .models import Shipment, ShipmentEvent
+
+
+ALLOWED_TRANSITIONS = {
+    Shipment.Status.PENDING: {Shipment.Status.PROCESSING},
+    Shipment.Status.PROCESSING: {Shipment.Status.PICKED_UP},
+    Shipment.Status.PICKED_UP: {Shipment.Status.IN_TRANSIT},
+    Shipment.Status.IN_TRANSIT: {Shipment.Status.OUT_FOR_DELIVERY},
+    Shipment.Status.OUT_FOR_DELIVERY: {Shipment.Status.DELIVERED},
+}
+
+EVENT_FOR_STATUS = {
+    Shipment.Status.PROCESSING: (ShipmentEvent.EventType.CREATED, "Fulfilment started"),
+    Shipment.Status.PICKED_UP: (ShipmentEvent.EventType.PICKED_UP, "Shipment picked up"),
+    Shipment.Status.IN_TRANSIT: (ShipmentEvent.EventType.DEPARTURE, "Shipment in transit"),
+    Shipment.Status.OUT_FOR_DELIVERY: (ShipmentEvent.EventType.OUT_FOR_DELIVERY, "Out for delivery"),
+    Shipment.Status.DELIVERED: (ShipmentEvent.EventType.DELIVERED, "Delivery confirmed"),
+}
+
+
+@transaction.atomic
+def transition_shipment(shipment_id, new_status, actor, note=""):
+    """Apply one legal staff fulfilment transition and synchronize the order."""
+    shipment = Shipment.objects.select_for_update().select_related("order").get(pk=shipment_id)
+    order = Order.objects.select_for_update().get(pk=shipment.order_id)
+
+    if new_status not in dict(Shipment.Status.choices):
+        raise ValueError("Unknown shipment status.")
+    if new_status not in ALLOWED_TRANSITIONS.get(shipment.status, set()):
+        raise ValueError(
+            f"Invalid transition from {shipment.status} to {new_status}."
+        )
+    if order.status in {Order.Status.CANCELLED, Order.Status.REFUND_REQUESTED, Order.Status.REFUNDED}:
+        raise ValueError("Cancelled or refund-review orders cannot enter fulfilment.")
+    if new_status == Shipment.Status.PROCESSING and order.status not in {
+        Order.Status.PENDING, Order.Status.PAID
+    }:
+        raise ValueError("Only pending COD or paid orders can enter processing.")
+    if new_status == Shipment.Status.DELIVERED and order.status not in {
+        Order.Status.PENDING, Order.Status.PAID, Order.Status.PROCESSING, Order.Status.SHIPPED
+    }:
+        raise ValueError("This order is not eligible for delivery confirmation.")
+
+    shipment.status = new_status
+    update_fields = ["status", "updated_at"]
+    if new_status == Shipment.Status.DELIVERED:
+        shipment.actual_delivery_date = timezone.localdate()
+        update_fields.append("actual_delivery_date")
+    shipment.save(update_fields=update_fields)
+
+    if new_status == Shipment.Status.PROCESSING:
+        order.status = Order.Status.PROCESSING
+    elif new_status in {
+        Shipment.Status.PICKED_UP, Shipment.Status.IN_TRANSIT,
+        Shipment.Status.OUT_FOR_DELIVERY,
+    }:
+        order.status = Order.Status.SHIPPED
+    elif new_status == Shipment.Status.DELIVERED:
+        order.status = Order.Status.DELIVERED
+    order.save(update_fields=["status", "updated_at"])
+
+    event_type, title = EVENT_FOR_STATUS[new_status]
+    ShipmentEvent.objects.create(
+        shipment=shipment,
+        event_type=event_type,
+        title=title,
+        description=(note or "Fulfilment status updated by authorised staff.")[:2000],
+        actor=actor if getattr(actor, "is_authenticated", False) else None,
+    )
+
+    if new_status == Shipment.Status.DELIVERED:
+        consume_order_reservations(order)
+        if order.payment_method == "cash_on_delivery":
+            from commissions.models import CommissionEntry
+            from commissions.services import record_order_commissions
+            record_order_commissions(
+                order=order,
+                eligibility_event=CommissionEntry.EligibilityEvent.COD_DELIVERED,
+            )
+
+    return shipment
