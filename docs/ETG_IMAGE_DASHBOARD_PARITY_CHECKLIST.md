@@ -199,3 +199,6 @@ This checklist describes the target product, not a claim that every pictured cap
 - Logistics exception performance reporting: Partial (staff-only summary now reports open/escalated/overdue and resolution counts, with matching dashboard cards; CI pending).
 
 - Logistics delivery-performance analytics: Implemented in staff summary API and fulfilment dashboard (on-time/late scoring, unscored deliveries and seven-day volume trend); CI pending.
+
+
+- Seller handover performance: Implemented in staff operations summary and fulfilment dashboard (event-based average/median handover time, within-24-hour rate, and seven-day volume; CI validation pending).
