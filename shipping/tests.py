@@ -539,6 +539,21 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.assertEqual(return_request.status, self.ReturnRequest.Status.RECEIVED)
         self.assertEqual(return_request.received_by, self.staff)
         self.assertIsNotNone(return_request.received_at)
+        from shipping.models import ReturnRequestEvent
+        events = list(return_request.events.order_by("created_at", "pk"))
+        self.assertEqual([event.to_status for event in events], [
+            self.ReturnRequest.Status.REQUESTED,
+            self.ReturnRequest.Status.APPROVED,
+            self.ReturnRequest.Status.COLLECTED,
+            self.ReturnRequest.Status.RECEIVED,
+        ])
+        self.assertEqual(events[0].actor, self.customer)
+        self.assertEqual(events[-1].actor, self.staff)
+        self.assertEqual(response.data["events"][-1]["action"], "inspection_recorded")
+        with self.assertRaisesMessage(ValueError, "immutable"):
+            events[-1].save()
+        with self.assertRaisesMessage(ValueError, "cannot be deleted"):
+            events[-1].delete()
         self.assertNotEqual(return_request.status, self.ReturnRequest.Status.REFUNDED)
         self.assertGreaterEqual(
             Notification.objects.filter(user=self.customer, related_type="return_request").count(), 4
