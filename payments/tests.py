@@ -144,3 +144,34 @@ class PaymentSecurityTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 405)
+
+
+class MTNProviderIdempotencyTests(TestCase):
+    @patch("payments.providers._json_request")
+    def test_same_payment_reference_reuses_same_mtn_transaction_id(self, json_request):
+        from payments.providers import MTNMoMoProvider
+
+        provider = MTNMoMoProvider()
+        provider.subscription_key = "test-subscription"
+        provider.api_user = "test-user"
+        provider.api_key = "test-key"
+        with patch.object(provider, "_token", return_value="test-token"):
+            json_request.return_value = (202, {})
+            first = provider.collect(
+                amount=Decimal("1000.00"),
+                currency="UGX",
+                phone="256700000000",
+                reference="ENOCK-ORDER-123",
+            )
+            second = provider.collect(
+                amount=Decimal("1000.00"),
+                currency="UGX",
+                phone="256700000000",
+                reference="ENOCK-ORDER-123",
+            )
+
+        self.assertEqual(first["reference"], second["reference"])
+        self.assertEqual(
+            json_request.call_args_list[0].kwargs["headers"]["X-Reference-Id"],
+            json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
+        )
