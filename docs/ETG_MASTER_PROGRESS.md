@@ -1311,3 +1311,44 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   enable expiry scheduling, merge to `main`, or deploy until CI and a staging
   database migration rehearsal pass.
 - Existing production Render service and data remain untouched.
+
+
+### Shipment fulfilment state machine — 2026-12-25
+
+- Added a staff-only shipment transition endpoint:
+  `POST /api/shipping/shipments/{id}/transition/`.
+  The permitted path is pending → processing → picked up → in transit →
+  out for delivery → delivered. Out-of-order and terminal-state jumps are
+  rejected.
+- Order state is synchronized: processing starts the order's processing
+  state; pickup and subsequent transit stages mark it shipped; delivery marks
+  it delivered and records the actual delivery date.
+- Online orders cannot enter fulfilment until payment is recorded as paid.
+  Pending COD orders may enter processing.
+- Delivery confirmation consumes any remaining stock reservations without
+  restoring inventory. COD delivery also invokes the existing commission
+  eligibility service. This does not initiate a provider payout.
+- Shipment events now record the authorised staff actor. Actor IDs are kept
+  out of customer-facing tracking serialization; event history remains
+  available through the authenticated shipment history and staff admin.
+- Location updates can no longer skip fulfilment states. They update location
+  only for the shipment's current state; status changes must use the guarded
+  transition endpoint. Shipment status and event actor are read-only in Django
+  admin to prevent bypassing the workflow.
+- The COD admin delivery action now routes through the same state machine and
+  only confirms a shipment already marked out for delivery.
+- Added migrations `shipping.0003_fulfilment_state_and_event_actor`,
+  `shipping.0004_processing_event_type`, and
+  `shipping.0005_shipmentlocation_processing_choice`, plus tests for the
+  legal lifecycle, order synchronization, actor audit, customer denial,
+  invalid jumps, cancellation protection and online payment gate.
+- This is an authorised-staff fulfilment workflow, not yet a seller-specific
+  fulfilment portal. Seller-to-order-item assignment, seller-specific access,
+  carrier integrations, proof-of-delivery capture and automated customer
+  notifications remain future work.
+- Lock ordering was aligned with order cancellation: order is locked before
+  shipment in the fulfilment service. No production database migration or
+  deployment has been performed.
+- Latest test commit `f9a0bbe` triggered GitHub Actions Django CI run
+  `51811080596`, which was in progress at the last check. Do not mark this
+  milestone CI-passed until the run completes successfully.
