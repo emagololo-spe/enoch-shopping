@@ -20,6 +20,7 @@ urlpatterns = [
     path("marketplace/", views.home, name="home"),
     # Backwards-compatible route name referenced by the marketplace template.
     path("marketplace/", views.home, name="marketplace"),
+    path("marketplace/product/<slug:slug>/", views.product_detail, name="product_detail"),
     path("sellers/", views.page, {"template": "storefront/sellers.html"}, name="sellers"),
     path("cart/", views.page, {"template": "storefront/cart.html"}, name="cart"),
     path("wishlist/", views.page, {"template": "storefront/wishlist.html"}, name="wishlist"),
