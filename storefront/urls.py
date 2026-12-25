@@ -13,6 +13,7 @@ urlpatterns = [
     path("business-os/", views.business_os, name="business_os"),
     path("business-os/fulfilment/", views.staff_fulfilment_center, name="staff_fulfilment_center"),
     path("business-os/returns-refunds/", views.staff_returns_refunds_center, name="staff_returns_refunds_center"),
+    path("business-os/finance-reconciliation/", views.staff_finance_reconciliation_center, name="staff_finance_reconciliation_center"),
     path("marketplace/", views.home, name="home"),
     # Backwards-compatible route name referenced by the marketplace template.
     path("marketplace/", views.home, name="marketplace"),
