@@ -593,3 +593,42 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.assertEqual(response.status_code, 200, response.data)
         return_request.refresh_from_db()
         self.assertEqual(return_request.status, self.ReturnRequest.Status.REJECTED)
+
+
+class ShipmentLocationAuditActorTests(APITestCase):
+    def test_location_updates_record_the_authenticated_staff_actor(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order
+        from .models import Shipment, ShipmentEvent
+
+        User = get_user_model()
+        customer = User.objects.create_user(
+            username="location-audit-customer", email="location-audit-customer@example.test"
+        )
+        staff = User.objects.create_user(
+            username="location-audit-staff", email="location-audit-staff@example.test", is_staff=True
+        )
+        order = Order.objects.create(
+            user=customer, payment_method="cash_on_delivery",
+            status=Order.Status.PENDING,
+        )
+        shipment = Shipment.objects.create(order=order)
+        self.client.force_authenticate(staff)
+
+        response = self.client.post(
+            f"/api/shipping/shipments/{shipment.pk}/update-location/",
+            {
+                "latitude": 0.3476,
+                "longitude": 32.5825,
+                "status": Shipment.Status.PENDING,
+                "status_note": "Arrived at dispatch hub.",
+                "address": "Dispatch hub",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        event = ShipmentEvent.objects.get(shipment=shipment)
+        self.assertEqual(event.actor, staff)
+        self.assertEqual(event.location, "Dispatch hub")
+        self.assertEqual(event.description, "Arrived at dispatch hub.")
