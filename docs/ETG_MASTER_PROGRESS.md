@@ -922,3 +922,17 @@ restored-database rehearsal, and separate approval.
   direct database access remain outside the model-level guard. Provider
   webhooks remain disabled until signature verification and replay protection
   are implemented and tested.
+
+
+### Payment audit CI and API metadata protection — 2026-12-25
+
+- Payment event migration dependency corrected to follow existing
+  `payments.0002_initial`; GitHub Actions run `51804201300` passed the Django
+  system check, migration consistency check and automated test suite.
+- Payment API serializer now redacts raw provider metadata for mobile money and
+  exposes only the card `client_secret` to the authenticated payment owner,
+  where it is needed to complete the checkout flow. Provider payloads,
+  external IDs, verification response objects and access tokens are not
+  serialized to the client.
+- Added regression tests for non-card metadata redaction and the card-only
+  client-secret allowlist. New CI result is pending.
