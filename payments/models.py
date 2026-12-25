@@ -48,8 +48,8 @@ class PaymentEvent(models.Model):
     class Meta:
         ordering = ["created_at", "pk"]
         indexes = [
-            models.Index(fields=["payment", "created_at"]),
-            models.Index(fields=["event_type", "created_at"]),
+            models.Index(fields=["payment", "created_at"], name="pay_evt_pay_created_idx"),
+            models.Index(fields=["event_type", "created_at"], name="pay_evt_type_created_idx"),
         ]
 
     def save(self, *args, **kwargs):
