@@ -479,6 +479,11 @@ class LedgerPostingMap(models.Model):
 
 class MarketplaceCommissionPostingMap(models.Model):
     """Account mapping for gross marketplace proceeds and seller liabilities."""
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["is_active"], condition=models.Q(is_active=True), name="etg_one_active_marketplace_map"),
+        ]
+
     clearing_asset_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="marketplace_clearing_maps")
     commission_income_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="marketplace_income_maps")
     seller_payable_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="marketplace_seller_payable_maps")
