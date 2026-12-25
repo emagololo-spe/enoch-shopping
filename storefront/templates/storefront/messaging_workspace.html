@@ -34,6 +34,7 @@ main{max-width:1250px;margin:26px auto;padding:0 18px}.heading{display:flex;alig
 </section>
 </main>
 <script>
+window.ETG_CURRENT_USER_ID = {{ request.user.pk|default:"null" }};
 (function(){
   const threadsEl=document.getElementById("threads");
   const messagesEl=document.getElementById("messages");
