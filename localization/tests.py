@@ -44,8 +44,8 @@ class CountryMarketReadinessTests(APITestCase):
 class TaxRuleGovernanceTests(APITestCase):
     def setUp(self):
         User = get_user_model()
-        self.creator = User.objects.create_user(username="tax-creator", password="test-password", is_staff=True)
-        self.reviewer = User.objects.create_user(username="tax-reviewer", password="test-password", is_staff=True)
+        self.creator = User.objects.create_user(username="tax-creator", email="tax-creator@example.test", password="test-password", is_staff=True)
+        self.reviewer = User.objects.create_user(username="tax-reviewer", email="tax-reviewer@example.test", password="test-password", is_staff=True)
         self.country = Country.objects.create(code="UGA", name="Uganda", currency="UGX")
         self.url = "/api/localization/tax-rules/"
 
