@@ -37,6 +37,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"detail": "Only authorised staff can update fulfilment status."}, status=status.HTTP_403_FORBIDDEN)
         new_status = request.data.get("status")
         note = request.data.get("note", "")
+        delivery_proof = request.data.get("delivery_proof")
         if not isinstance(note, str) or len(note) > 2000:
             return Response({"detail": "note must be text no longer than 2000 characters."}, status=status.HTTP_400_BAD_REQUEST)
         try:
@@ -45,6 +46,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 new_status=new_status,
                 actor=request.user,
                 note=note,
+                delivery_proof=delivery_proof,
             )
         except Shipment.DoesNotExist:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
