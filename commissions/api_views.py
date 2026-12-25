@@ -80,7 +80,8 @@ class FinanceRefundReconciliationView(APIView):
             status__in=[RefundRequest.Status.APPROVED, RefundRequest.Status.REFUNDED]
         ).select_related(
             "customer", "order_item", "order_item__order",
-            "order_item__commission_entry",
+            "order_item__commission_entry", "order_item__commission_entry__seller",
+            "confirmed_adjustment",
         ).order_by("-updated_at", "-pk")
 
         results = []
