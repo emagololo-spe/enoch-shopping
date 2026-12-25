@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
@@ -313,7 +313,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 "assigned_to": latest.get("assigned_to") if latest else None,
                 "due_at": latest.get("due_at") if latest and latest.get("due_at") else (event.timestamp + timedelta(hours=4)),
                 "overdue": (
-                    timezone.now() > timezone.datetime.fromisoformat(latest["due_at"])
+                    timezone.now() > datetime.fromisoformat(latest["due_at"])
                     if latest and latest.get("due_at")
                     else timezone.now() > event.timestamp + timedelta(hours=4)
                 ),
