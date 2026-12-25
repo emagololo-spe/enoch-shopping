@@ -2033,3 +2033,17 @@ Implemented on `solid-invention` as a new, separate accounting layer:
   ignored by the client and never bypass API permissions.
 - Added product detail visibility tests. CI is pending; no production deployment
   or main-branch merge occurred.
+
+
+## Marketplace product discovery — implementation awaiting CI — 2026-12-25
+
+- Marketplace landing page now loads real active catalog products from the
+  database, prioritising featured listings and then recent listings.
+- Added server-side search across product name, description, category and
+  seller store name, plus category filtering. Only active products are exposed.
+- Product cards link to their individual detail pages rather than returning
+  visitors to the marketplace root. Cards identify seller-owned versus
+  platform-owned inventory.
+- Added tests for active-only product visibility, detail links, text search and
+  category filtering. No new migration or external service dependency.
+- CI is pending. No production deployment or main-branch merge.
