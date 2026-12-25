@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent
+from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof
 
 
 @admin.register(ShippingZone)
@@ -72,6 +72,23 @@ class SellerItemFulfilmentEventAdmin(admin.ModelAdmin):
     list_filter = ["new_status", "created_at"]
     search_fields = ["fulfilment__seller__store_name", "fulfilment__order_item__order__id", "actor__username"]
     readonly_fields = tuple(field.name for field in SellerItemFulfilmentEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DeliveryProof)
+class DeliveryProofAdmin(admin.ModelAdmin):
+    list_display = ["shipment", "recipient_name", "method", "recorded_by", "recorded_at"]
+    list_filter = ["method", "recorded_at"]
+    search_fields = ["shipment__tracking_number", "recipient_name", "recorded_by__username"]
+    readonly_fields = tuple(field.name for field in DeliveryProof._meta.fields)
 
     def has_add_permission(self, request):
         return False
