@@ -173,8 +173,20 @@ def transition_seller_item_fulfilment(fulfilment_id, seller, new_status, actor, 
         raise ValueError("Only verified sellers can update fulfilment items.")
     if order.status in {Order.Status.CANCELLED, Order.Status.REFUND_REQUESTED, Order.Status.REFUNDED}:
         raise ValueError("Cancelled or refund-review orders cannot be prepared.")
-    if order.status == Order.Status.PENDING and order.payment_method != "cash_on_delivery":
-        raise ValueError("An online order must be paid before seller preparation can start.")
+    if order.payment_method != "cash_on_delivery":
+        from payments.models import Payment
+        verified_payment = Payment.objects.filter(
+            order=order,
+            user=order.user,
+            provider=order.payment_method,
+            status=Payment.Status.SUCCEEDED,
+            amount=order.total,
+            currency__iexact=order.currency,
+        ).exists()
+        if order.status != Order.Status.PAID or not verified_payment:
+            raise ValueError(
+                "Seller preparation for an online order requires a successful, amount- and currency-matched payment."
+            )
     if order.status not in {
         Order.Status.PENDING, Order.Status.PAID, Order.Status.PROCESSING, Order.Status.SHIPPED
     }:
