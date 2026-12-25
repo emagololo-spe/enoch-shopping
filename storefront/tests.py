@@ -759,3 +759,80 @@ class SellerProductManagementWorkflowTests(TestCase):
         response = self.client.get(reverse("storefront:seller_products"))
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login/", response.url)
+
+
+class StaffProductModerationWorkflowTests(TestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from sellers.models import SellerProfile
+
+        User = get_user_model()
+        self.staff = User.objects.create_user(
+            username="catalog-moderator", email="catalog-moderator@example.test",
+            password="test-password-123", is_staff=True,
+        )
+        owner = User.objects.create_user(
+            username="moderated-seller", email="moderated-seller@example.test",
+            password="test-password-123",
+        )
+        seller = SellerProfile.objects.create(
+            user=owner, store_name="Moderated Store", store_slug="moderated-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(
+            name="Moderation Electronics", slug="moderation-electronics",
+        )
+        self.pending = Product.objects.create(
+            name="Awaiting Approval Phone", slug="awaiting-approval-phone",
+            category=category, seller=seller, sku="MODERATION-PENDING-001",
+            price=Decimal("300000.00"), currency="UGX",
+            status=Product.Status.PENDING,
+        )
+        self.active = Product.objects.create(
+            name="Already Published Phone", slug="already-published-phone",
+            category=category, seller=seller, sku="MODERATION-ACTIVE-001",
+            price=Decimal("200000.00"), currency="UGX",
+            status=Product.Status.ACTIVE,
+        )
+
+    def test_staff_can_review_pending_queue(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("storefront:staff_product_moderation"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Awaiting Approval Phone")
+        self.assertNotContains(response, "Already Published Phone")
+
+    def test_staff_can_approve_pending_listing(self):
+        from catalog.models import Product
+        self.client.force_login(self.staff)
+        response = self.client.post(reverse("storefront:staff_product_moderation"), {
+            "product_id": self.pending.pk, "decision": "approve",
+        })
+        self.assertRedirects(response, reverse("storefront:staff_product_moderation"))
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.status, Product.Status.ACTIVE)
+
+    def test_staff_can_reject_pending_listing(self):
+        from catalog.models import Product
+        self.client.force_login(self.staff)
+        self.client.post(reverse("storefront:staff_product_moderation"), {
+            "product_id": self.pending.pk, "decision": "reject",
+        })
+        self.pending.refresh_from_db()
+        self.assertEqual(self.pending.status, Product.Status.REJECTED)
+
+    def test_non_staff_cannot_access_moderation(self):
+        customer = get_user_model().objects.create_user(
+            username="not-a-moderator", password="test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get(reverse("storefront:staff_product_moderation"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_moderation_cannot_change_non_pending_product(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(reverse("storefront:staff_product_moderation"), {
+            "product_id": self.active.pk, "decision": "reject",
+        })
+        self.assertEqual(response.status_code, 404)
