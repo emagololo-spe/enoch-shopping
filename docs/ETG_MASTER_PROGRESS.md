@@ -1515,3 +1515,15 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - Notification delivery is in-app/database-backed only. SMS, email, push and
   third-party provider delivery are not configured or claimed.
 - No production database migration, main merge or Render deployment occurred.
+
+
+### Notification center interface — implementation awaiting CI — 2026-12-25
+
+- Added a responsive notification center page at `/notifications/` with unread
+  styling, timestamps, individual mark-read actions and mark-all-read action.
+- Added an authenticated bell link to the marketplace header. Notification
+  content is loaded from the authenticated, owner-scoped API; client scripts
+  escape notification text before rendering it.
+- Added a page-render regression test. The current notification suite had 146
+  tests passing before this UI page/test addition; rerun CI to verify the latest
+  UI and all notification changes together.
