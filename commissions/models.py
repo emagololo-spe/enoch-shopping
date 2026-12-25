@@ -173,7 +173,7 @@ class RefundAdjustment(models.Model):
         CommissionEntry, on_delete=models.PROTECT, related_name="refund_adjustments"
     )
     refund_reference = models.CharField(max_length=180)
-    provider_reference = models.CharField(max_length=180)
+    provider_reference = models.CharField(max_length=180, unique=True)
     evidence_reference = models.CharField(max_length=180)
     reason = models.TextField()
     currency = models.CharField(max_length=3)
