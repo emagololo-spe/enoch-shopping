@@ -279,3 +279,4 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Backend submission guard requires at least one creative before review.
 - [ ] Video-ad upload and product-promotion authoring UI; campaign editing and full advertiser analytics remain pending.
 - [x] Advertisers can edit their own draft/rejected campaigns; submitted/approved/active campaigns are locked.
+- [x] Advertiser dashboard metrics: own campaign count/status, planned budget, recorded impressions, clicks and CTR; no fabricated ROI or revenue.
