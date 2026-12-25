@@ -1227,3 +1227,33 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - Automatic expiry is not enabled.
 - The next code batch is the reservation model and migration, transactional release/consume service, management command, checkout/payment integration, and regression tests. Schedule it only after CI passes; no Render cron or production deployment is authorized by this audit.
 
+
+
+### Stock reservation ledger implementation — 2026-12-25
+
+- Added `StockReservation` and `StockReservationEvent` models plus migration
+  `orders.0005_stockreservation`. Each checkout line now receives one explicit
+  reservation linked to its order item; the existing product-stock decrement
+  remains in place, so the current oversell protection is preserved.
+- Online mobile-money/card reservations receive a 30-minute expiry. Cash-on-
+  delivery reservations have no automatic expiry.
+- Added transactional consume/release services and the
+  `expire_stock_reservations` management command. A verified successful
+  payment consumes active reservations without restoring stock. Expiry restores
+  stock only for pending online orders with no payment record or a
+  provider-confirmed `FAILED` payment.
+- The release path skips `CREATED`, `PENDING`, `SUCCEEDED` and `REFUNDED`
+  payment records, including uncertain provider outcomes. COD orders are
+  excluded. Reservation state changes and immutable model-level event records
+  make repeated release/consume calls harmless.
+- Added checkout, expiry, COD, failed-payment, ambiguous-payment, idempotent
+  release and verified-payment consumption regression tests.
+- Implementation commits are on `solid-invention`; latest test commit:
+  `d18a7d052e5bcc26e89e12259ef88ea0111b3169`.
+- GitHub Actions workflow lookup and combined commit status currently return no
+  run/check records for the latest commit. Therefore this implementation is
+  **not yet CI-verified**. Do not apply migration to production or schedule the
+  expiry command until CI passes and a staging database migration rehearsal is
+  completed.
+- No Render cron was configured, no database migration was applied, no merge
+  to `main`, and no production deployment or order/stock data was changed.
