@@ -2704,3 +2704,8 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 ## Advertising isolated CI tests — 2026-12-26
 - Added isolated test settings and a dedicated CI command for advertising moderation services. Advertising is loaded only for that test invocation; production INSTALLED_APPS and routes are untouched.
 - This closes the immediate gap where dormant app tests were not executed by the normal suite. CI result for the new dedicated step is pending.
+
+## Advertising API moderation test coverage — 2026-12-26
+- Prepared API router registrations and test-only URL inclusion, without exposing advertising endpoints in production.
+- Added API tests for campaign submission, advertiser isolation, staff-only review and the guarantee that approval does not activate delivery.
+- Dedicated CI execution is pending; initial migration and production app/route registration remain deliberately separate.
