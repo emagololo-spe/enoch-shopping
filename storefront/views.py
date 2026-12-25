@@ -202,6 +202,9 @@ def seller_product_management(request):
         "site_name": "Manage seller products",
         "seller": seller,
         "products": products,
+        "active_product_count": products.filter(status=Product.Status.ACTIVE).count(),
+        "pending_product_count": products.filter(status=Product.Status.PENDING).count(),
+        "rejected_product_count": products.filter(status=Product.Status.REJECTED).count(),
     })
 
 
