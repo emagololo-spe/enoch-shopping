@@ -1,5 +1,9 @@
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.contrib import messages
+from django.utils.text import slugify
+import uuid
 from django.contrib.auth.models import Group
 from django.db.models import Count, Sum, Q
 from django.shortcuts import get_object_or_404, render
@@ -11,6 +15,7 @@ from catalog.models import Category, Product
 from sellers.models import SellerProfile
 from commissions.models import CommissionEntry, RefundAdjustment
 from notifications.models import Notification
+from .forms import SellerProductForm
 
 
 # ============================================================
@@ -172,6 +177,87 @@ def seller_storefront(request, store_slug):
         "site_name": seller.store_name,
         "seller": seller,
         "products": products,
+    })
+
+
+
+@login_required
+@ensure_csrf_cookie
+def seller_product_management(request):
+    """Private product inventory and listing workflow for a verified seller."""
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to manage products.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can manage marketplace listings.")
+
+    products = Product.objects.filter(seller=seller).select_related(
+        "category"
+    ).order_by("-updated_at", "-pk")
+    return render(request, "storefront/seller_products.html", {
+        "site_name": "Manage seller products",
+        "seller": seller,
+        "products": products,
+    })
+
+
+@login_required
+@ensure_csrf_cookie
+def seller_product_create(request):
+    """Create a seller-owned listing, initially held for staff review."""
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to list products.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can list products.")
+
+    form = SellerProductForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        product = form.save(commit=False)
+        product.seller = seller
+        product.currency = seller.default_currency
+        product.sku = f"ETG-{uuid.uuid4().hex[:16].upper()}"
+        product.slug = f"{slugify(product.name)[:200]}-{uuid.uuid4().hex[:8]}"
+        product.commission_rate = seller.commission_rate
+        product.status = Product.Status.PENDING
+        product.save()
+        messages.success(request, "Product submitted for review. It will appear after approval.")
+        return redirect("storefront:seller_products")
+    return render(request, "storefront/seller_product_form.html", {
+        "site_name": "Add product",
+        "form": form,
+        "form_title": "Add a product",
+    })
+
+
+@login_required
+@ensure_csrf_cookie
+def seller_product_edit(request, product_id):
+    """Edit only the signed-in seller's product; changes require re-review."""
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to edit products.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can edit listings.")
+
+    product = get_object_or_404(Product, pk=product_id, seller=seller)
+    form = SellerProductForm(request.POST or None, instance=product)
+    if request.method == "POST" and form.is_valid():
+        product = form.save(commit=False)
+        product.currency = seller.default_currency
+        product.commission_rate = seller.commission_rate
+        product.status = Product.Status.PENDING
+        product.save()
+        messages.success(request, "Changes saved and submitted for review.")
+        return redirect("storefront:seller_products")
+    return render(request, "storefront/seller_product_form.html", {
+        "site_name": "Edit product",
+        "form": form,
+        "form_title": "Edit product",
+        "product": product,
     })
 
 
