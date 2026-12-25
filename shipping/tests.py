@@ -859,8 +859,8 @@ class LogisticsOperationsSummaryTests(APITestCase):
             fulfilment=fulfilment, previous_status=SellerItemFulfilment.Status.READY,
             new_status=SellerItemFulfilment.Status.HANDED_OVER, actor=seller_user,
         )
-        accepted_at = timezone.now() - timedelta(hours=30)
         handed_at = timezone.now() - timedelta(hours=6)
+        accepted_at = handed_at - timedelta(hours=24)
         SellerItemFulfilmentEvent.objects.filter(pk=accepted.pk).update(created_at=accepted_at)
         SellerItemFulfilmentEvent.objects.filter(pk=handed.pk).update(created_at=handed_at)
 
