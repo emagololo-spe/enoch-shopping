@@ -1362,6 +1362,60 @@ class SharedEtgShoppingIdentityEntryTests(TestCase):
         self.assertContains(response, "Customer Security & QR")
 
 
+class SellerDashboardPayoutRequestUiTests(TestCase):
+    def test_verified_seller_sees_balance_and_payout_request_form(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from commissions.models import CommissionEntry
+        from orders.models import Order, OrderItem
+        from sellers.models import SellerProfile
+
+        User = get_user_model()
+        seller_user = User.objects.create_user(
+            username="seller-dashboard-withdraw", email="seller-dashboard-withdraw@example.test",
+            password="Strong-test-password-123",
+        )
+        buyer = User.objects.create_user(
+            username="seller-dashboard-withdraw-buyer", email="seller-dashboard-withdraw-buyer@example.test",
+            password="Strong-test-password-123",
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user, store_name="Seller Withdraw Store", store_slug="seller-withdraw-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(name="Seller Withdraw Category", slug="seller-withdraw-category")
+        product = Product.objects.create(
+            name="Seller Withdraw Product", slug="seller-withdraw-product", category=category,
+            seller=seller, sku="SELLER-WITHDRAW-001", price=Decimal("500.00"),
+            currency="UGX", status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=buyer, status=Order.Status.PAID, currency="UGX",
+            subtotal=Decimal("500.00"), total=Decimal("500.00"),
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            seller_name=seller.store_name, unit_price=Decimal("500.00"), quantity=1,
+        )
+        CommissionEntry.objects.create(
+            order_item=item, seller=seller, buyer=buyer, order_reference="SELLER-WITHDRAW-ORDER",
+            currency="UGX", gross_amount=Decimal("500.00"),
+            commission_rate=Decimal("5.00"), commission_amount=Decimal("25.00"),
+            seller_net_amount=Decimal("475.00"),
+            eligibility_event=CommissionEntry.EligibilityEvent.PAYMENT_CONFIRMED,
+            idempotency_key="seller-withdraw-entry",
+            status=CommissionEntry.Status.APPROVED,
+        )
+        self.client.force_login(seller_user)
+        response = self.client.get("/seller-center/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["wallet_balances"][0]["available_balance"], "475.00")
+        self.assertContains(response, "Request a seller payout")
+        self.assertContains(response, "/api/sellers/payouts/")
+        self.assertContains(response, "Submitting reserves the requested amount")
+        self.assertContains(response, "Masked destination reference")
+
+
 class CustomerOrdersPageIntegrationTests(TestCase):
     def test_orders_page_bootstraps_customer_order_list(self):
         from django.contrib.auth import get_user_model
