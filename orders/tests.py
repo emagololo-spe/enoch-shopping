@@ -416,6 +416,10 @@ class CashOnDeliveryReservationCompletionTests(APITestCase):
         reservation = StockReservation.objects.create(
             order_item=item, quantity=1, expires_at=None,
         )
+        from shipping.models import Shipment
+        shipment = Shipment.objects.create(order=order)
+        shipment.status = Shipment.Status.OUT_FOR_DELIVERY
+        shipment.save(update_fields=["status", "updated_at"])
         request = RequestFactory().post("/admin/orders/order/")
         request.user = staff
         model_admin = OrderAdmin(Order, admin.site)
