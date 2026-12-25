@@ -211,6 +211,8 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 if order.status == Order.Status.PENDING:
                     order.status = Order.Status.PAID
                     order.save(update_fields=["status", "updated_at"])
+                from orders.stock import consume_order_reservations
+                consume_order_reservations(order)
                 from commissions.services import record_order_commissions
                 record_order_commissions(
                     order=order,
