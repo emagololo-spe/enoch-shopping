@@ -6,6 +6,9 @@ class AdCampaign(models.Model):
     """Represents an advertising campaign"""
     STATUS_CHOICES = [
         ('draft', 'Draft'),
+        ('pending_review', 'Pending Review'),
+        ('approved', 'Approved - Awaiting Billing'),
+        ('rejected', 'Rejected - Changes Required'),
         ('active', 'Active'),
         ('paused', 'Paused'),
         ('ended', 'Ended'),
