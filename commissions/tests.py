@@ -210,3 +210,84 @@ class OrderItemCommissionLedgerTests(TestCase):
         entries = record_order_commissions(order=self.order, eligibility_event="cod_delivered")
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0].eligibility_event, "cod_delivered")
+
+
+class CommissionEntryAPITests(APITestCase):
+    def setUp(self):
+        from catalog.models import Category, Product
+        from commissions.models import CommissionEntry
+        from orders.models import Order, OrderItem
+        from sellers.models import SellerProfile
+
+        User = get_user_model()
+        self.seller_user = User.objects.create_user(
+            username="statement-seller", email="statement-seller@example.test"
+        )
+        other_user = User.objects.create_user(
+            username="other-statement-seller", email="other-statement-seller@example.test"
+        )
+        buyer = User.objects.create_user(
+            username="statement-buyer", email="statement-buyer@example.test"
+        )
+        seller = SellerProfile.objects.create(
+            user=self.seller_user, store_name="Statement Store",
+            store_slug="statement-store",
+        )
+        other_seller = SellerProfile.objects.create(
+            user=other_user, store_name="Other Statement Store",
+            store_slug="other-statement-store",
+        )
+        category = Category.objects.create(name="Statement Category", slug="statement-category")
+        product = Product.objects.create(
+            name="Statement Product", slug="statement-product", category=category,
+            seller=seller, sku="STATEMENT-001", price=Decimal("100.00"),
+            currency="UGX", stock_quantity=2, status=Product.Status.ACTIVE,
+        )
+        other_product = Product.objects.create(
+            name="Other Statement Product", slug="other-statement-product", category=category,
+            seller=other_seller, sku="STATEMENT-002", price=Decimal("200.00"),
+            currency="UGX", stock_quantity=2, status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=buyer, status=Order.Status.PAID, currency="UGX",
+            subtotal=Decimal("300.00"), total=Decimal("300.00"),
+            payment_method="mtn_momo",
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            seller_name=seller.store_name, unit_price=Decimal("100.00"), quantity=1,
+        )
+        other_item = OrderItem.objects.create(
+            order=order, product=other_product, product_name=other_product.name,
+            seller_name=other_seller.store_name, unit_price=Decimal("200.00"), quantity=1,
+        )
+        CommissionEntry.objects.create(
+            order_item=item, seller=seller, buyer=buyer, order_reference=f"ORDER-{order.pk}",
+            currency="UGX", gross_amount=Decimal("100.00"), commission_rate=Decimal("5.00"),
+            commission_amount=Decimal("5.00"), seller_net_amount=Decimal("95.00"),
+            eligibility_event=CommissionEntry.EligibilityEvent.PAYMENT_CONFIRMED,
+            idempotency_key=f"statement-item:{item.pk}",
+        )
+        CommissionEntry.objects.create(
+            order_item=other_item, seller=other_seller, buyer=buyer,
+            order_reference=f"ORDER-{order.pk}", currency="UGX",
+            gross_amount=Decimal("200.00"), commission_rate=Decimal("5.00"),
+            commission_amount=Decimal("10.00"), seller_net_amount=Decimal("190.00"),
+            eligibility_event=CommissionEntry.EligibilityEvent.PAYMENT_CONFIRMED,
+            idempotency_key=f"statement-item:{other_item.pk}",
+        )
+        self.client.force_authenticate(self.seller_user)
+
+    def test_seller_statement_only_returns_own_commission_entries(self):
+        response = self.client.get("/api/commissions/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["product_name"], "Statement Product")
+
+    def test_seller_cannot_modify_commission_entry(self):
+        response = self.client.patch(
+            "/api/commissions/1/",
+            {"commission_rate": "0.00", "status": "approved"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 405)
