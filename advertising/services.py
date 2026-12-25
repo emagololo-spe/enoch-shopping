@@ -130,7 +130,10 @@ def submit_campaign_payment_reference(invoice, advertiser, payment_method, payme
     if locked.status != AdCampaignInvoice.Status.PENDING:
         raise ValidationError("Only pending invoices can receive a payment reference.")
     note = f"Advertiser payment reference submitted · method={method} · reference={reference}"
-    if AdBillingEvent.objects.filter(event_type="payment_reference_submitted", note=note).exists():
+    if AdBillingEvent.objects.filter(
+        event_type="payment_reference_submitted",
+        note__iendswith=f"reference={reference}",
+    ).exists():
         raise ValidationError("This payment reference has already been submitted.")
     AdBillingEvent.objects.create(
         invoice=locked, actor=advertiser,
