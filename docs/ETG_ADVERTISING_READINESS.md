@@ -108,3 +108,4 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Added banner creative upload to an advertiser-owned draft/rejected campaign. Campaign selector is scoped to the signed-in advertiser and draft/rejected campaigns; uploaded banners remain inactive.
 - Campaign submission now requires at least one banner, video ad or product promotion. Campaign activation retains its own independent payment, schedule and creative checks.
 - ETG dashboard now links directly to the advertiser campaign centre. Added form, ownership and workflow tests. Video creative upload, product promotion authoring and campaign editing remain future work.
+- Added advertiser editing for owned draft/rejected campaigns only; approved, submitted and active campaigns remain locked. Tests cover owner editing and cross-account/status isolation.
