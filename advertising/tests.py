@@ -12,7 +12,8 @@ from django.utils import timezone
 
 from users.models import User
 from .admin import AdCampaignAdmin
-from .models import AdCampaign
+from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner
+from .services import issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign
 from .services import pause_campaign, review_campaign, submit_campaign
 
 
@@ -220,3 +221,149 @@ class StaffCampaignModerationPageTests(TestCase):
         self.campaign.refresh_from_db()
         self.assertEqual(self.campaign.status, "approved")
         self.assertNotEqual(self.campaign.status, "active")
+
+
+
+class CampaignBillingServiceTests(TestCase):
+    def setUp(self):
+        self.advertiser = User.objects.create_user(
+            username="billing-owner", email="billing-owner@example.com",
+            password="Strong-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="billing-finance", email="billing-finance@example.com",
+            password="Strong-password-123", is_staff=True,
+        )
+        now = timezone.now()
+        self.campaign = AdCampaign.objects.create(
+            name="Paid launch", advertiser=self.advertiser,
+            budget=Decimal("75000"), status="approved",
+            start_date=now - timedelta(hours=1),
+            end_date=now + timedelta(days=4),
+        )
+
+    def test_owner_can_issue_one_invoice_only(self):
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        again = issue_campaign_invoice(self.campaign, self.advertiser)
+        self.assertEqual(invoice.pk, again.pk)
+        self.assertEqual(invoice.amount, Decimal("75000"))
+        self.assertEqual(invoice.currency, "UGX")
+        self.assertEqual(invoice.status, "pending")
+        self.assertEqual(AdBillingEvent.objects.filter(invoice=invoice).count(), 1)
+
+    def test_other_user_cannot_issue_invoice(self):
+        other = User.objects.create_user(
+            username="billing-other", email="billing-other@example.com",
+            password="Strong-password-123",
+        )
+        with self.assertRaises(PermissionDenied):
+            issue_campaign_invoice(self.campaign, other)
+
+    def test_only_staff_can_verify_payment(self):
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        with self.assertRaises(PermissionDenied):
+            verify_campaign_payment(invoice, self.advertiser, "mobile_money", "MM-12345")
+
+    def test_invoice_cannot_be_marked_paid_without_staff_verification(self):
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        with self.assertRaises(ValidationError):
+            activate_paid_campaign(self.campaign, self.staff)
+
+    def test_staff_verification_and_activation_require_creative(self):
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        paid = verify_campaign_payment(
+            invoice, self.staff, "mobile_money", "MM-ETG-98765",
+        )
+        self.assertEqual(paid.status, "paid")
+        with self.assertRaises(ValidationError):
+            activate_paid_campaign(self.campaign, self.staff)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.status, "approved")
+
+    def test_verified_payment_activates_campaign_and_creative(self):
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        verify_campaign_payment(
+            invoice, self.staff, "bank_transfer", "BANK-ETG-12345",
+        )
+        banner = Banner.objects.create(
+            campaign=self.campaign, title="Launch banner",
+            image="ads/banners/launch.png",
+            link_url="https://example.com",
+            placement="header",
+        )
+        active = activate_paid_campaign(self.campaign, self.staff)
+        banner.refresh_from_db()
+        self.assertEqual(active.status, "active")
+        self.assertTrue(banner.active)
+        self.assertTrue(AdBillingEvent.objects.filter(
+            invoice=invoice, event_type="campaign_activated",
+        ).exists())
+
+    def test_payment_reference_cannot_be_reused(self):
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        verify_campaign_payment(invoice, self.staff, "mobile_money", "RECEIPT-UNIQUE-1")
+        second = AdCampaign.objects.create(
+            name="Second paid launch", advertiser=self.advertiser,
+            budget=Decimal("25000"), status="approved",
+            start_date=timezone.now() - timedelta(hours=1),
+            end_date=timezone.now() + timedelta(days=3),
+        )
+        second_invoice = issue_campaign_invoice(second, self.advertiser)
+        with self.assertRaises(ValidationError):
+            verify_campaign_payment(
+                second_invoice, self.staff, "mobile_money", "RECEIPT-UNIQUE-1",
+            )
+
+    def test_billing_events_are_immutable(self):
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        event = AdBillingEvent.objects.get(invoice=invoice)
+        event.note = "tampered"
+        with self.assertRaises(ValueError):
+            event.save()
+        with self.assertRaises(ValueError):
+            event.delete()
+
+
+class CampaignBillingApiTests(TestCase):
+    def setUp(self):
+        self.advertiser = User.objects.create_user(
+            username="invoice-owner", email="invoice-owner@example.com",
+            password="Strong-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="invoice-staff", email="invoice-staff@example.com",
+            password="Strong-password-123", is_staff=True,
+        )
+        self.campaign = AdCampaign.objects.create(
+            name="Invoice API", advertiser=self.advertiser,
+            budget=Decimal("30000"), status="approved",
+            start_date=timezone.now() - timedelta(hours=1),
+            end_date=timezone.now() + timedelta(days=3),
+        )
+        self.client = APIClient()
+        self.invoice_url = reverse("advertising-campaign-invoice", args=[self.campaign.pk])
+        self.activate_url = reverse("advertising-campaign-activate", args=[self.campaign.pk])
+
+    def test_advertiser_can_request_invoice_but_cannot_verify_or_activate(self):
+        self.client.force_authenticate(self.advertiser)
+        issued = self.client.post(self.invoice_url, {}, format="json")
+        self.assertEqual(issued.status_code, 200)
+        invoice = AdCampaignInvoice.objects.get(campaign=self.campaign)
+        verify_url = reverse("advertising-campaign-verify-payment", args=[self.campaign.pk])
+        verify = self.client.post(
+            verify_url,
+            {"payment_method": "mobile_money", "payment_reference": "NOT-A-RECEIPT"},
+            format="json",
+        )
+        activate = self.client.post(self.activate_url, {}, format="json")
+        self.assertEqual(verify.status_code, 403)
+        self.assertEqual(activate.status_code, 403)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, "pending")
+
+    def test_staff_cannot_activate_before_verified_payment(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(self.activate_url, {}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.status, "approved")
