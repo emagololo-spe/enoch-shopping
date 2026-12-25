@@ -18,6 +18,7 @@ class OrderTaxSnapshotSerializer(serializers.ModelSerializer):
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     tax_snapshot = OrderTaxSnapshotSerializer(read_only=True)
+    shipment_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -26,6 +27,24 @@ class OrderSerializer(serializers.ModelSerializer):
             "user", "subtotal", "shipping_fee", "tax", "total",
             "status", "created_at", "updated_at"
         ]
+
+    def get_shipment_summary(self, obj):
+        """Expose customer-safe shipment progress without addresses or GPS."""
+        try:
+            shipment = obj.shipment
+        except Exception:
+            return None
+        latest_event = shipment.events.order_by("-timestamp", "-pk").first()
+        return {
+            "tracking_number": shipment.tracking_number,
+            "status": shipment.status,
+            "status_display": shipment.get_status_display(),
+            "estimated_delivery": shipment.estimated_delivery,
+            "actual_delivery_date": shipment.actual_delivery_date,
+            "last_event_title": latest_event.title if latest_event else "",
+            "last_event_at": latest_event.timestamp if latest_event else None,
+            "delivery_confirmed": shipment.status == "delivered" and hasattr(shipment, "delivery_proof"),
+        }
 
 
 class RefundRequestEventSerializer(serializers.ModelSerializer):
