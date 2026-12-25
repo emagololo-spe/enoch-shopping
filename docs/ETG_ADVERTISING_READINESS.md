@@ -92,3 +92,11 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Integrated CI confirmed the initial migration is consistent ("No changes detected"). The advertising API test class initially exposed duplicate blank email fixtures due to the custom User model's unique email constraint; test users now have unique email addresses.
 - Removed the obsolete isolated test settings/URL files now that advertising is part of the normal installed app and standard test suite.
 - Latest integrated CI after these fixes is pending.
+
+## Campaign billing and activation controls — 2026-12-26
+- Added AdCampaignInvoice and immutable AdBillingEvent models with migration 0002. One UGX invoice per approved campaign; issue action is advertiser-owned and idempotent.
+- Added staff-only payment verification requiring method and provider/bank reference. The server never trusts a customer-submitted "paid" flag; finance staff must independently confirm receipt outside this application. Reused payment references are rejected.
+- Added separate staff-only activation requiring approved campaign, paid invoice, verified timestamp, current campaign schedule and at least one creative. Activation switches campaign status and its associated banner/video/product creatives on within one transaction and writes audit history.
+- Added Business OS → Advertising Billing page for finance staff, dashboard navigation, API actions, immutable admin records, and service/API/page tests.
+- This is manual finance verification, not a live Airtel Money, MTN MoMo, card or bank gateway. No funds are collected by the app. Do not treat an entered reference as proof without checking the provider's actual transaction record.
+- Latest integrated CI and migration check are pending for these changes.
