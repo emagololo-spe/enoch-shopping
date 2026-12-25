@@ -8,6 +8,7 @@ from group_finance.models import BusinessDivision, IncomeRecord, Expense, AssetE
 from orders.models import Order
 from catalog.models import Product
 from sellers.models import SellerProfile
+from commissions.models import CommissionEntry, RefundAdjustment
 
 
 # ============================================================
@@ -201,6 +202,24 @@ def business_os(request):
     ).values("division__name", "currency").annotate(
         total=Sum("amount")
     ).order_by("division__name", "currency")
+    # Commission snapshots and provider-confirmed refund adjustments are
+    # operational marketplace liabilities/reversals, not proof of cash paid.
+    commission_ledger_rows = CommissionEntry.objects.values(
+        "currency", "status"
+    ).annotate(
+        entry_count=Count("id"),
+        gross_total=Sum("gross_amount"),
+        commission_total=Sum("commission_amount"),
+        seller_net_total=Sum("seller_net_amount"),
+    ).order_by("currency", "status")
+    refund_adjustment_rows = RefundAdjustment.objects.values(
+        "currency"
+    ).annotate(
+        refund_count=Count("id"),
+        refunded_gross_total=Sum("refunded_gross_amount"),
+        commission_reversal_total=Sum("commission_reversal_amount"),
+        seller_net_reversal_total=Sum("seller_net_reversal_amount"),
+    ).order_by("currency")
 
     return render(
         request,
@@ -213,6 +232,8 @@ def business_os(request):
             "staff_group_count": access_groups.count(),
             "verified_income_rows": verified_income_rows,
             "paid_expense_rows": paid_expense_rows,
+            "commission_ledger_rows": commission_ledger_rows,
+            "refund_adjustment_rows": refund_adjustment_rows,
             "pending_income_count": IncomeRecord.objects.filter(status=IncomeRecord.Status.RECORDED).count(),
             "submitted_expense_count": Expense.objects.filter(status=Expense.Status.SUBMITTED).count(),
             "pending_asset_event_count": AssetEvent.objects.filter(status=AssetEvent.Status.PENDING).count(),
