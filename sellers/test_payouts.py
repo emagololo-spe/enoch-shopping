@@ -11,12 +11,12 @@ from .models import SellerPayout, SellerProfile
 class SellerPayoutAPITests(APITestCase):
     def setUp(self):
         User = get_user_model()
-        self.user = User.objects.create_user(username="payout-seller", password="test-password")
+        self.user = User.objects.create_user(username="payout-seller", email="payout-seller@example.test", password="test-password")
         self.seller = SellerProfile.objects.create(
             user=self.user, store_name="Payout Store", store_slug="payout-store",
             status=SellerProfile.Status.VERIFIED,
         )
-        buyer = User.objects.create_user(username="payout-buyer")
+        buyer = User.objects.create_user(username="payout-buyer", email="payout-buyer@example.test")
         CommissionEntry.objects.create(
             order_item=self._order_item(buyer), seller=self.seller, buyer=buyer,
             order_reference="ORDER-PAYOUT-1", currency="UGX",
