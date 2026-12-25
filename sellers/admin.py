@@ -70,10 +70,10 @@ class SellerPayoutAdmin(admin.ModelAdmin):
             if obj.reviewed_at is None:
                 obj.reviewed_at = timezone.now()
         if obj.status == SellerPayout.Status.PAID:
-            if not obj.provider_reference.strip() or not obj.settlement_evidence_reference.strip():
+            if (not obj.provider_reference.strip() or not obj.settlement_evidence_reference.strip()\n                    or not obj.refund_reconciliation_reference.strip()):
                 self.message_user(
                     request,
-                    "Cannot mark paid: enter the external settlement reference and evidence reference.",
+                    "Cannot mark paid: enter settlement, evidence and refund-reconciliation references.",
                     level=messages.ERROR,
                 )
                 return
