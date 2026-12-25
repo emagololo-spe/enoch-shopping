@@ -18,6 +18,14 @@ class GroupFinanceAPITests(APITestCase):
             username="etg-finance-user", email="etg-finance-user@example.test",
             password="strong-test-password",
         )
+        self.reviewer = User.objects.create_user(
+            username="etg-finance-reviewer", email="etg-finance-reviewer@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        self.payer = User.objects.create_user(
+            username="etg-finance-payer", email="etg-finance-payer@example.test",
+            password="strong-test-password", is_staff=True,
+        )
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
         self.category = ExpenseCategory.objects.get(code="software-services")
 
@@ -52,6 +60,7 @@ class GroupFinanceAPITests(APITestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["status"], Expense.Status.SUBMITTED)
         self.assertEqual(response.data["submitted_by"], self.staff.pk)
+        self.client.force_authenticate(self.reviewer)
         review = self.client.post(
             f"/api/admin/group-finance/expenses/{response.data['id']}/review/",
             {"decision": "approve", "review_note": "Invoice checked."},
@@ -76,6 +85,7 @@ class GroupFinanceAPITests(APITestCase):
             f"/api/admin/group-finance/expenses/{expense_id}/review/",
             {"decision": "approve"}, format="json",
         )
+        self.client.force_authenticate(self.payer)
         missing = self.client.post(
             f"/api/admin/group-finance/expenses/{expense_id}/settle/",
             {"payment_reference": "BANK-123"}, format="json",
@@ -93,6 +103,7 @@ class GroupFinanceAPITests(APITestCase):
     def test_rejected_expense_cannot_be_settled(self):
         response = self.create_expense()
         expense_id = response.data["id"]
+        self.client.force_authenticate(self.reviewer)
         rejected = self.client.post(
             f"/api/admin/group-finance/expenses/{expense_id}/review/",
             {"decision": "reject", "review_note": "No supporting invoice."},
@@ -118,6 +129,7 @@ class GroupFinanceAPITests(APITestCase):
         }, format="json")
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["status"], "draft")
+        self.client.force_authenticate(self.reviewer)
         approved = self.client.post(
             f"/api/admin/group-finance/budgets/{response.data['id']}/approve/",
             {}, format="json",
@@ -130,6 +142,7 @@ class GroupFinanceAPITests(APITestCase):
 
     def test_audit_events_are_read_only(self):
         response = self.create_expense()
+        self.client.force_authenticate(self.reviewer)
         self.client.post(
             f"/api/admin/group-finance/expenses/{response.data['id']}/review/",
             {"decision": "approve"}, format="json",
