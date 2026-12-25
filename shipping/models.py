@@ -324,3 +324,94 @@ class ShipmentVerificationEvent(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("Shipment verification events cannot be deleted.")
+
+
+class DeliveryPartner(models.Model):
+    """ETG-managed delivery organisation; external connectivity is not implied."""
+    name = models.CharField(max_length=160)
+    code = models.SlugField(max_length=80, unique=True)
+    contact_name = models.CharField(max_length=120, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class FleetDriver(models.Model):
+    partner = models.ForeignKey(DeliveryPartner, on_delete=models.PROTECT, related_name="drivers")
+    full_name = models.CharField(max_length=160)
+    phone = models.CharField(max_length=40)
+    licence_number = models.CharField(max_length=80, unique=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["full_name"]
+
+    def __str__(self):
+        return f"{self.full_name} ({self.partner.name})"
+
+
+class FleetVehicle(models.Model):
+    partner = models.ForeignKey(DeliveryPartner, on_delete=models.PROTECT, related_name="vehicles")
+    registration_number = models.CharField(max_length=40, unique=True)
+    vehicle_type = models.CharField(max_length=80)
+    capacity_kg = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["registration_number"]
+
+    def __str__(self):
+        return f"{self.registration_number} ({self.partner.name})"
+
+
+class ShipmentAssignment(models.Model):
+    """Historical dispatch allocation; only one active assignment per resource."""
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="assignments")
+    partner = models.ForeignKey(DeliveryPartner, on_delete=models.PROTECT, related_name="assignments")
+    driver = models.ForeignKey(FleetDriver, on_delete=models.PROTECT, related_name="assignments")
+    vehicle = models.ForeignKey(FleetVehicle, on_delete=models.PROTECT, related_name="assignments")
+    assigned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="shipment_assignments_made")
+    assigned_at = models.DateTimeField(default=timezone.now)
+    released_at = models.DateTimeField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+    note = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-assigned_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["shipment"], condition=models.Q(active=True), name="ship_one_active_assignment"),
+            models.UniqueConstraint(fields=["driver"], condition=models.Q(active=True), name="ship_driver_one_active_job"),
+            models.UniqueConstraint(fields=["vehicle"], condition=models.Q(active=True), name="ship_vehicle_one_active_job"),
+        ]
+
+    def __str__(self):
+        return f"{self.shipment.tracking_number}: {self.driver.full_name} / {self.vehicle.registration_number}"
+
+
+class ShipmentAssignmentEvent(models.Model):
+    """Append-only audit event for dispatch allocation and reassignment."""
+    assignment = models.ForeignKey(ShipmentAssignment, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="shipment_assignment_events")
+    action = models.CharField(max_length=24, choices=[("assigned", "Assigned"), ("reassigned", "Reassigned"), ("released", "Released")])
+    detail = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Shipment assignment events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Shipment assignment events cannot be deleted.")
