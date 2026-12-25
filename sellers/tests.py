@@ -160,3 +160,37 @@ class SellerPayoutModelInvariantTests(APITestCase):
                 with self.assertRaises(ValueError):
                     payout.save()
         self.assertEqual(self.SellerPayout.objects.count(), 0)
+
+
+
+class SellerPayoutRequestValidationTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="payout-api-validation")
+        self.client.force_authenticate(self.user)
+        self.seller = SellerProfile.objects.create(
+            user=self.user,
+            store_name="Payout API Validation Store",
+            store_slug="payout-api-validation-store",
+        )
+
+    def post_payout(self, amount, currency="UGX"):
+        return self.client.post(
+            "/api/sellers/payouts/",
+            {"amount": amount, "currency": currency},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY=f"payout-validation-{amount}-{currency}",
+        )
+
+    def test_non_finite_amounts_are_rejected_without_server_error(self):
+        for amount in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(amount=amount):
+                response = self.post_payout(amount)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("finite positive", response.data["detail"])
+
+    def test_currency_must_be_uppercase_ascii_alpha_code(self):
+        for currency in ("ugx", "US", "U1X", "€€€"):
+            with self.subTest(currency=currency):
+                response = self.post_payout("100.00", currency)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("uppercase three-letter", response.data["detail"])
