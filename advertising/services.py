@@ -124,6 +124,10 @@ def verify_campaign_payment(invoice, reviewer, payment_method, payment_reference
         raise ValidationError("Only unpaid invoices can be verified.")
     if locked.campaign.status != "approved":
         raise ValidationError("The campaign must remain approved before payment verification.")
+    if AdCampaignInvoice.objects.filter(
+        payment_reference=reference, status=AdCampaignInvoice.Status.PAID,
+    ).exclude(pk=locked.pk).exists():
+        raise ValidationError("This payment reference has already been used.")
     locked.status = AdCampaignInvoice.Status.PAID
     locked.payment_method = method
     locked.payment_reference = reference
