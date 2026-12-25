@@ -68,3 +68,8 @@ No advertising provider, paid campaign, ad placement, spend tracking, billing, o
 - Added config.test_settings, which includes advertising only for an isolated test run and disables its migration module for test-database sync. Production settings and production INSTALLED_APPS remain unchanged.
 - Added a dedicated CI step to execute the advertising moderation tests independently. This allows service tests to run before the production app is registered or its initial migration is accepted.
 - This is test-only coverage, not production activation. The production migration, URL integration, staff UI and billing-controlled activation remain pending.
+
+## API route and permission tests — 2026-12-26
+- Added a DRF router for campaigns, video ads, banners, product promotions, sponsorships, advertiser requests and analytics. It is included only by config.test_urls for isolated test runs; production config.urls is unchanged.
+- Added API-level tests for owner submission, cross-advertiser isolation, staff approval and non-staff review denial. These supplement the moderation service tests.
+- Dedicated CI step now executes advertising tests with isolated settings. Awaiting the workflow result before claiming test success.
