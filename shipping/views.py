@@ -149,16 +149,23 @@ class PublicTrackingViewSet(viewsets.ViewSet):
         except Shipment.DoesNotExist:
             return Response({"detail": "Tracking number not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        latest_location = shipment.locations.first()
+        # Public tracking is intentionally coarse: never expose customer
+        # addresses, delivery coordinates, or raw location notes to anyone
+        # holding a tracking number.
+        public_events = [
+            {
+                "event_type": event.event_type,
+                "title": event.title,
+                "timestamp": event.timestamp,
+            }
+            for event in shipment.events.all()[:10]
+        ]
         return Response({
             "tracking_number": shipment.tracking_number,
             "status": shipment.status,
             "status_display": shipment.get_status_display(),
             "carrier": shipment.carrier,
             "estimated_delivery": shipment.estimated_delivery,
-            "current_latitude": shipment.current_latitude,
-            "current_longitude": shipment.current_longitude,
             "last_location_update": shipment.last_location_update,
-            "address": latest_location.address if latest_location else shipment.destination_address,
-            "events": ShipmentEventSerializer(shipment.events.all()[:10], many=True).data,
+            "events": public_events,
         })
