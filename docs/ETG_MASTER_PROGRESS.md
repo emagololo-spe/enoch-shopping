@@ -2740,3 +2740,4 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added banner creative upload with ownership and campaign-state restrictions. Banner creative remains inactive until the campaign is reviewed, payment verified and activation completed by staff.
 - Submission now requires at least one creative, preventing approved/paid campaigns from becoming impossible to activate due to missing creative material.
 - Dashboard Advertise with ETG link and tests for access, ownership, budget validation and banner campaign choices added. Video creative upload, product promotion authoring, campaign editing and real payment gateway integrations are still pending.
+- Campaign Centre now supports editing owned draft/rejected campaigns; approved or submitted campaigns cannot be edited by advertisers. Tests cover edit permission and status restrictions.
