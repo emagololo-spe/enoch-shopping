@@ -2093,3 +2093,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Moderation requests cannot change listings that are no longer pending; seller users cannot access the staff workspace.
 - Added regression tests for queue visibility, approval, rejection, staff access and stale/non-pending decisions.
 - Uses existing product status fields; no schema migration or external provider is required. CI pending. No production deployment or main-branch merge.
+
+
+## Seller moderation notifications and audit trail — 2026-12-25
+
+- Product approval/rejection now creates an in-app notification for the owning seller, linked to the product record and visible through the existing notification API and notification centre.
+- Platform-owned listings without a seller do not generate seller notifications.
+- Every moderation decision records a Django admin LogEntry with the acting staff account, product reference and decision.
+- Product status change, audit entry and seller notification are written inside the same database transaction to avoid partial moderation outcomes.
+- Expanded workflow tests to verify notification recipient/content and staff audit entries for approvals and rejections.
+- No new database model or migration required. CI pending; no production deployment or main-branch merge.
