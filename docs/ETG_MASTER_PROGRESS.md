@@ -2168,3 +2168,19 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Reuses the existing ShipmentEvent schema; no migration required.
 - CI must pass before this milestone is marked verified. No production
   deployment, main-branch merge or production database change.
+
+## Staff logistics operations summary — implementation awaiting CI — 2026-12-25
+
+- Added staff-only read-only API report at
+  `/api/shipping/shipments/operations-summary/`.
+- Reports shipment totals by lifecycle status, active overdue deliveries,
+  deliveries completed today and this month, and shipments with delivery
+  exception/attempted-delivery/lost events.
+- Reports seller item handover totals by preparation status and the count still
+  awaiting handover to the fulfilment team.
+- All values are aggregates. The endpoint does not return buyer identities,
+  order addresses, delivery coordinates, courier notes or individual records.
+- Added regression coverage for staff-only access, status and date metrics,
+  exception counts, and privacy boundaries. No schema migration is required.
+- CI is pending. No production deployment, main-branch merge or production
+  database change.
