@@ -242,3 +242,6 @@ This checklist describes the target product, not a claim that every pictured cap
 
 
 - **Advertising & Marketing readiness audit — 2026-12-26:** existing advertising code is not yet activated. It lacks serializers, URL routing and migrations. The live model source has now been corrected to reference the active catalogue model and configured user model; migration generation and verification are still outstanding. Its fixed-value ROI estimate is not suitable for reporting actual return. See `docs/ETG_ADVERTISING_READINESS.md`. Paid activation, ad delivery and billing remain disabled pending a tested rebuild.
+
+
+- **Advertising & Marketing — API safety groundwork added:** advertiser-safe serializers now restrict campaign edits to drafts, bind creatives to the advertiser's own draft campaigns, validate campaign budgets/dates, and make spend/metrics read-only. Advertiser self-activation is blocked pending staff approval and billing verification. Advertising remains dormant and unrouted; migrations, integrated API endpoints, moderation/billing, consent-aware tracking and tests are still pending.
