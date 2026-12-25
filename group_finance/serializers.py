@@ -127,3 +127,43 @@ class IncomeRecordSerializer(serializers.ModelSerializer):
 
     def validate_evidence_reference(self, value):
         return value.strip()
+
+
+from .models import AssetRecord
+
+
+class AssetRecordSerializer(serializers.ModelSerializer):
+    division_name = serializers.CharField(source="division.name", read_only=True)
+    recorded_by_name = serializers.CharField(source="recorded_by.username", read_only=True)
+
+    class Meta:
+        model = AssetRecord
+        fields = [
+            "id", "division", "division_name", "asset_tag", "asset_type", "name",
+            "description", "manufacturer", "model_number", "serial_number",
+            "acquired_on", "acquisition_cost", "currency", "condition", "location",
+            "custodian_name", "source_reference", "evidence_reference",
+            "recorded_by", "recorded_by_name", "created_at",
+        ]
+        read_only_fields = ["id", "recorded_by", "recorded_by_name", "created_at"]
+
+    def validate_asset_tag(self, value):
+        return value.strip().upper()
+
+    def validate_currency(self, value):
+        value = value.strip().upper()
+        if len(value) != 3 or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter currency code.")
+        return value
+
+    def validate_division(self, value):
+        if not value.is_active:
+            raise serializers.ValidationError("Select an active business division.")
+        return value
+
+    def validate(self, attrs):
+        if not attrs.get("source_reference", "").strip():
+            raise serializers.ValidationError({"source_reference": "A purchase or acquisition reference is required."})
+        if not attrs.get("evidence_reference", "").strip():
+            raise serializers.ValidationError({"evidence_reference": "An evidence reference is required."})
+        return attrs

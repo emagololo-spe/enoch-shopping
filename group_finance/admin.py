@@ -87,3 +87,28 @@ class IncomeRecordAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from .models import AssetRecord
+
+
+@admin.register(AssetRecord)
+class AssetRecordAdmin(admin.ModelAdmin):
+    list_display = ("asset_tag", "name", "asset_type", "division", "acquisition_cost", "currency", "condition", "acquired_on")
+    list_filter = ("division", "asset_type", "condition", "currency")
+    search_fields = ("asset_tag", "name", "serial_number", "source_reference", "evidence_reference")
+    readonly_fields = (
+        "division", "asset_tag", "asset_type", "name", "description",
+        "manufacturer", "model_number", "serial_number", "acquired_on",
+        "acquisition_cost", "currency", "condition", "location", "custodian_name",
+        "source_reference", "evidence_reference", "recorded_by", "created_at",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

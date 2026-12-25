@@ -759,3 +759,22 @@ restored-database rehearsal, and separate approval.
 - Migration `group_finance.0002_incomerecord` adds the income table. It has
   not been applied to an existing or production database. CI and migration
   consistency checks must pass before any deployment decision.
+
+
+### ETG physical and digital asset register — 2026-12-25
+
+- Added a staff-only asset register for equipment, devices and infrastructure
+  owned by an ETG business division.
+- Each acquisition records a unique asset tag, asset type, name, manufacturer
+  and model details, serial number, acquisition date and cost, currency,
+  condition, location, custodian, source reference and evidence reference.
+- Asset records are immutable and cannot be edited or deleted through the
+  model or Django admin. New asset records create append-only finance audit
+  events.
+- API: `GET|POST /api/admin/group-finance/assets/`; supports filtering by
+  division, condition, asset type and currency.
+- Migration `group_finance.0003_assetrecord` creates the asset table. It has
+  not been applied to production or an existing deployment database.
+- Depreciation schedules, asset transfers, maintenance work orders, disposal
+  approval and physical verification remain separate future workflows. The
+  acquisition register is not a full fixed-asset accounting system.

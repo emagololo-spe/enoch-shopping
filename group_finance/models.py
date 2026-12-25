@@ -180,3 +180,59 @@ class IncomeRecord(models.Model):
 
     def __str__(self):
         return f"{self.division} — {self.amount} {self.currency}"
+
+
+class AssetRecord(models.Model):
+    """Immutable acquisition record for an ETG-owned physical or digital asset."""
+    class Condition(models.TextChoices):
+        NEW = "new", "New"
+        GOOD = "good", "Good"
+        FAIR = "fair", "Fair"
+        POOR = "poor", "Poor"
+        DAMAGED = "damaged", "Damaged"
+
+    division = models.ForeignKey(BusinessDivision, on_delete=models.PROTECT, related_name="assets")
+    asset_tag = models.CharField(max_length=64, unique=True)
+    asset_type = models.CharField(max_length=100)
+    name = models.CharField(max_length=180)
+    description = models.TextField(blank=True)
+    manufacturer = models.CharField(max_length=120, blank=True)
+    model_number = models.CharField(max_length=120, blank=True)
+    serial_number = models.CharField(max_length=160, blank=True)
+    acquired_on = models.DateField()
+    acquisition_cost = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.00"))])
+    currency = models.CharField(max_length=3, default="UGX")
+    condition = models.CharField(max_length=12, choices=Condition.choices, default=Condition.GOOD)
+    location = models.CharField(max_length=180, blank=True)
+    custodian_name = models.CharField(max_length=160, blank=True)
+    source_reference = models.CharField(max_length=180)
+    evidence_reference = models.CharField(max_length=180)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recorded_etg_assets")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["division__name", "asset_tag"]
+        indexes = [
+            models.Index(fields=["division", "condition"], name="etg_asset_div_cond_idx"),
+            models.Index(fields=["asset_type", "acquired_on"], name="etg_asset_type_date_idx"),
+        ]
+        constraints = [models.CheckConstraint(condition=models.Q(acquisition_cost__gte=0), name="etg_asset_nonnegative_cost")]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Asset acquisition records are immutable.")
+        if not self.division.is_active:
+            raise ValidationError("Assets must be assigned to an active division.")
+        self.asset_tag = (self.asset_tag or "").strip().upper()
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isalpha():
+            raise ValidationError("Use a three-letter currency code.")
+        if not self.source_reference.strip() or not self.evidence_reference.strip():
+            raise ValidationError("Source and evidence references are required.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Asset acquisition records cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.asset_tag} — {self.name}"

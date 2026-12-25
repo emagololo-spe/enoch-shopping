@@ -4,7 +4,7 @@ from .views import (
     DivisionListView, ExpenseCategoryListView, BudgetListCreateView,
     BudgetApproveView, ExpenseListCreateView, ExpenseReviewView,
     ExpenseSettleView, FinanceAuditEventListView, GroupFinanceDashboardView,
-    IncomeRecordListCreateView, IncomeRecordReviewView,
+    IncomeRecordListCreateView, IncomeRecordReviewView, AssetRecordListCreateView,
 )
 
 urlpatterns = [
@@ -18,5 +18,6 @@ urlpatterns = [
     path("expenses/<int:pk>/settle/", ExpenseSettleView.as_view(), name="group-finance-expense-settle"),
     path("income/", IncomeRecordListCreateView.as_view(), name="group-finance-income"),
     path("income/<int:pk>/review/", IncomeRecordReviewView.as_view(), name="group-finance-income-review"),
+    path("assets/", AssetRecordListCreateView.as_view(), name="group-finance-assets"),
     path("audit-events/", FinanceAuditEventListView.as_view(), name="group-finance-audit-events"),
 ]

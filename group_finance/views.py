@@ -6,10 +6,10 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord
+from .models import BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord
 from .serializers import (
     BusinessDivisionSerializer, ExpenseCategorySerializer,
-    BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer, IncomeRecordSerializer,
+    BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer, IncomeRecordSerializer, AssetRecordSerializer,
 )
 from .services import approve_budget, review_expense, settle_expense, review_income_record
 
@@ -196,3 +196,32 @@ class IncomeRecordReviewView(StaffAPIView):
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=400)
         return Response(IncomeRecordSerializer(record).data)
+
+
+class AssetRecordListCreateView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAdminUser]
+    serializer_class = AssetRecordSerializer
+    queryset = AssetRecord.objects.select_related("division", "recorded_by")
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        for field in ("division", "condition", "asset_type", "currency"):
+            value = self.request.query_params.get(field)
+            if value:
+                lookup = "division_id" if field == "division" else field
+                queryset = queryset.filter(**{lookup: value.upper() if field == "currency" else value})
+        return queryset
+
+    def perform_create(self, serializer):
+        asset = serializer.save(recorded_by=self.request.user)
+        FinanceAuditEvent.objects.create(
+            entity_type="asset", object_id=asset.pk, action="recorded",
+            actor=self.request.user,
+            note="Asset acquisition added to the ETG register.",
+            metadata={
+                "division": asset.division.code, "asset_tag": asset.asset_tag,
+                "asset_type": asset.asset_type, "acquisition_cost": str(asset.acquisition_cost),
+                "currency": asset.currency, "source_reference": asset.source_reference,
+                "evidence_reference": asset.evidence_reference,
+            },
+        )

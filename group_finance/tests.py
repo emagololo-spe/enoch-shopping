@@ -247,3 +247,58 @@ class GroupFinanceIncomeTests(APITestCase):
         )
         self.assertEqual(rejected.status_code, 200, rejected.data)
         self.assertEqual(rejected.data["status"], "rejected")
+
+
+class GroupFinanceAssetRegisterTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_superuser(
+            username="asset-register-staff", email="asset-staff@example.test",
+            password="strong-test-password",
+        )
+        self.customer = User.objects.create_user(
+            username="asset-register-customer", email="asset-customer@example.test",
+            password="strong-test-password",
+        )
+        self.division = BusinessDivision.objects.get(code="enock-shopping-center")
+
+    def asset_payload(self):
+        return {
+            "division": self.division.pk, "asset_tag": "ETG-ICT-0001",
+            "asset_type": "Computer equipment", "name": "Development workstation",
+            "description": "Workstation assigned to the software development unit.",
+            "manufacturer": "Example manufacturer", "model_number": "MODEL-01",
+            "serial_number": "SERIAL-0001", "acquired_on": "2026-12-25",
+            "acquisition_cost": "1800000.00", "currency": "UGX", "condition": "good",
+            "location": "ETG Head Office", "custodian_name": "IT Department",
+            "source_reference": "PURCHASE-ORDER-001", "evidence_reference": "INVOICE-001",
+        }
+
+    def test_asset_register_is_staff_only_and_records_audit_event(self):
+        self.client.force_authenticate(self.customer)
+        denied = self.client.get("/api/admin/group-finance/assets/")
+        self.assertEqual(denied.status_code, 403)
+        self.client.force_authenticate(self.staff)
+        created = self.client.post("/api/admin/group-finance/assets/", self.asset_payload(), format="json")
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data["asset_tag"], "ETG-ICT-0001")
+        self.assertEqual(created.data["recorded_by"], self.staff.pk)
+        self.assertTrue(FinanceAuditEvent.objects.filter(entity_type="asset", object_id=created.data["id"], action="recorded").exists())
+        listed = self.client.get("/api/admin/group-finance/assets/?division="+str(self.division.pk))
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(len(listed.data), 1)
+
+    def test_asset_records_require_evidence_and_are_immutable(self):
+        self.client.force_authenticate(self.staff)
+        payload = self.asset_payload()
+        payload["evidence_reference"] = ""
+        rejected = self.client.post("/api/admin/group-finance/assets/", payload, format="json")
+        self.assertEqual(rejected.status_code, 400)
+        created = self.client.post("/api/admin/group-finance/assets/", self.asset_payload(), format="json")
+        self.assertEqual(created.status_code, 201, created.data)
+        from .models import AssetRecord
+        asset = AssetRecord.objects.get(pk=created.data["id"])
+        with self.assertRaises(Exception):
+            asset.save()
+        with self.assertRaises(Exception):
+            asset.delete()
