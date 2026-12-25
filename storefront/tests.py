@@ -787,6 +787,108 @@ class SellerProductManagementWorkflowTests(TestCase):
         self.assertIn("/login/", response.url)
 
 
+class SellerOrderManagementPageTests(TestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem
+        from sellers.models import SellerProfile
+
+        User = get_user_model()
+        self.owner = User.objects.create_user(
+            username="seller-orders-owner", email="seller-orders-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.other_owner = User.objects.create_user(
+            username="seller-orders-other", email="seller-orders-other@example.test",
+            password="Strong-test-password-123",
+        )
+        self.buyer = User.objects.create_user(
+            username="seller-orders-buyer", email="seller-orders-buyer@example.test",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.owner, store_name="Seller Orders Store",
+            store_slug="seller-orders-store", status=SellerProfile.Status.VERIFIED,
+        )
+        self.other_seller = SellerProfile.objects.create(
+            user=self.other_owner, store_name="Other Seller Orders Store",
+            store_slug="other-seller-orders-store", status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(
+            name="Seller Orders Category", slug="seller-orders-category",
+        )
+        self.own_product = Product.objects.create(
+            name="Seller-owned headset", slug="seller-owned-headset",
+            category=category, seller=self.seller, sku="SELLER-ORDERS-001",
+            price=Decimal("25000.00"), currency="UGX", status=Product.Status.ACTIVE,
+        )
+        self.other_product = Product.objects.create(
+            name="Other seller tablet", slug="other-seller-tablet",
+            category=category, seller=self.other_seller, sku="SELLER-ORDERS-002",
+            price=Decimal("900000.00"), currency="UGX", status=Product.Status.ACTIVE,
+        )
+        self.order = Order.objects.create(
+            user=self.buyer, status=Order.Status.PENDING, currency="UGX",
+            subtotal=Decimal("950000.00"), total=Decimal("950000.00"),
+            shipping_address="PRIVATE CUSTOMER ADDRESS MUST NOT BE SHOWN",
+        )
+        OrderItem.objects.create(
+            order=self.order, product=self.own_product,
+            product_name=self.own_product.name, seller_name=self.seller.store_name,
+            unit_price=Decimal("25000.00"), quantity=2,
+        )
+        OrderItem.objects.create(
+            order=self.order, product=self.other_product,
+            product_name=self.other_product.name, seller_name=self.other_seller.store_name,
+            unit_price=Decimal("900000.00"), quantity=1,
+        )
+
+    def test_seller_sees_only_own_order_lines_and_own_subtotal(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("storefront:seller_orders"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Seller-owned headset")
+        self.assertNotContains(response, "Other seller tablet")
+        self.assertNotContains(response, "PRIVATE CUSTOMER ADDRESS MUST NOT BE SHOWN")
+        self.assertContains(response, "UGX 50000.00")
+        self.assertNotContains(response, "UGX 950000.00")
+        self.assertEqual(response.context["total_order_count"], 1)
+        self.assertEqual(response.context["pending_order_count"], 1)
+
+    def test_seller_without_orders_sees_empty_state(self):
+        from sellers.models import SellerProfile
+        User = get_user_model()
+        empty_user = User.objects.create_user(
+            username="seller-orders-empty", email="seller-orders-empty@example.test",
+        )
+        SellerProfile.objects.create(
+            user=empty_user, store_name="Empty Orders Store",
+            store_slug="empty-orders-store", status=SellerProfile.Status.VERIFIED,
+        )
+        self.client.force_login(empty_user)
+        response = self.client.get(reverse("storefront:seller_orders"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_order_count"], 0)
+        self.assertContains(response, "No orders containing your products")
+
+    def test_non_seller_cannot_access_seller_orders(self):
+        self.client.force_login(self.buyer)
+        response = self.client.get(reverse("storefront:seller_orders"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_unverified_seller_cannot_access_seller_orders(self):
+        self.seller.status = "pending"
+        self.seller.save(update_fields=["status", "updated_at"])
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("storefront:seller_orders"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(reverse("storefront:seller_orders"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+
+
 class StaffProductModerationWorkflowTests(TestCase):
     def setUp(self):
         from decimal import Decimal
