@@ -439,3 +439,39 @@ class JournalLine(models.Model):
 
     def __str__(self):
         return f"{self.journal.reference} — {self.account.code}"
+
+
+class LedgerPostingMap(models.Model):
+    class SourceType(models.TextChoices):
+        VERIFIED_INCOME = "verified_income", "Verified income"
+        PAID_EXPENSE = "paid_expense", "Paid expense"
+
+    source_type = models.CharField(max_length=24, choices=SourceType.choices, unique=True)
+    debit_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="debit_posting_maps")
+    credit_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="credit_posting_maps")
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["source_type"]
+
+    def clean(self):
+        if not self.debit_account_id or not self.credit_account_id:
+            return
+        if self.debit_account_id == self.credit_account_id:
+            raise ValidationError("Debit and credit accounts must be different.")
+        if not self.debit_account.is_active or not self.credit_account.is_active:
+            raise ValidationError("Posting maps require active ledger accounts.")
+        expected = {
+            self.SourceType.VERIFIED_INCOME: ("asset", "income"),
+            self.SourceType.PAID_EXPENSE: ("expense", "asset"),
+        }.get(self.source_type)
+        if expected and (self.debit_account.account_type, self.credit_account.account_type) != expected:
+            raise ValidationError("The selected account types do not match this source posting rule.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.get_source_type_display()}: {self.debit_account.code} / {self.credit_account.code}"
