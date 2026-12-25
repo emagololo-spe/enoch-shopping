@@ -186,3 +186,5 @@ This checklist describes the target product, not a claim that every pictured cap
 - Delivery completion security gate: Partial (service-level Delivered transition now requires a consumed successful delivery-purpose QR + OTP event for the exact shipment within 15 minutes, in addition to separate delivery proof; fresh/stale checkpoint regression tests added; CI pending).
 
 - Staff scanner delivery completion: Partial (the staff console now unlocks the recipient/method proof form only after same-shipment delivery QR + OTP verification and submits the existing guarded Delivered transition; automated UI assertions added, CI pending).
+
+- Seller fulfilment payment integrity: Implemented at service level for online orders. Preparation requires a successful Payment record matching order, customer, provider, total and currency, not merely a PAID order flag. Regression tests added; CI pending.
