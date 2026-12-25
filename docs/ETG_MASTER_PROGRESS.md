@@ -1379,3 +1379,36 @@ The implementation must therefore use an explicit, idempotent reservation ledger
 - Follow-up commit `b56057f` makes shipment event history fully read-only in
   Django admin. CI for the latest fulfilment/test-fix commits is still not
   visible; the last confirmed run remains failed as described above.
+
+
+### Seller-specific item fulfilment workspace — 2026-12-25
+
+- Added per-order-item seller fulfilment records for marketplace products owned
+  by outside sellers. Checkout creates a seller task and an initial audit event
+  for each seller-owned line; Enock Shopping Center platform-owned products do
+  not receive seller tasks.
+- Added seller queue API at
+  `GET /api/shipping/seller-fulfilments/` and guarded transition API at
+  `POST /api/shipping/seller-fulfilments/{id}/transition/`. Only the owning,
+  verified seller can advance an item through pending → accepted → preparing →
+  ready → handed over. The seller cannot skip a state.
+- The queue exposes the seller's own item name, quantity, order reference,
+  currency, order/payment state and its audit events. It intentionally excludes
+  customer names, delivery addresses, phone numbers and GPS coordinates.
+- Online items cannot enter seller preparation while their order is unpaid.
+  Cancelled/refund-review orders are blocked. Staff shipment control remains a
+  separate workflow: seller handover does not mark the order shipped/delivered,
+  change the central shipment, confirm COD collection, or trigger commission
+  payout.
+- Mixed-seller orders are represented as independent item tasks, so one seller
+  cannot advance another seller's items. The central staff/carrier shipment
+  workflow remains responsible for shipment pickup and delivery.
+- Added model-level immutable fulfilment event records and read-only admin
+  registers. As with other application audit records, this is not protection
+  against privileged direct SQL or bulk QuerySet updates.
+- Migration `shipping.0006_seller_item_fulfilment` and regression tests cover
+  seller ownership, private-data exclusion, verified-seller gating, unpaid
+  online orders, legal transitions, handover isolation and event immutability.
+- This change is committed to `solid-invention` only. CI result must be checked
+  before treating the new seller workspace as verified. No production database
+  migration, main merge, or Render deployment was performed.
