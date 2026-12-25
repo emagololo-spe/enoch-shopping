@@ -616,3 +616,17 @@ restored-database rehearsal, and separate approval.
   The existing evidence requirements and idempotency controls remain in force.
 - This workflow does not call MTN, Airtel, card or bank refund APIs. Finance must
   verify the external refund first and then record the provider/evidence references.
+
+
+### Customer refund workflow CI verification
+
+- GitHub Actions run https://github.com/emagololo-spe/enoch-shopping/actions/runs/51789834896
+  completed successfully on commit `2b1bed8cc296d63d2349dd679f81523433abf8ab`.
+- Django system check passed; migration consistency check passed; all 54
+  automated tests passed, including customer ownership, refundable-value
+  reservations, staff review permissions, approval audit fields and linking
+  a provider-confirmed adjustment to its approved request.
+- The CI database was fresh in-memory SQLite. PostgreSQL row-lock concurrency
+  and live provider refunds have not been tested. The refund API only records
+  externally confirmed provider evidence; it does not initiate transfers.
+- No production migration, merge to `main`, or Render deployment was run.
