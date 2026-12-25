@@ -24,6 +24,7 @@ class ConversationViewSet(
                 Q(buyer=user) | Q(seller__user=user)
             )
             .select_related("buyer", "seller", "product")
+            .order_by("-created_at", "-pk")
             .annotate(
                 unread_count=Count(
                     "messages",
