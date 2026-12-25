@@ -30,6 +30,12 @@ class BudgetSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "status", "created_by", "approved_by", "approved_at", "created_at"]
 
+    def validate_currency(self, value):
+        value = value.strip().upper()
+        if len(value) != 3 or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter currency code.")
+        return value
+
     def validate(self, attrs):
         start = attrs.get("period_start", getattr(self.instance, "period_start", None))
         end = attrs.get("period_end", getattr(self.instance, "period_end", None))
