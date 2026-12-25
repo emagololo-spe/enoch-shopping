@@ -576,3 +576,20 @@ restored-database rehearsal, and separate approval.
 - No production migration, live provider call, merge to `main`, or Render
   deployment was performed. CI and migration consistency must pass before
   this batch is treated as verified.
+
+
+### Refund reversal CI verification
+
+- GitHub Actions run
+  https://github.com/emagololo-spe/enoch-shopping/actions/runs/51788616336
+  completed successfully on the development branch.
+- Django system check passed; migration consistency check passed; all 47
+  automated tests passed.
+- The test suite covers partial refund allocation, cumulative refund caps,
+  idempotency, immutable adjustment records, finance-only access, and
+  deduction of confirmed seller-net reversals from payout availability.
+- A migration-state index-name mismatch was detected by the first CI attempt
+  and corrected with a follow-up index rename migration. The successful run
+  includes that correction.
+- Verification used a fresh in-memory SQLite database and did not exercise
+  PostgreSQL concurrency, production data, or real provider refund execution.
