@@ -2441,3 +2441,5 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - The console submits the existing staff-only shipment transition endpoint. The backend independently enforces the consumed verified checkpoint and separate delivery proof.
 - Successful completion updates shipment and order through the existing state machine, creates immutable delivery proof/event records, consumes order reservations and triggers the existing customer delivery notification/COD commission workflow.
 - Added staff console rendering assertions. CI is pending on the latest commits.
+
+- Added a 15-minute freshness window to the delivery checkpoint; old verification cannot be reused to complete a later handover. A regression test covers stale-check rejection.
