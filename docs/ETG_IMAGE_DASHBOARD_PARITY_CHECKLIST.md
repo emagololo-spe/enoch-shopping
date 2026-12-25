@@ -183,6 +183,6 @@ This checklist describes the target product, not a claim that every pictured cap
 
 - Enock Shopping customer orders experience: My Orders now loads the authenticated customer's own orders, displays shipment status/tracking where available, and links to the order detail page. Backend owner-scoped access and customer-safe shipment summary are covered by automated tests; latest CI validation is pending.
 
-- Delivery completion security gate: Partial (service-level Delivered transition now requires a consumed successful delivery-purpose QR + OTP event for the exact shipment, in addition to separate delivery proof; regression test added; CI pending).
+- Delivery completion security gate: Partial (service-level Delivered transition now requires a consumed successful delivery-purpose QR + OTP event for the exact shipment within 15 minutes, in addition to separate delivery proof; fresh/stale checkpoint regression tests added; CI pending).
 
 - Staff scanner delivery completion: Partial (the staff console now unlocks the recipient/method proof form only after same-shipment delivery QR + OTP verification and submits the existing guarded Delivered transition; automated UI assertions added, CI pending).
