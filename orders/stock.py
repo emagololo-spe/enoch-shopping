@@ -4,6 +4,7 @@ from django.utils import timezone
 from catalog.models import Product
 from payments.models import Payment
 from .models import Order, StockReservation, StockReservationEvent
+from shipping.models import Shipment, ShipmentEvent
 
 
 ONLINE_METHODS = {"mtn_momo", "airtel_money", "card"}
@@ -120,3 +121,78 @@ def expire_stock_reservations(now=None):
             require_expired=True,
         )
     return released
+
+
+@transaction.atomic
+def cancel_pending_order(order_id, actor=None):
+    """Cancel a customer's still-pending order and restore every held unit once.
+
+    Ambiguous or successful online payment attempts are deliberately blocked.
+    Shipment cancellation is permitted only before carrier pickup.
+    """
+    # Match payment verification's lock order to prevent a late verified payment
+    # racing with customer cancellation.
+    payment = Payment.objects.select_for_update().filter(order_id=order_id).first()
+    order = Order.objects.select_for_update().filter(pk=order_id).first()
+    if order is None:
+        raise ValueError("Order not found.")
+    if order.status != Order.Status.PENDING:
+        raise ValueError("Only pending orders can be cancelled. Contact support for an order already being fulfilled.")
+    if payment is not None and payment.status != Payment.Status.FAILED:
+        raise ValueError("A payment attempt exists and its outcome is not confirmed failed. Contact support before cancelling.")
+    if payment is not None and payment.status == Payment.Status.FAILED:
+        # The provider-confirmed terminal failure is safe to release.
+        pass
+
+    shipment = Shipment.objects.select_for_update().filter(order=order).first()
+    if shipment and shipment.status != Shipment.Status.PENDING:
+        raise ValueError("The shipment has entered fulfilment. Contact support to arrange a return or delivery exception.")
+
+    reservations = list(
+        StockReservation.objects.select_for_update()
+        .filter(order_item__order=order)
+        .select_related("order_item")
+        .order_by("order_item__product_id", "pk")
+    )
+    expected_items = order.items.count()
+    if not reservations or len(reservations) != expected_items:
+        raise ValueError("This order does not have a complete stock reservation record. Support review is required.")
+    if any(item.state != StockReservation.State.ACTIVE for item in reservations):
+        raise ValueError("Stock reservation state requires support review; no stock was changed.")
+
+    products = {}
+    for reservation in reservations:
+        product_id = reservation.order_item.product_id
+        if product_id not in products:
+            products[product_id] = Product.objects.select_for_update().get(pk=product_id)
+
+    now = timezone.now()
+    for reservation in reservations:
+        product = products[reservation.order_item.product_id]
+        product.stock_quantity += reservation.quantity
+        product.save(update_fields=["stock_quantity", "updated_at"])
+        reservation.state = StockReservation.State.RELEASED
+        reservation.released_at = now
+        reservation.release_reason = "customer_order_cancellation"
+        reservation.save(update_fields=[
+            "state", "released_at", "release_reason", "updated_at"
+        ])
+        StockReservationEvent.objects.create(
+            reservation=reservation,
+            event_type=StockReservationEvent.EventType.RELEASED,
+            reason="Customer cancelled pending order before fulfilment.",
+        )
+
+    order.status = Order.Status.CANCELLED
+    order.save(update_fields=["status", "updated_at"])
+    if shipment:
+        shipment.status = Shipment.Status.CANCELLED
+        shipment.save(update_fields=["status", "updated_at"])
+        ShipmentEvent.objects.create(
+            shipment=shipment,
+            event_type=ShipmentEvent.EventType.CANCELLED,
+            title="Order cancelled",
+            description="The pending order was cancelled before carrier pickup.",
+            location="",
+        )
+    return len(reservations)
