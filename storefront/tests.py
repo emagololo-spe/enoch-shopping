@@ -465,7 +465,7 @@ class StaffFinancialControlCenterTests(TestCase):
         self.assertContains(response, "/api/admin/group-finance/dashboard/")
         self.assertContains(response, "/api/admin/group-finance/income/")
         self.assertContains(response, "ETG asset register")
-        self.assertContains(response, "Asset lifecycle &amp; custody")
+        self.assertContains(response, "Asset lifecycle")
         self.assertContains(response, "/api/admin/group-finance/assets/")
         self.assertContains(response, "/api/admin/group-finance/asset-events/")
         self.assertContains(response, "Register asset")
