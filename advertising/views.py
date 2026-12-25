@@ -1,4 +1,8 @@
 from rest_framework import viewsets, permissions, status
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils import timezone
@@ -328,3 +332,38 @@ class AdAnalyticsView(viewsets.ViewSet):
         impressions = metrics.get('total_impressions') or 0
         clicks = metrics.get('total_clicks') or 0
         return round((clicks / impressions * 100), 2) if impressions > 0 else 0
+
+
+
+@login_required
+@user_passes_test(lambda user: user.is_staff)
+@require_http_methods(["GET", "POST"])
+def staff_campaign_moderation(request):
+    """Staff workspace for reviewing submitted campaigns."""
+    if request.method == "POST":
+        campaign = get_object_or_404(
+            AdCampaign, pk=request.POST.get("campaign_id"),
+            status="pending_review",
+        )
+        try:
+            result = review_campaign(
+                campaign,
+                request.user,
+                request.POST.get("decision", ""),
+                request.POST.get("reason", ""),
+            )
+        except (PermissionDenied, ValidationError) as exc:
+            detail = str(exc) if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
+            messages.error(request, detail)
+        else:
+            messages.success(request, f"Campaign “{result.name}” reviewed: {result.get_status_display()}.")
+        return redirect("advertising_staff_moderation")
+
+    campaigns = AdCampaign.objects.filter(
+        status="pending_review",
+    ).select_related("advertiser").order_by("created_at")
+    return render(
+        request,
+        "advertising/staff_moderation.html",
+        {"campaigns": campaigns},
+    )
