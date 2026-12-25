@@ -2537,3 +2537,15 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added API tests for assignment, resource double-booking, reassignment, partner mismatch, role permissions, and shipment-stage restrictions.
 - Migration `shipping.0012_etg_fleet_dispatch` added. CI verification pending.
 - No production deployment, production migration, or merge to `main`.
+
+## ETG driver operations portal — 2026-12-25
+
+- Linked a fleet driver profile to one optional authenticated user account; existing driver records remain unlinked until staff explicitly assign an account in Django admin.
+- Added authenticated GET /api/shipping/shipments/driver/assignments/, which returns only the signed-in driver's active assignments and safe shipment/vehicle details.
+- Added authenticated POST /api/shipping/shipments/{id}/driver/location/. A location ping is accepted only for an active assignment owned by that driver, with geographic-range and accuracy validation.
+- Added a mobile-friendly /driver/operations/ workspace with refreshable assignments and a tap-to-share browser geolocation action. No background tracking is performed.
+- Driver location sharing does not expose destination addresses, customer identity or other drivers' assignments. Location permission is voluntary and browser-controlled.
+- Driver portal cannot mark a shipment delivered or bypass customer QR + shipment OTP, staff proof and fulfilment state-machine controls.
+- Added tests for driver assignment scoping, unlinked-account denial, location ownership, coordinate validation and portal access.
+- Fleet dispatch baseline CI run #854 passed after correcting unique test email fixtures. Driver portal changes are committed; full CI validation pending.
+- Migration shipping.0013_fleetdriver_user is committed but not applied to production. No production deployment or merge to main.
