@@ -135,3 +135,24 @@ class CustomerOtpAndQrVerificationTests(APITestCase):
         self.assertEqual(revoked.status_code, 404)
         credential.refresh_from_db()
         self.assertIsNotNone(credential.revoked_at)
+
+    def test_contact_change_resets_verification_and_revokes_existing_qr(self):
+        from .models import CustomerVerificationCredential
+        credential = CustomerVerificationCredential.objects.create(
+            user=self.customer, token_hash="a" * 64, token_hint="12345678",
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+        self.customer.email_verified = True
+        self.customer.phone_verified = True
+        self.customer.save(update_fields=["email_verified", "phone_verified"])
+        response = self.client.patch(
+            f"/api/users/{self.customer.pk}/",
+            {"email": "new-qr-customer@example.test"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.customer.refresh_from_db()
+        credential.refresh_from_db()
+        self.assertFalse(self.customer.email_verified)
+        self.assertTrue(self.customer.phone_verified)
+        self.assertIsNotNone(credential.revoked_at)
