@@ -302,3 +302,73 @@ class GroupFinanceAssetRegisterTests(APITestCase):
             asset.save()
         with self.assertRaises(Exception):
             asset.delete()
+
+class GroupFinanceAssetLifecycleTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.recorder = User.objects.create_superuser(
+            username="asset-event-recorder", email="asset-event-recorder@example.test",
+            password="strong-test-password",
+        )
+        self.reviewer = User.objects.create_user(
+            username="asset-event-reviewer", email="asset-event-reviewer@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        self.division = BusinessDivision.objects.get(code="enock-shopping-center")
+        from .models import AssetRecord
+        self.asset = AssetRecord.objects.create(
+            division=self.division, asset_tag="ETG-LIFE-0001", asset_type="ICT equipment",
+            name="Test laptop", acquired_on="2026-12-25", acquisition_cost="900000.00",
+            currency="UGX", condition="good", location="Office A", custodian_name="IT",
+            source_reference="PO-LIFE-01", evidence_reference="INVOICE-LIFE-01",
+            recorded_by=self.recorder,
+        )
+
+    def create_event(self, **overrides):
+        payload = {
+            "asset": self.asset.pk, "event_type": "custody_transfer",
+            "event_date": "2026-12-25", "description": "Transfer laptop to support team.",
+            "previous_custodian": "IT", "new_custodian": "Support Team",
+            "previous_location": "Office A", "new_location": "Office B",
+            "source_reference": "HANDOVER-01", "evidence_reference": "SIGNED-HANDOVER-01",
+        }
+        payload.update(overrides)
+        self.client.force_authenticate(self.recorder)
+        return self.client.post("/api/admin/group-finance/asset-events/", payload, format="json")
+
+    def test_asset_event_requires_independent_approval_and_writes_audit(self):
+        created = self.create_event()
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data["status"], "pending")
+        self_approval = self.client.post(
+            f"/api/admin/group-finance/asset-events/{created.data['id']}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(self_approval.status_code, 400)
+        self.client.force_authenticate(self.reviewer)
+        approved = self.client.post(
+            f"/api/admin/group-finance/asset-events/{created.data['id']}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(approved.status_code, 200, approved.data)
+        self.assertEqual(approved.data["status"], "approved")
+        self.assertEqual(FinanceAuditEvent.objects.filter(
+            entity_type="asset_event", object_id=created.data["id"], action="approved"
+        ).count(), 1)
+
+    def test_asset_event_rejection_requires_reason_and_transfer_fields(self):
+        missing_transfer = self.create_event(new_location="")
+        self.assertEqual(missing_transfer.status_code, 400)
+        created = self.create_event()
+        self.client.force_authenticate(self.reviewer)
+        no_reason = self.client.post(
+            f"/api/admin/group-finance/asset-events/{created.data['id']}/review/",
+            {"decision": "reject"}, format="json",
+        )
+        self.assertEqual(no_reason.status_code, 400)
+        rejected = self.client.post(
+            f"/api/admin/group-finance/asset-events/{created.data['id']}/review/",
+            {"decision": "reject", "review_note": "Handover evidence is incomplete."}, format="json",
+        )
+        self.assertEqual(rejected.status_code, 200, rejected.data)
+        self.assertEqual(rejected.data["status"], "rejected")
