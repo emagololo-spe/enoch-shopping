@@ -1010,11 +1010,6 @@ class LogisticsOperationsSummaryTests(APITestCase):
             partner=partner, registration_number="UAX 088A", vehicle_type="Motorcycle",
         )
         now = timezone.now()
-        ShipmentAssignment.objects.create(
-            shipment=self.delivered, partner=partner, driver=driver, vehicle=vehicle,
-            assigned_by=self.staff, assigned_at=now - timedelta(hours=5),
-            released_at=now - timedelta(hours=1), active=False,
-        )
         first_completed = ShipmentAssignment.objects.create(
             shipment=self.delivered, partner=partner, driver=driver, vehicle=vehicle,
             assigned_by=self.staff, assigned_at=now - timedelta(hours=5),
@@ -1617,7 +1612,7 @@ class ETGDriverOperationsPortalTests(APITestCase):
         self.assignment.save(update_fields=["active", "assigned_at", "released_at"])
         from .models import ShipmentAssignmentEvent
         ShipmentAssignmentEvent.objects.create(
-            assignment=self.assignment, actor=self.staff, action="released",
+            assignment=self.assignment, actor=self.driver_user, action="released",
             detail="Fleet resources released after verified delivery completion.",
         )
         self.client.force_authenticate(self.driver_user)
