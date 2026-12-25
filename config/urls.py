@@ -5,11 +5,12 @@ from django.conf.urls.static import static
 from config.health import health
 from admin_api import dashboard, finance_dashboard
 from users.views import customer_security_center
-from shipping.views import shipment_verification_console
+from shipping.views import shipment_verification_console, driver_operations_portal
 
 urlpatterns = [
     path("account/security/", customer_security_center, name="customer_security_center"),
     path("business-os/shipment-verification/", shipment_verification_console, name="shipment_verification_console"),
+    path("driver/operations/", driver_operations_portal, name="driver_operations_portal"),
     path("", include("storefront.urls")),
     path("admin/", admin.site.urls),
     path("health/", health),
