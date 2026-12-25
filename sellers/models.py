@@ -109,8 +109,13 @@ class SellerPayout(models.Model):
         # Enforce core payout invariants for API, admin and internal callers.
         # API validation alone is insufficient because staff tools can write
         # model instances directly.
-        if not self.amount.is_finite() or self.amount <= 0:
+        try:
+            payout_amount = Decimal(str(self.amount))
+        except Exception as exc:
+            raise ValueError("A seller payout amount must be a valid monetary value.") from exc
+        if not payout_amount.is_finite() or payout_amount <= 0:
             raise ValueError("A seller payout amount must be a finite positive value.")
+        self.amount = payout_amount
         if (
             len(self.currency) != 3
             or not self.currency.isascii()
