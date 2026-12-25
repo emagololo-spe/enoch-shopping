@@ -13,7 +13,7 @@ from .models import (
     AdCampaign, VideoAd, Banner, ProductPromotion,
     AdMetrics, Sponsorship, AdRequest
 )
-from .services import (submit_campaign, review_campaign, pause_campaign, issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign)
+from .services import (submit_campaign, review_campaign, pause_campaign, issue_campaign_invoice, submit_campaign_payment_reference, verify_campaign_payment, activate_paid_campaign)
 from .models import AdCampaignInvoice
 from .forms import AdvertiserCampaignForm, AdvertiserBannerForm, AdvertiserProductPromotionForm, AdvertiserVideoAdForm
 from .serializers import (
@@ -98,6 +98,27 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
             "status": invoice.status, "issued_at": invoice.issued_at,
             "detail": "Invoice created. Payment must be made and independently verified by ETG finance staff.",
         })
+
+    @action(detail=True, methods=['post'], url_path="submit-payment-reference")
+    def submit_payment_reference(self, request, pk=None):
+        campaign = self.get_object()
+        try:
+            invoice = AdCampaignInvoice.objects.get(campaign=campaign)
+            invoice = submit_campaign_payment_reference(
+                invoice, request.user,
+                request.data.get("payment_method"),
+                request.data.get("payment_reference"),
+            )
+        except AdCampaignInvoice.DoesNotExist:
+            raise ApiValidationError("Request an invoice before submitting payment details.")
+        except PermissionDenied as exc:
+            raise ApiPermissionDenied(str(exc))
+        except ValidationError as exc:
+            raise ApiValidationError(exc.messages)
+        return Response({
+            "invoice_id": invoice.pk, "status": invoice.status,
+            "detail": "Payment reference recorded for finance review. Payment is not verified and the campaign remains inactive.",
+        }, status=status.HTTP_202_ACCEPTED)
 
     @action(detail=True, methods=['post'], permission_classes=[permissions.IsAdminUser], url_path="verify-payment")
     def verify_payment(self, request, pk=None):
@@ -546,6 +567,17 @@ def advertiser_campaign_center(request):
                     messages.success(
                         request,
                         f"Invoice #{invoice.pk} issued for {invoice.currency} {invoice.amount}. Payment is not yet verified.",
+                    )
+                elif action_name == "submit_payment_reference":
+                    invoice = AdCampaignInvoice.objects.get(campaign=campaign)
+                    invoice = submit_campaign_payment_reference(
+                        invoice, request.user,
+                        request.POST.get("payment_method"),
+                        request.POST.get("payment_reference"),
+                    )
+                    messages.success(
+                        request,
+                        f"Payment reference recorded for invoice #{invoice.pk}. Finance must independently verify receipt; the campaign is still inactive.",
                     )
                 elif action_name == "pause":
                     result = pause_campaign(campaign, request.user)
