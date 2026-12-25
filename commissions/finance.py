@@ -13,7 +13,10 @@ def seller_wallet_balances(seller):
     entries = CommissionEntry.objects.filter(
         seller=seller, status=CommissionEntry.Status.APPROVED
     )
-    adjustments = RefundAdjustment.objects.filter(commission_entry__seller=seller)
+    adjustments = RefundAdjustment.objects.filter(
+        commission_entry__seller=seller,
+        commission_entry__status=CommissionEntry.Status.APPROVED,
+    )
     payouts = SellerPayout.objects.filter(seller=seller)
     currencies = set(entries.values_list("currency", flat=True))
     currencies.update(adjustments.values_list("currency", flat=True))
