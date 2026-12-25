@@ -1,7 +1,8 @@
 from django import forms
 from django.utils import timezone
 
-from .models import AdCampaign, Banner
+from .models import AdCampaign, Banner, ProductPromotion
+from catalog.models import Product
 
 
 class AdvertiserCampaignForm(forms.ModelForm):
@@ -59,3 +60,49 @@ class AdvertiserBannerForm(forms.ModelForm):
             )
         else:
             self.fields["campaign"].queryset = AdCampaign.objects.none()
+
+
+
+class AdvertiserProductPromotionForm(forms.ModelForm):
+    class Meta:
+        model = ProductPromotion
+        fields = (
+            "campaign", "product", "discount_type", "discount_value",
+            "promotion_text", "badge_text",
+        )
+        widgets = {
+            "campaign": forms.Select(attrs={"class": "form-select"}),
+            "product": forms.Select(attrs={"class": "form-select"}),
+            "discount_type": forms.Select(attrs={"class": "form-select"}),
+            "discount_value": forms.NumberInput(attrs={"class": "form-control", "min": "0.01", "step": "0.01"}),
+            "promotion_text": forms.TextInput(attrs={"class": "form-control", "maxlength": 200}),
+            "badge_text": forms.TextInput(attrs={"class": "form-control", "maxlength": 50}),
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if user and user.is_authenticated:
+            self.fields["campaign"].queryset = AdCampaign.objects.filter(
+                advertiser=user, status__in=("draft", "rejected"),
+            )
+            self.fields["product"].queryset = Product.objects.filter(
+                seller__user=user,
+                seller__status="verified",
+                status=Product.Status.ACTIVE,
+            ).order_by("name")
+        else:
+            self.fields["campaign"].queryset = AdCampaign.objects.none()
+            self.fields["product"].queryset = Product.objects.none()
+
+    def clean(self):
+        cleaned = super().clean()
+        discount_type = cleaned.get("discount_type")
+        value = cleaned.get("discount_value")
+        product = cleaned.get("product")
+        if value is not None and value <= 0:
+            self.add_error("discount_value", "Discount value must be greater than zero.")
+        if discount_type == "percentage" and value is not None and value > 100:
+            self.add_error("discount_value", "Percentage discount cannot exceed 100%.")
+        if discount_type == "fixed" and product and value is not None and value > product.price:
+            self.add_error("discount_value", "Fixed discount cannot exceed the product price.")
+        return cleaned
