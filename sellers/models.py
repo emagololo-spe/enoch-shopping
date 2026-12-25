@@ -96,6 +96,7 @@ class SellerPayout(models.Model):
     reviewed_at = models.DateTimeField(null=True, blank=True)
     rejection_reason = models.TextField(blank=True)
     settlement_evidence_reference = models.CharField(max_length=180, blank=True)
+    refund_reconciliation_reference = models.CharField(max_length=180, blank=True)
     settled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
         related_name="settled_seller_payouts",
@@ -108,6 +109,8 @@ class SellerPayout(models.Model):
         if self.status == self.Status.PAID:
             if not self.provider_reference.strip() or not self.settlement_evidence_reference.strip():
                 raise ValueError("A payout cannot be marked paid without settlement and evidence references.")
+            if not self.refund_reconciliation_reference.strip():
+                raise ValueError("A payout cannot be marked paid before refund reconciliation is documented.")
             if not self.settled_by_id or not self.settled_at:
                 raise ValueError("A payout cannot be marked paid without settlement audit details.")
             self.paid_at = self.settled_at
