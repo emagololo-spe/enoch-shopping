@@ -487,7 +487,7 @@ def staff_campaign_billing(request):
     if request.GET.get("export") == "csv":
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = 'attachment; filename="etg-advertising-finance-reconciliation.csv"'
-        response.write("\\ufeff")
+        response.write("\ufeff")
         writer = csv.writer(response)
         writer.writerow([
             "Invoice ID", "Campaign", "Advertiser", "Advertiser email",
