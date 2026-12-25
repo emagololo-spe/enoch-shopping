@@ -139,7 +139,7 @@ class OrderItemCommissionLedgerTests(TestCase):
             amount=Decimal("300.00"), currency="UGX", status=Payment.Status.SUCCEEDED,
         )
         first = record_order_commissions(order=self.order, eligibility_event="payment_confirmed", actor=self.buyer)
-        second = record_order_commissions(order=self.order, eligibility_event="payment_confirmed")
+        second = record_order_commissions(order=self.order, eligibility_event="payment_confirmed", actor=self.buyer)
         self.assertEqual(len(first), 1)
         self.assertEqual(second, [])
         self.assertEqual(CommissionEntry.objects.count(), 1)
@@ -149,7 +149,7 @@ class OrderItemCommissionLedgerTests(TestCase):
     def test_order_without_verified_payment_cannot_create_commission(self):
         from .services import record_order_commissions
         with self.assertRaises(ValueError):
-            record_order_commissions(order=self.order, eligibility_event="payment_confirmed")
+            record_order_commissions(order=self.order, eligibility_event="payment_confirmed", actor=self.buyer)
         self.assertEqual(CommissionEntry.objects.count(), 0)
 
     def test_seller_without_approved_agreement_is_skipped(self):
@@ -162,7 +162,7 @@ class OrderItemCommissionLedgerTests(TestCase):
             amount=Decimal("300.00"), currency="UGX", status=Payment.Status.SUCCEEDED,
         )
         self.assertEqual(
-            record_order_commissions(order=self.order, eligibility_event="payment_confirmed"),
+            record_order_commissions(order=self.order, eligibility_event="payment_confirmed", actor=self.buyer),
             [],
         )
 
@@ -173,7 +173,7 @@ class OrderItemCommissionLedgerTests(TestCase):
             order=self.order, user=self.buyer, provider="mtn_momo",
             amount=Decimal("300.00"), currency="UGX", status=Payment.Status.SUCCEEDED,
         )
-        entry = record_order_commissions(order=self.order, eligibility_event="payment_confirmed")[0]
+        entry = record_order_commissions(order=self.order, eligibility_event="payment_confirmed", actor=self.buyer)[0]
         self.seller.commission_rate = Decimal("12.00")
         self.seller.save(update_fields=["commission_rate"])
         entry.refresh_from_db()
@@ -199,7 +199,7 @@ class OrderItemCommissionLedgerTests(TestCase):
             order=self.order, user=self.buyer, provider="mtn_momo",
             amount=Decimal("350.00"), currency="UGX", status=Payment.Status.SUCCEEDED,
         )
-        entries = record_order_commissions(order=self.order, eligibility_event="payment_confirmed")
+        entries = record_order_commissions(order=self.order, eligibility_event="payment_confirmed", actor=self.buyer)
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0].order_item_id, self.item.pk)
 
@@ -211,7 +211,7 @@ class OrderItemCommissionLedgerTests(TestCase):
             order=self.order, user=self.buyer, provider="mtn_momo",
             amount=Decimal("300.00"), currency="UGX", status=Payment.Status.SUCCEEDED,
         )
-        entry = record_order_commissions(order=self.order, eligibility_event="payment_confirmed")[0]
+        entry = record_order_commissions(order=self.order, eligibility_event="payment_confirmed", actor=self.buyer)[0]
         entry.commission_rate = Decimal("1.00")
         with self.assertRaises(ValidationError):
             entry.save()
@@ -226,7 +226,7 @@ class OrderItemCommissionLedgerTests(TestCase):
             record_order_commissions(order=self.order, eligibility_event="cod_delivered", actor=self.buyer)
         self.order.status = self.order.Status.DELIVERED
         self.order.save(update_fields=["status"])
-        entries = record_order_commissions(order=self.order, eligibility_event="cod_delivered")
+        entries = record_order_commissions(order=self.order, eligibility_event="cod_delivered", actor=self.buyer)
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0].eligibility_event, "cod_delivered")
 
