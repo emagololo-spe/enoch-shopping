@@ -73,6 +73,27 @@
           </form>
         </div>
       </section>
+      <section class="card border-0 shadow-sm rounded-4 mt-3">
+        <div class="card-body p-4">
+          <h2 class="h5 mb-1">Promote a product</h2>
+          <p class="small text-muted mb-3">Choose an active product from your verified store and attach it to a draft campaign.</p>
+          <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_promotion">
+            {% for field in promotion_form %}
+              <div class="mb-3">
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="small text-danger mt-1">{{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            {% if promotion_form.non_field_errors %}
+              {% for error in promotion_form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+            {% endif %}
+            <button class="btn btn-outline-primary w-100" type="submit">Save product promotion</button>
+          </form>
+        </div>
+      </section>
       <div class="alert alert-info mt-3 small">
         <strong>How it works:</strong> Create draft → upload at least one creative → submit for ETG review → receive approval → request invoice → pay using the instructed channel → ETG finance verifies receipt → authorised staff activates the campaign.
       </div>
