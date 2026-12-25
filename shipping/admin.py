@@ -21,15 +21,15 @@ class ShipmentLocationAdmin(admin.ModelAdmin):
     list_display = ["shipment", "address", "latitude", "longitude", "status", "timestamp"]
     list_filter = ["status", "timestamp"]
     search_fields = ["shipment__tracking_number", "address"]
-    readonly_fields = ["timestamp", "actor"]
+    readonly_fields = ["timestamp"]
 
 
 @admin.register(ShipmentEvent)
 class ShipmentEventAdmin(admin.ModelAdmin):
-    list_display = ["shipment", "event_type", "title", "location", "timestamp"]
+    list_display = ["shipment", "event_type", "title", "location", "actor", "timestamp"]
     list_filter = ["event_type", "timestamp"]
-    search_fields = ["shipment__tracking_number", "title", "location"]
-    readonly_fields = ["timestamp"]
+    search_fields = ["shipment__tracking_number", "title", "location", "actor__username"]
+    readonly_fields = ["timestamp", "actor"]
 
 
 @admin.register(ReturnRequest)
