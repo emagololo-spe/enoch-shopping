@@ -181,3 +181,12 @@ class JournalEntryAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from .models import LedgerPostingMap
+
+
+@admin.register(LedgerPostingMap)
+class LedgerPostingMapAdmin(admin.ModelAdmin):
+    list_display = ("source_type", "debit_account", "credit_account", "is_active", "updated_at")
+    list_filter = ("source_type", "is_active")
