@@ -1562,3 +1562,10 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   than bypassing this gate.
 - Added a staff-only route test and non-staff access test. CI is pending; the
   staff control centre is not yet considered verified until all checks pass.
+
+
+- Staff fulfilment CI run `51813507864` passed Django system checks and
+  migration consistency, then found both new access tests referenced an
+  undefined module-level `User` symbol. Updated the tests to use the existing
+  `get_user_model()` helper. Rerun CI before marking the staff interface
+  verified.
