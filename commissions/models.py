@@ -164,3 +164,44 @@ class CommissionEntry(models.Model):
 
     def __str__(self):
         return f"{self.order_reference} — {self.seller.store_name} — {self.commission_amount} {self.currency}"
+
+
+class RefundAdjustment(models.Model):
+    """Append-only, provider-confirmed refund allocation against a commission entry."""
+
+    commission_entry = models.ForeignKey(
+        CommissionEntry, on_delete=models.PROTECT, related_name="refund_adjustments"
+    )
+    refund_reference = models.CharField(max_length=180)
+    provider_reference = models.CharField(max_length=180)
+    evidence_reference = models.CharField(max_length=180)
+    reason = models.TextField()
+    currency = models.CharField(max_length=3)
+    refunded_gross_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    commission_reversal_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    seller_net_reversal_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    idempotency_key = models.CharField(max_length=100, unique=True)
+    processed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="processed_refund_adjustments",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["commission_entry", "created_at"]),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            from django.core.exceptions import ValidationError
+            raise ValidationError("Refund adjustment records are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError("Refund adjustment records cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.refund_reference} — {self.refunded_gross_amount} {self.currency}"
