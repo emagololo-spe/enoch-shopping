@@ -49,6 +49,18 @@ class CampaignModerationServiceTests(TestCase):
         with self.assertRaises(PermissionDenied):
             submit_campaign(self.campaign, other)
 
+    def test_campaign_without_creative_cannot_enter_review(self):
+        empty_campaign = AdCampaign.objects.create(
+            name="No creative", advertiser=self.advertiser,
+            budget=Decimal("10000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=4),
+        )
+        with self.assertRaises(ValidationError):
+            submit_campaign(empty_campaign, self.advertiser)
+        empty_campaign.refresh_from_db()
+        self.assertEqual(empty_campaign.status, "draft")
+
     def test_staff_approval_does_not_activate_campaign(self):
         submit_campaign(self.campaign, self.advertiser)
         result = review_campaign(self.campaign, self.staff, "approved")
