@@ -88,3 +88,79 @@ class Commission(models.Model):
 
     def __str__(self):
         return f"{self.order_reference} — {self.commission_amount} {self.currency}"
+
+
+class CommissionEntry(models.Model):
+    """Immutable order-item commission snapshot; never represents cash settlement."""
+
+    class EligibilityEvent(models.TextChoices):
+        PAYMENT_CONFIRMED = "payment_confirmed", "Verified payment"
+        COD_DELIVERED = "cod_delivered", "Cash-on-delivery delivered"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        APPROVED = "approved", "Approved for payout review"
+
+    order_item = models.OneToOneField(
+        "orders.OrderItem",
+        on_delete=models.PROTECT,
+        related_name="commission_entry",
+    )
+    seller = models.ForeignKey(
+        "sellers.SellerProfile",
+        on_delete=models.PROTECT,
+        related_name="commission_entries",
+    )
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="commission_entries_as_buyer",
+    )
+    order_reference = models.CharField(max_length=100)
+    currency = models.CharField(max_length=3)
+    gross_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    commission_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        validators=[
+            MinValueValidator(Decimal("0.00")),
+            MaxValueValidator(Decimal("100.00")),
+        ],
+    )
+    commission_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    seller_net_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    eligibility_event = models.CharField(max_length=24, choices=EligibilityEvent.choices)
+    idempotency_key = models.CharField(max_length=100, unique=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="approved_commission_entries",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["seller", "status"], name="comm_entry_seller_status_idx"),
+            models.Index(fields=["order_reference"], name="comm_entry_order_ref_idx"),
+        ]
+
+    def save(self, *args, **kwargs):
+        immutable_fields = (
+            "order_item_id", "seller_id", "buyer_id", "order_reference",
+            "currency", "gross_amount", "commission_rate", "commission_amount",
+            "seller_net_amount", "eligibility_event", "idempotency_key",
+        )
+        if self.pk:
+            original = type(self).objects.get(pk=self.pk)
+            if any(getattr(original, field) != getattr(self, field) for field in immutable_fields):
+                from django.core.exceptions import ValidationError
+                raise ValidationError("Commission snapshot fields are immutable.")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.order_reference} — {self.seller.store_name} — {self.commission_amount} {self.currency}"
