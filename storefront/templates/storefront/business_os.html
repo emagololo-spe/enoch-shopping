@@ -135,6 +135,35 @@
     </div>
     <p class="sub" style="margin-top:14px">For full finance controls, use the <a href="/admin/group_finance/incomerecord/">income register</a> and <a href="/api/admin/group-finance/dashboard/">staff finance report API</a>.</p>
   </section>
+  <section class="panel" id="marketplace-commission-ledger" style="margin-top:16px">
+    <h2>Marketplace commission oversight</h2>
+    <p class="sub">Immutable order-item commission snapshots and provider-confirmed refund reversals. These figures are ledger records, not proof of seller cash payout or a bank balance. Currency totals are kept separate.</p>
+    <div class="columns">
+      <div>
+        <h2 style="font-size:14px">Commission snapshots by status</h2>
+        {% for row in commission_ledger_rows %}
+          <div class="item">
+            <div><strong>{{ row.currency }} · {{ row.status|title }}</strong><small>{{ row.entry_count }} order-item entries · gross {{ row.gross_total|floatformat:2 }}</small></div>
+            <span class="pill">Commission {{ row.commission_total|floatformat:2 }}</span>
+          </div>
+        {% empty %}
+          <div class="empty">No seller commission snapshots have been recorded yet.</div>
+        {% endfor %}
+      </div>
+      <div>
+        <h2 style="font-size:14px">Confirmed refund reversals</h2>
+        {% for row in refund_adjustment_rows %}
+          <div class="item">
+            <div><strong>{{ row.currency }}</strong><small>{{ row.refund_count }} provider-confirmed refund adjustments · refunded gross {{ row.refunded_gross_total|floatformat:2 }}</small></div>
+            <span class="pill">Commission reversal {{ row.commission_reversal_total|floatformat:2 }}</span>
+          </div>
+        {% empty %}
+          <div class="empty">No provider-confirmed commission refund adjustments are recorded yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+    <p class="sub" style="margin-top:14px">Seller net values are preserved in the underlying commission and refund ledgers. Payout requests and settlement evidence are tracked separately.</p>
+  </section>
   <div class="notice"><strong>Security boundary:</strong> only authenticated staff can open this workspace. Group and account changes are delegated to Django's permission-controlled admin. This page does not elevate accounts, create memberships, approve finance activity or expose customer records.</div>
   <footer>ENOCK TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
 </main>
