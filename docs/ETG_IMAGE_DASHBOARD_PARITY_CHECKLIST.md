@@ -179,3 +179,6 @@ This checklist describes the target product, not a claim that every pictured cap
 
 
 - Customer-facing marketplace logistics integration: order detail loads the authenticated order API and displays safe shipment tracking number/status/ETA/latest event. GPS and internal courier notes remain private; external carrier feeds and live GPS integrations remain pending.
+
+
+- Enock Shopping customer orders experience: My Orders now loads the authenticated customer's own orders, displays shipment status/tracking where available, and links to the order detail page. Backend owner-scoped access and customer-safe shipment summary are covered by automated tests; latest CI validation is pending.
