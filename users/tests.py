@@ -44,3 +44,94 @@ class UserRoleEscalationTests(APITestCase):
         )
         self.assertEqual(response.status_code, 405)
         self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+from django.core import mail
+from django.test import override_settings
+from django.utils import timezone
+from datetime import timedelta
+from rest_framework.test import APITestCase
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", DEBUG=True)
+class CustomerOtpAndQrVerificationTests(APITestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username="qr-customer", email="qr-customer@example.test",
+            password="Strong-test-password-123", phone="+256700000001",
+        )
+        self.client.force_authenticate(user=self.customer)
+
+    def test_email_otp_verification_automatically_issues_customer_qr(self):
+        requested = self.client.post(
+            "/api/users/verification/request-otp/",
+            {"channel": "email"}, format="json",
+        )
+        self.assertEqual(requested.status_code, 202, requested.data)
+        self.assertEqual(len(mail.outbox), 1)
+        import re
+        code = re.search(r"\b(\d{6})\b", mail.outbox[0].body).group(1)
+
+        confirmed = self.client.post(
+            "/api/users/verification/confirm-otp/",
+            {"purpose": "verify_email", "code": code}, format="json",
+        )
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        self.assertTrue(confirmed.data["email_verified"])
+        self.assertIn("data:image/png;base64,", confirmed.data["customer_qr"]["image"])
+        self.assertEqual(self.customer.verification_credentials.count(), 1)
+        self.assertIsNotNone(self.customer.verification_credentials.first().token_hash)
+
+    def test_wrong_otp_is_rejected_and_attempts_are_limited(self):
+        self.client.post("/api/users/verification/request-otp/", {"channel": "email"}, format="json")
+        for _ in range(5):
+            response = self.client.post(
+                "/api/users/verification/confirm-otp/",
+                {"purpose": "verify_email", "code": "000000"}, format="json",
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.customer.verification_credentials.count(), 0)
+
+    def test_sms_channel_fails_closed_until_provider_is_configured(self):
+        response = self.client.post(
+            "/api/users/verification/request-otp/", {"channel": "sms"}, format="json",
+        )
+        self.assertEqual(response.status_code, 503)
+
+    def test_only_staff_or_seller_can_scan_qr_and_revocation_is_enforced(self):
+        from .models import CustomerVerificationCredential
+        from .verification import _digest
+
+        raw_token = "secure-random-customer-qr-token"
+        credential = CustomerVerificationCredential.objects.create(
+            user=self.customer, token_hash=_digest(raw_token),
+            token_hint=raw_token[-8:], expires_at=timezone.now() + timedelta(days=1),
+        )
+        denied = self.client.post(
+            "/api/users/verification/qr/verify/",
+            {"payload": "ETG-CUSTOMER-V1:" + raw_token}, format="json",
+        )
+        self.assertEqual(denied.status_code, 403)
+
+        seller = User.objects.create_user(
+            username="qr-seller", email="qr-seller@example.test",
+            password="Strong-test-password-123", role=User.Role.SELLER,
+        )
+        self.client.force_authenticate(user=seller)
+        valid = self.client.post(
+            "/api/users/verification/qr/verify/",
+            {"payload": "ETG-CUSTOMER-V1:" + raw_token}, format="json",
+        )
+        self.assertEqual(valid.status_code, 200, valid.data)
+        self.assertTrue(valid.data["valid"])
+        self.assertNotIn(self.customer.email, str(valid.data))
+
+        self.client.force_authenticate(user=self.customer)
+        self.client.post("/api/users/verification/qr/revoke/", {}, format="json")
+        self.client.force_authenticate(user=seller)
+        revoked = self.client.post(
+            "/api/users/verification/qr/verify/",
+            {"payload": "ETG-CUSTOMER-V1:" + raw_token}, format="json",
+        )
+        self.assertEqual(revoked.status_code, 404)
+        credential.refresh_from_db()
+        self.assertIsNotNone(credential.revoked_at)
