@@ -6,7 +6,7 @@ from django.utils.text import slugify
 import uuid
 from django.contrib.auth.models import Group
 from django.db.models import Count, Sum, Q
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from group_finance.models import BusinessDivision, IncomeRecord, Expense, AssetEvent, Budget
