@@ -4,7 +4,8 @@ from .views import (
     DivisionListView, ExpenseCategoryListView, BudgetListCreateView,
     BudgetApproveView, ExpenseListCreateView, ExpenseReviewView,
     ExpenseSettleView, FinanceAuditEventListView, GroupFinanceDashboardView,
-    IncomeRecordListCreateView, IncomeRecordReviewView, AssetRecordListCreateView, AssetEventListCreateView, AssetEventReviewView,\n    LedgerAccountListCreateView, JournalEntryListCreateView, JournalEntryPostView,
+    IncomeRecordListCreateView, IncomeRecordReviewView, AssetRecordListCreateView, AssetEventListCreateView, AssetEventReviewView,
+    LedgerAccountListCreateView, JournalEntryListCreateView, JournalEntryPostView,
 )
 
 urlpatterns = [
