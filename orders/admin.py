@@ -14,6 +14,7 @@ class OrderAdmin(admin.ModelAdmin):
 
     @admin.action(description="Confirm delivery for COD orders and record eligible commissions")
     @transaction.atomic
+    @transaction.atomic
     def confirm_cod_delivery(self, request, queryset):
         from commissions.services import record_order_commissions
         from commissions.models import CommissionEntry
