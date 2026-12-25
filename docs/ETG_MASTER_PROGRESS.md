@@ -1072,4 +1072,6 @@ restored-database rehearsal, and separate approval.
 - Added a regression test proving a lowercase currency cannot replay an
   existing payout idempotency key.
 - Code and test commits: `85415f76` and `0b68c5e5` on
-  `solid-invention`. CI for these latest commits has not yet been confirmed.
+  `solid-invention`. GitHub Actions run `51807500803` was confirmed in progress;
+  source checkout completed and Python setup was underway. Final test result
+  must be checked before this change is marked CI-passed.
