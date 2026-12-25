@@ -77,6 +77,31 @@ class MarketplaceCheckoutTests(APITestCase):
         self.assertEqual(Order.objects.count(), 0)
 
 
+    def test_customer_cannot_edit_order_after_checkout(self):
+        checkout = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 1}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+            },
+            format="json",
+        )
+        self.assertEqual(checkout.status_code, 201)
+        order_id = checkout.data["id"]
+
+        response = self.client.patch(
+            reverse("orders-detail", kwargs={"pk": order_id}),
+            {"shipping_address": "Changed address", "status": Order.Status.PAID},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 405)
+
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(order.shipping_address, "Nabiganda")
+        self.assertEqual(order.status, Order.Status.PENDING)
+
+
 class MarketplaceCartTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(
