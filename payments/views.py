@@ -150,6 +150,21 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                         "detail": "Provider transaction details do not match this order. Payment remains pending for manual review."
                     }, status=409)
 
+                order = Order.objects.select_for_update().get(pk=payment.order_id)
+                if order.status not in {Order.Status.PENDING, Order.Status.PAID}:
+                    PaymentEvent.objects.create(
+                        payment=payment,
+                        event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+                        previous_status=payment.status,
+                        current_status=payment.status,
+                        provider_reference=payment.reference,
+                        note="Provider reported success after the order left a payable state; payment status unchanged.",
+                        safe_metadata={"provider_status": "SUCCESSFUL", "verification_result": "order_not_payable"},
+                    )
+                    return Response({
+                        "detail": "The order is no longer payable. Payment remains pending for manual review."
+                    }, status=409)
+
                 payment.status = Payment.Status.SUCCEEDED
                 payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
                 payment.save(update_fields=["status", "metadata", "updated_at"])
@@ -162,7 +177,6 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                     note="Provider status, amount, currency and external reference matched.",
                     safe_metadata={"provider_status": "SUCCESSFUL", "verification_result": "matched"},
                 )
-                order = Order.objects.select_for_update().get(pk=payment.order_id)
                 if order.status == Order.Status.PENDING:
                     order.status = Order.Status.PAID
                     order.save(update_fields=["status", "updated_at"])
