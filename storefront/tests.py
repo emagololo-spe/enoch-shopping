@@ -203,3 +203,24 @@ class ETGBusinessOSTests(TestCase):
         self.assertContains(response, "Commission 5.00")
         self.assertContains(response, "Confirmed refund reversals")
         self.assertContains(response, "Commission reversal 2.50")
+
+
+class StaffFulfilmentCenterTests(TestCase):
+    def test_staff_can_open_fulfilment_control_centre(self):
+        staff = User.objects.create_user(
+            username="fulfilment-centre-staff", email="fulfilment-centre-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/fulfilment/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Fulfilment control centre")
+
+    def test_non_staff_cannot_open_fulfilment_control_centre(self):
+        user = User.objects.create_user(
+            username="fulfilment-centre-customer", email="fulfilment-centre-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(user)
+        response = self.client.get("/business-os/fulfilment/")
+        self.assertEqual(response.status_code, 302)
