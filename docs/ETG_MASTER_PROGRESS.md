@@ -1779,5 +1779,8 @@ The implementation must therefore use an explicit, idempotent reservation ledger
   server-side staff permissions or return/refund state machines.
 - Finance provider settlement remains an evidence-recording API workflow and
   is not presented as an automatic payment action in this interface.
-- No new database migration. CI pending. No production deployment or main
-  branch merge.
+- The console loads all API pages, shows customer usernames and audit events,
+  and supports status/search filtering. Staff-only page access is covered by
+  regression tests for staff and non-staff users.
+- No new database migration. CI status for this latest UI work is not yet
+  available. No production deployment or main branch merge.
