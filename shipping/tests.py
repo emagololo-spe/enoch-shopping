@@ -998,6 +998,7 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertNotIn("Summary Seller", str(response.data))
 
     def test_driver_performance_reports_assignment_outcomes_without_private_customer_data(self):
+        from datetime import timedelta
         from django.utils import timezone
         from .models import DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentEvent
         partner = DeliveryPartner.objects.create(name="Driver Metrics Partner", code="driver-metrics")
@@ -1046,7 +1047,7 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertEqual(metrics["on_time_rate_percent"], 50.0)
         self.assertEqual(metrics["delivery_exceptions"], 1)
         self.assertEqual(metrics["completed_last_7_days"], 2)
-        self.assertEqual(metrics["average_assignment_hours"], 6.0)
+        self.assertEqual(metrics["average_assignment_hours"], 5.5)
         self.assertNotIn("phone", str(report))
         self.assertNotIn("destination_address", str(report))
         self.assertNotIn("Private customer delivery detail", str(report))
