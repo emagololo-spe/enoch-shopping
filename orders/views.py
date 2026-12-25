@@ -46,7 +46,7 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Order.objects.filter(user=self.request.user).prefetch_related("items").order_by("-created_at")
+        return Order.objects.filter(user=self.request.user).select_related("shipment").prefetch_related("items", "shipment__events").order_by("-created_at")
 
     @action(detail=True, methods=["post"], url_path="cancel")
     @transaction.atomic
