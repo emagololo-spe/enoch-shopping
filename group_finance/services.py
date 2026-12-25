@@ -131,3 +131,36 @@ def review_asset_event(event_id, actor, decision, note=""):
         },
     )
     return event
+
+
+@transaction.atomic
+def post_journal_entry(journal_id, actor):
+    from decimal import Decimal
+    from .models import JournalEntry, JournalLine
+
+    journal = JournalEntry.objects.select_for_update().get(pk=journal_id)
+    if journal.status != JournalEntry.Status.DRAFT:
+        raise ValidationError("Only draft journal entries can be posted.")
+    lines = list(JournalLine.objects.select_related("account").filter(journal=journal))
+    if len(lines) < 2:
+        raise ValidationError("A journal needs at least two lines.")
+    if any(not line.account.is_active for line in lines):
+        raise ValidationError("All journal accounts must be active.")
+    debit_total = sum((line.debit for line in lines), Decimal("0.00"))
+    credit_total = sum((line.credit for line in lines), Decimal("0.00"))
+    if debit_total <= 0 or debit_total != credit_total:
+        raise ValidationError("Journal debits and credits must be equal and greater than zero.")
+    journal.status = JournalEntry.Status.POSTED
+    journal.posted_by = actor
+    journal.posted_at = timezone.now()
+    journal.save(update_fields=["status", "posted_by", "posted_at"])
+    FinanceAuditEvent.objects.create(
+        entity_type="journal", object_id=journal.pk, action="posted", actor=actor,
+        note="Balanced journal entry posted to the ETG general ledger.",
+        metadata={
+            "reference": journal.reference, "currency": journal.currency,
+            "debit_total": str(debit_total), "credit_total": str(credit_total),
+            "line_count": len(lines),
+        },
+    )
+    return journal
