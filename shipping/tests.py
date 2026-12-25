@@ -780,10 +780,75 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.assertEqual(response.data["shipments"]["delivered_this_month"], 1)
         self.assertEqual(response.data["shipments"]["with_delivery_exceptions"], 1)
         self.assertEqual(response.data["seller_handover"]["total_items"], 0)
+        self.assertEqual(response.data["shipments"]["awaiting_seller_handover"], 0)
+        self.assertEqual(response.data["shipments"]["ready_for_carrier_pickup"], 0)
+        self.assertEqual(response.data["shipments"]["awaiting_customer_verification"], 0)
+        self.assertEqual(response.data["verification"]["rejected_today"], 0)
         self.assertNotIn("destination_address", response.data)
         self.assertNotIn("customer", response.data)
         self.assertNotIn("Private courier note", str(response.data))
         self.assertNotIn("Secret customer address", str(response.data))
+
+    def test_summary_distinguishes_handover_carrier_readiness_and_customer_checkpoint(self):
+        from django.contrib.auth import get_user_model
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem
+        from sellers.models import SellerProfile
+        from .models import (
+            SellerItemFulfilment, Shipment, ShipmentVerificationChallenge,
+            ShipmentVerificationEvent,
+        )
+        User = get_user_model()
+        seller_user = User.objects.create_user(
+            username="summary-seller", email="summary-seller@example.test"
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user, store_name="Summary Seller", store_slug="summary-seller",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(name="Summary Goods", slug="summary-goods")
+        product = Product.objects.create(
+            name="Summary Item", slug="summary-item", category=category, seller=seller,
+            sku="SUMMARY-001", price="10.00", currency="UGX", stock_quantity=3,
+            status=Product.Status.ACTIVE,
+        )
+        waiting_order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery", status=Order.Status.PENDING,
+        )
+        item = OrderItem.objects.create(
+            order=waiting_order, product=product, product_name=product.name,
+            seller_name=seller.store_name, unit_price="10.00", quantity=1,
+        )
+        SellerItemFulfilment.objects.create(order_item=item, seller=seller, status="ready")
+        Shipment.objects.create(order=waiting_order, status=Shipment.Status.PROCESSING)
+        ready_order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery", status=Order.Status.PENDING,
+        )
+        ready_shipment = Shipment.objects.create(order=ready_order, status=Shipment.Status.PROCESSING)
+        delivery_order = Order.objects.create(
+            user=self.customer, payment_method="cash_on_delivery", status=Order.Status.PENDING,
+        )
+        delivery_shipment = Shipment.objects.create(
+            order=delivery_order, status=Shipment.Status.OUT_FOR_DELIVERY,
+        )
+        challenge = ShipmentVerificationChallenge.objects.create(
+            shipment=delivery_shipment, purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            code_hash="b" * 64, issued_by=self.staff,
+            expires_at=timezone.now() + timedelta(minutes=5),
+        )
+        ShipmentVerificationEvent.objects.create(
+            challenge=challenge, actor=self.staff,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            result="rejected", detail="Verification attempt rejected.",
+        )
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/shipping/shipments/operations-summary/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["shipments"]["awaiting_seller_handover"], 1)
+        self.assertEqual(response.data["shipments"]["ready_for_carrier_pickup"], 1)
+        self.assertEqual(response.data["shipments"]["awaiting_customer_verification"], 1)
+        self.assertEqual(response.data["verification"]["rejected_today"], 1)
+        self.assertNotIn("Summary Seller", str(response.data))
 
 class DeliveryExceptionReviewTests(APITestCase):
     def setUp(self):
