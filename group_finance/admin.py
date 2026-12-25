@@ -136,3 +136,48 @@ class AssetEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from .models import LedgerAccount, JournalEntry, JournalLine
+
+
+@admin.register(LedgerAccount)
+class LedgerAccountAdmin(admin.ModelAdmin):
+    list_display = ("code", "name", "account_type", "normal_balance", "is_active", "is_system")
+    list_filter = ("account_type", "normal_balance", "is_active", "is_system")
+    search_fields = ("code", "name")
+    readonly_fields = ("code", "name", "account_type", "normal_balance", "description", "is_active", "is_system", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class JournalLineInline(admin.TabularInline):
+    model = JournalLine
+    extra = 0
+    can_delete = False
+    readonly_fields = ("account", "debit", "credit", "memo")
+
+
+@admin.register(JournalEntry)
+class JournalEntryAdmin(admin.ModelAdmin):
+    list_display = ("reference", "entry_date", "currency", "status", "created_by", "posted_by", "posted_at")
+    list_filter = ("status", "currency", "entry_date")
+    search_fields = ("reference", "description")
+    readonly_fields = ("reference", "entry_date", "description", "currency", "status", "created_by", "posted_by", "posted_at", "created_at")
+    inlines = [JournalLineInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
