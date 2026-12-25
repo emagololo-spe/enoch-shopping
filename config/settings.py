@@ -123,6 +123,7 @@ INSTALLED_APPS = [
     "commissions",
     "group_finance",
     "storefront",
+    "education",
 ]
 
 
