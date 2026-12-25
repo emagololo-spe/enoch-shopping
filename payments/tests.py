@@ -146,37 +146,6 @@ class PaymentSecurityTests(APITestCase):
         self.assertEqual(response.status_code, 405)
 
 
-class MTNProviderIdempotencyTests(TestCase):
-    @patch("payments.providers._json_request")
-    def test_same_payment_reference_reuses_same_mtn_transaction_id(self, json_request):
-        from payments.providers import MTNMoMoProvider
-
-        provider = MTNMoMoProvider()
-        provider.subscription_key = "test-subscription"
-        provider.api_user = "test-user"
-        provider.api_key = "test-key"
-        with patch.object(provider, "_token", return_value="test-token"):
-            json_request.return_value = (202, {})
-            first = provider.collect(
-                amount=Decimal("1000.00"),
-                currency="UGX",
-                phone="256700000000",
-                reference="ENOCK-ORDER-123",
-            )
-            second = provider.collect(
-                amount=Decimal("1000.00"),
-                currency="UGX",
-                phone="256700000000",
-                reference="ENOCK-ORDER-123",
-            )
-
-        self.assertEqual(first["reference"], second["reference"])
-        self.assertEqual(
-            json_request.call_args_list[0].kwargs["headers"]["X-Reference-Id"],
-            json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
-        )
-
-
     @patch("payments.views.get_payment_provider")
     def test_verified_payment_creates_commission_snapshot_for_approved_seller(self, get_provider):
         from catalog.models import Category, Product
@@ -233,3 +202,34 @@ class MTNProviderIdempotencyTests(TestCase):
         entry = CommissionEntry.objects.get()
         self.assertEqual(entry.gross_amount, Decimal("50000.00"))
         self.assertEqual(entry.commission_amount, Decimal("2500.00"))
+
+
+class MTNProviderIdempotencyTests(TestCase):
+    @patch("payments.providers._json_request")
+    def test_same_payment_reference_reuses_same_mtn_transaction_id(self, json_request):
+        from payments.providers import MTNMoMoProvider
+
+        provider = MTNMoMoProvider()
+        provider.subscription_key = "test-subscription"
+        provider.api_user = "test-user"
+        provider.api_key = "test-key"
+        with patch.object(provider, "_token", return_value="test-token"):
+            json_request.return_value = (202, {})
+            first = provider.collect(
+                amount=Decimal("1000.00"),
+                currency="UGX",
+                phone="256700000000",
+                reference="ENOCK-ORDER-123",
+            )
+            second = provider.collect(
+                amount=Decimal("1000.00"),
+                currency="UGX",
+                phone="256700000000",
+                reference="ENOCK-ORDER-123",
+            )
+
+        self.assertEqual(first["reference"], second["reference"])
+        self.assertEqual(
+            json_request.call_args_list[0].kwargs["headers"]["X-Reference-Id"],
+            json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
+        )
