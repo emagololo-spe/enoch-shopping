@@ -70,3 +70,47 @@ class SellerProfileSecurityTests(APITestCase):
         self.assertEqual(response.status_code, 403)
         seller.refresh_from_db()
         self.assertEqual(seller.description, "")
+
+
+class SellerDashboardMetricsTests(APITestCase):
+    def setUp(self):
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem
+
+        self.user = User.objects.create_user(
+            username="dashboard-seller",
+            email="dashboard-seller@example.test",
+            password="test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.user, store_name="Dashboard Store", store_slug="dashboard-store"
+        )
+        category = Category.objects.create(name="Dashboard Goods", slug="dashboard-goods")
+        self.product = Product.objects.create(
+            name="Dashboard item", slug="dashboard-item", category=category,
+            seller=self.seller, sku="DASHBOARD-ITEM-001", price="100.00",
+            currency="UGX", stock_quantity=10, status=Product.Status.ACTIVE,
+        )
+        buyer = User.objects.create_user(username="dashboard-buyer")
+        self.paid_order = Order.objects.create(
+            user=buyer, status=Order.Status.PAID, currency="UGX",
+            subtotal="300.00", total="300.00",
+        )
+        OrderItem.objects.create(
+            order=self.paid_order, product=self.product, product_name=self.product.name,
+            seller_name=self.seller.store_name, unit_price="100.00", quantity=3,
+        )
+        cancelled = Order.objects.create(
+            user=buyer, status=Order.Status.CANCELLED, currency="UGX",
+            subtotal="500.00", total="500.00",
+        )
+        OrderItem.objects.create(
+            order=cancelled, product=self.product, product_name=self.product.name,
+            seller_name=self.seller.store_name, unit_price="250.00", quantity=2,
+        )
+
+    def test_revenue_snapshot_multiplies_quantity_and_excludes_cancelled_orders(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.get("/api/sellers/dashboard/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["metrics"]["revenue_snapshot"], "300")
