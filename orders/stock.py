@@ -124,7 +124,7 @@ def expire_stock_reservations(now=None):
 
 
 @transaction.atomic
-def cancel_pending_order(order_id, actor=None):
+def cancel_pending_order(order_id):
     """Cancel a customer's still-pending order and restore every held unit once.
 
     Ambiguous or successful online payment attempts are deliberately blocked.
@@ -136,6 +136,10 @@ def cancel_pending_order(order_id, actor=None):
     order = Order.objects.select_for_update().filter(pk=order_id).first()
     if order is None:
         raise ValueError("Order not found.")
+    if payment is None:
+        # Payment initialization holds the order lock while creating its row.
+        # Re-query after obtaining that lock to avoid racing a new attempt.
+        payment = Payment.objects.select_for_update().filter(order_id=order_id).first()
     if order.status != Order.Status.PENDING:
         raise ValueError("Only pending orders can be cancelled. Contact support for an order already being fulfilled.")
     if payment is not None and payment.status != Payment.Status.FAILED:
