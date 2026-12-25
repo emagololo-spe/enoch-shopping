@@ -74,6 +74,11 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"detail": "Latitude must be between -90 and 90 and longitude between -180 and 180."}, status=status.HTTP_400_BAD_REQUEST)
 
         valid_statuses = dict(Shipment.Status.choices)
+        if status_value == Shipment.Status.CANCELLED:
+            return Response(
+                {"detail": "Cancel the order through its order-cancellation workflow."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if status_value not in valid_statuses:
             return Response(
                 {"detail": "Invalid shipment status.", "allowed_statuses": list(valid_statuses.keys())},
