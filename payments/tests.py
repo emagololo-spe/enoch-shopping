@@ -6,7 +6,7 @@ from django.test import TestCase
 from rest_framework.test import APITestCase
 
 from orders.models import Order
-from .models import Payment
+from .models import Payment, PaymentEvent
 
 
 User = get_user_model()
@@ -118,6 +118,9 @@ class PaymentSecurityTests(APITestCase):
         self.order.refresh_from_db()
         self.assertEqual(payment.status, Payment.Status.PENDING)
         self.assertEqual(self.order.status, Order.Status.PENDING)
+        self.assertTrue(PaymentEvent.objects.filter(
+            payment=payment, event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH
+        ).exists())
 
     def test_webhook_without_provider_authentication_fails_closed(self):
         response = self.client.post(
@@ -234,3 +237,42 @@ class MTNProviderIdempotencyTests(TestCase):
             json_request.call_args_list[0].kwargs["headers"]["X-Reference-Id"],
             json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
         )
+
+
+
+class PaymentEventImmutabilityTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(username="payment-event-user")
+        order = Order.objects.create(
+            user=user,
+            currency="UGX",
+            subtotal=Decimal("1000.00"),
+            total=Decimal("1000.00"),
+            shipping_address="Nabiganda",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+        self.payment = Payment.objects.create(
+            order=order, user=user, provider="mtn_momo",
+            amount=Decimal("1000.00"), currency="UGX",
+        )
+
+    def test_event_cannot_be_updated_or_deleted(self):
+        event = PaymentEvent.objects.create(
+            payment=self.payment,
+            event_type=PaymentEvent.EventType.INITIALIZED,
+            current_status=Payment.Status.CREATED,
+        )
+        event.note = "altered"
+        with self.assertRaises(ValueError):
+            event.save()
+        with self.assertRaises(ValueError):
+            event.delete()
+
+    def test_event_rejects_unapproved_metadata_keys(self):
+        with self.assertRaises(ValueError):
+            PaymentEvent.objects.create(
+                payment=self.payment,
+                event_type=PaymentEvent.EventType.INITIALIZED,
+                safe_metadata={"access_token": "must-not-be-stored"},
+            )
