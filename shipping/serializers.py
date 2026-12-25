@@ -96,11 +96,12 @@ class ReturnRequestEventSerializer(serializers.ModelSerializer):
 
 class ReturnRequestSerializer(serializers.ModelSerializer):
     events = ReturnRequestEventSerializer(many=True, read_only=True)
+    user_username = serializers.CharField(source="user.username", read_only=True)
 
     class Meta:
         model = ReturnRequest
         fields = [
-            "id", "order", "order_item", "user", "reason", "status", "staff_note",
+            "id", "order", "order_item", "user", "user_username", "reason", "status", "staff_note",
             "reviewed_by", "reviewed_at", "collected_by", "collected_at",
             "received_by", "received_at", "created_at", "updated_at", "events",
         ]
