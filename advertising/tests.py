@@ -1,7 +1,9 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib.admin import AdminSite
 from django.contrib.admin.models import LogEntry
+from django.test import RequestFactory
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -9,6 +11,7 @@ from rest_framework.test import APIClient
 from django.utils import timezone
 
 from users.models import User
+from .admin import AdCampaignAdmin
 from .models import AdCampaign
 from .services import pause_campaign, review_campaign, submit_campaign
 
@@ -153,3 +156,24 @@ class CampaignModerationApiTests(TestCase):
             self.review_url, {"decision": "approved"}, format="json",
         )
         self.assertEqual(response.status_code, 403)
+
+
+
+class CampaignAdminModerationLockTests(TestCase):
+    def test_reviewed_campaign_fields_are_read_only_in_admin(self):
+        user = User.objects.create_user(
+            username="admin-review", password="Strong-password-123", is_staff=True,
+        )
+        campaign = AdCampaign.objects.create(
+            name="Locked campaign", advertiser=user, budget=Decimal("1000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=3), status="approved",
+        )
+        request = RequestFactory().get("/admin/advertising/adcampaign/")
+        request.user = user
+        readonly = AdCampaignAdmin(AdCampaign, AdminSite()).get_readonly_fields(
+            request, campaign,
+        )
+        self.assertIn("name", readonly)
+        self.assertIn("budget", readonly)
+        self.assertIn("status", readonly)
