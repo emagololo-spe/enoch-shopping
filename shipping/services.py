@@ -143,6 +143,26 @@ def transition_shipment(shipment_id, new_status, actor, note="", delivery_proof=
                 actor=actor,
             )
 
+        # Release the fleet allocation only after the verified delivery transaction
+        # has passed every proof, OTP and order-state check above.
+        from .models import ShipmentAssignment, ShipmentAssignmentEvent
+        active_assignments = list(
+            ShipmentAssignment.objects.select_for_update().filter(
+                shipment=shipment, active=True
+            )
+        )
+        released_at = timezone.now()
+        for assignment in active_assignments:
+            assignment.active = False
+            assignment.released_at = released_at
+            assignment.save(update_fields=["active", "released_at"])
+            ShipmentAssignmentEvent.objects.create(
+                assignment=assignment,
+                actor=actor,
+                action="released",
+                detail="Fleet resources released after verified delivery completion.",
+            )
+
     return shipment
 
 
