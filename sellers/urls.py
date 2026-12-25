@@ -5,4 +5,4 @@ from django.urls import path
 
 router = DefaultRouter()
 router.register("", SellerProfileViewSet, basename="sellers")
-urlpatterns = router.urls + [path("payouts/", SellerPayoutListCreateView.as_view(), name="seller-payouts")]
+urlpatterns = [path("payouts/", SellerPayoutListCreateView.as_view(), name="seller-payouts")] + router.urls
