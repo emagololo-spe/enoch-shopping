@@ -1098,7 +1098,23 @@ restored-database rehearsal, and separate approval.
 - CI run `51807500803` completed successfully after the strict payout retry
   validation changes: system check, migration consistency and automated test
   steps all passed. This run predates the new payout audit event implementation.
-- The audit-event migration and tests are committed on `solid-invention`;
-  a fresh CI run is required before this latest work is considered verified.
+- The audit-event migration and tests are committed on `solid-invention`.
+  GitHub Actions run `51807749576` completed successfully: Django system
+  check, migration consistency and the full automated test step passed.
 - No production database migration, main merge, provider payout transfer or
   Render deployment was performed.
+
+
+### Business OS operational queues — 2026-12-25
+
+- Added live pending counts for recorded income, submitted expenses, pending
+  asset lifecycle events and draft budgets.
+- Added direct staff API register links for the income, expense, asset-event
+  and budget queues. The page clearly labels these as review queues; it does
+  not itself approve, reject or settle records.
+- Extended Business OS tests to assert the new queue section and labels.
+- This remains a staff-only overview. Review actions continue to use the
+  existing dedicated staff APIs and independent-review rules.
+- CI run `51807855077` was queued for the Business OS changes; its final
+  result is pending. The prior payout audit implementation passed run
+  `51807749576`.
