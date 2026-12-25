@@ -176,3 +176,6 @@ This checklist describes the target product, not a claim that every pictured cap
 - GitHub Actions run #667 completed successfully, including Django system checks, migration checks and automated tests.
 - The complete image-parity checklist was committed and its follow-up CI run #670 also completed successfully.
 - Logistics remains `Partial` overall because a dashboard destination and shipment operations workspace do not equal a complete fleet, live GPS, carrier-integration and international supply-chain product.
+
+
+- Customer-facing marketplace logistics integration: order detail loads the authenticated order API and displays safe shipment tracking number/status/ETA/latest event. GPS and internal courier notes remain private; external carrier feeds and live GPS integrations remain pending.
