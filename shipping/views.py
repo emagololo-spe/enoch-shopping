@@ -159,6 +159,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             location=address,
             latitude=latitude,
             longitude=longitude,
+            actor=request.user,
         )
 
         return Response({"shipment": ShipmentSerializer(shipment).data, "location": ShipmentLocationSerializer(location).data})
