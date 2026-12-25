@@ -306,3 +306,12 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Existing group finance UI supports income recording/verification, expense submission/review/settlement, budget creation/approval, division financial summaries and commission snapshots.
 - [x] Existing ledger reconciliation centre is read-only and reports source-to-journal discrepancies.
 - [ ] Bank/mobile-money provider feeds, external statement matching, audited statutory reporting and company-wide tax/payroll/depreciation are not yet implemented.
+
+
+## ETG Financial Control Centre — asset register
+- [x] Staff can register immutable company asset acquisitions with division, asset tag, equipment identity, acquisition cost/currency, custodian/location and evidence references.
+- [x] Staff can list registered assets from the group finance API.
+- [x] Staff can submit custody transfer, maintenance, condition review and disposal-request lifecycle events.
+- [x] Pending asset lifecycle events appear in a review queue; approval/rejection is recorded by server-side workflow and audit.
+- [x] Asset and pending-event metrics added to finance centre.
+- [ ] Depreciation schedules, disposals posting, asset revaluation and automated general-ledger integration remain future work.
