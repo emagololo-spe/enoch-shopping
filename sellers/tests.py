@@ -117,3 +117,46 @@ class SellerDashboardMetricsTests(APITestCase):
         response = self.client.get("/api/sellers/dashboard/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["metrics"]["revenue_snapshot"], "300")
+
+
+
+class SellerPayoutModelInvariantTests(APITestCase):
+    def setUp(self):
+        from .models import SellerPayout
+        self.user = User.objects.create_user(username="payout-invariant-seller")
+        self.seller = SellerProfile.objects.create(
+            user=self.user,
+            store_name="Payout Invariant Store",
+            store_slug="payout-invariant-store",
+        )
+        self.SellerPayout = SellerPayout
+
+    def test_zero_or_negative_payout_amount_is_rejected(self):
+        for amount in ("0.00", "-1.00"):
+            with self.subTest(amount=amount):
+                payout = self.SellerPayout(
+                    seller=self.seller, amount=amount, currency="UGX",
+                    idempotency_key=f"invalid-amount-{amount}",
+                )
+                with self.assertRaises(ValueError):
+                    payout.save()
+        self.assertEqual(self.SellerPayout.objects.count(), 0)
+
+    def test_non_finite_payout_amount_is_rejected(self):
+        payout = self.SellerPayout(
+            seller=self.seller, amount="NaN", currency="UGX",
+            idempotency_key="invalid-amount-nan",
+        )
+        with self.assertRaises(ValueError):
+            payout.save()
+
+    def test_payout_currency_must_be_uppercase_ascii_alpha_three_letters(self):
+        for currency in ("ugx", "US", "U1X", "€€€"):
+            with self.subTest(currency=currency):
+                payout = self.SellerPayout(
+                    seller=self.seller, amount="100.00", currency=currency,
+                    idempotency_key=f"invalid-currency-{len(currency)}-{ord(currency[0])}",
+                )
+                with self.assertRaises(ValueError):
+                    payout.save()
+        self.assertEqual(self.SellerPayout.objects.count(), 0)
