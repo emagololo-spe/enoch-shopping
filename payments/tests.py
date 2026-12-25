@@ -161,6 +161,7 @@ class PaymentSecurityTests(APITestCase):
             status=SellerProfile.Status.VERIFIED,
             commission_rate=Decimal("5.00"),
             commission_agreement_approved=True,
+            commission_agreement_reference="SIGNED-AGREEMENT-2026-001",
         )
         category = Category.objects.create(name="Payment Ledger Category", slug="payment-ledger-category")
         product = Product.objects.create(
