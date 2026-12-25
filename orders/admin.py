@@ -1,4 +1,5 @@
-from django.contrib import admin\nfrom django.db import transaction
+from django.contrib import admin
+from django.db import transaction
 from django.utils import timezone
 
 from .models import Order, OrderItem
