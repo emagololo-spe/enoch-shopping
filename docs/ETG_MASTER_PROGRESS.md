@@ -593,3 +593,26 @@ restored-database rehearsal, and separate approval.
   includes that correction.
 - Verification used a fresh in-memory SQLite database and did not exercise
   PostgreSQL concurrency, production data, or real provider refund execution.
+
+
+### Customer refund requests and staff review — 2026-12-25
+
+- Replaced the old order-level refund shortcut, which could mark any non-cancelled
+  order as refund-requested without checking payment or capturing an amount.
+- Added customer-owned, order-item-level refund requests with a positive amount,
+  reason, pending/approved/rejected/provider-confirmed status and reviewer audit
+  fields. Customers can see only their own requests and cannot edit or delete
+  requests or set review fields.
+- Requests are allowed only for online orders with a succeeded payment, or
+  cash-on-delivery orders whose delivery has been confirmed. The requested
+  amount cannot exceed the remaining refundable item value after confirmed
+  refunds and other pending/approved reservations.
+- Staff review is available through the refund-request detail `review` action.
+  Approval only authorizes finance to proceed; it does not send money. Rejection
+  requires a recorded explanation.
+- Confirmed refund adjustment recording now requires an approved request ID,
+  exact order-item/commission-entry match and exact approved amount. A successful
+  provider-evidence adjustment links to the request and marks it provider-confirmed.
+  The existing evidence requirements and idempotency controls remain in force.
+- This workflow does not call MTN, Airtel, card or bank refund APIs. Finance must
+  verify the external refund first and then record the provider/evidence references.
