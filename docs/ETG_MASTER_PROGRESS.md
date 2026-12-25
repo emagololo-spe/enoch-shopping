@@ -2743,3 +2743,4 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Campaign Centre now supports editing owned draft/rejected campaigns; approved or submitted campaigns cannot be edited by advertisers. Tests cover edit permission and status restrictions.
 - Advertiser Centre includes owner-scoped campaign performance cards (campaign counts, planned budget, recorded impressions, clicks and CTR). Metrics are not represented as verified revenue or ROI.
 - Added advertiser product-promotion authoring for active products in the advertiser’s own verified store. Campaigns must be draft/rejected and promotions remain inactive until staff activates the campaign after billing. Tests cover product ownership/status filtering and promotion creation.
+- Product-promotion API now independently enforces that the product is active and belongs to the authenticated advertiser’s verified store, matching the web form restrictions. API regression tests added.
