@@ -16,7 +16,15 @@ def storage_configuration():
     bucket = getattr(settings, "ETG_TRADE_STORAGE_BUCKET", "")
     region = getattr(settings, "ETG_TRADE_STORAGE_REGION", "")
     endpoint = getattr(settings, "ETG_TRADE_STORAGE_ENDPOINT_URL", "")
-    endpoint_valid = not endpoint or urlparse(endpoint).scheme == "https"
+    parsed_endpoint = urlparse(endpoint) if endpoint else None
+    endpoint_valid = not endpoint or bool(
+        parsed_endpoint.scheme == "https"
+        and parsed_endpoint.hostname
+        and not parsed_endpoint.username
+        and not parsed_endpoint.password
+        and not parsed_endpoint.query
+        and not parsed_endpoint.fragment
+    )
     configured = bool(enabled and bucket and region and endpoint_valid)
     return {
         "enabled": enabled,
