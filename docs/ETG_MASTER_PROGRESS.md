@@ -3078,3 +3078,15 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Added regression tests for notification creation, privacy-safe message content, staff-only queue access and queue rendering.
 - [ ] Email/SMS delivery, escalation scheduling, legally approved response targets and controlled request fulfilment remain pending. Seven-day ageing is an operational indicator, not a statutory deadline.
 - [ ] Full CI validation is running; no production deployment or migration has been performed.
+
+
+## ETG Customer Communication Centre — 2026-12-26
+- [x] Reused the existing Support Desk and privacy-rights workflow; no duplicate customer-service application was created.
+- [x] Added an authenticated customer communication hub combining the customer's own support-ticket count/recent tickets, privacy-request count/recent requests and unread in-app notification count.
+- [x] Added account navigation to the Communication Centre.
+- [x] Support ticket creation sends a receipt notification to the ticket owner.
+- [x] Staff replies and ticket status changes send safe notifications to the requester; customer replies notify the assigned support agent where assigned.
+- [x] Notification messages contain reference/status only and never copy ticket conversation text.
+- [x] Added tests for customer data isolation, ticket receipt notifications and safe staff-reply notification content.
+- [ ] Email/SMS delivery, real-time chat, file attachments, service-level targets, escalation automation and integrated staff assignment dashboard remain pending.
+- [ ] CI validation for the latest combined privacy notification and communication-centre changes is pending. No production deployment or migration performed.
