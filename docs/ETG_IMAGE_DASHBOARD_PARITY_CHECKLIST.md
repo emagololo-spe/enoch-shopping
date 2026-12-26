@@ -569,3 +569,13 @@ This checklist describes the target product, not a claim that every pictured cap
 - Corrected seller governance fixtures to use unique email addresses required by the custom user model.
 - Updated legacy moderation workflow fixtures to use the Shopping supervisor role; dedicated tests still cover unscoped staff denial and viewer read-only access.
 - Production permissions were not relaxed. **Test correction committed; CI verification pending.**
+
+
+## Dashboard parity — Finance refund governance (2026-12-26)
+
+- [x] Customer refund requests and own-request tracking remain customer-accessible.
+- [x] Finance viewer role is required for staff-wide refund queue visibility.
+- [x] Finance supervisor role is required to approve or reject refund requests; superuser owner override remains.
+- [x] Regression tests cover unscoped staff denial and viewer read-only behaviour.
+- [ ] Provider settlement, payout execution and customer refund notifications remain separate pending workflows; approval is not payment.
+- [ ] CI verification pending; no production migration or deployment.
