@@ -1103,7 +1103,7 @@ class AdvertisingGeneralMediaAttachmentServiceTests(TestCase):
 
         return GeneralMediaAsset.objects.create(
             asset_type=asset_type, storage_backend="s3-media-quarantine",
-            private_object_key=f"media-quarantine/{asset_type}-{User.objects.count()}-{state}",
+            private_object_key=f"media-quarantine/{asset_type}-{User.objects.count()}-{state}-{__import__('uuid').uuid4().hex}",
             sha256_checksum="b" * 64, content_type=content_type,
             file_size_bytes=256, processing_status=state,
             owner=owner or self.owner, created_by=owner or self.owner,
