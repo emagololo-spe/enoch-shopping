@@ -507,3 +507,14 @@ This checklist describes the target product, not a claim that every pictured cap
 
 
 - Help & Support / Privacy escalation: Partial (overdue active privacy requests can be escalated to a selected active staff supervisor; append-only privacy event and admin audit are written, and supervisor receives a content-minimised in-app notification. Automated email/SMS, on-call routing and legally approved response schedules remain pending).
+
+
+## Dashboard parity — Supervisor Control Centre
+
+| Reference capability | Required behaviour | Status |
+|---|---|---|
+| Supervisor team workload | Compare active support and privacy assignments by staff member | Partial (staff-only Customer Care workload counts implemented; capacity targets and trend reporting pending) |
+| Work reassignment | Reassign active cases to authorised active staff with audit history | Implemented for shared support/privacy queues; division routing is not represented in current case models |
+| Escalation history | Supervisor view of recent escalations without customer-private content | Partial (audit metadata view implemented; cross-division escalation history unavailable) |
+| Overdue monitoring | Aggregate overdue support response targets and privacy review targets | Implemented for shared Customer Care; targets remain internal operational reminders |
+| Cross-division control | Filter and balance work across all ETG divisions | Planned (support/privacy records currently have no division attribution field) |
