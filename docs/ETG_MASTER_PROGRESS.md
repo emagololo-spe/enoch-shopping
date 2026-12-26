@@ -3090,3 +3090,16 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Added tests for customer data isolation, ticket receipt notifications and safe staff-reply notification content.
 - [ ] Email/SMS delivery, real-time chat, file attachments, service-level targets, escalation automation and integrated staff assignment dashboard remain pending.
 - [ ] CI validation for the latest combined privacy notification and communication-centre changes is pending. No production deployment or migration performed.
+
+
+## ETG Staff Customer Care Dashboard — 2026-12-26
+- [x] Added a staff-only unified queue reusing existing SupportTicket and CustomerDataRightsRequest records; no duplicate customer-care data models.
+- [x] Dashboard metrics cover open, unassigned and seven-day-ageing support tickets plus active, unassigned and seven-day-ageing privacy requests.
+- [x] Added work-type, status, assignment and age filters; oldest items appear first with a bounded queue.
+- [x] Added staff self-assignment for support tickets with Django admin audit logging; privacy assignment and detailed review remain in the protected privacy review/admin workflow.
+- [x] Queue overview intentionally excludes privacy descriptions, affected-data details, ticket reply bodies and internal privacy notes.
+- [x] Links open the protected support conversation, staff privacy queue and Django Admin privacy review.
+- [x] Added tests for staff-only access, customer isolation, queue filters, metric counts, private-description exclusion and assignment audit.
+- [ ] Confirm integrated CI after this dashboard change. Seven-day ageing is an operational indicator only, not a statutory deadline or legal conclusion.
+- [ ] Privacy assignment is managed in the existing admin review screen; unified inline assignment, response analytics, email/SMS and automated escalation remain future work.
+- [ ] No production deployment or production database migration has been performed.
