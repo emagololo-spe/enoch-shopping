@@ -191,11 +191,8 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 
 
 ### Phase 12 — publication safety gate for attached media (2026-12-26)
-- Campaign activation now refuses campaigns containing banner/video creatives linked to general-media assets. This is temporary and intentional: the current public ad serializers still use legacy FileField URLs, and a released quarantine asset does not yet have a safe public delivery adapter. Activating now could show stale legacy media instead of the reviewed replacement.
-- Public active sponsorship listings exclude sponsorships with a linked general-media logo until a controlled delivery path is available.
-- Existing legacy-only campaigns and sponsorships retain their existing activation/listing behaviour.
-- Added regression tests proving campaigns with linked quarantine media remain approved/inactive and public sponsorship listings omit linked media creatives.
-- This guard is not the final public delivery solution. The next phase must implement a dedicated, permission-checked public media streaming endpoint and wire serializers/templates to it before removing the temporary activation/listing block.
+- Phase 12 introduced temporary fail-closed publication guards while public delivery was absent. Phase 13 supersedes those blanket guards: activation now permits only fully RELEASED + APPROVED assets with complete scan/review evidence, and active sponsorships can be listed because their linked logos resolve through the controlled delivery route.
+- Legacy-only creatives continue to use their existing FileField values. Linked quarantine media never falls back to the legacy file URL.
 
 
 ### Phase 13 — controlled public advertising-media delivery (2026-12-26)
