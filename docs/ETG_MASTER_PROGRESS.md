@@ -3483,3 +3483,12 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Activation now requires every linked Banner/VideoAd asset to be fully scanned, approved and released; active sponsorship listings now include linked logos whose delivery remains gated per request.
 - Tests cover successful anonymous stream/audit, unreleased denial, missing ETag, checksum mismatch, paused campaign, wrong slot and unknown creative.
 - Code is committed to solid-invention; full CI is pending. Feature switches remain disabled and no production storage, scanner, worker, migration or deployment was activated.
+
+### Advertising video byte-range delivery (2026-12-26)
+- Added bounded single-range support for controlled advertising video streams: closed, open-ended and suffix byte ranges.
+- S3 reads use the verified object's ETag with an explicit Range request; the application streams the returned body and responds with HTTP 206, Content-Range and the selected Content-Length.
+- Range requests are accepted only for the video_file slot. Multiple ranges, malformed ranges, unsatisfiable ranges and image ranges fail closed.
+- Added parser tests for supported and rejected range forms.
+- This is an initial playback foundation, not yet a full browser/device playback certification. HTTP 416-specific response headers and end-to-end media playback tests remain follow-up work.
+- No storage/scanning switches, production resources, migrations or deployments were activated.
+
