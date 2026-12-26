@@ -1,7 +1,7 @@
 """Report or delete expired ETG trade evidence after superuser authorisation.
 
-The command is report-only by default. Deletion requires --delete, a superuser
-identity, and a documented reason. Legal holds and unresolved evidence are retained.
+The command is report-only by default. Deletion requires --delete and a single-use
+approval created by a superuser in Django Admin. Legal holds and unresolved evidence are retained.
 """
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -125,7 +125,7 @@ class Command(BaseCommand):
                 TradeEvidenceDeletionEvent.objects.create(
                     evidence=record, action=TradeEvidenceDeletionEvent.Action.FAILED,
                     object_key=key, sha256_checksum=record.sha256_checksum,
-                    approved_by=approver, reason=reason,
+                    approved_by=approval.approved_by, reason=reason,
                     detail="Storage provider did not confirm deletion; retry after investigation.",
                 )
                 failed += 1
