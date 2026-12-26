@@ -323,3 +323,15 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Financial statement controls and report tables integrated into ETG Financial Control Centre.
 - [x] Statement totals include only posted journal entries; draft journals excluded.
 - [ ] Formal period close, depreciation, tax, statutory/audited reporting and retained-earnings transfer remain planned.
+
+
+## ETG financial period close
+- [x] Staff-only period create/list API with date overlap validation.
+- [x] Close blocked when draft journals remain.
+- [x] Income and expense account balances closed through balanced journals, by currency.
+- [x] Net result transferred to selected active equity/retained-earnings account.
+- [x] Period close actor/time and closing journal references recorded in append-only audit.
+- [x] Posting to a closed period rejected in the ledger posting service.
+- [x] Tests added for close, audit, posting lock, draft blocking, permissions and overlap.
+- [ ] Finance control centre period-close UI and two-person review/reopen workflow.
+- [ ] Production migration and accounting policy approval (not performed).
