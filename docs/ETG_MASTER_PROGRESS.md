@@ -3241,3 +3241,14 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added regression tests for unscoped staff denial, Finance viewer read-only access, and supervisor review access through the existing superuser owner test.
 - Approval still does not mark a refund as paid or trigger a payment-provider transfer; actual settlement remains a separately controlled Finance workflow.
 - No schema migration, new dependency, production data change or deployment. CI verification pending.
+
+
+## Finance governance integration — seller payout administration (2026-12-26)
+
+- Seller payout records remain created through the seller-owned, idempotent payout-request API; staff cannot create or delete payout records through Django Admin.
+- Finance viewers can inspect payout records and immutable payout event history.
+- Finance supervisors can manage payout status transitions and settlement evidence through the existing controlled admin workflow.
+- Unscoped staff cannot access payout administration. Superuser owner override follows the central division policy.
+- Added admin permission regression tests for unscoped staff, Finance viewers and Finance supervisors.
+- Existing settlement evidence requirements and settlement service remain in place. Provider execution is not represented as automated/live.
+- No model/migration, dependency, production data change or deployment. CI verification pending.
