@@ -4,7 +4,6 @@ The command is report-only by default. Deletion requires --delete, a superuser
 identity, and a documented reason. Legal holds and unresolved evidence are retained.
 """
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -34,7 +33,6 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--delete", action="store_true", help="Perform deletion; default is report-only.")
         parser.add_argument("--approval-id", type=int, default=None, help="Single-use approval created by a superuser in Django Admin.")
-        parser.add_argument("--reason", default="", help="Required business reason for deletion (max 500 chars).")
         parser.add_argument("--limit", type=int, default=50)
 
     def handle(self, *args, **options):
