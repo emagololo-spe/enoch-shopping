@@ -127,6 +127,7 @@ INSTALLED_APPS = [
     "digital_services",
     "advertising",
     "support",
+    "integrations",
 ]
 
 
