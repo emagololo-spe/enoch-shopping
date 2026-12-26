@@ -135,3 +135,21 @@ class CustomerDataRightsEvent(models.Model):
 
     def __str__(self):
         return f"Request #{self.request_id}: {self.previous_status or 'created'} → {self.new_status}"
+
+
+class ETGAccountProfile(models.Model):
+    """Group-level profile kept separate from marketplace customer/seller records."""
+    user = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name="etg_account_profile"
+    )
+    display_name = models.CharField(max_length=120, blank=True)
+    job_title = models.CharField(max_length=120, blank=True)
+    division = models.CharField(max_length=80, blank=True)
+    bio = models.CharField(max_length=500, blank=True)
+    preferred_language = models.CharField(max_length=20, default="en")
+    timezone = models.CharField(max_length=64, default="Africa/Kampala")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.display_name or self.user.get_full_name() or self.user.username
