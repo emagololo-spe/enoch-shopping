@@ -156,3 +156,14 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - The association is groundwork only: no upload form/API/admin routing, no automatic parent linking, no public ad delivery, and no campaign activation change. A separate trusted staff/service integration must attach the exact asset type after private upload, and publication must independently verify scan, moderation, campaign and billing state.
 - Migration 0004 depends on integrations 0015 and advertising 0003. It adds only nullable relations; existing database rows are preserved.
 - Tests cover legacy compatibility, link protection, unique association and API read-only fields. CI is required before marking the phase verified.
+
+
+## Phase 9 — trusted advertising attachment service (2026-12-26)
+- Added `advertising/general_media.py` with a fixed allow-list for banner image, video file, video thumbnail and sponsorship logo slots. Callers cannot select arbitrary models or model fields.
+- Attachment checks actor authentication and owner/staff authority; staff may act on an advertiser's behalf but the media asset must still belong to that advertiser.
+- Checks exact asset category, image/video content-type family, private quarantine backend and key prefix, and rejects infected, rejected or failed-scan assets.
+- Banner/video creatives may only be changed while their campaign is draft or rejected and the creative is inactive. Sponsorship logos may only be changed while the sponsorship is inactive.
+- Prevents reassignment of an asset already linked to a different parent, and prevents silent replacement of an existing media slot. The association and parent metadata update in one database transaction.
+- Attachment does not approve, release, publish or serve the file. Queued assets remain unavailable to customers; scan and moderation are still separate gates.
+- Added tests for owner permissions, staff ownership boundary, wrong media type/category, infected asset rejection, campaign/creative state, parent mismatch and replacement restrictions.
+- This service is an internal trusted primitive only; no advertiser endpoint or upload form calls it yet. CI must pass on the latest branch head before this phase is verified.
