@@ -306,7 +306,7 @@ class CustomerRefundRequestTests(APITestCase):
         self.client.force_authenticate(self.unscoped_staff)
         listing = self.client.get(reverse("refund-requests-list"))
         self.assertEqual(listing.status_code, 200)
-        self.assertEqual(len(listing.data), 0)
+        self.assertEqual(len(listing.data["results"]), 0)
         review = self.client.post(
             reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
             {"decision": "approve", "review_note": "Reviewed"},
@@ -323,7 +323,7 @@ class CustomerRefundRequestTests(APITestCase):
         self.client.force_authenticate(self.finance_viewer)
         listing = self.client.get(reverse("refund-requests-list"))
         self.assertEqual(listing.status_code, 200)
-        self.assertEqual(len(listing.data), 1)
+        self.assertEqual(len(listing.data["results"]), 1)
         review = self.client.post(
             reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
             {"decision": "approve", "review_note": "Reviewed"},
