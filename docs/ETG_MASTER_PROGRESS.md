@@ -3317,3 +3317,15 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Repository audit found GitHub reports 232,388 KB repository size (about 227 MiB). Read-only inspection found duplicate media image blobs and an MP3 in tracked media; no files were deleted.
 - No cloud bucket was provisioned, no credentials were added, no existing media was migrated, and no production setting was enabled.
 - Fresh CI verification is required for the code changes. No database migration or production deployment was performed.
+
+
+## ETG Storage Management Centre — first read-only release (2026-12-26)
+
+- Added a bounded, database-backed inventory of configured Django FileField/ImageField references across installed apps.
+- The inventory reports file-reference counts by app/model/field and measures sizes only for local filesystem objects; it never exposes stored filenames, paths, signed URLs or file contents.
+- Local size measurement is capped at 5,000 file references per request. Missing local files are counted; a bounded sample is labelled as such.
+- Remote object sizes are not fetched object-by-object. Provider-level capacity, cost and usage metrics remain explicitly unavailable until a provider metrics integration is configured.
+- Added `/business-os/storage/`, gated by Infrastructure division Viewer+ access (or the existing superuser/global-admin access policy), plus a shortcut in Business OS for authorised staff.
+- The first release is read-only: no upload, delete, migration, bucket provisioning, or storage-setting changes are exposed.
+- Automated tests cover Infrastructure Viewer access, unscoped staff denial and customer denial. Fresh CI verification is pending.
+- No database migration, new dependency, production deployment, bucket activation or production file change.
