@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from .forms import SupportTicketForm, TicketReplyForm
 from .models import SupportTicket
+from .customer_notifications import notify_ticket_customer, notify_ticket_assignee
 
 
 def _ticket_queryset(user):
@@ -33,6 +34,7 @@ def ticket_create(request):
             ticket = form.save(commit=False)
             ticket.requester = request.user
             ticket.save()
+            notify_ticket_customer(ticket, event="created")
             messages.success(request, f"Support request {ticket.reference} was created.")
             return redirect("support:ticket_detail", ticket_id=ticket.pk)
     else:
@@ -54,6 +56,10 @@ def ticket_detail(request, ticket_id):
             reply.author = request.user
             with transaction.atomic():
                 reply.save()
+                if request.user.is_staff:
+                    notify_ticket_customer(ticket, event="staff_reply")
+                else:
+                    notify_ticket_assignee(ticket)
                 if request.user.is_staff:
                     if ticket.status == SupportTicket.Status.OPEN:
                         ticket.status = SupportTicket.Status.IN_PROGRESS
@@ -84,6 +90,8 @@ def ticket_update_status(request, ticket_id):
     ticket.assigned_to = ticket.assigned_to or request.user
     ticket.resolved_at = timezone.now() if new_status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED) else None
     ticket.save(update_fields=("status", "assigned_to", "resolved_at", "updated_at"))
+    if old_status != new_status:
+        notify_ticket_customer(ticket, event="status")
     LogEntry.objects.log_action(
         user_id=request.user.pk,
         content_type_id=ContentType.objects.get_for_model(SupportTicket).pk,
@@ -92,3 +100,22 @@ def ticket_update_status(request, ticket_id):
     )
     messages.success(request, f"Ticket status changed to {ticket.get_status_display()}.")
     return redirect("support:ticket_detail", ticket_id=ticket.pk)
+
+
+@login_required
+def customer_communication_centre(request):
+    """Private customer hub combining support, privacy requests and notifications."""
+    from notifications.models import Notification
+    from users.models import CustomerDataRightsRequest
+
+    user = request.user
+    tickets = SupportTicket.objects.filter(requester=user)
+    privacy_requests = CustomerDataRightsRequest.objects.filter(requester=user)
+    context = {
+        "ticket_count": tickets.count(),
+        "privacy_count": privacy_requests.count(),
+        "unread_count": Notification.objects.filter(user=user, is_read=False).count(),
+        "recent_tickets": tickets.order_by("-updated_at")[:5],
+        "recent_privacy_requests": privacy_requests.order_by("-received_at")[:5],
+    }
+    return render(request, "support/customer_communication_centre.html", context)
