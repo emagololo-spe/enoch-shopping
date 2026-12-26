@@ -875,3 +875,106 @@ class ProductPromotionApiSafetyTests(TestCase):
         }, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertFalse(ProductPromotion.objects.filter(product=product).exists())
+
+
+class AdvertisingUploadSecurityTests(TestCase):
+    @staticmethod
+    def png_upload(name="creative.png", size=(12, 8)):
+        import io
+        from PIL import Image
+
+        buffer = io.BytesIO()
+        Image.new("RGB", size, (20, 80, 160)).save(buffer, format="PNG")
+        return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+
+    def test_valid_png_image_is_accepted_and_rewound(self):
+        from .upload_security import validate_image_upload
+
+        upload = self.png_upload()
+        validated = validate_image_upload(upload)
+        self.assertIs(validated, upload)
+        self.assertEqual(upload.tell(), 0)
+
+    def test_image_with_mismatched_extension_is_rejected(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .upload_security import validate_image_upload
+
+        upload = self.png_upload(name="fake.jpg")
+        with self.assertRaises(DjangoValidationError):
+            validate_image_upload(upload)
+
+    def test_non_image_disguised_as_png_is_rejected(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .upload_security import validate_image_upload
+
+        upload = SimpleUploadedFile("fake.png", b"not-an-image")
+        with self.assertRaises(DjangoValidationError):
+            validate_image_upload(upload)
+
+    def test_image_pixel_limit_is_enforced(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .upload_security import validate_image_upload
+
+        upload = self.png_upload(size=(20, 20))
+        with self.assertRaises(DjangoValidationError):
+            validate_image_upload(upload, max_bytes=100)
+
+    def test_valid_mp4_container_signature_is_accepted(self):
+        from .upload_security import validate_video_upload
+
+        upload = SimpleUploadedFile(
+            "creative.mp4", b"\\x00\\x00\\x00\\x18ftypisom0000"
+        )
+        self.assertIs(validate_video_upload(upload), upload)
+        self.assertEqual(upload.tell(), 0)
+
+    def test_video_extension_and_content_must_match(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .upload_security import validate_video_upload
+
+        upload = SimpleUploadedFile("fake.mp4", b"not-a-video-content")
+        with self.assertRaises(DjangoValidationError):
+            validate_video_upload(upload)
+
+    def test_video_size_limit_is_enforced(self):
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .upload_security import validate_video_upload
+
+        upload = SimpleUploadedFile(
+            "large.mp4", b"\\x00\\x00\\x00\\x18ftypisom0000"
+        )
+        with self.assertRaises(DjangoValidationError):
+            validate_video_upload(upload, max_bytes=8)
+
+    def test_advertising_rest_serializer_uses_image_validation(self):
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+        from .serializers import BannerSerializer
+
+        with self.assertRaises(DRFValidationError):
+            BannerSerializer().validate_image(
+                SimpleUploadedFile("fake.png", b"not-an-image")
+            )
+
+    def test_admin_upload_form_uses_content_validation(self):
+        from .forms import SecureBannerAdminForm
+
+        campaign = AdCampaign.objects.create(
+            name="Secure upload campaign",
+            advertiser=User.objects.create_user(
+                username="secure-upload-advertiser",
+                email="secure-upload@example.com",
+                password="Strong-password-123",
+            ),
+            budget=Decimal("10000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=5),
+        )
+        form = SecureBannerAdminForm(data={
+            "campaign": campaign.pk,
+            "title": "Fake image",
+            "link_url": "https://example.com",
+            "size": "300x250",
+            "placement": "header",
+        }, files={"image": SimpleUploadedFile("fake.png", b"not-an-image")})
+        self.assertFalse(form.is_valid())
+        self.assertIn("image", form.errors)
