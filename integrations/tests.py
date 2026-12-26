@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
-    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
 )
 from .services import record_successful_connection_check
 
@@ -368,3 +368,86 @@ class TradePartyAndComplianceTests(TestCase):
     def test_customer_cannot_access_compliance_register(self):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(reverse("integrations:trade_compliance_reviews")).status_code, 302)
+
+
+
+class TradeEvidenceRegisterTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_user(
+            username="evidence-staff", email="evidence-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = User.objects.create_user(
+            username="evidence-customer", email="evidence-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        opportunity = TradeOpportunity.objects.create(
+            title="Evidence test export", kind=TradeOpportunity.Kind.EXPORT,
+            product_or_sector="Coffee", origin_country="Uganda",
+            destination_country="Kenya", summary="Evidence test",
+            description="Evidence test opportunity",
+        )
+        self.review = TradeComplianceReview.objects.create(opportunity=opportunity)
+
+    def evidence_payload(self, **overrides):
+        payload = {
+            "compliance_review": str(self.review.pk),
+            "document_type": TradeEvidenceRecord.DocumentType.CERTIFICATE_OF_ORIGIN,
+            "title": "Certificate of origin reference",
+            "issuing_country": "Uganda",
+            "reference_number": "COO-2026-001",
+            "storage_backend": "private-trade-vault",
+            "private_object_key": "trade/evidence/coo-2026-001",
+            "sha256_checksum": "a" * 64,
+            "content_type": "application/pdf",
+            "file_size_bytes": "1024",
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_customer_cannot_access_evidence_register(self):
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(reverse("integrations:trade_evidence_register")).status_code, 302)
+
+    def test_staff_can_record_private_evidence_metadata(self):
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse("integrations:trade_evidence_register")).status_code, 200)
+        response = self.client.post(reverse("integrations:create_trade_evidence_record"), self.evidence_payload())
+        self.assertEqual(response.status_code, 302)
+        record = TradeEvidenceRecord.objects.get()
+        self.assertEqual(record.recorded_by, self.staff)
+        self.assertEqual(record.review_status, TradeEvidenceRecord.ReviewStatus.PENDING)
+        self.assertEqual(record.private_object_key, "trade/evidence/coo-2026-001")
+
+    def test_rejects_public_urls_and_invalid_checksums(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            reverse("integrations:create_trade_evidence_record"),
+            self.evidence_payload(private_object_key="https://public.example/file.pdf"),
+        )
+        self.assertEqual(response.status_code, 302)
+        response = self.client.post(
+            reverse("integrations:create_trade_evidence_record"),
+            self.evidence_payload(private_object_key="trade/../../secret", sha256_checksum="invalid"),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(TradeEvidenceRecord.objects.count(), 0)
+
+    def test_staff_can_review_evidence_and_record_reviewer(self):
+        record = TradeEvidenceRecord.objects.create(
+            compliance_review=self.review,
+            document_type=TradeEvidenceRecord.DocumentType.COMMERCIAL_INVOICE,
+            title="Invoice metadata",
+            reference_number="INV-001",
+        )
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            reverse("integrations:update_trade_evidence_record", args=[record.pk]),
+            {"review_status": TradeEvidenceRecord.ReviewStatus.REPLACEMENT, "private_review_note": "Please provide a clearer copy."},
+        )
+        self.assertEqual(response.status_code, 302)
+        record.refresh_from_db()
+        self.assertEqual(record.review_status, TradeEvidenceRecord.ReviewStatus.REPLACEMENT)
+        self.assertEqual(record.reviewed_by, self.staff)
+        self.assertIsNotNone(record.reviewed_at)
