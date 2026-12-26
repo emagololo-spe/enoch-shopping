@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Budget, Expense, FinanceAuditEvent, LedgerPostingMap, JournalEntry, JournalLine
+from .models import AccountingPeriod, Budget, Expense, FinanceAuditEvent, LedgerPostingMap, JournalEntry, JournalLine
 
 
 @transaction.atomic
@@ -144,6 +144,11 @@ def post_journal_entry(journal_id, actor):
     journal = JournalEntry.objects.select_for_update().get(pk=journal_id)
     if journal.status != JournalEntry.Status.DRAFT:
         raise ValidationError("Only draft journal entries can be posted.")
+    period = AccountingPeriod.objects.select_for_update().filter(
+        start_date__lte=journal.entry_date, end_date__gte=journal.entry_date,
+    ).first()
+    if period and period.status == AccountingPeriod.Status.CLOSED:
+        raise ValidationError(f"Accounting period {period.code} is closed; post a reversal or use an open period.")
     lines = list(JournalLine.objects.select_related("account").filter(journal=journal))
     if len(lines) < 2:
         raise ValidationError("A journal needs at least two lines.")
@@ -167,6 +172,108 @@ def post_journal_entry(journal_id, actor):
         },
     )
     return journal
+
+
+@transaction.atomic
+def close_accounting_period(period_id, actor, retained_earnings_account_id):
+    period = AccountingPeriod.objects.select_for_update().get(pk=period_id)
+    if period.status != AccountingPeriod.Status.OPEN:
+        raise ValidationError("Only open accounting periods can be closed.")
+    if JournalEntry.objects.filter(
+        entry_date__gte=period.start_date, entry_date__lte=period.end_date,
+        status=JournalEntry.Status.DRAFT,
+    ).exists():
+        raise ValidationError("Resolve or delete all draft journals in this period before closing it.")
+
+    from .models import LedgerAccount
+    retained = LedgerAccount.objects.select_for_update().filter(
+        pk=retained_earnings_account_id, is_active=True,
+        account_type=LedgerAccount.AccountType.EQUITY,
+    ).first()
+    if not retained:
+        raise ValidationError("Select an active equity account for retained earnings.")
+
+    rows = list(
+        JournalLine.objects.filter(
+            journal__status=JournalEntry.Status.POSTED,
+            journal__entry_date__gte=period.start_date,
+            journal__entry_date__lte=period.end_date,
+            account__account_type__in=[
+                LedgerAccount.AccountType.INCOME, LedgerAccount.AccountType.EXPENSE,
+            ],
+        ).values(
+            "journal__currency", "account_id", "account__account_type",
+        ).annotate(debits=Sum("debit"), credits=Sum("credit")).order_by(
+            "journal__currency", "account_id",
+        )
+    )
+    by_currency = {}
+    for row in rows:
+        bucket = by_currency.setdefault(row["journal__currency"], [])
+        debit = row["debits"] or Decimal("0.00")
+        credit = row["credits"] or Decimal("0.00")
+        if debit == credit:
+            continue
+        if row["account__account_type"] == LedgerAccount.AccountType.INCOME:
+            debit_to_close, credit_to_close = (credit - debit, Decimal("0.00")) if credit > debit else (Decimal("0.00"), debit - credit)
+        else:
+            debit_to_close, credit_to_close = (Decimal("0.00"), debit - credit) if debit > credit else (credit - debit, Decimal("0.00"))
+        if debit_to_close or credit_to_close:
+            bucket.append((row["account_id"], debit_to_close, credit_to_close))
+
+    closing_refs = []
+    for currency, balances in sorted(by_currency.items()):
+        debit_total = sum((row[1] for row in balances), Decimal("0.00"))
+        credit_total = sum((row[2] for row in balances), Decimal("0.00"))
+        if debit_total == credit_total:
+            continue
+        journal = JournalEntry.objects.create(
+            reference=f"ETG-CLOSE-{period.code}-{currency}",
+            entry_date=period.end_date,
+            description=f"Close income and expense accounts for {period.code}",
+            currency=currency,
+            created_by=actor,
+        )
+        lines = [
+            JournalLine(
+                journal=journal, account_id=account_id, debit=debit, credit=credit,
+                memo=f"Period close {period.code}",
+            )
+            for account_id, debit, credit in balances
+        ]
+        if debit_total > credit_total:
+            lines.append(JournalLine(
+                journal=journal, account=retained, debit=Decimal("0.00"),
+                credit=debit_total - credit_total,
+                memo=f"Transfer net profit for {period.code}",
+            ))
+        else:
+            lines.append(JournalLine(
+                journal=journal, account=retained, debit=credit_total - debit_total,
+                credit=Decimal("0.00"),
+                memo=f"Transfer net loss for {period.code}",
+            ))
+        JournalLine.objects.bulk_create(lines)
+        post_journal_entry(journal.pk, actor)
+        closing_refs.append(journal.reference)
+
+    period.status = AccountingPeriod.Status.CLOSED
+    period.closed_by = actor
+    period.closed_at = timezone.now()
+    period.retained_earnings_account = retained
+    period.save(update_fields=["status", "closed_by", "closed_at", "retained_earnings_account"])
+    FinanceAuditEvent.objects.create(
+        entity_type="accounting_period", object_id=period.pk, action="closed",
+        actor=actor,
+        note="Accounting period closed; income and expense balances transferred by currency.",
+        metadata={
+            "code": period.code, "start_date": period.start_date.isoformat(),
+            "end_date": period.end_date.isoformat(),
+            "retained_earnings_account": retained.code,
+            "closing_journals": closing_refs,
+        },
+    )
+    return period, closing_refs
 
 
 @transaction.atomic
