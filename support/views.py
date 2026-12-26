@@ -213,8 +213,93 @@ def staff_customer_care_dashboard(request):
         choice for choice in CustomerDataRightsRequest.Status.choices
         if choice[0] not in {value for value, _label in SupportTicket.Status.choices}
     ]
+    # Aggregate operational performance only; never retrieve or display reply bodies,
+    # customer descriptions, privacy notes or event notes in this report.
+    from django.db.models import Count, Min, Q
+    from users.models import CustomerDataRightsEvent, CustomerDataRightsRequest
+    from django.contrib.auth import get_user_model
+    from .models import TicketReply
+
+    period_value = request.GET.get("period", "30")
+    if period_value not in {"7", "30", "90"}:
+        period_value = "30"
+    period_days = int(period_value)
+    period_start = now - timedelta(days=period_days)
+
+    period_tickets = SupportTicket.objects.filter(created_at__gte=period_start).annotate(
+        first_staff_reply_at=Min("replies__created_at", filter=Q(replies__author__is_staff=True))
+    )
+    ticket_count = period_tickets.count()
+    response_seconds = []
+    for item in period_tickets.only("created_at", "resolved_at", "id"):
+        if item.first_staff_reply_at:
+            response_seconds.append(max(0, (item.first_staff_reply_at - item.created_at).total_seconds()))
+    resolved_tickets = period_tickets.filter(
+        status__in=(SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED),
+        resolved_at__isnull=False,
+    )
+    resolution_seconds = [
+        max(0, (item.resolved_at - item.created_at).total_seconds())
+        for item in resolved_tickets.only("created_at", "resolved_at")
+    ]
+    privacy_period = CustomerDataRightsRequest.objects.filter(received_at__gte=period_start)
+    completed_privacy = privacy_period.filter(
+        status=CustomerDataRightsRequest.Status.COMPLETED, closed_at__isnull=False
+    )
+    privacy_completion_seconds = [
+        max(0, (item.closed_at - item.received_at).total_seconds())
+        for item in completed_privacy.only("received_at", "closed_at")
+    ]
+
+    reply_counts = {
+        row["author_id"]: row["reply_count"]
+        for row in TicketReply.objects.filter(
+            created_at__gte=period_start, author__is_staff=True
+        ).values("author_id").annotate(reply_count=Count("pk"))
+    }
+    assignment_counts = {
+        row["assigned_to_id"]: row["total"]
+        for row in SupportTicket.objects.filter(
+            created_at__gte=period_start, assigned_to__is_staff=True
+        ).values("assigned_to_id").annotate(total=Count("pk"))
+    }
+    privacy_action_counts = {
+        row["actor_id"]: row["total"]
+        for row in CustomerDataRightsEvent.objects.filter(
+            occurred_at__gte=period_start, actor__is_staff=True
+        ).values("actor_id").annotate(total=Count("pk"))
+    }
+    User = get_user_model()
+    team_performance = []
+    for member in User.objects.filter(is_staff=True).only("id", "username").order_by("username"):
+        assigned_count = assignment_counts.get(member.pk, 0)
+        reply_count = reply_counts.get(member.pk, 0)
+        privacy_action_count = privacy_action_counts.get(member.pk, 0)
+        if assigned_count or reply_count or privacy_action_count:
+            team_performance.append({
+                "username": member.username,
+                "assigned_tickets": assigned_count,
+                "staff_replies": reply_count,
+                "privacy_actions": privacy_action_count,
+            })
+    team_performance.sort(
+        key=lambda row: (row["staff_replies"] + row["privacy_actions"], row["assigned_tickets"]),
+        reverse=True,
+    )
+    performance = {
+        "period_days": period_days,
+        "tickets_created": ticket_count,
+        "tickets_with_staff_response": len(response_seconds),
+        "first_response_hours": round(sum(response_seconds) / len(response_seconds) / 3600, 1) if response_seconds else None,
+        "tickets_resolved": len(resolution_seconds),
+        "resolution_hours": round(sum(resolution_seconds) / len(resolution_seconds) / 3600, 1) if resolution_seconds else None,
+        "privacy_received": privacy_period.count(),
+        "privacy_completed": len(privacy_completion_seconds),
+        "privacy_completion_hours": round(sum(privacy_completion_seconds) / len(privacy_completion_seconds) / 3600, 1) if privacy_completion_seconds else None,
+    }
     return render(request, "support/staff_customer_care_dashboard.html", {
-        "queue": queue[:300], "metrics": metrics,
+        "queue": queue[:300], "metrics": metrics, "performance": performance,
+        "team_performance": team_performance, "period": period_value,
         "kind": kind, "assignment": assignment, "age": age, "status": status,
         "status_choices": status_choices,
         "privacy_admin_url": "/admin/users/customerdatarightsrequest/",
