@@ -89,8 +89,7 @@ class TradeComplianceReviewAdmin(admin.ModelAdmin):
 
 @admin.register(TradeEvidenceRecord)
 class TradeEvidenceRecordAdmin(admin.ModelAdmin):
-    list_display = ("title", "document_type", "compliance_review", "review_status", "storage_backend", "recorded_by", "reviewed_by")
-    list_filter = ("document_type", "review_status", "storage_backend")
+    list_display = ("title", "document_type", "compliance_review", "review_status", "retention_until", "legal_hold", "storage_deletion_status", "storage_backend", "recorded_by", "reviewed_by")
     search_fields = ("title", "reference_number", "compliance_review__opportunity__title")
     readonly_fields = ("created_at", "updated_at", "recorded_by", "reviewed_by", "reviewed_at", "scan_status", "scanner_name", "scan_reference", "scanned_at", "legal_hold_set_by", "legal_hold_set_at", "storage_deleted_at", "storage_deletion_status")
     list_filter = ("document_type", "review_status", "storage_backend", "legal_hold", "storage_deletion_status")
