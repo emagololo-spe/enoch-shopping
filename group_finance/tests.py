@@ -811,3 +811,30 @@ class AccountingPeriodCloseTests(APITestCase):
             {"retained_earnings_account": "not-an-id"}, format="json",
         )
         self.assertEqual(response.status_code, 400)
+
+
+    def test_period_close_keeps_currencies_separate_and_transfers_loss(self):
+        from .services import close_accounting_period, post_journal_entry
+        usd_income = JournalEntry.objects.create(
+            reference="PERIOD-USD-INCOME", entry_date="2026-02-15",
+            description="USD income", currency="USD", created_by=self.staff,
+        )
+        JournalLine.objects.create(journal=usd_income, account=self.cash, debit="100.00")
+        JournalLine.objects.create(journal=usd_income, account=self.sales, credit="100.00")
+        post_journal_entry(usd_income.pk, self.staff)
+        usd_expense = JournalEntry.objects.create(
+            reference="PERIOD-USD-EXPENSE", entry_date="2026-02-16",
+            description="USD expense", currency="USD", created_by=self.staff,
+        )
+        JournalLine.objects.create(journal=usd_expense, account=self.expenses, debit="150.00")
+        JournalLine.objects.create(journal=usd_expense, account=self.cash, credit="150.00")
+        post_journal_entry(usd_expense.pk, self.staff)
+        _, references = close_accounting_period(self.period.pk, self.staff, self.retained.pk)
+        self.assertEqual(len(references), 2)
+        usd_close = JournalEntry.objects.get(reference__endswith="-USD")
+        self.assertEqual(usd_close.currency, "USD")
+        loss_transfer = usd_close.lines.get(account=self.retained)
+        self.assertEqual(loss_transfer.debit, Decimal("50.00"))
+        self.assertEqual(loss_transfer.credit, Decimal("0.00"))
+        currencies = set(JournalEntry.objects.filter(reference__startswith="ETG-CLOSE-").values_list("currency", flat=True))
+        self.assertEqual(currencies, {"UGX", "USD"})
