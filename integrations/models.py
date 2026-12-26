@@ -276,3 +276,64 @@ class TradeComplianceReview(models.Model):
 
     def __str__(self):
         return f"Internal compliance review: {self.opportunity.title}"
+
+
+class TradeEvidenceRecord(models.Model):
+    class DocumentType(models.TextChoices):
+        BUSINESS_REGISTRATION = "business_registration", "Business registration"
+        TAX = "tax", "Tax or revenue document"
+        CERTIFICATE_OF_ORIGIN = "certificate_of_origin", "Certificate of origin"
+        COMMERCIAL_INVOICE = "commercial_invoice", "Commercial invoice"
+        PACKING_LIST = "packing_list", "Packing list"
+        QUALITY_CERTIFICATE = "quality_certificate", "Quality or inspection certificate"
+        EXPORT_PERMIT = "export_permit", "Export permit"
+        IMPORT_PERMIT = "import_permit", "Import permit"
+        CONTRACT = "contract", "Contract or purchase order"
+        OTHER = "other", "Other supporting evidence"
+
+    class ReviewStatus(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        ACCEPTED = "accepted", "Accepted for internal file"
+        REJECTED = "rejected", "Rejected or unreadable"
+        REPLACEMENT = "replacement", "Replacement requested"
+
+    compliance_review = models.ForeignKey(
+        TradeComplianceReview, on_delete=models.CASCADE, related_name="evidence_records"
+    )
+    document_type = models.CharField(max_length=32, choices=DocumentType.choices)
+    title = models.CharField(max_length=180)
+    issuing_country = models.CharField(max_length=80, blank=True)
+    reference_number = models.CharField(max_length=120, blank=True)
+    storage_backend = models.CharField(max_length=40, blank=True, help_text="Configured private object-storage alias; never a public URL.")
+    private_object_key = models.CharField(max_length=500, blank=True, help_text="Private object key only; never a public URL or filesystem path.")
+    sha256_checksum = models.CharField(max_length=64, blank=True)
+    content_type = models.CharField(max_length=120, blank=True)
+    file_size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
+    review_status = models.CharField(max_length=16, choices=ReviewStatus.choices, default=ReviewStatus.PENDING)
+    private_review_note = models.TextField(max_length=2000, blank=True)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="recorded_trade_evidence")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_trade_evidence")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=("compliance_review", "review_status"), name="trade_evidence_status_idx")]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        import re
+        if self.sha256_checksum and not re.fullmatch(r"[a-fA-F0-9]{64}", self.sha256_checksum):
+            raise ValidationError({"sha256_checksum": "Enter a valid SHA-256 checksum."})
+        if self.private_object_key and (
+            self.private_object_key.startswith(("/", "\\\\")) or
+            "://" in self.private_object_key or
+            any(part == ".." for part in self.private_object_key.split("/"))
+        ):
+            raise ValidationError({"private_object_key": "Use a private object key, not a URL or filesystem traversal path."})
+        if self.content_type and len(self.content_type) > 120:
+            raise ValidationError({"content_type": "Content type is too long."})
+
+    def __str__(self):
+        return f"{self.title} — {self.compliance_review.opportunity.title}"
