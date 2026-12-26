@@ -1687,3 +1687,25 @@ class ETGOperationalIncidentCentreViewTests(TestCase):
         self.client.force_login(unscoped)
         response = self.client.get("/integrations/business-os/operational-incidents/")
         self.assertEqual(response.status_code, 403)
+
+
+    def test_incident_centre_filters_by_status_and_severity(self):
+        from .operational_incidents import create_operational_incident
+        create_operational_incident(
+            actor=self.staff, title="Critical scanner failure",
+            summary="The scanner is not responding.",
+            source="media-scanner", severity="critical",
+        )
+        create_operational_incident(
+            actor=self.staff, title="Low queue delay",
+            summary="A non-urgent queue delay was detected.",
+            source="queue", severity="low",
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            "/integrations/business-os/operational-incidents/?status=open&severity=critical"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Critical scanner failure")
+        self.assertNotContains(response, "Low queue delay")
+        self.assertEqual(response.context["incident_counts"]["open"], 2)
