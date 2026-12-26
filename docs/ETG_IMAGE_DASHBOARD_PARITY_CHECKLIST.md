@@ -32,7 +32,7 @@ This checklist describes the target product, not a claim that every pictured cap
 | Live Streaming | Creator broadcasts, stream scheduling, moderation and playback | Planned |
 | Education | Courses, learning progress, certification and instructor tools | Planned |
 | Services | Discover/book ETG and partner services | Planned |
-| International Trade | Import/export discovery, compliance and trade workflows | Partial (trade division tile only) |
+| International Trade | Import/export discovery, compliance and trade workflows | Partial (public moderated opportunity directory, import/export/distribution/investment records, enquiry intake and staff review implemented; supplier/buyer verification, compliance, customs, contracts and logistics integrations pending) |
 | ETG Global Connect | Integration directory, OAuth connections, connection health and permissions | Partial (directory concept; providers not all connected) |
 | AI Assistant | Permission-aware assistant with useful actions and transparent availability | Partial (owner-scoped conversation workspace, 14 division scopes, rate limits, consent-gated external provider adapter and public catalogue retrieval; provider readiness now appears dynamically on dashboard; business actions and broader permission-aware private-data retrieval remain disabled) |
 | Finance & Payments | Wallet, payments, commissions, payouts, reconciliation and statements | Partial (payment/commission/payout foundations exist) |
@@ -383,3 +383,11 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Partnership enquiries are stored separately from partner records and start as new/unapproved.
 - [x] Staff-only review and status workflow; acceptance status is not represented as a signed agreement.
 - [ ] Partner due diligence, document verification, agreement/e-signature, partner portal, notifications and legal review.
+
+
+## ETG Global Trade dashboard parity
+- [x] Global Trade product tile opens the public trade directory.
+- [x] Global Trade panel explains publication controls and enquiry limitations.
+- [x] Public directory shows only published, explicitly public and unexpired opportunities.
+- [x] Public enquiry intake and staff-only review link are available.
+- [ ] Supplier/buyer verification, compliance and customs workflows, shipping quotations, trade finance, contracts and transaction settlement remain planned.
