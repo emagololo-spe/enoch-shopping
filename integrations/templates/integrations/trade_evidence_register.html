@@ -5,6 +5,20 @@
   <p class="text-primary fw-bold mb-1">BUSINESS OS · RESTRICTED STAFF WORKSPACE</p>
   <h1 class="h3">Trade evidence register</h1>
   <div class="alert alert-warning">This screen records metadata and review decisions only. It does not upload, store, scan, download or serve files. Do not paste public file URLs, local filesystem paths, passwords, bank details or sensitive personal data. A private object-storage integration and access-controlled retrieval service must be configured before actual documents are uploaded.</div>
+  <div class="card border-0 shadow-sm mb-4"><div class="card-body">
+    <h2 class="h5">Private storage readiness</h2>
+    {% if storage_enabled and storage_bucket_configured %}
+      <p class="small text-muted mb-2">Storage is enabled and a bucket name is configured. This does not mean the bucket has passed security verification.</p>
+    {% elif storage_enabled %}
+      <p class="small text-warning mb-2">Storage is enabled but the bucket configuration is incomplete.</p>
+    {% else %}
+      <p class="small text-muted mb-2">Private trade storage is disabled. No uploads or downloads are available.</p>
+    {% endif %}
+    <form method="post" action="{% url 'integrations:verify_trade_storage' %}">{% csrf_token %}
+      <button class="btn btn-outline-primary btn-sm" type="submit">Verify private bucket controls</button>
+    </form>
+    <small class="text-muted d-block mt-2">Verification checks bucket reachability, all four public-access blocks, bucket-owner-enforced ownership and server-side encryption. It does not upload a test file or enable document transfer.</small>
+  </div></div>
   {% for review in reviews %}
   <section class="card border-0 shadow-sm mb-4"><div class="card-body">
     <h2 class="h5">{{ review.opportunity.title }}</h2>
