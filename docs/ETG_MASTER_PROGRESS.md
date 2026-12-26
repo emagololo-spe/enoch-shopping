@@ -2959,3 +2959,14 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [ ] This is verification only: no test object, evidence upload, download, public URL or presigned URL is created.
 - [ ] Actual document handling remains disabled pending a provisioned provider, least-privilege IAM policy, encryption/key ownership review, malware scanning/quarantine, short-lived controlled retrieval, access audit and retention/deletion process.
 - [ ] CI for this storage verification milestone is pending. Do not enable storage or deploy until configuration and CI are independently verified.
+
+
+### Trade evidence malware-scan gate — state machine foundation
+- [x] Added scan states: not scanned, queued, clean, infected and error.
+- [x] Added scanner identity, scan reference and scan timestamp fields.
+- [x] Added an internal trusted-result service with transaction locking and validation; there is no public endpoint for submitting scan results.
+- [x] Evidence cannot be marked accepted until a trusted scanner result is clean.
+- [x] Infected/error results return the evidence record to pending review and clear prior staff acceptance.
+- [x] Scanner fields are read-only in Django Admin; the staff evidence register displays scan state.
+- [ ] No scanner engine, upload stream, quarantine object storage or background worker is connected yet. No file is scanned by this state machine alone.
+- [ ] CI for the scan-state migration and gate tests is pending. Actual file handling remains disabled.
