@@ -1,7 +1,9 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from .models import AdCampaign, Banner, ProductPromotion, VideoAd
+from .models import AdCampaign, Banner, ProductPromotion, VideoAd, Sponsorship
+from .upload_security import validate_image_upload, validate_video_upload
 from catalog.models import Product
 
 
@@ -63,11 +65,10 @@ class AdvertiserBannerForm(forms.ModelForm):
 
     def clean_image(self):
         image = self.cleaned_data["image"]
-        if not image.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-            raise forms.ValidationError("Banner image must be JPG, PNG or WebP.")
-        if image.size > 5 * 1024 * 1024:
-            raise forms.ValidationError("Banner image cannot exceed 5 MB.")
-        return image
+        try:
+            return validate_image_upload(image)
+        except ValidationError as exc:
+            raise forms.ValidationError(exc.messages) from exc
 
 
 class AdvertiserProductPromotionForm(forms.ModelForm):
@@ -153,16 +154,69 @@ class AdvertiserVideoAdForm(forms.ModelForm):
 
     def clean_video_file(self):
         video = self.cleaned_data["video_file"]
-        if not video.name.lower().endswith((".mp4", ".webm")):
-            raise forms.ValidationError("Upload an MP4 or WebM video file.")
-        if video.size > 100 * 1024 * 1024:
-            raise forms.ValidationError("Video file cannot exceed 100 MB.")
-        return video
+        try:
+            return validate_video_upload(video)
+        except ValidationError as exc:
+            raise forms.ValidationError(exc.messages) from exc
 
     def clean_thumbnail(self):
         thumbnail = self.cleaned_data["thumbnail"]
-        if not thumbnail.name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-            raise forms.ValidationError("Video thumbnail must be JPG, PNG or WebP.")
-        if thumbnail.size > 5 * 1024 * 1024:
-            raise forms.ValidationError("Thumbnail cannot exceed 5 MB.")
-        return thumbnail
+        try:
+            return validate_image_upload(thumbnail)
+        except ValidationError as exc:
+            raise forms.ValidationError(exc.messages) from exc
+
+
+
+class SecureVideoAdAdminForm(forms.ModelForm):
+    class Meta:
+        model = VideoAd
+        fields = "__all__"
+
+    def clean_video_file(self):
+        uploaded = self.cleaned_data.get("video_file")
+        if uploaded and not getattr(uploaded, "_committed", False):
+            try:
+                return validate_video_upload(uploaded)
+            except ValidationError as exc:
+                raise forms.ValidationError(exc.messages) from exc
+        return uploaded
+
+    def clean_thumbnail(self):
+        uploaded = self.cleaned_data.get("thumbnail")
+        if uploaded and not getattr(uploaded, "_committed", False):
+            try:
+                return validate_image_upload(uploaded)
+            except ValidationError as exc:
+                raise forms.ValidationError(exc.messages) from exc
+        return uploaded
+
+
+class SecureBannerAdminForm(forms.ModelForm):
+    class Meta:
+        model = Banner
+        fields = "__all__"
+
+    def clean_image(self):
+        uploaded = self.cleaned_data.get("image")
+        if uploaded and not getattr(uploaded, "_committed", False):
+            try:
+                return validate_image_upload(uploaded)
+            except ValidationError as exc:
+                raise forms.ValidationError(exc.messages) from exc
+        return uploaded
+
+
+class SecureSponsorshipAdminForm(forms.ModelForm):
+    class Meta:
+        model = Sponsorship
+        fields = "__all__"
+
+    def clean_logo(self):
+        uploaded = self.cleaned_data.get("logo")
+        if uploaded and not getattr(uploaded, "_committed", False):
+            try:
+                return validate_image_upload(uploaded)
+            except ValidationError as exc:
+                raise forms.ValidationError(exc.messages) from exc
+        return uploaded
