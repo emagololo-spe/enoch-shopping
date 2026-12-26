@@ -467,3 +467,31 @@ class TradeEvidenceDeletionEvent(models.Model):
 
     def __str__(self):
         return f"{self.evidence_id}: {self.action} by {self.approved_by_id}"
+
+
+class TradeEvidenceDeletionApproval(models.Model):
+    """Superuser-approved, single-use authorisation for one evidence deletion."""
+    evidence = models.ForeignKey(TradeEvidenceRecord, on_delete=models.PROTECT, related_name="deletion_approvals")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="trade_evidence_deletion_approvals")
+    reason = models.CharField(max_length=500)
+    approved_at = models.DateTimeField(auto_now_add=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-approved_at", "-pk")
+
+    def save(self, *args, **kwargs):
+        if not self.pk:
+            if not self.approved_by_id or not self.approved_by.is_superuser or not self.reason.strip():
+                raise ValidationError("Deletion approval requires a superuser and a documented reason.")
+        else:
+            previous = type(self).objects.get(pk=self.pk)
+            if previous.used_at is not None or self.used_at is None or kwargs.get("update_fields") != {"used_at"}:
+                raise ValidationError("Deletion approvals are immutable and may only be consumed once.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Deletion approvals cannot be deleted.")
+
+    def __str__(self):
+        return f"Approval {self.pk} for evidence {self.evidence_id}"
