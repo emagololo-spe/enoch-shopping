@@ -487,3 +487,10 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Queue rows link to protected ticket conversations and privacy review; ticket self-assignment is audited.
 - [x] Customer privacy descriptions and staff-only notes are excluded from the dashboard overview.
 - [ ] Inline privacy assignment, response-time analytics, escalation automation and external email/SMS channels remain pending.
+
+
+### Customer Care assignment and workload
+- [x] Staff can assign privacy requests to themselves from the unified queue; customer accounts cannot invoke the action.
+- [x] Assignment changes create append-only privacy event history and admin audit entries.
+- [x] Dashboard includes active ticket and privacy-request counts assigned to the signed-in staff member.
+- [ ] Team capacity planning, reassignment controls, response analytics and escalation policies remain pending.
