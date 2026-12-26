@@ -66,7 +66,7 @@
       <a class="side-link" href="#modules"><i class="fa-solid fa-layer-group"></i> All divisions</a>
       <a class="side-link" href="/advertising/campaigns/"><i class="fa-solid fa-bullhorn"></i> Advertise with ETG</a>
       <a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}"><i class="fa-solid fa-truck-fast"></i> Logistics & Transport</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/"><i class="fa-solid fa-qrcode"></i> QR & OTP Verification</a>{% endif %}
-      <a class="side-link" href="#connect"><i class="fa-solid fa-diagram-project"></i> Global Connect</a>
+      <a class="side-link" href="/integrations/"><i class="fa-solid fa-diagram-project"></i> Global Connect</a>
       <a class="side-link" href="#ai"><i class="fa-solid fa-wand-magic-sparkles"></i> ETG AI Assistant</a>
       <div class="side-label">YOUR ACCOUNT</div>
       <a class="side-link" href="/account/"><i class="fa-regular fa-user"></i> Account & Profile</a>
@@ -185,6 +185,8 @@
             <a class="quick" href="/cart/"><i class="fa-solid fa-cart-shopping"></i> Shopping Cart</a>
             <a class="quick" href="/account/"><i class="fa-solid fa-user-gear"></i> My Account</a>\n            <a class="quick" href="/account/security/"><i class="fa-solid fa-qrcode"></i> Security Centre & QR</a>
             <a class="quick" href="/support/"><i class="fa-solid fa-life-ring"></i> Help &amp; Support</a>
+            <a class="quick" href="/integrations/"><i class="fa-solid fa-plug"></i> Global Connect</a>
+            {% if request.user.is_staff %}<a class="quick" href="/integrations/business-os/"><i class="fa-solid fa-sliders"></i> Manage Integrations</a>{% endif %}
             {% if request.user.is_staff %}
             <a class="quick" href="/business-os/financial-control/"><i class="fa-solid fa-chart-line"></i> ETG Finance Centre</a>
             <a class="quick" href="/business-os/ledger-reconciliation/"><i class="fa-solid fa-scale-balanced"></i> Ledger Audit</a>
