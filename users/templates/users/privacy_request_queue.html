@@ -1,0 +1,21 @@
+{% extends "storefront/base.html" %}
+{% block content %}
+<style>
+.etg-queue{max-width:1180px;margin:26px auto;padding:0 16px;color:#172033}.etg-queue .hero{background:linear-gradient(120deg,#172554,#4338ca);color:#fff;border-radius:18px;padding:22px}.etg-queue .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:16px 0}.etg-queue .metric,.etg-queue .panel{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px}.etg-queue .metric strong{display:block;font-size:25px}.etg-queue .muted{color:#64748b;font-size:13px}.etg-queue table{width:100%;border-collapse:collapse}.etg-queue th,.etg-queue td{padding:11px 9px;border-bottom:1px solid #e5e7eb;text-align:left;vertical-align:top}.etg-queue th{font-size:12px;color:#64748b}.etg-queue .filters{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.etg-queue select,.etg-queue button{padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;background:white}.etg-queue button{background:#2563eb;color:white;border-color:#2563eb}
+</style>
+<section class="etg-queue">
+<header class="hero"><p style="margin:0;opacity:.8">ETG BUSINESS OS · CUSTOMER CARE</p><h1 style="color:white;margin:6px 0">Privacy Request Queue</h1><p style="margin:0">Monitor requests, ownership and ageing. Customer updates are delivered in-app; private request descriptions and staff notes are never copied into notifications.</p></header>
+<div class="metrics">
+<div class="metric"><span class="muted">Open requests</span><strong>{{ metrics.open }}</strong></div>
+<div class="metric"><span class="muted">Unassigned</span><strong>{{ metrics.unassigned }}</strong></div>
+<div class="metric"><span class="muted">Over 7 days old</span><strong>{{ metrics.overdue }}</strong></div>
+<div class="metric"><span class="muted">Completed</span><strong>{{ metrics.completed }}</strong></div>
+</div>
+<div class="panel">
+<form method="get" class="filters"><select name="status"><option value="">All statuses</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><select name="assignment"><option value="">All assignments</option><option value="unassigned" {% if selected_assignment == "unassigned" %}selected{% endif %}>Unassigned</option><option value="assigned" {% if selected_assignment == "assigned" %}selected{% endif %}>Assigned</option></select><button type="submit">Filter queue</button><a href="{% url 'customer_privacy_request_queue' %}" style="align-self:center">Clear</a></form>
+<div style="overflow-x:auto"><table><thead><tr><th>Reference</th><th>Customer</th><th>Request type</th><th>Status</th><th>Assigned to</th><th>Received</th><th>Age</th></tr></thead><tbody>
+{% for item in privacy_requests %}<tr><td><a href="{% url 'admin:users_customerdatarightsrequest_change' item.pk %}">#{{ item.pk }} · Review in Admin</a></td><td>{{ item.requester.username }}<br><span class="muted">{{ item.requester.email }}</span></td><td>{{ item.get_request_type_display }}</td><td>{{ item.get_status_display }}</td><td>{% if item.assigned_to %}{{ item.assigned_to.username }}{% else %}<strong>Unassigned</strong>{% endif %}</td><td>{{ item.received_at|date:"d M Y H:i" }}</td><td>{{ item.age_days }} day{{ item.age_days|pluralize }}</td></tr>{% empty %}<tr><td colspan="7">No privacy requests match these filters.</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="muted" style="margin-top:12px">This is an operational queue, not a legal-deadline calculator. ETG must approve response targets and applicable legal requirements before production.</p>
+</div></section>
+{% endblock %}
