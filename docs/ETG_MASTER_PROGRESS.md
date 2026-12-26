@@ -3529,3 +3529,11 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added service and dashboard tests for heartbeat upsert, invalid status, private instance-ID redaction and stale detection.
 - Heartbeats are operational evidence only; they do not prove successful job processing. Other workers are not monitored until they integrate the heartbeat service. Abrupt process death appears as stale after the freshness window.
 - Migration 0016 must be applied through the normal reviewed deployment process. No production migration or worker activation was performed.
+
+
+### Trade-evidence worker heartbeat integration (2026-12-26)
+- Integrated the existing private trade-evidence ClamAV queue consumer with the same ETG worker heartbeat registry.
+- The trade-evidence scanner reports running activity while polling/processing and stopped on graceful shutdown. The worker retains its existing fail-closed storage verification, queue recovery and scan-result checks.
+- The heartbeat registry is shared by general-media and trade-evidence scanning workers. This reports process activity only; it does not expose scan payloads, private object keys or provider credentials.
+- Abrupt process termination is detected as stale after the configured freshness window. A worker heartbeat is not a job-success metric.
+- No worker process was started, no scan feature switches were enabled, and no production migration was applied.
