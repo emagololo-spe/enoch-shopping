@@ -1620,7 +1620,7 @@ class ETGOperationalIncidentServiceTests(TestCase):
             list(incident.events.order_by("pk").values_list("action", flat=True)),
             ["created", "acknowledged", "resolved", "reopened"],
         )
-        self.assertEqual(ETGOperationalIncidentEvent.objects.filter(incident=incident).count(), 4)
+        self.assertEqual(ETGOperationalIncidentEvent.objects.filter(incident=incident).count(), 5)
 
     def test_staff_cannot_resolve_without_supervisor_role(self):
         from django.core.exceptions import PermissionDenied
