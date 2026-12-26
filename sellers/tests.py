@@ -271,3 +271,50 @@ class SellerPayoutAuditEventTests(APITestCase):
         )
         with self.assertRaises(ValueError):
             event.save()
+
+
+class ShoppingDivisionSellerProfileGovernanceTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        self.Group = Group
+        self.division_group_name = division_group_name
+        self.staff = User.objects.create_user(username="seller-admin-staff", is_staff=True)
+        self.owner = User.objects.create_user(username="seller-profile-owner")
+        self.seller = SellerProfile.objects.create(
+            user=self.owner, store_name="Governance Store", store_slug="governance-store",
+        )
+
+    def grant(self, role):
+        group, _ = self.Group.objects.get_or_create(
+            name=self.division_group_name("shopping", role)
+        )
+        self.staff.groups.add(group)
+
+    def test_unscoped_staff_cannot_edit_seller_profile(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.patch(
+            f"/api/sellers/{self.seller.pk}/", {"description": "Changed by unscoped staff"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_shopping_viewer_is_read_only_for_seller_profiles(self):
+        self.grant("viewer")
+        self.client.force_authenticate(self.staff)
+        response = self.client.patch(
+            f"/api/sellers/{self.seller.pk}/", {"description": "Changed by viewer"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_shopping_supervisor_can_update_operational_seller_profile_fields(self):
+        self.grant("supervisor")
+        self.client.force_authenticate(self.staff)
+        response = self.client.patch(
+            f"/api/sellers/{self.seller.pk}/", {"description": "Reviewed by Shopping"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.seller.refresh_from_db()
+        self.assertEqual(self.seller.description, "Reviewed by Shopping")
