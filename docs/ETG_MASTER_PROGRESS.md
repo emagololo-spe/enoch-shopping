@@ -3411,3 +3411,12 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added view and API tests for staff/customer separation, clean-scan approval, release gating, rejection audit, bounded limits and private-key non-disclosure.
 - The moderation screen/API do not create download links or public media delivery. General media remains disconnected from advertising and marketplace publication.
 - Verification status: Django system/migration checks passed on the moderation foundation; the earlier test run failed because new test users lacked unique email addresses. Distinct test emails were added. A fresh CI run for that correction is in progress; UI/API changes were committed after that run started and require their own current-head CI verification.
+
+
+### General media retrieval — authenticated owner/staff stream (2026-12-26)
+- Added a fail-closed retrieval service. It permits only RELEASED assets with approved moderation, completed scan/review timestamps and the expected private S3 quarantine backend/prefix.
+- Access is restricted to the asset owner or ETG staff. It re-verifies private bucket controls, checks object length and stored SHA-256 metadata before opening the object stream, and never creates a signed/public URL.
+- Added append-only GeneralMediaAccessEvent records. Retrieval streams as a generic attachment with private/no-store caching, nosniff, no-referrer and sandbox response headers.
+- Added route `/integrations/media/<id>/retrieve/`. It does not make content public and does not yet support public advertising/marketplace embedding or HTTP range playback.
+- Added tests for owner access, other-customer denial, unreleased denial, checksum mismatch, append-only audit and safe streaming headers.
+- The new access-event migration is `0015_general_media_access_audit`. Current-head CI must pass before this phase is marked verified. No storage bucket or feature switch has been enabled.
