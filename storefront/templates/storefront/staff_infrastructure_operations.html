@@ -17,6 +17,17 @@
 <div class="card"><small>Media malware scanning switch</small><strong>{% if scanner_enabled %}Enabled{% else %}Disabled{% endif %}</strong><p class="detail">This does not confirm that a scanner service or background worker is running.</p></div>
 <div class="card"><small>Debug mode</small><strong>{% if debug_enabled %}Enabled{% else %}Disabled{% endif %}</strong><p class="detail">{% if debug_enabled %}Development configuration is active. Do not expose this configuration to public production traffic.{% else %}Debug mode is off.{% endif %}</p></div>
 </section>
+<section class="card" aria-label="Operational alerts" style="margin-bottom:14px">
+  <small>Operational alerts</small>
+  <h2 style="font-size:17px;margin:8px 0">Worker exceptions requiring attention</h2>
+  {% if worker_alerts %}
+    {% for alert in worker_alerts %}
+      <div class="warn" style="margin:10px 0"><strong>{{ alert.status|title }} worker:</strong> {{ alert.name }}. Last heartbeat: {{ alert.last_seen_at|date:"Y-m-d H:i:s T" }}. Check the worker process and its protected service logs.</div>
+    {% endfor %}
+  {% else %}
+    <p class="detail">No stale or failed worker heartbeat is currently recorded. This is not a complete system-wide incident check.</p>
+  {% endif %}
+</section>
 <section class="card" aria-label="Background worker status">
   <small>Background worker heartbeats</small>
   <h2 style="font-size:17px;margin:8px 0">Worker activity</h2>
@@ -34,6 +45,6 @@
   {% endif %}
   <p class="detail">A running worker is marked stale when its last heartbeat is older than the configured freshness window. This is evidence of recent process activity, not proof that every queued job is succeeding.</p>
 </section>
-<div class="warn"><strong>Monitoring boundary:</strong> database status reflects this request's connection check only. Storage and scanner indicators are feature-switch states, not verified uptime. Provider-level health checks, background worker heartbeats, alert delivery and uptime history are not yet connected.</div>
+<div class="warn"><strong>Monitoring boundary:</strong> database status reflects this request's connection check only. Storage and scanner indicators are feature-switch states, not verified uptime. Provider-level health checks, external alert delivery and durable incident history are not yet connected.</div>
 <nav class="links" aria-label="Infrastructure tools"><a href="/business-os/storage/">Storage Management</a><a href="/business-os/media-moderation/">Media Moderation</a><a href="/business-os/advertising/media-audit/">Advertising Media Audit</a></nav>
 <div class="foot">ENOCK TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</div></main></body></html>
