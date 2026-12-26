@@ -1529,3 +1529,23 @@ class PublicAdvertisingMediaDeliveryTests(TestCase):
             open_public_advertising_media("banner", self.banner.pk, "logo", client=object())
         with self.assertRaises(AdvertisingMediaDeliveryError):
             open_public_advertising_media("banner", 999999, "image", client=object())
+
+class AdvertisingVideoByteRangeParserTests(TestCase):
+    def test_parses_closed_open_and_suffix_ranges(self):
+        from .general_media_delivery import _parse_single_byte_range
+
+        self.assertEqual(_parse_single_byte_range("bytes=2-5", 10), (2, 5))
+        self.assertEqual(_parse_single_byte_range("bytes=7-", 10), (7, 9))
+        self.assertEqual(_parse_single_byte_range("bytes=-3", 10), (7, 9))
+        self.assertIsNone(_parse_single_byte_range(None, 10))
+
+    def test_rejects_invalid_or_multiple_ranges(self):
+        from .general_media_delivery import (
+            AdvertisingMediaDeliveryError, _parse_single_byte_range,
+        )
+
+        for value in ("items=0-1", "bytes=1-2,4-5", "bytes=-0", "bytes=10-", "bytes=5-2", "bytes=abc-def"):
+            with self.subTest(value=value):
+                with self.assertRaises(AdvertisingMediaDeliveryError):
+                    _parse_single_byte_range(value, 10)
+
