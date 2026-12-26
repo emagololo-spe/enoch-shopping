@@ -385,3 +385,34 @@ class TradeEvidenceScanEvent(models.Model):
 
     def __str__(self):
         return f"{self.evidence_id}: {self.scanner_name} — {self.outcome}"
+
+
+class TradeEvidenceAccessEvent(models.Model):
+    """Append-only audit record for a staff-initiated approved-document retrieval."""
+    evidence = models.ForeignKey(
+        TradeEvidenceRecord, on_delete=models.PROTECT, related_name="access_events"
+    )
+    accessed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="trade_evidence_access_events",
+    )
+    storage_key = models.CharField(max_length=500)
+    delivery_method = models.CharField(max_length=32, default="authenticated_stream")
+    accessed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-accessed_at", "-pk")
+        indexes = [
+            models.Index(fields=("evidence", "accessed_at"), name="trade_evidence_access_idx")
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Trade evidence access events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Trade evidence access events cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.evidence_id} accessed by {self.accessed_by_id} at {self.accessed_at}"
