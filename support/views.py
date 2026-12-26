@@ -151,11 +151,11 @@ def staff_customer_care_dashboard(request):
         "open_tickets": tickets.filter(status__in=active_ticket_statuses).count(),
         "unassigned_tickets": tickets.filter(status__in=active_ticket_statuses, assigned_to__isnull=True).count(),
         "ageing_tickets": tickets.filter(status__in=active_ticket_statuses, created_at__lt=cutoff).count(),
-        "overdue_sla_tickets": sum(1 for row in tickets.filter(status__in=active_ticket_statuses).only("created_at", "priority", "status") if ticket_response_sla(row, now)["overdue"]),
+        "overdue_sla_tickets": sum(1 for row in tickets.filter(status__in=active_ticket_statuses).only("created_at", "priority", "status", "requester_id", "assigned_to_id") if ticket_response_sla(row, now)["overdue"]),
         "active_privacy": privacy.filter(status__in=active_privacy_statuses).count(),
         "unassigned_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to__isnull=True).count(),
         "ageing_privacy": privacy.filter(status__in=active_privacy_statuses, received_at__lt=cutoff).count(),
-        "overdue_privacy_review": sum(1 for row in privacy.filter(status__in=active_privacy_statuses).only("received_at", "status") if privacy_review_overdue(row, now)["overdue"]),
+        "overdue_privacy_review": sum(1 for row in privacy.filter(status__in=active_privacy_statuses).only("received_at", "status", "requester_id", "assigned_to_id") if privacy_review_overdue(row, now)["overdue"]),
         "my_active_tickets": tickets.filter(status__in=active_ticket_statuses, assigned_to=request.user).count(),
         "my_active_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to=request.user).count(),
     }
@@ -405,7 +405,7 @@ def staff_escalate_privacy_request(request, request_id):
         if item.status not in {"received", "reviewing", "needs_information", "approved"}:
             messages.error(request, "Only active privacy requests can be escalated.")
             return redirect("support:staff_customer_care")
-        if not privacy_review_overdue(item):
+        if not privacy_review_overdue(item)["overdue"]:
             messages.error(request, "This privacy request has not passed its operational review target.")
             return redirect("support:staff_customer_care")
         previous_assignee = item.assigned_to_id
@@ -488,7 +488,7 @@ def staff_supervisor_control_centre(request):
         if privacy_review_overdue(item, now)["overdue"]
     ]
 
-    unassigned_tickets = active_tickets.filter(assigned_to__isnull=True).select_related("requester").order_by("created_at")[:50]
+    active_ticket_queue = active_tickets.select_related("requester", "assigned_to").order_by("created_at")[:50]
     unassigned_privacy = active_privacy.filter(assigned_to__isnull=True).select_related("requester").order_by("received_at")[:50]
 
     ticket_type = ContentType.objects.get_for_model(SupportTicket)
@@ -502,7 +502,7 @@ def staff_supervisor_control_centre(request):
     return render(request, "support/staff_supervisor_control_centre.html", {
         "workload": workload,
         "staff_supervisors": staff,
-        "unassigned_tickets": unassigned_tickets,
+        "unassigned_tickets": active_ticket_queue,
         "unassigned_privacy": unassigned_privacy,
         "escalation_history": escalation_history,
         "metrics": {
