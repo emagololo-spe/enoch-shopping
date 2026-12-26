@@ -1,6 +1,8 @@
-# Enock Shopping Center
+# ENOCK TECHNOLOGIES GROUP (ETG)
 
-An international C2C + B2C marketplace foundation built with Django, PostgreSQL and Django REST Framework.
+Enock Shopping Center is ETG's first commerce product and an integrated division of the wider group platform. This repository is evolving from the marketplace foundation into the shared ETG Business OS and product ecosystem. The goal is one connected platform for group administration, identity and access, finance, operations, monitoring, quality assurance and independently managed product divisions.
+
+The marketplace remains a distinct customer-facing product, while reusing ETG's shared services. ETG's central platform should also help authorised developers detect application errors, explain them, propose corrections, add regression tests and verify fixes through GitHub Actions before approved releases. The live application must not execute arbitrary code or silently change production systems.
 
 ## Included now
 
