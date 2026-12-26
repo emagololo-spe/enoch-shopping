@@ -1618,7 +1618,8 @@ class AdvertisingMediaAccessAuditCentreTests(TestCase):
 
 class AdvertisingPublicMediaViewRangeTests(TestCase):
     def test_video_range_returns_206_and_closes_stream(self):
-        body = io.BytesIO(b"0123456789")
+        # S3 applies the Range request and returns only the selected bytes.
+        body = io.BytesIO(b"2345")
         asset = SimpleNamespace(content_type="video/mp4", file_size_bytes=10)
         with patch(
             "advertising.general_media_delivery.open_public_advertising_media",
