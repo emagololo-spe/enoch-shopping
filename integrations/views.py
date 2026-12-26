@@ -634,7 +634,7 @@ def general_media_moderation_center(request):
                 messages.error(request, "Choose a valid moderation action.")
         except (ValidationError, PermissionDenied) as exc:
             messages.error(request, str(exc))
-        return redirect("integrations:general_media_moderation_center")
+        return redirect("general_media_moderation_center")
 
     status_filter = request.GET.get("status", "").strip()
     allowed_statuses = {value for value, _label in GeneralMediaAsset.ProcessingStatus.choices}
