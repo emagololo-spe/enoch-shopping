@@ -161,6 +161,10 @@ def store_quarantined_general_media_upload(
         detected = detect_media_content_type(prefix)
         if detected not in allowed:
             raise GeneralMediaStorageError("The media signature does not match the selected media category.")
+        try:
+            client = client or _build_s3_client()
+        except Exception as exc:
+            raise GeneralMediaStorageError("Private media storage is not available.") from exc
         verification = verify_general_media_storage(client=client)
         if not verification.get("ready"):
             raise GeneralMediaStorageError("Private media storage did not pass its security checks.")
