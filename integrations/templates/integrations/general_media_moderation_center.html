@@ -1,0 +1,70 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>ETG General Media Moderation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f5f7fc}*{box-sizing:border-box}body{margin:0;font-size:14px}a{color:#2563eb;text-decoration:none}
+    header{background:#fff;border-bottom:1px solid #e8edf5;padding:15px 5%;display:flex;justify-content:space-between;align-items:center;gap:14px}.brand{display:flex;align-items:center;gap:11px;font-weight:800}.mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:grid;place-items:center}
+    main{max-width:1120px;margin:auto;padding:28px 18px 48px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:1.4px;color:#2563eb;text-transform:uppercase}h1{font-size:clamp(25px,4vw,34px);margin:8px 0}.intro{max-width:850px;color:#667085;line-height:1.7}
+    .panel,.asset{background:#fff;border:1px solid #e8edf5;border-radius:15px;padding:17px;margin-top:15px}.filter{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.filter select,.action-form input{padding:10px;border:1px solid #d9e0eb;border-radius:9px;background:#fff}.btn{border:0;border-radius:9px;padding:10px 13px;background:#2563eb;color:white;font-weight:700;cursor:pointer}.btn.reject{background:#9f3030}.btn.release{background:#18794e}.muted{color:#667085;font-size:11px;line-height:1.7}.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}.meta div{background:#f8f9fc;border-radius:9px;padding:10px;overflow-wrap:anywhere}.meta small{display:block;color:#667085;font-size:10px}.meta strong{display:block;font-size:12px;margin-top:4px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.action-form{display:flex;gap:7px;flex-wrap:wrap}.action-form input{min-width:180px;flex:1}.history{border-top:1px solid #edf0f5;margin-top:13px;padding-top:10px}.history p{margin:5px 0;font-size:11px;color:#596579}.empty,.notice{padding:14px;border-radius:11px;background:#f8f9fc;color:#667085;font-size:12px;line-height:1.7}.notice{background:#fff8e8;color:#805b19;margin-top:14px}
+    @media(max-width:650px){header{padding:12px 14px}main{padding:22px 13px 38px}.meta{grid-template-columns:1fr 1fr}.asset{padding:13px}}
+  </style>
+</head>
+<body>
+<header><div class="brand"><span class="mark">ETG</span><span>ENOCK TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">MEDIA GOVERNANCE</small></span></div><a href="/business-os/">← Business OS</a></header>
+<main>
+  <div class="eyebrow">Trust · Safety · Infrastructure</div>
+  <h1>General Media Moderation Centre</h1>
+  <p class="intro">Review media after its private malware scan. A clean scan does not automatically approve content. Approval does not publish it. Release records a controlled workflow decision only; public delivery is not connected yet.</p>
+  <div class="notice"><strong>Privacy safeguard:</strong> this screen never displays private object keys, filenames, storage paths, signed URLs, media previews or customer contact details. Do not treat a released status as proof that a public delivery route exists.</div>
+  <section class="panel">
+    <form class="filter" method="get">
+      <label for="status">Processing status</label>
+      <select id="status" name="status">
+        <option value="">All statuses</option>
+        {% for value,label in status_choices %}<option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button class="btn" type="submit">Filter queue</button>
+      <span class="muted">Showing up to 100 records, newest first.</span>
+    </form>
+  </section>
+  {% for asset in assets %}
+    <article class="asset">
+      <strong>Media asset #{{ asset.pk }} · {{ asset.get_asset_type_display }}</strong>
+      <div class="meta">
+        <div><small>Processing</small><strong>{{ asset.get_processing_status_display }}</strong></div>
+        <div><small>Moderation</small><strong>{{ asset.get_moderation_status_display }}</strong></div>
+        <div><small>File details</small><strong>{{ asset.content_type }} · {{ asset.file_size_bytes|filesizeformat }}</strong></div>
+        <div><small>Uploaded record</small><strong>{{ asset.created_at|date:"Y-m-d H:i" }}</strong></div>
+        <div><small>Malware scan</small><strong>{% if asset.scanned_at %}{{ asset.scanned_at|date:"Y-m-d H:i" }}{% else %}Not completed{% endif %}</strong></div>
+        <div><small>Scan attempts</small><strong>{{ asset.scan_attempts }}</strong></div>
+      </div>
+      {% if asset.moderation_note %}<p class="muted">Latest moderation note: {{ asset.moderation_note }}</p>{% endif %}
+      <div class="actions">
+        {% if asset.processing_status == "clean" and asset.moderation_status == "pending" %}
+          <form class="action-form" method="post">{% csrf_token %}<input type="hidden" name="asset_id" value="{{ asset.pk }}"><input type="hidden" name="action" value="approve"><input name="note" maxlength="500" placeholder="Optional review note"><button class="btn" type="submit">Approve</button></form>
+        {% endif %}
+        {% if asset.processing_status != "released" and asset.processing_status != "rejected" and asset.processing_status != "scanning" %}
+          <form class="action-form" method="post">{% csrf_token %}<input type="hidden" name="asset_id" value="{{ asset.pk }}"><input type="hidden" name="action" value="reject"><input name="note" minlength="5" maxlength="500" required placeholder="Reason for rejection (required)"><button class="btn reject" type="submit">Reject</button></form>
+        {% endif %}
+        {% if asset.processing_status == "clean" and asset.moderation_status == "approved" %}
+          <form class="action-form" method="post">{% csrf_token %}<input type="hidden" name="asset_id" value="{{ asset.pk }}"><input type="hidden" name="action" value="release"><input name="note" maxlength="500" placeholder="Release note (optional)"><button class="btn release" type="submit">Mark released</button></form>
+        {% endif %}
+      </div>
+      <div class="history"><strong class="muted">Moderation audit history</strong>
+        {% for event in asset.moderation_events.all %}<p>{{ event.created_at|date:"Y-m-d H:i" }} · {{ event.get_action_display }} · {{ event.actor.username }}{% if event.note %} · {{ event.note }}{% endif %}</p>{% empty %}<p>No moderation decisions recorded.</p>{% endfor %}
+      </div>
+    </article>
+  {% empty %}
+    <div class="panel empty">No general media records match this filter. New assets will appear here after the private upload workflow creates them.</div>
+  {% endfor %}
+  <p class="muted">ENOCK TECHNOLOGIES GROUP · Staff-only moderation workspace · Private media delivery remains disabled.</p>
+</main>
+</body>
+</html>
