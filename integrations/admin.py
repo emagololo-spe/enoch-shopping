@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
-    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord, TradeEvidenceScanEvent,
 )
 
 
@@ -93,3 +93,21 @@ class TradeEvidenceRecordAdmin(admin.ModelAdmin):
     list_filter = ("document_type", "review_status", "storage_backend")
     search_fields = ("title", "reference_number", "compliance_review__opportunity__title")
     readonly_fields = ("created_at", "updated_at", "recorded_by", "reviewed_by", "reviewed_at", "scan_status", "scanner_name", "scan_reference", "scanned_at")
+
+
+
+@admin.register(TradeEvidenceScanEvent)
+class TradeEvidenceScanEventAdmin(admin.ModelAdmin):
+    list_display = ("evidence", "scanner_name", "outcome", "completed_at", "created_at")
+    list_filter = ("outcome", "scanner_name")
+    search_fields = ("evidence__title", "scan_reference", "scanner_name")
+    readonly_fields = ("evidence", "scanner_name", "scan_reference", "outcome", "completed_at", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
