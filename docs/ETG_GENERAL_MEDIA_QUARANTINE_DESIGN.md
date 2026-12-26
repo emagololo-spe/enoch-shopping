@@ -1,0 +1,83 @@
+# ETG General Media Quarantine and Malware Scanning
+
+## Status
+Design and implementation boundary only. This document does not enable uploads, storage, scanning, or deployment.
+
+## Existing foundation
+ETG already has a private trade-evidence scanning pipeline:
+- `integrations/trade_uploads.py` writes bounded, signature-checked uploads to a generated private `quarantine/` object key.
+- `integrations/clamav_scanner.py` streams files to ClamAV using INSTREAM and returns a SHA-256 digest, byte count, and clean/infected result.
+- `integrations/management/commands/process_trade_evidence_scans.py` consumes a database queue in a private background worker, verifies the stored size and checksum, and fails closed.
+- `integrations/trade_scanning.py` records trusted scan outcomes and append-only scan events.
+- `docs/ETG_MALWARE_SCAN_WORKER.md` documents the operational prerequisites.
+
+This pipeline is trade-evidence-specific. It must not be repurposed by changing its record model or allowing advertising records to enter the trade-evidence queue. Trade documents and advertising assets have different access, retention, review, and publication rules.
+
+## General-media target architecture
+Build a separate general-media quarantine domain while reusing only carefully extracted, domain-neutral scanner and storage primitives where that reduces duplication.
+
+1. **Upload intake**
+   - Apply request-size, file-size, signature, and content-type checks before accepting a file.
+   - Generate opaque object keys server-side; never use a supplied filename as a storage path.
+   - Write only to a private quarantine location.
+   - Calculate SHA-256 and actual byte count while streaming.
+   - Do not return a public or signed download URL.
+
+2. **Queue and scan state**
+   - Maintain a media-specific database record and append-only scan event history.
+   - Suggested states: `quarantined`, `queued`, `scanning`, `clean`, `infected`, `error`, `released`, `rejected`.
+   - A pending, missing, timed-out, or failed scanner result is never considered clean.
+   - Claim jobs with row locks; recover stale leases; make retries bounded and observable.
+   - Verify object size and SHA-256 after retrieving the private object and after scanning.
+
+3. **Release and publication**
+   - Clean scan is necessary but not sufficient for publication.
+   - Require the asset owner's workflow approval and any product-specific moderation.
+   - Release to approved private storage or a controlled delivery layer only after scan and policy checks.
+   - Public delivery must verify the parent object's publication state; never infer permission from a clean scan alone.
+   - Revoke access when an asset is rejected, withdrawn, or its parent object is unpublished.
+
+4. **Access, privacy, and audit**
+   - Keep quarantine objects private and inaccessible to customers and ordinary staff.
+   - Authorise every retrieval against the owning record and role.
+   - Store scanner name/version, opaque scan reference, result, digest, size, and timestamps; do not log file contents, secrets, or private object URLs.
+   - Preserve append-only scan events and record release/rejection actions.
+   - Define retention and deletion approval separately for advertising, seller product images, profile media, and trade evidence.
+
+5. **Operations**
+   - Run scanning as a private background worker, not in the upload request.
+   - Keep ClamAV reachable only over a private network; monitor daemon health and signature freshness.
+   - Fail closed if storage or scanner health checks fail.
+   - Add bounded concurrency, queue-age alerts, retry limits, and operator runbooks.
+   - Provision cloud bucket, scanner, worker and network only after cost/security review and explicit deployment approval.
+
+## Initial integration scope
+Prioritise advertising assets (banner image, video file, thumbnail, sponsorship logo) because upload validation has just been added. Keep the current JPEG/PNG/WebP and MP4/WebM format checks and size limits as the intake layer. Then assess catalog/product images and user profile media. Trade evidence remains on its existing isolated pipeline.
+
+## Required implementation sequence
+1. Add a media-specific model and migration for quarantine records and append-only scan events.
+2. Add a private quarantine storage adapter with generated keys, bounded streaming, checksum and content-type metadata.
+3. Extract or reuse a domain-neutral ClamAV streaming client without coupling general media to trade-evidence models or settings.
+4. Add a media-specific background worker with atomic claims, stale-job recovery, bounded retries, and fail-closed results.
+5. Route new advertising uploads through quarantine; keep them unavailable for display until scan and moderation pass.
+6. Add an explicit release service and authorised delivery path; no direct bucket URLs.
+7. Add tests for clean, infected, scanner unavailable, malformed, oversized, checksum mismatch, stale lease, duplicate job, unauthorised access, rejected asset, and successful release.
+8. Add staff visibility for queue health and asset status without exposing private object keys, customer data, or scan internals.
+9. Document provider setup, operational monitoring, retention, incident response, and rollback.
+10. Run full CI and security review before enabling any production feature switch.
+
+## Acceptance criteria
+- No unscanned or scan-error file can be served.
+- No customer can access another customer's quarantined asset.
+- A clean scan alone cannot publish an asset.
+- Scanner outage leaves uploads quarantined and clearly pending/failed, never approved.
+- Duplicate jobs cannot create conflicting release states.
+- Staff actions and scan outcomes are auditable.
+- Existing trade-evidence isolation and behaviour remain intact.
+- No production service, bucket, secret, or feature switch is changed without explicit approval.
+
+## Current non-goals
+- No production deployment or service provisioning.
+- No enabling `ETG_TRADE_SCAN_ENABLED`, `ETG_TRADE_STORAGE_ENABLED`, or advertising media scanning.
+- No public bucket, public object ACL, or permanent public URL.
+- No automatic deletion of customer uploads.
