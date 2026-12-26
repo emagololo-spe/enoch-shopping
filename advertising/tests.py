@@ -1471,6 +1471,36 @@ class PublicAdvertisingMediaDeliveryTests(TestCase):
         self.assertEqual(response.status_code, 404)
         build.assert_not_called()
 
+    def test_unpaid_or_out_of_window_campaign_is_not_public(self):
+        from unittest.mock import patch
+        self.campaign.invoice.status = AdCampaignInvoice.Status.PENDING
+        self.campaign.invoice.save(update_fields=["status"])
+        with patch("advertising.general_media_delivery._build_s3_client") as build:
+            response = self.client.get(reverse(
+                "public_advertising_media",
+                kwargs={"creative_type": "banner", "creative_id": self.banner.pk, "slot": "image"},
+            ))
+        self.assertEqual(response.status_code, 404)
+        build.assert_not_called()
+        self.campaign.invoice.status = AdCampaignInvoice.Status.PAID
+        self.campaign.invoice.save(update_fields=["status"])
+        self.campaign.end_date = timezone.now() - timedelta(minutes=1)
+        self.campaign.save(update_fields=["end_date"])
+        with patch("advertising.general_media_delivery._build_s3_client") as build:
+            response = self.client.get(reverse(
+                "public_advertising_media",
+                kwargs={"creative_type": "banner", "creative_id": self.banner.pk, "slot": "image"},
+            ))
+        self.assertEqual(response.status_code, 404)
+        build.assert_not_called()
+
+    def test_public_media_endpoint_rejects_non_get_requests(self):
+        response = self.client.post(reverse(
+            "public_advertising_media",
+            kwargs={"creative_type": "banner", "creative_id": self.banner.pk, "slot": "image"},
+        ))
+        self.assertEqual(response.status_code, 405)
+
     def test_wrong_slot_and_unknown_creative_are_not_public(self):
         from advertising.general_media_delivery import (
             AdvertisingMediaDeliveryError, open_public_advertising_media,
