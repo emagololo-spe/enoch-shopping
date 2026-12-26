@@ -504,3 +504,6 @@ This checklist describes the target product, not a claim that every pictured cap
 
 
 - Help & Support / Customer Care escalation: Partial (staff queue computes configurable priority-based response targets, flags overdue active tickets and provides audited staff-only escalation to urgent priority for supervisor review; automated alert delivery and supervisor assignment rules remain pending).
+
+
+- Help & Support / Privacy escalation: Partial (overdue active privacy requests can be escalated to a selected active staff supervisor; append-only privacy event and admin audit are written, and supervisor receives a content-minimised in-app notification. Automated email/SMS, on-call routing and legally approved response schedules remain pending).
