@@ -780,3 +780,67 @@ def retrieve_general_media(request, asset_id):
     response["Referrer-Policy"] = "no-referrer"
     response["Content-Security-Policy"] = "sandbox"
     return response
+
+
+@login_required
+def operational_incident_center(request):
+    """Infrastructure-scoped incident register with audited lifecycle actions."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied
+    from django.shortcuts import redirect, render
+    from django.views.decorators.http import require_http_methods
+    from users.access_control import has_division_access
+    from .models import ETGOperationalIncident
+    from .operational_incidents import (
+        acknowledge_operational_incident, create_operational_incident,
+        resolve_operational_incident, reopen_operational_incident,
+    )
+
+    if not has_division_access(request.user, "infrastructure", "viewer"):
+        raise PermissionDenied("Infrastructure viewer access is required.")
+
+    if request.method == "POST":
+        action = request.POST.get("action", "").strip()
+        try:
+            if action == "create":
+                create_operational_incident(
+                    actor=request.user, title=request.POST.get("title"),
+                    summary=request.POST.get("summary"), source=request.POST.get("source"),
+                    severity=request.POST.get("severity", "medium"),
+                )
+                messages.success(request, "Incident recorded.")
+            elif action == "acknowledge":
+                acknowledge_operational_incident(
+                    incident_id=int(request.POST.get("incident_id", "0")),
+                    actor=request.user, note=request.POST.get("note", ""),
+                )
+                messages.success(request, "Incident acknowledged.")
+            elif action == "resolve":
+                resolve_operational_incident(
+                    incident_id=int(request.POST.get("incident_id", "0")),
+                    actor=request.user, note=request.POST.get("note", ""),
+                )
+                messages.success(request, "Incident resolution recorded.")
+            elif action == "reopen":
+                reopen_operational_incident(
+                    incident_id=int(request.POST.get("incident_id", "0")),
+                    actor=request.user, note=request.POST.get("note", ""),
+                )
+                messages.success(request, "Incident reopened.")
+            else:
+                raise ValidationError("Unsupported incident action.")
+        except (ValueError, ETGOperationalIncident.DoesNotExist, ValidationError, PermissionDenied) as exc:
+            messages.error(request, str(exc) if str(exc) else "The incident action could not be completed.")
+        return redirect("integrations:operational_incident_center")
+
+    incidents = (
+        ETGOperationalIncident.objects.select_related(
+            "created_by", "assigned_to", "acknowledged_by", "resolved_by",
+        ).prefetch_related("events__actor")[:100]
+    )
+    return render(request, "integrations/operational_incident_center.html", {
+        "incidents": incidents,
+        "can_manage": has_division_access(request.user, "infrastructure", "staff"),
+        "can_resolve": has_division_access(request.user, "infrastructure", "supervisor"),
+        "severity_choices": ETGOperationalIncident.Severity.choices,
+    })
