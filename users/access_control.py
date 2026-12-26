@@ -39,6 +39,8 @@ def has_division_access(user, division, minimum_role="viewer"):
         return False
     if user.is_superuser:
         return True
+    if not user.is_staff:
+        return False
     if user.groups.filter(name=GLOBAL_ADMIN_GROUP).exists():
         return True
     names = [division_group_name(division, role) for role in DIVISION_ROLES]
