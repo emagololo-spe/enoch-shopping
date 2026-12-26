@@ -1698,6 +1698,37 @@ class ETGOperationalIncidentCentreViewTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+    def test_incident_csv_export_is_role_protected_bounded_and_formula_safe(self):
+        import csv
+        from io import StringIO
+        from .operational_incidents import create_operational_incident
+
+        create_operational_incident(
+            actor=self.staff, title="=HYPERLINK(\"https://example.test\")",
+            summary="Internal detail must not be exported.",
+            source="+external-feed", severity="high",
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            "/integrations/business-os/operational-incidents/export/?severity=high"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/csv", response["Content-Type"])
+        self.assertEqual(response["X-Export-Max-Rows"], "5000")
+        rows = list(csv.reader(StringIO(response.content.decode("utf-8"))))
+        self.assertEqual(rows[0][0], "Title")
+        self.assertEqual(rows[1][0], '\'=HYPERLINK("https://example.test")')
+        self.assertEqual(rows[1][1], "'+external-feed")
+        self.assertNotIn("Internal detail", response.content.decode("utf-8"))
+
+        unscoped = get_user_model().objects.create_user(
+            username="incident-export-unscoped", password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(unscoped)
+        denied = self.client.get("/integrations/business-os/operational-incidents/export/")
+        self.assertEqual(denied.status_code, 403)
+
     def test_incident_centre_filters_by_status_and_severity(self):
         from .operational_incidents import create_operational_incident
         create_operational_incident(
