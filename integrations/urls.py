@@ -4,6 +4,9 @@ from . import views
 app_name = "integrations"
 urlpatterns = [
     path("", views.directory, name="directory"),
+    path("partners/", views.partner_network, name="partner_network"),
+    path("business-os/partnership-enquiries/", views.partnership_enquiries, name="partnership_enquiries"),
+    path("business-os/partnership-enquiries/<int:enquiry_id>/update/", views.update_partnership_enquiry, name="update_partnership_enquiry"),
     path("business-os/", views.management, name="management"),
     path("business-os/<int:connection_id>/update/", views.update_connection, name="update_connection"),
 ]
