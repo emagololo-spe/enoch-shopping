@@ -3556,3 +3556,5 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added the Infrastructure-scoped Operational Incident Centre at /integrations/business-os/operational-incidents/ (route name integrations:operational_incident_center) and a Business OS shortcut. It displays the latest 100 incidents and their audit events.
 - This is a manual register: worker alerts are not automatically converted to incidents; no external notifications, SLA timers, escalation policy or incident metrics are connected yet.
 - Migration and automated tests must pass before this milestone is marked verified. No production migration was applied.
+
+- The incident centre now includes supervisor-only assignment to an active Infrastructure staff member; invalid or missing assignee IDs are handled without exposing an application error.
