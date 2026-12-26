@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.management import call_command, CommandError
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
