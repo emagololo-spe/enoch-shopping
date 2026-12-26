@@ -430,14 +430,14 @@ This checklist describes the target product, not a claim that every pictured cap
 ### Trade evidence quarantine writer foundation
 - [x] Server-side quarantine writer helper validates magic signatures, byte limits, SHA-256 and generated quarantine object keys.
 - [x] Upload helper fails closed unless upload, private storage and malware-scanning feature switches and private-bucket verification all pass.
-- [ ] No staff upload form/route, retrieval endpoint, clean-object promotion or retention/deletion workflow is exposed yet.
+- [ ] Staff upload, approved-object promotion, authenticated retrieval and retention/deletion foundations are implemented; live storage services remain unconfigured.
 
 
 ### Trade evidence staff upload parity
 - [x] Staff-only multipart upload form appears only when the upload feature switch is enabled.
 - [x] Successful upload creates a pending evidence record in quarantine and queues malware scanning.
 - [x] UI distinguishes queued evidence from accepted evidence; no public link or download action is exposed.
-- [ ] Secure staff retrieval, clean-object promotion and retention controls remain pending.
+- [ ] Secure staff retrieval, clean-object promotion and retention/deletion controls are implemented; hosting storage operations remain pending.
 
 
 ### Trade evidence quarantine recovery
@@ -450,14 +450,14 @@ This checklist describes the target product, not a claim that every pictured cap
 ### Trade evidence approved private storage
 - [x] Clean-scanned and staff-accepted evidence can be copied from quarantine to a distinct private approved prefix.
 - [x] Source and destination object metadata are checked against the recorded size and SHA-256 before the database pointer changes.
-- [ ] Staff-only retrieval with access audit, retention and secure deletion remain pending; no public links are exposed.
+- [ ] Staff-only retrieval, access audit, retention controls and authorised deletion workflow are implemented; no public links are exposed.
 
 
 ### Secure trade evidence retrieval
 - [x] Approved clean and accepted evidence is available only through authenticated staff streaming.
 - [x] Accesses that successfully obtain the private object create append-only audit records; customers cannot use the staff route.
 - [x] No public or presigned document URLs are generated; response is attachment-only and non-cacheable.
-- [ ] Retention, secure deletion and hosting storage operations remain pending.
+- [ ] Retention and secure deletion foundations are implemented; hosting storage operations remain pending.
 
 
 ### Trade evidence retention and secure deletion
