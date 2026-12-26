@@ -1,7 +1,7 @@
 # ETG General Media Quarantine and Malware Scanning
 
 ## Status
-Design and implementation boundary only. This document does not enable uploads, storage, scanning, or deployment.
+Phase 1 database foundation committed; upload, storage, scanning, release and deployment remain disabled. The migration is committed but has not been run against any database.
 
 ## Existing foundation
 ETG already has a private trade-evidence scanning pipeline:
@@ -54,9 +54,16 @@ Build a separate general-media quarantine domain while reusing only carefully ex
 ## Initial integration scope
 Prioritise advertising assets (banner image, video file, thumbnail, sponsorship logo) because upload validation has just been added. Keep the current JPEG/PNG/WebP and MP4/WebM format checks and size limits as the intake layer. Then assess catalog/product images and user profile media. Trade evidence remains on its existing isolated pipeline.
 
+## Implemented foundation — 2026-12-26
+- Added GeneralMediaAsset and GeneralMediaScanEvent in integrations/models.py with dedicated migration 0013_general_media_quarantine.py.
+- Records include media category, storage backend alias, private quarantine key, SHA-256, content type, byte count, scan and moderation states, scan metadata, owner/creator, optional parent reference and timestamps.
+- New records default to private quarantine and pending moderation. Model validation rejects keys outside media-quarantine/, malformed checksums, zero-byte assets, moderation approval before a clean scan, and release without a clean scan timestamp, separate approval and release timestamp.
+- Scan events are append-only and contain content-minimised scan outcome, opaque reference, checksum, byte count and timestamps.
+- Added regression tests for default state, private-key validation, moderation gate, release gate and append-only scan events.
+- This is a data-model foundation only: no upload code writes these records, no scanner processes them, and no media is released.
+
 ## Required implementation sequence
-1. Add a media-specific model and migration for quarantine records and append-only scan events.
-2. Add a private quarantine storage adapter with generated keys, bounded streaming, checksum and content-type metadata.
+1. Add a private quarantine storage adapter with generated keys, bounded streaming, checksum and content-type metadata.
 3. Extract or reuse a domain-neutral ClamAV streaming client without coupling general media to trade-evidence models or settings.
 4. Add a media-specific background worker with atomic claims, stale-job recovery, bounded retries, and fail-closed results.
 5. Route new advertising uploads through quarantine; keep them unavailable for display until scan and moderation pass.
