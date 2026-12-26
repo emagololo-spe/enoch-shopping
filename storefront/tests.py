@@ -1934,3 +1934,45 @@ class StaffInfrastructureWorkerAlertTests(TestCase):
         self.assertContains(response, "Error worker:")
         self.assertContains(response, "trade-evidence-scan")
         self.assertNotContains(response, "private-error-instance")
+
+
+class ETGAndMarketplaceProfileSeparationTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="etg-profile-user",
+            email="etg-profile@example.test",
+            password="Strong-test-password-123",
+            role=User.Role.CUSTOMER,
+        )
+
+    def test_etg_profile_is_separate_and_requires_sign_in(self):
+        response = self.client.get("/etg/account/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+
+        self.client.force_login(self.user)
+        response = self.client.get("/etg/account/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ETG Group Profile")
+        self.assertContains(response, "separate from your Enock Shopping")
+        self.assertContains(response, "Open Enock Shopping Profile")
+
+    def test_saving_etg_profile_does_not_change_marketplace_role_or_account_fields(self):
+        from users.models import ETGAccountProfile
+
+        self.client.force_login(self.user)
+        response = self.client.post("/etg/account/", {
+            "display_name": "Group Workspace Name",
+            "job_title": "Operations Coordinator",
+            "division": "Group Administration",
+            "bio": "Works across ETG divisions.",
+            "preferred_language": "en",
+            "timezone": "Africa/Kampala",
+        })
+        self.assertEqual(response.status_code, 302)
+        profile = ETGAccountProfile.objects.get(user=self.user)
+        self.assertEqual(profile.display_name, "Group Workspace Name")
+        self.assertEqual(profile.division, "Group Administration")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.role, User.Role.CUSTOMER)
+        self.assertEqual(self.user.email, "etg-profile@example.test")
