@@ -1,0 +1,41 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Private Trade Evidence Register{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <p class="text-primary fw-bold mb-1">BUSINESS OS · RESTRICTED STAFF WORKSPACE</p>
+  <h1 class="h3">Trade evidence register</h1>
+  <div class="alert alert-warning">This screen records metadata and review decisions only. It does not upload, store, scan, download or serve files. Do not paste public file URLs, local filesystem paths, passwords, bank details or sensitive personal data. A private object-storage integration and access-controlled retrieval service must be configured before actual documents are uploaded.</div>
+  {% for review in reviews %}
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body">
+    <h2 class="h5">{{ review.opportunity.title }}</h2>
+    <p class="small text-muted">{{ review.opportunity.origin_country }} → {{ review.opportunity.destination_country }} · Compliance review: {{ review.get_status_display }}</p>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Evidence</th><th>Reference</th><th>Storage alias</th><th>Review</th><th>Action</th></tr></thead><tbody>
+    {% for item in review.evidence_records.all %}
+    <tr><td>{{ item.get_document_type_display }}<br><strong>{{ item.title }}</strong><br><small>{{ item.issuing_country }}</small></td><td>{{ item.reference_number|default:"—" }}</td><td>{{ item.storage_backend|default:"Not linked" }}</td><td>{{ item.get_review_status_display }}</td><td>
+      <form method="post" action="{% url 'integrations:update_trade_evidence_record' item.pk %}" class="d-flex flex-column gap-2">{% csrf_token %}
+        <select class="form-select form-select-sm" name="review_status" aria-label="Evidence review status">{% for value,label in review_statuses %}<option value="{{ value }}" {% if item.review_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <input class="form-control form-control-sm" name="private_review_note" maxlength="2000" placeholder="Private review note" value="{{ item.private_review_note }}">
+        <button class="btn btn-outline-primary btn-sm" type="submit">Save</button>
+      </form>
+    </td></tr>
+    {% empty %}<tr><td colspan="5" class="text-muted">No evidence metadata records for this review.</td></tr>{% endfor %}
+    </tbody></table></div>
+    <details class="mt-3"><summary class="fw-semibold">Register evidence metadata</summary>
+      <form method="post" action="{% url 'integrations:create_trade_evidence_record' %}" class="row g-2 mt-2">{% csrf_token %}
+        <input type="hidden" name="compliance_review" value="{{ review.pk }}">
+        <div class="col-12 col-md-6"><label class="form-label">Document type</label><select class="form-select" name="document_type" required><option value="">Choose</option>{% for value,label in evidence_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-6"><label class="form-label">Title</label><input class="form-control" name="title" maxlength="180" required></div>
+        <div class="col-12 col-md-4"><label class="form-label">Issuing country</label><input class="form-control" name="issuing_country" maxlength="80"></div>
+        <div class="col-12 col-md-4"><label class="form-label">Document reference</label><input class="form-control" name="reference_number" maxlength="120"></div>
+        <div class="col-12 col-md-4"><label class="form-label">Storage alias (optional)</label><input class="form-control" name="storage_backend" maxlength="40" placeholder="e.g. private-trade-vault"></div>
+        <div class="col-12"><label class="form-label">Private object key (optional)</label><input class="form-control" name="private_object_key" maxlength="500" placeholder="Private storage object key only"></div>
+        <div class="col-12 col-md-6"><label class="form-label">SHA-256 checksum (optional)</label><input class="form-control" name="sha256_checksum" pattern="[A-Fa-f0-9]{64}" maxlength="64"></div>
+        <div class="col-12 col-md-3"><label class="form-label">Content type (optional)</label><input class="form-control" name="content_type" maxlength="120"></div>
+        <div class="col-12 col-md-3"><label class="form-label">File size bytes (optional)</label><input class="form-control" name="file_size_bytes" type="number" min="0"></div>
+        <div class="col-12"><button class="btn btn-primary btn-sm" type="submit">Record metadata only</button></div>
+      </form>
+    </details>
+  </div></section>
+  {% empty %}<div class="alert alert-light border">Create an internal compliance review before recording evidence metadata.</div>{% endfor %}
+</div>
+{% endblock %}
