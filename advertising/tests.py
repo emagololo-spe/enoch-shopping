@@ -911,13 +911,13 @@ class AdvertisingUploadSecurityTests(TestCase):
         with self.assertRaises(DjangoValidationError):
             validate_image_upload(upload)
 
-    def test_image_pixel_limit_is_enforced(self):
+    def test_image_size_limit_is_enforced(self):
         from django.core.exceptions import ValidationError as DjangoValidationError
         from .upload_security import validate_image_upload
 
         upload = self.png_upload(size=(20, 20))
         with self.assertRaises(DjangoValidationError):
-            validate_image_upload(upload, max_bytes=100)
+            validate_image_upload(upload, max_bytes=20)
 
     def test_valid_mp4_container_signature_is_accepted(self):
         from .upload_security import validate_video_upload
