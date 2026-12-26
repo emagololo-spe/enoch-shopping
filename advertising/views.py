@@ -38,6 +38,22 @@ def _upload_and_attach_quarantined_ad_media(
     uploaded_file = request.FILES.get("file")
     if not uploaded_file:
         raise ApiValidationError({"file": "Choose a media file to upload."})
+    if hasattr(creative, "campaign"):
+        if creative.campaign.status not in {"draft", "rejected"} or creative.active:
+            raise ApiValidationError("Media uploads are allowed only for inactive creatives in draft or rejected campaigns.")
+    elif creative.active:
+        raise ApiValidationError("Active sponsorships cannot change their logo.")
+    slot_fields = {
+        "banner_image": "media_asset",
+        "video_file": "video_media_asset",
+        "video_thumbnail": "thumbnail_media_asset",
+        "sponsor_logo": "logo_media_asset",
+    }
+    current_field = slot_fields.get(slot)
+    if not current_field:
+        raise ApiValidationError({"slot": "The requested media slot is not supported."})
+    if getattr(creative, f"{current_field}_id"):
+        raise ApiValidationError("This media slot already has an asset. Use the approved replacement workflow.")
     if not (
         getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False)
         and getattr(settings, "ETG_MEDIA_SCAN_ENABLED", False)
