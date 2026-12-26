@@ -3058,3 +3058,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Added tests for retention defaults, legal holds, dry-run, superuser authorisation, deletion audit and unresolved evidence protection.
 - [ ] Production retention schedule, legal review, storage versioning/backups/lifecycle, private bucket and scanner/worker provisioning remain pending. No production deletion or scheduled task has run.
 - Reference: `docs/ETG_TRADE_EVIDENCE_RETENTION.md`.
+
+
+## ETG customer privacy centre and data-rights requests — 2026-12-26
+- [x] Added authenticated customer privacy centre for access, portability, correction, deletion, restriction/objection and privacy-concern requests.
+- [x] Requests are account-bound, reference-numbered and customer-visible only to their owner; customers can withdraw only before staff review.
+- [x] Added staff review/assignment/status workflow in Django Admin with internal notes and append-only actor/status/timestamp history.
+- [x] Added tests for authentication, ownership isolation, request submission, invalid types, withdrawal boundaries, immutable audit and no automatic account deletion.
+- [x] Added customer navigation link and operational documentation at `docs/ETG_CUSTOMER_PRIVACY_CENTRE.md`.
+- [ ] Actual export, correction, restriction and deletion fulfilment, identity re-verification for sensitive requests, customer notifications, statutory response-time policy and legal review remain future work. Requests do not automatically change or erase customer records.
+- [ ] Migration and full CI validation pending; no production migration or account deletion has been performed.
