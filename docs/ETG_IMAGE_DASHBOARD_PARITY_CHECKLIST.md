@@ -646,3 +646,12 @@ This checklist describes the target product, not a claim that every pictured cap
 - Corrected a literal escaped newline in the old quick-action markup and removed a duplicate `logistics` HTML id so the logistics section anchor resolves to its section.
 - Added dashboard regression assertions for all six labels and disabled-state disclosure.
 - Code committed to `solid-invention`; CI verification is pending. No production deployment or main-branch merge was performed.
+
+
+## Account identity separation — 2026-12-26
+
+- ETG dashboard account/profile navigation opens the separate ETG Group Profile at `/etg/account/`.
+- The existing Enock Shopping profile remains at `/account/` and is linked from the ETG profile page.
+- The ETG profile has its own group display name, job title, division, bio, language and time-zone fields.
+- Shared sign-in does not grant ETG roles and does not merge marketplace customer/seller data.
+- Regression tests cover authentication and profile-data separation; awaiting CI result.
