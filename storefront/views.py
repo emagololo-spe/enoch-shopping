@@ -910,6 +910,31 @@ def staff_infrastructure_operations_center(request):
 
     storage_enabled = bool(getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False))
     scanner_enabled = bool(getattr(settings, "ETG_MEDIA_SCAN_ENABLED", False))
+    worker_rows = []
+    if database_status == "Connected":
+        try:
+            from integrations.models import ETGWorkerHeartbeat
+
+            stale_after = timedelta(seconds=max(
+                30, int(getattr(settings, "ETG_WORKER_HEARTBEAT_STALE_SECONDS", 180))
+            ))
+            cutoff = timezone.now() - stale_after
+            latest_by_name = {}
+            for heartbeat in ETGWorkerHeartbeat.objects.order_by("worker_name", "-last_seen_at")[:100]:
+                if heartbeat.worker_name in latest_by_name:
+                    continue
+                reported_status = heartbeat.status
+                if reported_status == ETGWorkerHeartbeat.Status.RUNNING and heartbeat.last_seen_at < cutoff:
+                    reported_status = "stale"
+                latest_by_name[heartbeat.worker_name] = {
+                    "name": heartbeat.worker_name,
+                    "status": reported_status,
+                    "last_seen_at": heartbeat.last_seen_at,
+                }
+            worker_rows = list(latest_by_name.values())
+        except Exception:
+            # Monitoring must not turn an otherwise healthy dashboard into an error page.
+            worker_rows = []
     return render(request, "storefront/staff_infrastructure_operations.html", {
         "site_name": "ETG Infrastructure Operations Centre",
         "database_status": database_status,
@@ -917,4 +942,6 @@ def staff_infrastructure_operations_center(request):
         "scanner_enabled": scanner_enabled,
         "debug_enabled": bool(settings.DEBUG),
         "database_engine": "PostgreSQL" if "postgresql" in connection.settings_dict.get("ENGINE", "") else "Configured database",
+        "worker_rows": worker_rows,
+        "worker_monitoring_available": database_status == "Connected",
     })
