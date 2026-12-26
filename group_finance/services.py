@@ -235,6 +235,7 @@ def close_accounting_period(period_id, actor, retained_earnings_account_id):
             entry_date=period.end_date,
             description=f"Close income and expense accounts for {period.code}",
             currency=currency,
+            is_closing_entry=True,
             created_by=actor,
         )
         lines = [
