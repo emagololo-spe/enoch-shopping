@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, F, Sum
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import generics, permissions, status
@@ -208,15 +208,18 @@ class FinanceOperationsQueueView(StaffAPIView):
                 } for event in item.events.all()[:10]],
             })
 
-        def totals_by_currency(queryset, amount_field):
+        def totals_by_currency(queryset, amount_field, currency_field):
+            grouped = queryset.annotate(
+                queue_currency=F(currency_field)
+            ).values("queue_currency", "status").annotate(
+                records=Count("id"), amount=Sum(amount_field)
+            ).order_by("queue_currency", "status")
             return [{
-                "currency": row["currency"],
+                "currency": row["queue_currency"],
                 "status": row["status"],
                 "records": row["records"],
                 "amount": format(row["amount"] or Decimal("0.00"), ".2f"),
-            } for row in queryset.values("currency", "status").annotate(
-                records=Count("id"), amount=Sum(amount_field)
-            ).order_by("currency", "status")]
+            } for row in grouped]
 
         return Response({
             "read_only": True,
@@ -228,10 +231,11 @@ class FinanceOperationsQueueView(StaffAPIView):
             "refunds": refund_rows,
             "seller_payouts": payout_rows,
             "refund_totals_by_currency_and_status": totals_by_currency(
-                RefundRequest.objects.select_related("order_item__order"), "requested_amount"
+                RefundRequest.objects.select_related("order_item__order"),
+                "requested_amount", "order_item__order__currency"
             ),
             "payout_totals_by_currency_and_status": totals_by_currency(
-                SellerPayout.objects.all(), "amount"
+                SellerPayout.objects.all(), "amount", "currency"
             ),
             "safety_notes": [
                 "This endpoint is read-only; review and settlement actions remain in their separately permissioned workflows.",
