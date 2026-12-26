@@ -3142,3 +3142,17 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - The selected supervisor receives an in-app notification containing only the request reference and dashboard instruction; no customer description or staff note is included.
 - Customer access is denied; non-overdue and inactive requests cannot be escalated. Regression tests added. CI verification pending.
 - No schema migration, new dependency, production deployment or production data change.
+
+
+## ETG Supervisor Control Centre — Customer Care workload governance (2026-12-26)
+
+- [x] Staff-only supervisor control-centre route and mobile-responsive workspace.
+- [x] Aggregate active ticket/privacy workload, unassigned backlog and overdue operational targets.
+- [x] Staff workload table counts active assigned tickets and privacy requests; explicitly not presented as a staff quality score.
+- [x] Staff can reassign active unassigned support tickets to an active staff member; admin audit and content-minimised in-app notification are recorded.
+- [x] Staff can reassign active privacy requests to an active staff member; append-only privacy event, admin audit and content-minimised notification are recorded.
+- [x] Recent escalation history shows audit metadata only, not customer descriptions or conversation content.
+- [x] Reassignment endpoints require authenticated staff, POST, an active staff assignee and an active case; database row locks protect concurrent changes.
+- [ ] Division-level workload attribution is not available because current support and privacy request models do not include a division field. This milestone is therefore shared Customer Care only, not a full all-division supervisor console.
+- [ ] Workload capacity limits, configurable staffing targets, trend charts, division routing and on-call schedules remain future work.
+- [ ] CI validation pending. No new model, migration, package or production deployment was introduced.
