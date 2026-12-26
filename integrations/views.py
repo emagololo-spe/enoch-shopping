@@ -871,11 +871,70 @@ def operational_incident_center(request):
         "acknowledged": ETGOperationalIncident.objects.filter(status=ETGOperationalIncident.Status.ACKNOWLEDGED).count(),
         "resolved": ETGOperationalIncident.objects.filter(status=ETGOperationalIncident.Status.RESOLVED).count(),
     }
+
+    # Reporting window and age thresholds are descriptive operational indicators,
+    # not contractual SLAs. Duration samples are bounded to protect the dashboard.
+    now = timezone.now()
+    window_start = now - timedelta(days=30)
+    day_ago = now - timedelta(hours=24)
+    recent_incidents = ETGOperationalIncident.objects.filter(created_at__gte=window_start)
+    open_over_24h = ETGOperationalIncident.objects.filter(
+        status=ETGOperationalIncident.Status.OPEN, created_at__lt=day_ago,
+    ).count()
+    high_priority_open = ETGOperationalIncident.objects.filter(
+        status__in=(ETGOperationalIncident.Status.OPEN, ETGOperationalIncident.Status.ACKNOWLEDGED),
+        severity__in=(ETGOperationalIncident.Severity.HIGH, ETGOperationalIncident.Severity.CRITICAL),
+    ).count()
+
+    def average_minutes(queryset, end_field):
+        samples = queryset.exclude(**{f"{end_field}__isnull": True}).order_by(
+            f"-{end_field}"
+        ).values_list("created_at", end_field)[:5000]
+        durations = [(ended - started).total_seconds() / 60 for started, ended in samples]
+        return round(sum(durations) / len(durations), 1) if durations else None
+
+    acknowledged_sample = recent_incidents.filter(acknowledged_at__isnull=False)
+    resolved_sample = recent_incidents.filter(resolved_at__isnull=False)
+    incident_metrics = {
+        "created_30d": recent_incidents.count(),
+        "created_24h": ETGOperationalIncident.objects.filter(created_at__gte=day_ago).count(),
+        "open_over_24h": open_over_24h,
+        "high_priority_open": high_priority_open,
+        "average_ack_minutes": average_minutes(acknowledged_sample, "acknowledged_at"),
+        "average_resolution_minutes": average_minutes(resolved_sample, "resolved_at"),
+    }
+
+    # Use only the latest heartbeat for each worker name. Instance identifiers
+    # and host/process metadata are intentionally never sent to the template.
+    from .models import ETGWorkerHeartbeat
+    freshness_seconds = max(30, int(getattr(settings, "ETG_WORKER_HEARTBEAT_STALE_SECONDS", 180)))
+    worker_health = {"tracked": 0, "running": 0, "stale": 0, "error": 0, "stopped": 0, "not_reporting": 0}
+    worker_names = ETGWorkerHeartbeat.objects.values_list("worker_name", flat=True).distinct()
+    for worker_name in worker_names:
+        latest = ETGWorkerHeartbeat.objects.filter(worker_name=worker_name).order_by("-last_seen_at", "-pk").first()
+        if latest is None:
+            continue
+        worker_health["tracked"] += 1
+        if latest.status == ETGWorkerHeartbeat.Status.ERROR:
+            worker_health["error"] += 1
+        elif latest.status == ETGWorkerHeartbeat.Status.STOPPED:
+            worker_health["stopped"] += 1
+        elif latest.status == ETGWorkerHeartbeat.Status.RUNNING:
+            if latest.last_seen_at < now - timedelta(seconds=freshness_seconds):
+                worker_health["stale"] += 1
+            else:
+                worker_health["running"] += 1
+        else:
+            worker_health["not_reporting"] += 1
+
     return render(request, "integrations/operational_incident_center.html", {
         "incidents": incidents,
         "status_filter": status_filter,
         "severity_filter": severity_filter,
         "incident_counts": incident_counts,
+        "incident_metrics": incident_metrics,
+        "worker_health": worker_health,
+        "reporting_window_days": 30,
         "can_manage": has_division_access(request.user, "infrastructure", "staff"),
         "can_resolve": has_division_access(request.user, "infrastructure", "supervisor"),
         "severity_choices": ETGOperationalIncident.Severity.choices,
