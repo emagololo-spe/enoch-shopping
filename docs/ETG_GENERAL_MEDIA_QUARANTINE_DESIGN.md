@@ -110,3 +110,13 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - A database record is created as queued/pending only after the private object write succeeds. If record creation fails, the adapter attempts to remove the orphaned object and rejects the upload.
 - Tests cover disabled-by-default behaviour, valid private image upload, failed bucket verification and signature-based content detection.
 - The adapter is not yet connected to advertising forms/API/admin, and no scanner worker or release path exists. The existing feature switch remains off by default.
+
+
+## Phase 4 — separate general-media ClamAV queue worker (2026-12-26)
+- Added `integrations/management/commands/process_general_media_scans.py`, separate from the trade-evidence worker and using the shared ClamAV INSTREAM client only.
+- Added independent opt-in settings: ETG_MEDIA_SCAN_ENABLED, ETG_MEDIA_SCAN_CLAMAV_HOST/PORT, ETG_MEDIA_SCAN_TIMEOUT_SECONDS, ETG_MEDIA_SCAN_MAX_BYTES, ETG_MEDIA_SCAN_POLL_SECONDS and ETG_MEDIA_SCAN_MAX_ATTEMPTS. All safe defaults are disabled/empty or bounded values.
+- Worker startup requires both general-media scan and general-media private storage switches, a healthy ClamAV PING, a configured private storage client, and verified bucket public-access block, ownership and encryption controls.
+- Claims queue items under database row locks, increments attempt counts, streams private objects to ClamAV, verifies object length plus scanner-returned SHA-256/size, closes object streams and records clean/infected/error results through the trusted transition service.
+- Scanner/storage errors become ERROR, never CLEAN. Clean results remain pending moderation. Stale scans are retried only within the configured attempt cap; exhausted scans become ERROR with an audit event.
+- Added worker tests for disabled startup, queue claiming, clean-but-unapproved results, scanner failure and stale-attempt exhaustion.
+- Worker is not deployed or running. No scanner host, credentials, bucket or feature switch has been configured. CI must verify the latest commit before this phase is marked passed.
