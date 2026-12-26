@@ -993,7 +993,8 @@ class FinanceOperationsQueueTests(APITestCase):
         response = self.client.post(
             "/api/admin/group-finance/operations/queues/", {}, format="json"
         )
-        self.assertEqual(response.status_code, 405)
+        # The Finance viewer permission rejects write methods before method dispatch.
+        self.assertEqual(response.status_code, 403)
         response = self.client.get(
             "/api/admin/group-finance/operations/queues/?limit=500"
         )
