@@ -1011,3 +1011,86 @@ class GeneralMediaPrivateStorageTests(TestCase):
         self.assertEqual(detect_media_content_type(b"\x89PNG\r\n\x1a\n" + b"1234"), "image/png")
         with self.assertRaises(GeneralMediaStorageError):
             detect_media_content_type(b"this is not an image")
+
+
+class GeneralMediaScanWorkerTests(TestCase):
+    def make_asset(self, **overrides):
+        from .models import GeneralMediaAsset
+        values = {
+            "asset_type": GeneralMediaAsset.AssetType.AD_BANNER,
+            "storage_backend": "s3-media-quarantine",
+            "private_object_key": "media-quarantine/worker-test/banner",
+            "sha256_checksum": "d" * 64,
+            "content_type": "image/png",
+            "file_size_bytes": 64,
+            "processing_status": GeneralMediaAsset.ProcessingStatus.QUEUED,
+        }
+        values.update(overrides)
+        return GeneralMediaAsset.objects.create(**values)
+
+    def test_worker_refuses_to_start_when_scanning_is_disabled(self):
+        from .management.commands.process_general_media_scans import Command
+        with override_settings(ETG_MEDIA_SCAN_ENABLED=False):
+            with self.assertRaises(CommandError):
+                Command().handle()
+
+    def test_claim_marks_only_one_asset_scanning_and_increments_attempts(self):
+        from .management.commands.process_general_media_scans import Command
+        from .models import GeneralMediaAsset
+        first = self.make_asset()
+        second = self.make_asset(private_object_key="media-quarantine/worker-test/second")
+        command = Command()
+        claimed = command._claim_next()
+        self.assertEqual(claimed, first.pk)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(first.processing_status, GeneralMediaAsset.ProcessingStatus.SCANNING)
+        self.assertEqual(first.scan_attempts, 1)
+        self.assertEqual(second.processing_status, GeneralMediaAsset.ProcessingStatus.QUEUED)
+
+    def test_worker_records_clean_scan_but_does_not_approve(self):
+        from io import BytesIO
+        from .management.commands.process_general_media_scans import Command
+        from .models import GeneralMediaAsset, GeneralMediaScanEvent
+        asset = self.make_asset(processing_status=GeneralMediaAsset.ProcessingStatus.SCANNING)
+        scanner = Mock()
+        scanner.scan_stream.return_value = {"outcome": "clean", "sha256": asset.sha256_checksum, "size": asset.file_size_bytes}
+        storage = Mock()
+        storage.get_object.return_value = {"ContentLength": asset.file_size_bytes, "Body": BytesIO(b"x" * asset.file_size_bytes)}
+        with override_settings(ETG_MEDIA_SCAN_MAX_BYTES=1000, ETG_MEDIA_STORAGE_BUCKET="private-test"):
+            Command()._scan_one(asset.pk, scanner, storage)
+        asset.refresh_from_db()
+        self.assertEqual(asset.processing_status, GeneralMediaAsset.ProcessingStatus.CLEAN)
+        self.assertEqual(asset.moderation_status, GeneralMediaAsset.ModerationStatus.PENDING)
+        self.assertEqual(asset.scan_events.get().outcome, GeneralMediaScanEvent.Outcome.CLEAN)
+
+    def test_worker_scanner_failure_records_error_not_clean(self):
+        from io import BytesIO
+        from .management.commands.process_general_media_scans import Command
+        from .models import GeneralMediaAsset, GeneralMediaScanEvent
+        asset = self.make_asset(processing_status=GeneralMediaAsset.ProcessingStatus.SCANNING)
+        scanner = Mock()
+        scanner.scan_stream.side_effect = MalwareScanError("scanner unavailable")
+        storage = Mock()
+        storage.get_object.return_value = {"ContentLength": asset.file_size_bytes, "Body": BytesIO(b"x" * asset.file_size_bytes)}
+        with override_settings(ETG_MEDIA_SCAN_MAX_BYTES=1000, ETG_MEDIA_STORAGE_BUCKET="private-test"):
+            Command()._scan_one(asset.pk, scanner, storage)
+        asset.refresh_from_db()
+        self.assertEqual(asset.processing_status, GeneralMediaAsset.ProcessingStatus.ERROR)
+        self.assertEqual(asset.scan_events.get().outcome, GeneralMediaScanEvent.Outcome.ERROR)
+
+    @override_settings(ETG_MEDIA_SCAN_MAX_ATTEMPTS=3)
+    def test_stale_asset_after_max_attempts_is_closed_as_error(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .management.commands.process_general_media_scans import Command
+        from .models import GeneralMediaAsset, GeneralMediaScanEvent
+        asset = self.make_asset(
+            processing_status=GeneralMediaAsset.ProcessingStatus.SCANNING,
+            scan_attempts=3,
+            scan_started_at=timezone.now() - timedelta(minutes=11),
+        )
+        Command()._recover_stale_scans()
+        asset.refresh_from_db()
+        self.assertEqual(asset.processing_status, GeneralMediaAsset.ProcessingStatus.ERROR)
+        self.assertEqual(asset.scan_events.get().outcome, GeneralMediaScanEvent.Outcome.ERROR)
