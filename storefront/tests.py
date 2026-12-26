@@ -1084,6 +1084,12 @@ class StaffProductModerationWorkflowTests(TestCase):
             username="catalog-moderator", email="catalog-moderator@example.test",
             password="test-password-123", is_staff=True,
         )
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        supervisor_group, _ = Group.objects.get_or_create(
+            name=division_group_name("shopping", "supervisor")
+        )
+        self.staff.groups.add(supervisor_group)
         owner = User.objects.create_user(
             username="moderated-seller", email="moderated-seller@example.test",
             password="test-password-123",
