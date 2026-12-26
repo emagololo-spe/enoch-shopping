@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import HttpResponse, StreamingHttpResponse
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_GET
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils import timezone
@@ -845,6 +845,7 @@ def advertiser_campaign_center(request):
     )
 
 
+@require_GET
 def public_advertising_media(request, creative_type, creative_id, slot):
     """Stream only media attached to an active, paid and fully released creative."""
     from .general_media_delivery import (
