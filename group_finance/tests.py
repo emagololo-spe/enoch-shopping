@@ -999,3 +999,124 @@ class FinanceOperationsQueueTests(APITestCase):
             "/api/admin/group-finance/operations/queues/?limit=500"
         )
         self.assertEqual(response.status_code, 400)
+
+
+class FinanceSellerPayoutWorkflowTests(APITestCase):
+    def setUp(self):
+        from sellers.models import SellerProfile, SellerPayout, SellerPayoutEvent
+
+        User = get_user_model()
+        self.seller_user = User.objects.create_user(
+            username="payout-workflow-seller", email="payout-workflow-seller@example.test"
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.seller_user,
+            store_name="Payout Workflow Store",
+            store_slug="payout-workflow-store",
+        )
+        self.viewer = User.objects.create_user(
+            username="payout-workflow-viewer", email="payout-workflow-viewer@example.test",
+            is_staff=True,
+        )
+        self.reviewer = User.objects.create_user(
+            username="payout-workflow-reviewer", email="payout-workflow-reviewer@example.test",
+            is_staff=True,
+        )
+        self.settler = User.objects.create_user(
+            username="payout-workflow-settler", email="payout-workflow-settler@example.test",
+            is_staff=True,
+        )
+        viewer_group, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:viewer")
+        supervisor_group, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")
+        self.viewer.groups.add(viewer_group)
+        self.reviewer.groups.add(supervisor_group)
+        self.settler.groups.add(supervisor_group)
+        self.payout = SellerPayout.objects.create(
+            seller=self.seller, amount="100.00", currency="UGX",
+            payout_method="mobile_money", destination_reference="MASKED-5678",
+            idempotency_key="payout-workflow-idempotency",
+        )
+        self.SellerPayoutEvent = SellerPayoutEvent
+
+    def test_finance_viewer_cannot_review_seller_payout(self):
+        self.client.force_authenticate(self.viewer)
+        response = self.client.post(
+            f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_supervisor_review_creates_append_only_event_and_finance_audit(self):
+        self.client.force_authenticate(self.reviewer)
+        response = self.client.post(
+            f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/review/",
+            {"decision": "approve", "note": "Seller balance checked."}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, "processing")
+        self.assertEqual(self.payout.reviewed_by, self.reviewer)
+        event = self.SellerPayoutEvent.objects.get(payout=self.payout)
+        self.assertEqual(event.previous_status, "pending")
+        self.assertEqual(event.new_status, "processing")
+        self.assertEqual(event.actor, self.reviewer)
+        self.assertEqual(FinanceAuditEvent.objects.filter(
+            entity_type="seller_payout", object_id=self.payout.pk,
+            action="approved_for_processing",
+        ).count(), 1)
+
+    def test_settlement_requires_all_evidence_and_separate_settler(self):
+        self.client.force_authenticate(self.reviewer)
+        reviewed = self.client.post(
+            f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(reviewed.status_code, 200, reviewed.data)
+
+        missing = self.client.post(
+            f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/settle/",
+            {"provider_reference": "BANK-PAYOUT-001"},
+            format="json",
+        )
+        self.assertEqual(missing.status_code, 400)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, "processing")
+
+        same_person = self.client.post(
+            f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/settle/",
+            {
+                "provider_reference": "BANK-PAYOUT-001",
+                "evidence_reference": "STATEMENT-ROW-001",
+                "refund_reconciliation_reference": "REFUND-CHECK-001",
+            }, format="json",
+        )
+        self.assertEqual(same_person.status_code, 400)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, "processing")
+
+    def test_failed_ledger_reconciliation_rolls_back_paid_status_and_evidence(self):
+        self.client.force_authenticate(self.reviewer)
+        reviewed = self.client.post(
+            f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(reviewed.status_code, 200, reviewed.data)
+        self.client.force_authenticate(self.settler)
+        response = self.client.post(
+            f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/settle/",
+            {
+                "provider_reference": "BANK-PAYOUT-ROLLBACK-001",
+                "evidence_reference": "STATEMENT-ROW-ROLLBACK-001",
+                "refund_reconciliation_reference": "REFUND-CHECK-ROLLBACK-001",
+            }, format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.payout.refresh_from_db()
+        self.assertEqual(self.payout.status, "processing")
+        self.assertEqual(self.payout.provider_reference, "")
+        self.assertEqual(self.payout.settlement_evidence_reference, "")
+        self.assertIsNone(self.payout.settled_by)
+        self.assertFalse(FinanceAuditEvent.objects.filter(
+            entity_type="seller_payout", object_id=self.payout.pk,
+            action="provider_payment_confirmed",
+        ).exists())
