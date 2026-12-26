@@ -65,6 +65,8 @@ class AdvertiserBannerForm(forms.ModelForm):
 
     def clean_image(self):
         image = self.cleaned_data["image"]
+        if getattr(image, "_committed", False):
+            return image
         try:
             return validate_image_upload(image)
         except ValidationError as exc:
@@ -154,6 +156,8 @@ class AdvertiserVideoAdForm(forms.ModelForm):
 
     def clean_video_file(self):
         video = self.cleaned_data["video_file"]
+        if getattr(video, "_committed", False):
+            return video
         try:
             return validate_video_upload(video)
         except ValidationError as exc:
@@ -161,6 +165,8 @@ class AdvertiserVideoAdForm(forms.ModelForm):
 
     def clean_thumbnail(self):
         thumbnail = self.cleaned_data["thumbnail"]
+        if getattr(thumbnail, "_committed", False):
+            return thumbnail
         try:
             return validate_image_upload(thumbnail)
         except ValidationError as exc:
