@@ -349,3 +349,64 @@ def customer_privacy_request_queue(request):
         },
     }
     return render(request, "users/privacy_request_queue.html", context)
+
+
+@login_required
+def etg_access_control_centre(request):
+    """Owner-only UI for granting and revoking scoped ETG division groups."""
+    from django.contrib.admin.models import CHANGE, LogEntry
+    from django.contrib.auth.models import Group
+    from django.contrib.contenttypes.models import ContentType
+    from django.core.exceptions import PermissionDenied
+    from .access_control import DIVISIONS, DIVISION_ROLES, division_group_name
+    if not request.user.is_superuser:
+        raise PermissionDenied
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        target = get_object_or_404(User, pk=request.POST.get("user_id"), is_staff=True, is_active=True)
+        division = request.POST.get("division", "")
+        role = request.POST.get("role", "")
+        try:
+            group_name = division_group_name(division, role)
+        except ValueError:
+            django_messages.error(request, "Choose a valid ETG division and access role.")
+            return redirect("etg_access_control_centre")
+        group, _created = Group.objects.get_or_create(name=group_name)
+        if action == "grant":
+            target.groups.add(group)
+            outcome = "granted"
+        elif action == "revoke":
+            target.groups.remove(group)
+            outcome = "revoked"
+        else:
+            django_messages.error(request, "Choose a valid access-control action.")
+            return redirect("etg_access_control_centre")
+        LogEntry.objects.log_action(
+            user_id=request.user.pk,
+            content_type_id=ContentType.objects.get_for_model(User).pk,
+            object_id=str(target.pk), object_repr=str(target)[:200],
+            action_flag=CHANGE,
+            change_message=f"ETG division access {outcome}: division={division}; role={role}; target_user_id={target.pk}.",
+        )
+        django_messages.success(request, f"{role.title()} access {outcome} for {target.username} in {dict(DIVISIONS)[division]}.")
+        return redirect("etg_access_control_centre")
+
+    staff = User.objects.filter(is_staff=True, is_active=True).prefetch_related("groups").order_by("username")
+    assignments = []
+    for member in staff:
+        for group in member.groups.filter(name__startswith="ETG:DIVISION:").order_by("name"):
+            parts = group.name.split(":")
+            if len(parts) == 4 and parts[2] in dict(DIVISIONS) and parts[3] in DIVISION_ROLES:
+                assignments.append({
+                    "user": member,
+                    "division": parts[2],
+                    "division_label": dict(DIVISIONS)[parts[2]],
+                    "role": parts[3],
+                })
+    return render(request, "users/etg_access_control_centre.html", {
+        "staff_members": staff,
+        "divisions": DIVISIONS,
+        "division_roles": DIVISION_ROLES,
+        "assignments": assignments,
+    })
