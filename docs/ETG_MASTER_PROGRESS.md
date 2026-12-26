@@ -3252,3 +3252,11 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added admin permission regression tests for unscoped staff, Finance viewers and Finance supervisors.
 - Existing settlement evidence requirements and settlement service remain in place. Provider execution is not represented as automated/live.
 - No model/migration, dependency, production data change or deployment. CI verification pending.
+
+
+## Refund access test pagination correction (2026-12-26)
+
+- Latest full CI run completed with 556 tests and two failures confined to refund-access test assertions: the DRF list endpoint returns a paginated response object.
+- Updated the two assertions to inspect `results` rather than counting pagination metadata keys.
+- Production refund filtering and permission behaviour were not changed by this correction.
+- Correction committed as `6681af7f9e9cc5cd134c63032d4d81020cb9fe95`; fresh CI verification pending.
