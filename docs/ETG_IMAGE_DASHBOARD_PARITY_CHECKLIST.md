@@ -518,3 +518,14 @@ This checklist describes the target product, not a claim that every pictured cap
 | Escalation history | Supervisor view of recent escalations without customer-private content | Partial (audit metadata view implemented; cross-division escalation history unavailable) |
 | Overdue monitoring | Aggregate overdue support response targets and privacy review targets | Implemented for shared Customer Care; targets remain internal operational reminders |
 | Cross-division control | Filter and balance work across all ETG divisions | Planned (support/privacy records currently have no division attribution field) |
+
+
+## Dashboard parity — ETG Division Access Governance
+
+| Reference capability | Required behaviour | Status |
+|---|---|---|
+| Group owner control | Group owner retains complete access authority | Implemented through superuser-only owner access centre; normal staff cannot grant roles |
+| Division role framework | Viewer, staff, supervisor and division owner roles for all 14 divisions | Implemented as Django Group naming policy; no role table/migration |
+| Role assignment | Grant/revoke scoped division access for active staff | Implemented with owner-only UI and admin audit |
+| Division endpoint enforcement | Each module checks the required division and role before data/action access | Partial (shared policy and decorator ready; existing endpoints still require integration) |
+| Staff lifecycle governance | Onboarding, offboarding, access expiry and periodic review | Planned |
