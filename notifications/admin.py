@@ -16,7 +16,7 @@ class NewsAnnouncementAdmin(admin.ModelAdmin):
     list_display = ("title", "category", "is_published", "published_at", "created_by")
     list_filter = ("category", "is_published", "published_at")
     search_fields = ("title", "summary", "body")
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("created_at", "updated_at", "created_by")
     fieldsets = (
         ("Announcement", {"fields": ("title", "summary", "body", "category")}),
         ("Publication", {"fields": ("is_published", "published_at", "created_by")}),
