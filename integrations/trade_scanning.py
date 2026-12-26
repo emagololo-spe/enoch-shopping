@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from .models import TradeEvidenceRecord
+from .models import TradeEvidenceRecord, TradeEvidenceScanEvent
 
 
 ALLOWED_OUTCOMES = {
@@ -42,4 +42,11 @@ def record_trusted_scan_result(record, *, outcome, scanner_name, scan_reference)
         "scan_status", "scanner_name", "scan_reference", "scanned_at",
         "review_status", "reviewed_by", "reviewed_at", "updated_at",
     ))
+    TradeEvidenceScanEvent.objects.create(
+        evidence=locked,
+        scanner_name=scanner_name,
+        scan_reference=scan_reference,
+        outcome=outcome,
+        completed_at=locked.scanned_at,
+    )
     return locked
