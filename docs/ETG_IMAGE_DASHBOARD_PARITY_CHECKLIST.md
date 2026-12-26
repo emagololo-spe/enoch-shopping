@@ -410,3 +410,9 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Staff-only storage verification action on the evidence register.
 - [x] Shows disabled/configuration state without exposing secrets.
 - [ ] Upload/download UI intentionally absent until secure storage and malware controls are operational.
+
+
+### Trade evidence malware-scanning status
+- [x] Evidence register displays scan status and scanner metadata.
+- [x] Acceptance is blocked until a trusted clean scan result exists.
+- [ ] Actual scanner provider, quarantine workflow, worker and file upload remain pending; the UI does not imply scanning is live.
