@@ -333,5 +333,6 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Period close actor/time and closing journal references recorded in append-only audit.
 - [x] Posting to a closed period rejected in the ledger posting service.
 - [x] Tests added for close, audit, posting lock, draft blocking, permissions and overlap.
-- [ ] Finance control centre period-close UI and two-person review/reopen workflow.
+- [x] Finance control centre period creation, listing and close controls.
+- [ ] Two-person close approval and controlled reopening workflow.
 - [ ] Production migration and accounting policy approval (not performed).
