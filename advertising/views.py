@@ -10,7 +10,8 @@ from rest_framework.response import Response
 from django.utils import timezone
 from django.db.models import Q, Sum, Count
 from django.core.exceptions import PermissionDenied, ValidationError
-from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied, ValidationError as ApiValidationError
+from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied, ValidationError as ApiValidationError, NotFound as ApiNotFound
+from integrations.models import GeneralMediaAsset
 from .models import (
     AdCampaign, VideoAd, Banner, ProductPromotion, AdBillingEvent,
     AdMetrics, Sponsorship, AdRequest
@@ -24,6 +25,36 @@ from .serializers import (
     AdRequestSerializer
 )
 
+
+
+
+def _attach_quarantined_ad_media(request, creative, *, creative_type, slot):
+    """Attach an already-uploaded private media asset; never publishes it."""
+    asset_id = request.data.get("asset_id")
+    if not str(asset_id or "").isdigit() or int(asset_id) < 1:
+        raise ApiValidationError({"asset_id": "A valid positive media asset ID is required."})
+    try:
+        asset = GeneralMediaAsset.objects.only("id", "processing_status", "moderation_status").get(pk=int(asset_id))
+    except GeneralMediaAsset.DoesNotExist as exc:
+        raise ApiNotFound("Media asset was not found.") from exc
+    from .general_media import attach_general_media_to_advertising
+
+    try:
+        attach_general_media_to_advertising(
+            asset.pk, actor=request.user, creative_type=creative_type,
+            creative_id=creative.pk, slot=slot,
+        )
+    except PermissionDenied as exc:
+        raise ApiPermissionDenied(str(exc)) from exc
+    except ValidationError as exc:
+        raise ApiValidationError(exc.messages) from exc
+    return Response({
+        "creative_id": creative.pk,
+        "asset_id": asset.pk,
+        "processing_status": asset.processing_status,
+        "moderation_status": asset.moderation_status,
+        "detail": "Media attached to this draft. It remains private and cannot be displayed until scanning, moderation and publication checks pass.",
+    }, status=status.HTTP_200_OK)
 
 class AdCampaignViewSet(viewsets.ModelViewSet):
     """ViewSet for managing ad campaigns"""
@@ -186,6 +217,17 @@ class VideoAdViewSet(viewsets.ModelViewSet):
             return VideoAd.objects.filter(campaign__advertiser=self.request.user, campaign_id=campaign_id)
         return VideoAd.objects.filter(campaign__advertiser=self.request.user)
     
+    @action(detail=True, methods=["post"], url_path="attach-media")
+    def attach_media(self, request, pk=None):
+        ad = self.get_object()
+        requested_slot = request.data.get("slot", "video_file")
+        slot_map = {"video_file": "video_file", "thumbnail": "video_thumbnail"}
+        if requested_slot not in slot_map:
+            raise ApiValidationError({"slot": "Choose video_file or thumbnail."})
+        return _attach_quarantined_ad_media(
+            request, ad, creative_type="videoad", slot=slot_map[requested_slot],
+        )
+
     @action(detail=False, methods=['get'])
     def by_placement(self, request):
         """Get ads by placement"""
@@ -274,6 +316,13 @@ class BannerViewSet(viewsets.ModelViewSet):
             return Banner.objects.filter(campaign__advertiser=self.request.user, campaign_id=campaign_id)
         return Banner.objects.filter(campaign__advertiser=self.request.user)
     
+    @action(detail=True, methods=["post"], url_path="attach-media")
+    def attach_media(self, request, pk=None):
+        banner = self.get_object()
+        return _attach_quarantined_ad_media(
+            request, banner, creative_type="banner", slot="banner_image",
+        )
+
     @action(detail=False, methods=['get'])
     def by_placement(self, request):
         """Get banners by placement"""
@@ -340,6 +389,13 @@ class SponsorshipViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return Sponsorship.objects.filter(sponsor=self.request.user)
     
+    @action(detail=True, methods=["post"], url_path="attach-media")
+    def attach_media(self, request, pk=None):
+        sponsorship = self.get_object()
+        return _attach_quarantined_ad_media(
+            request, sponsorship, creative_type="sponsorship", slot="sponsor_logo",
+        )
+
     def perform_create(self, serializer):
         serializer.save(sponsor=self.request.user)
     
