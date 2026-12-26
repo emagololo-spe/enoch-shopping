@@ -1549,6 +1549,15 @@ class AdvertisingVideoByteRangeParserTests(TestCase):
                 with self.assertRaises(AdvertisingMediaDeliveryError):
                     _parse_single_byte_range(value, 10)
 
+    def test_unsatisfiable_range_error_carries_asset_size_for_http_416(self):
+        from .general_media_delivery import (
+            AdvertisingMediaRangeNotSatisfiable, _parse_single_byte_range,
+        )
+
+        with self.assertRaises(AdvertisingMediaRangeNotSatisfiable) as caught:
+            _parse_single_byte_range("bytes=99-", 10)
+        self.assertEqual(caught.exception.size, 10)
+
 class AdvertisingMediaAccessAuditCentreTests(TestCase):
     def setUp(self):
         from integrations.models import GeneralMediaAsset, GeneralMediaPublicAccessEvent
