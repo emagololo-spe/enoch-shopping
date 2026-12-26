@@ -838,3 +838,24 @@ class AccountingPeriodCloseTests(APITestCase):
         self.assertEqual(loss_transfer.credit, Decimal("0.00"))
         currencies = set(JournalEntry.objects.filter(reference__startswith="ETG-CLOSE-").values_list("currency", flat=True))
         self.assertEqual(currencies, {"UGX", "USD"})
+
+
+    def test_closed_period_keeps_profit_and_loss_visible_and_updates_balance_sheet(self):
+        from .services import close_accounting_period
+        close_accounting_period(self.period.pk, self.staff, self.retained.pk)
+        self.client.force_authenticate(self.staff)
+        pnl = self.client.get(
+            "/api/admin/group-finance/ledger/profit-and-loss/?start_date=2026-02-01&end_date=2026-02-28"
+        )
+        self.assertEqual(pnl.status_code, 200, pnl.data)
+        pnl_row = next(row for row in pnl.data["summary_by_currency"] if row["currency"] == "UGX")
+        self.assertEqual(pnl_row["revenue"], "500.00")
+        self.assertEqual(pnl_row["expenses"], "200.00")
+        self.assertEqual(pnl_row["net_profit"], "300.00")
+        balance = self.client.get("/api/admin/group-finance/ledger/balance-sheet/?as_of=2026-02-28")
+        self.assertEqual(balance.status_code, 200, balance.data)
+        balance_row = next(row for row in balance.data["summary_by_currency"] if row["currency"] == "UGX")
+        self.assertEqual(balance_row["assets"], "300.00")
+        self.assertEqual(balance_row["recorded_equity"], "300.00")
+        self.assertEqual(balance_row["unclosed_earnings"], "0.00")
+        self.assertTrue(balance_row["balanced"])
