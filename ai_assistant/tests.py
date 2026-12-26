@@ -6,7 +6,11 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import AIProviderConfig, Conversation, Message
-from .services import (\n    AIProviderUnavailable, build_public_marketplace_context, generate_reply, provider_readiness,\n)\nfrom catalog.models import Category, Product\nfrom sellers.models import SellerProfile
+from .services import (
+    AIProviderUnavailable, build_public_marketplace_context, generate_reply, provider_readiness,
+)
+from catalog.models import Category, Product
+from sellers.models import SellerProfile
 
 
 class ETGAIAssistantTests(TestCase):
