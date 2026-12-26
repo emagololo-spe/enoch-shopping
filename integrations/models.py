@@ -486,7 +486,7 @@ class TradeEvidenceDeletionApproval(models.Model):
                 raise ValidationError("Deletion approval requires a superuser and a documented reason.")
         else:
             previous = type(self).objects.get(pk=self.pk)
-            if previous.used_at is not None or self.used_at is None or kwargs.get("update_fields") != {"used_at"}:
+            if previous.used_at is not None or self.used_at is None or set(kwargs.get("update_fields") or ()) != {"used_at"}:
                 raise ValidationError("Deletion approvals are immutable and may only be consumed once.")
         super().save(*args, **kwargs)
 
