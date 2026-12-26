@@ -358,7 +358,6 @@ def staff_assign_privacy_request_to_me(request, request_id):
     return redirect("support:staff_customer_care")
 
 @login_required
-@user_passes_test(lambda user: user.is_staff)
 @require_POST
 def staff_escalate_ticket(request, ticket_id):
     """Escalate an overdue active ticket and retain an admin audit entry."""
