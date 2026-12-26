@@ -887,9 +887,9 @@ def operational_incident_center(request):
     ).count()
 
     def average_minutes(queryset, end_field):
-        samples = queryset.exclude(**{f"{end_field}__isnull": True}).order_by(
-            f"-{end_field}"
-        ).values_list("created_at", end_field)[:5000]
+        samples = queryset.exclude(**{f"{end_field}__isnull": True}).filter(
+            **{f"{end_field}__gte": models.F("created_at")}
+        ).order_by(f"-{end_field}").values_list("created_at", end_field)[:5000]
         durations = [(ended - started).total_seconds() / 60 for started, ended in samples]
         return round(sum(durations) / len(durations), 1) if durations else None
 
@@ -909,18 +909,21 @@ def operational_incident_center(request):
     from .models import ETGWorkerHeartbeat
     freshness_seconds = max(30, int(getattr(settings, "ETG_WORKER_HEARTBEAT_STALE_SECONDS", 180)))
     worker_health = {"tracked": 0, "running": 0, "stale": 0, "error": 0, "stopped": 0, "not_reporting": 0}
-    worker_names = ETGWorkerHeartbeat.objects.values_list("worker_name", flat=True).distinct()
-    for worker_name in worker_names:
-        latest = ETGWorkerHeartbeat.objects.filter(worker_name=worker_name).order_by("-last_seen_at", "-pk").first()
-        if latest is None:
-            continue
+    latest_heartbeat = ETGWorkerHeartbeat.objects.filter(
+        worker_name=models.OuterRef("worker_name"),
+    ).order_by("-last_seen_at", "-pk")
+    latest_workers = ETGWorkerHeartbeat.objects.values("worker_name").distinct().annotate(
+        latest_status=models.Subquery(latest_heartbeat.values("status")[:1]),
+        latest_seen=models.Subquery(latest_heartbeat.values("last_seen_at")[:1]),
+    )
+    for latest in latest_workers:
         worker_health["tracked"] += 1
-        if latest.status == ETGWorkerHeartbeat.Status.ERROR:
+        if latest["latest_status"] == ETGWorkerHeartbeat.Status.ERROR:
             worker_health["error"] += 1
-        elif latest.status == ETGWorkerHeartbeat.Status.STOPPED:
+        elif latest["latest_status"] == ETGWorkerHeartbeat.Status.STOPPED:
             worker_health["stopped"] += 1
-        elif latest.status == ETGWorkerHeartbeat.Status.RUNNING:
-            if latest.last_seen_at < now - timedelta(seconds=freshness_seconds):
+        elif latest["latest_status"] == ETGWorkerHeartbeat.Status.RUNNING:
+            if latest["latest_seen"] < now - timedelta(seconds=freshness_seconds):
                 worker_health["stale"] += 1
             else:
                 worker_health["running"] += 1
