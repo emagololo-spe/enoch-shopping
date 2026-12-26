@@ -1074,3 +1074,132 @@ class AdvertisingGeneralMediaLinkTests(TestCase):
         self.assertTrue(VideoAdSerializer().fields["video_media_asset"].read_only)
         self.assertTrue(VideoAdSerializer().fields["thumbnail_media_asset"].read_only)
         self.assertTrue(SponsorshipSerializer().fields["logo_media_asset"].read_only)
+
+
+class AdvertisingGeneralMediaAttachmentServiceTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="attachment-owner", email="attachment-owner@example.com",
+            password="Strong-password-123",
+        )
+        self.other = User.objects.create_user(
+            username="attachment-other", email="attachment-other@example.com",
+            password="Strong-password-123",
+        )
+        self.campaign = AdCampaign.objects.create(
+            name="Media attachment campaign", advertiser=self.owner,
+            budget=Decimal("25000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=10),
+        )
+        self.banner = Banner.objects.create(
+            campaign=self.campaign, title="Draft banner",
+            image="ads/legacy.png", link_url="https://example.com",
+            placement="header",
+        )
+
+    def make_asset(self, *, owner=None, asset_type="ad_banner", content_type="image/png", state="queued"):
+        from integrations.models import GeneralMediaAsset
+
+        return GeneralMediaAsset.objects.create(
+            asset_type=asset_type, storage_backend="s3-media-quarantine",
+            private_object_key=f"media-quarantine/{asset_type}-{User.objects.count()}-{state}",
+            sha256_checksum="b" * 64, content_type=content_type,
+            file_size_bytes=256, processing_status=state,
+            owner=owner or self.owner, created_by=owner or self.owner,
+        )
+
+    def attach(self, asset, *, actor=None, creative=None, slot="banner_image", creative_type="banner"):
+        from .general_media import attach_general_media_to_advertising
+
+        return attach_general_media_to_advertising(
+            asset.pk, actor=actor or self.owner,
+            creative_type=creative_type, creative_id=(creative or self.banner).pk,
+            slot=slot,
+        )
+
+    def test_owner_can_attach_owned_quarantined_asset_to_draft_banner(self):
+        asset = self.make_asset()
+        result = self.attach(asset)
+        result.refresh_from_db()
+        asset.refresh_from_db()
+        self.assertEqual(result.media_asset_id, asset.pk)
+        self.assertEqual(asset.parent_type, "advertising.banner")
+        self.assertEqual(asset.parent_id, self.banner.pk)
+        self.assertEqual(asset.processing_status, "queued")
+
+    def test_other_advertiser_cannot_attach_to_someone_elses_banner(self):
+        from django.core.exceptions import PermissionDenied
+
+        asset = self.make_asset()
+        with self.assertRaises(PermissionDenied):
+            self.attach(asset, actor=self.other)
+
+    def test_staff_cannot_attach_asset_owned_by_another_advertiser(self):
+        from django.core.exceptions import PermissionDenied
+
+        staff = User.objects.create_user(
+            username="attachment-staff", email="attachment-staff@example.com",
+            password="Strong-password-123", is_staff=True,
+        )
+        asset = self.make_asset(owner=self.other)
+        with self.assertRaises(PermissionDenied):
+            self.attach(asset, actor=staff)
+
+    def test_wrong_asset_category_is_rejected(self):
+        from django.core.exceptions import ValidationError
+
+        asset = self.make_asset(asset_type="ad_thumbnail")
+        with self.assertRaises(ValidationError):
+            self.attach(asset)
+
+    def test_wrong_content_type_is_rejected(self):
+        from django.core.exceptions import ValidationError
+
+        asset = self.make_asset(content_type="video/mp4")
+        with self.assertRaises(ValidationError):
+            self.attach(asset)
+
+    def test_infected_asset_is_rejected(self):
+        from django.core.exceptions import ValidationError
+
+        asset = self.make_asset(state="infected")
+        with self.assertRaises(ValidationError):
+            self.attach(asset)
+
+    def test_submitted_campaign_cannot_change_creative_media(self):
+        from django.core.exceptions import ValidationError
+
+        self.campaign.status = "pending_review"
+        self.campaign.save(update_fields=("status",))
+        asset = self.make_asset()
+        with self.assertRaises(ValidationError):
+            self.attach(asset)
+
+    def test_active_banner_cannot_change_media(self):
+        from django.core.exceptions import ValidationError
+
+        self.banner.active = True
+        self.banner.save(update_fields=("active",))
+        asset = self.make_asset()
+        with self.assertRaises(ValidationError):
+            self.attach(asset)
+
+    def test_existing_asset_parent_cannot_be_reassigned(self):
+        from django.core.exceptions import ValidationError
+
+        asset = self.make_asset()
+        asset.parent_type = "advertising.banner"
+        asset.parent_id = 999999
+        asset.save(update_fields=("parent_type", "parent_id"))
+        with self.assertRaises(ValidationError):
+            self.attach(asset)
+
+    def test_replacing_existing_media_requires_separate_workflow(self):
+        from django.core.exceptions import ValidationError
+
+        first = self.make_asset()
+        self.attach(first)
+        second = self.make_asset()
+        with self.assertRaises(ValidationError):
+            self.attach(second)
