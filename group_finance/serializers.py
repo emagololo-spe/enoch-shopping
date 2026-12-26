@@ -291,7 +291,7 @@ class JournalEntryReadSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = JournalEntry
-        fields = ["id", "reference", "entry_date", "description", "currency", "status",
+        fields = ["id", "reference", "entry_date", "description", "currency", "is_closing_entry", "status",
                   "created_by", "created_by_name", "posted_by", "posted_by_name",
                   "posted_at", "created_at", "lines"]
 
