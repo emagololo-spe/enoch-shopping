@@ -367,6 +367,7 @@ class JournalEntry(models.Model):
     entry_date = models.DateField()
     description = models.CharField(max_length=240)
     currency = models.CharField(max_length=3, default="UGX")
+    is_closing_entry = models.BooleanField(default=False)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.DRAFT)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_etg_journals")
     posted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="posted_etg_journals")
