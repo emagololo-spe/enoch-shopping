@@ -3383,3 +3383,13 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Creates a queued/pending GeneralMediaAsset record only after object upload; attempts cleanup if the database record cannot be saved.
 - Added tests for disabled default, verified private upload, failed verification and signature-based content detection. Latest CI is pending; no claim of test success yet.
 - Not connected to advertising or marketplace upload forms/API/admin; no worker, moderation/release or public delivery path exists. General-media storage remains disabled by default; no bucket was provisioned or activated.
+
+
+### General media quarantine — phase 4 ClamAV queue worker (2026-12-26)
+- Added a dedicated management command `process_general_media_scans`; it reuses the existing ClamAV INSTREAM client but has its own queue, settings and private media storage. Trade-evidence records and settings remain separate.
+- Added independent ETG_MEDIA_SCAN_* settings, disabled by default, including scanner host/port, timeout, maximum bytes, poll interval and maximum attempts.
+- Worker requires explicit scan and storage enablement, a successful ClamAV health check and verified private bucket security controls before starting.
+- Uses row locks to claim queued assets, streams private objects to ClamAV, checks object length and scanner SHA-256/size, closes streams and records clean/infected/error outcomes via the trusted result service.
+- Scanner/storage failures fail closed as ERROR. Clean assets remain pending moderation. Stale scans are retried within the configured attempt limit; exhausted items become ERROR with an append-only event.
+- Added tests for disabled startup, queue claiming, clean result moderation gate, scanner outage and stale retry exhaustion.
+- The worker is code only: it has not been deployed or run. No scanner service, bucket, credentials or production feature switches have been configured. Latest branch-head CI is pending.
