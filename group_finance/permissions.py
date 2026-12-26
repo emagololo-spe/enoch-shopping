@@ -19,3 +19,17 @@ class ETGFinancePermission(BasePermission):
         else:
             minimum_role = "staff"
         return has_division_access(request.user, "finance", minimum_role)
+
+
+class ETGFinanceSupervisorPermission(BasePermission):
+    """Restrict sensitive Finance approvals and settlements to supervisors."""
+
+    message = "Finance supervisor access is required for this operation."
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.is_staff
+            and has_division_access(request.user, "finance", "supervisor")
+        )
