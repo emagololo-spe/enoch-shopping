@@ -11,7 +11,7 @@ class ETGDashboardRoutingTests(TestCase):
         response = self.client.get(reverse("storefront:etg_dashboard"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "ENOCK TECHNOLOGIES GROUP")
+        self.assertContains(response, "ELEVATE TECHNOLOGIES GROUP")
         self.assertContains(response, "A Global Digital Ecosystem")
         self.assertContains(response, "ETG Products")
         self.assertContains(response, "/learn/")
