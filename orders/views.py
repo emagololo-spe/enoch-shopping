@@ -12,6 +12,8 @@ from catalog.models import Product
 from payments.models import Payment
 from shipping.models import Shipment, ShipmentEvent, SellerItemFulfilment, SellerItemFulfilmentEvent
 from commissions.models import RefundAdjustment
+from group_finance.permissions import ETGFinancePermission
+from users.access_control import has_division_access
 from .models import Order, OrderItem, RefundRequest, RefundRequestEvent, OrderTaxSnapshot, StockReservation
 from .serializers import OrderSerializer, RefundRequestSerializer
 from .stock import cancel_pending_order
@@ -188,7 +190,7 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         queryset = RefundRequest.objects.select_related(
             "order_item", "order_item__order", "customer", "reviewed_by"
         ).prefetch_related("events")
-        if self.request.user.is_staff:
+        if has_division_access(self.request.user, "finance", "viewer"):
             return queryset
         return queryset.filter(customer=self.request.user)
 
@@ -226,7 +228,12 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
             actor=self.request.user, note="Customer submitted a refund request.",
         )
 
-    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAdminUser])
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[ETGFinancePermission],
+        etg_sensitive_action=True,
+    )
     @transaction.atomic
     def review(self, request, pk=None):
         refund = RefundRequest.objects.select_for_update().select_related(
