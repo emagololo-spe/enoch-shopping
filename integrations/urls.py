@@ -18,6 +18,7 @@ urlpatterns = [
     path("business-os/trade-evidence/create/", views.create_trade_evidence_record, name="create_trade_evidence_record"),
     path("business-os/trade-evidence/upload/", views.upload_trade_evidence, name="upload_trade_evidence"),
     path("business-os/trade-evidence/<int:evidence_id>/update/", views.update_trade_evidence_record, name="update_trade_evidence_record"),
+    path("business-os/trade-evidence/<int:evidence_id>/retrieve/", views.retrieve_trade_evidence, name="retrieve_trade_evidence"),
     path("business-os/trade-compliance/create/", views.create_trade_compliance_review, name="create_trade_compliance_review"),
     path("business-os/trade-compliance/<int:review_id>/update/", views.update_trade_compliance_review, name="update_trade_compliance_review"),
     path("business-os/trade-enquiries/", views.trade_enquiries, name="trade_enquiries"),
