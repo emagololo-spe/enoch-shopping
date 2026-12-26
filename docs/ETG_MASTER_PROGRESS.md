@@ -2870,3 +2870,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Added tests for missing consent, grant confirmation, revocation and successful provider response with consent.
 - [ ] Re-run the full test suite and verify the new consent migration in CI. A previous run failed on a malformed test import introduced during the catalogue-test edit; the import was corrected in a subsequent commit.
 - [ ] Complete provider-specific legal/privacy review before enabling a production provider. No provider credentials or production data were changed.
+
+
+## ETG News & Updates — editorial publishing foundation (2026-12-26)
+- Added staff-managed NewsAnnouncement records in the notifications app with company/product/education/community categories, summary and full body, publication state, publication timestamp and author attribution.
+- Staff manage announcements through Django Admin; new records are automatically attributed to the creating staff account. Drafts and future-dated items remain hidden.
+- The ETG dashboard now displays up to three published announcements and links to /news/; the public news feed lists only explicitly published items whose publication timestamp has arrived.
+- Regression tests cover dashboard/feed visibility, draft exclusion, future-dated exclusion and the empty state.
+- This is an editorial publishing foundation, not an automated news feed or proof of external company partnerships. Staff must verify facts and approve publication. CI validation is pending; no production migration or deployment has been performed.
