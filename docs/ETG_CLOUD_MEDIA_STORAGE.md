@@ -69,3 +69,8 @@ Set secrets only in the hosting provider's secret manager. Never commit real cre
 **Implemented in code:** configurable, disabled-by-default S3-compatible default media storage; HTTPS endpoint validation; bucket/region validation; paired-credential validation; private signed URLs; no-overwrite behaviour; static/media separation.
 
 **Not yet activated:** bucket provisioning, credentials/workload role, provider verification, existing-file migration, upload security review and production activation.
+
+
+## Storage Management Centre
+
+The first read-only management view is available at `/business-os/storage/` to staff with Infrastructure Viewer access (or the existing global-admin/superuser policy). It inventories database references to configured FileField/ImageField fields across installed Django apps. Local filesystem file sizes are measured with a 5,000-reference per-request scan cap; missing local files are counted. The page does not show filenames, paths, signed URLs, object contents, customer identities or storage credentials. Remote object sizes and provider costs are not queried because per-object network scans are unsuitable for a dashboard; connect provider-level metrics before presenting remote capacity or cost as facts. No upload, delete, migration or activation action is provided.
