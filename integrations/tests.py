@@ -1242,3 +1242,61 @@ class GeneralMediaModerationCentreViewTests(TestCase):
         self.asset.refresh_from_db()
         self.assertEqual(self.asset.processing_status, "rejected")
         self.assertEqual(self.asset.moderation_events.get().action, "rejected")
+
+
+class GeneralMediaModerationApiTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from .models import GeneralMediaAsset
+        User = get_user_model()
+        self.staff = User.objects.create_user(
+            username="media-api-staff", email="media-api-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = User.objects.create_user(
+            username="media-api-customer", email="media-api-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/api-private-key",
+            sha256_checksum="a" * 64,
+            content_type="image/png",
+            file_size_bytes=96,
+            processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
+            scanned_at=timezone.now(),
+        )
+
+    def test_queue_api_requires_staff_and_does_not_expose_private_key(self):
+        self.client.force_login(self.customer)
+        denied = self.client.get(reverse("general_media_moderation_api"))
+        self.assertEqual(denied.status_code, 403)
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("general_media_moderation_api"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("private_object_key", response.json()["results"][0])
+        self.assertNotIn("storage_backend", response.json()["results"][0])
+
+    def test_queue_api_rejects_unbounded_or_invalid_limits(self):
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse("general_media_moderation_api") + "?limit=1000").status_code, 400)
+        self.assertEqual(self.client.get(reverse("general_media_moderation_api") + "?limit=nope").status_code, 400)
+
+    def test_action_api_approves_clean_asset_and_returns_minimal_state(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            reverse("general_media_moderation_action_api", args=[self.asset.pk]),
+            {"action": "approve", "note": "Reviewed"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["moderation_status"], "approved")
+        self.assertNotIn("private_object_key", response.json())
+
+    def test_customer_cannot_use_action_api(self):
+        self.client.force_login(self.customer)
+        response = self.client.post(
+            reverse("general_media_moderation_action_api", args=[self.asset.pk]),
+            {"action": "approve"},
+        )
+        self.assertEqual(response.status_code, 403)
