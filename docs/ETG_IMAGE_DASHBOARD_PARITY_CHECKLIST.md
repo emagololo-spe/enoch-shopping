@@ -458,3 +458,12 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Accesses that successfully obtain the private object create append-only audit records; customers cannot use the staff route.
 - [x] No public or presigned document URLs are generated; response is attachment-only and non-cacheable.
 - [ ] Retention, secure deletion and hosting storage operations remain pending.
+
+
+### Trade evidence retention and secure deletion
+- [x] Retention date is recorded for new evidence using a configurable default policy.
+- [x] Staff can place a reasoned legal hold through the restricted evidence administration workflow; held evidence is never deletion-eligible.
+- [x] Expired approved evidence has a dry-run report and a separately authorised superuser deletion command.
+- [x] Append-only deletion audit is retained with evidence metadata; retrieval is disabled after successful storage deletion.
+- [ ] Customer-facing retention notices, legally approved category-specific schedules, provider version purge and backup lifecycle remain pending.
+- [ ] No production storage deletion, automatic scheduler or live storage activation has taken place.
