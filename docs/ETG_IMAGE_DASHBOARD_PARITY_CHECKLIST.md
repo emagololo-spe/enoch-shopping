@@ -346,3 +346,14 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Secret-safe configuration reference field; no API key/password/token value field.
 - [x] Seed catalogue for core social, messaging, productivity, developer, commerce and collaboration providers.
 - [ ] Provider-specific OAuth/API adapters, webhook validation, secret-manager wiring, health-check schedules and live external integrations.
+
+
+## ETG AI Assistant — private workspace and provider governance
+- [x] AI Assistant dashboard navigation opens the dedicated ETG AI workspace.
+- [x] Private user-owned conversations, division selection, message history and archiving.
+- [x] Division scope choices cover all 14 ETG divisions.
+- [x] Staff-only provider metadata settings; HTTPS endpoint and secret-reference name only.
+- [x] User message length limits and per-user hourly usage cap.
+- [x] Tests for authentication, conversation ownership, message privacy, provider settings and unavailable-provider truthfulness.
+- [ ] Actual provider adapter, environment/secrets-manager wiring, secure response streaming, safety evaluation and provider health checks.
+- [ ] Permission-aware retrieval from ETG business data, with per-division authorisation and audit logging; no business records are exposed to the assistant in this foundation.
