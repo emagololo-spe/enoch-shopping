@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from .forms import SupportTicketForm, TicketReplyForm
 from .models import SupportTicket
+from .sla import ticket_response_sla
 from .customer_notifications import notify_ticket_customer, notify_ticket_assignee
 
 
@@ -150,6 +151,7 @@ def staff_customer_care_dashboard(request):
         "open_tickets": tickets.filter(status__in=active_ticket_statuses).count(),
         "unassigned_tickets": tickets.filter(status__in=active_ticket_statuses, assigned_to__isnull=True).count(),
         "ageing_tickets": tickets.filter(status__in=active_ticket_statuses, created_at__lt=cutoff).count(),
+        "overdue_sla_tickets": sum(1 for row in tickets.filter(status__in=active_ticket_statuses).only("created_at", "priority", "status") if ticket_response_sla(row, now)["overdue"]),
         "active_privacy": privacy.filter(status__in=active_privacy_statuses).count(),
         "unassigned_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to__isnull=True).count(),
         "ageing_privacy": privacy.filter(status__in=active_privacy_statuses, received_at__lt=cutoff).count(),
@@ -187,6 +189,7 @@ def staff_customer_care_dashboard(request):
             item.queue_kind = "ticket"
             item.queue_date = item.created_at
             item.age_days = max(0, (now - item.created_at).days)
+            item.response_sla = ticket_response_sla(item, now)
             queue.append(item)
     if kind in {"", "privacy"}:
         privacy_rows = privacy
@@ -353,3 +356,32 @@ def staff_assign_privacy_request_to_me(request, request_id):
             )
     messages.success(request, f"Privacy request #{item.pk} is assigned to you.")
     return redirect("support:staff_customer_care")
+
+@login_required
+@user_passes_test(lambda user: user.is_staff)
+@require_POST
+def staff_escalate_ticket(request, ticket_id):
+    """Escalate an overdue active ticket and retain an admin audit entry."""
+    from django.core.exceptions import PermissionDenied
+    if not request.user.is_staff:
+        raise PermissionDenied
+    ticket = get_object_or_404(SupportTicket, pk=ticket_id)
+    if ticket.status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED):
+        messages.error(request, "A resolved or closed ticket cannot be escalated.")
+        return redirect("support:staff_customer_care")
+    if not ticket_response_sla(ticket)["overdue"]:
+        messages.error(request, "This ticket has not passed its configured response target.")
+        return redirect("support:staff_customer_care")
+    previous_priority = ticket.priority
+    if ticket.priority != SupportTicket.Priority.URGENT:
+        ticket.priority = SupportTicket.Priority.URGENT
+        ticket.save(update_fields=("priority", "updated_at"))
+    LogEntry.objects.log_action(
+        user_id=request.user.pk,
+        content_type_id=ContentType.objects.get_for_model(SupportTicket).pk,
+        object_id=str(ticket.pk), object_repr=str(ticket)[:200], action_flag=CHANGE,
+        change_message=f"Escalated overdue support ticket for supervisor review; priority changed from {previous_priority} to {ticket.priority}.",
+    )
+    messages.success(request, f"{ticket.reference} was escalated for supervisor review.")
+    return redirect("support:staff_customer_care")
+
