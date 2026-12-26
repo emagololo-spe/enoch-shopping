@@ -19,7 +19,7 @@ from orders.models import Order
 from catalog.models import Category, Product
 from sellers.models import SellerProfile
 from commissions.models import CommissionEntry, RefundAdjustment
-from notifications.models import Notification
+from notifications.models import NewsAnnouncement, Notification
 from messaging.models import Message
 from shipping.models import DeliveryPartner
 from commissions.finance import seller_wallet_balances
@@ -481,6 +481,9 @@ def etg_dashboard(request):
         if request.user.is_authenticated else 0
     )
     latest_notifications = user_notifications.order_by("-created_at")[:5]
+    latest_news = NewsAnnouncement.objects.filter(
+        is_published=True, published_at__isnull=False, published_at__lte=timezone.now()
+    ).order_by("-published_at", "-pk")[:3]
 
     # Seller commission snapshots are shown only to their owning verified seller.
     # Refund reversals remain separate and payout is never inferred from eligibility.
@@ -533,12 +536,25 @@ def etg_dashboard(request):
             "unread_notification_count": unread_notification_count,
             "unread_message_count": unread_message_count,
             "latest_notifications": latest_notifications,
+            "latest_news": latest_news,
             "commission_rows": commission_rows,
             "refund_rows": refund_rows,
             "commission_seller_profile": seller_profile,
             "seller_wallet_balances": seller_wallet_balances(seller_profile) if seller_profile else [],
         },
     )
+
+
+@ensure_csrf_cookie
+def news_feed(request):
+    """Public ETG editorial feed; unpublished or future-dated items stay private."""
+    announcements = NewsAnnouncement.objects.filter(
+        is_published=True, published_at__isnull=False, published_at__lte=timezone.now()
+    ).order_by("-published_at", "-pk")
+    return render(request, "storefront/news_feed.html", {
+        "site_name": "ETG News & Updates",
+        "announcements": announcements,
+    })
 
 
 @ensure_csrf_cookie
