@@ -15,7 +15,7 @@ from .private_storage import verify_private_trade_storage, _build_s3_client
 from .trade_uploads import TradeUploadError, store_quarantined_trade_upload
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
-    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord, TradeEvidenceAccessEvent,
 )
 
 
