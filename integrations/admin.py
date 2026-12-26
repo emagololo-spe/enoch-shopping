@@ -92,4 +92,4 @@ class TradeEvidenceRecordAdmin(admin.ModelAdmin):
     list_display = ("title", "document_type", "compliance_review", "review_status", "storage_backend", "recorded_by", "reviewed_by")
     list_filter = ("document_type", "review_status", "storage_backend")
     search_fields = ("title", "reference_number", "compliance_review__opportunity__title")
-    readonly_fields = ("created_at", "updated_at", "recorded_by", "reviewed_by", "reviewed_at")
+    readonly_fields = ("created_at", "updated_at", "recorded_by", "reviewed_by", "reviewed_at", "scan_status", "scanner_name", "scan_reference", "scanned_at")
