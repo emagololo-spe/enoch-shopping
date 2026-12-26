@@ -10,8 +10,8 @@ class GlobalConnectTests(TestCase):
         self.provider = IntegrationProvider.objects.create(name="Test Provider", slug="test-provider", category=IntegrationProvider.Category.DEVELOPER)
         self.connection = IntegrationConnection.objects.create(provider=self.provider, status=IntegrationConnection.Status.AVAILABLE)
         User = get_user_model()
-        self.customer = User.objects.create_user(username="connect-customer", password="Strong-test-password-123")
-        self.staff = User.objects.create_user(username="connect-staff", password="Strong-test-password-123", is_staff=True)
+        self.customer = User.objects.create_user(username="connect-customer", email="connect-customer@example.test", password="Strong-test-password-123")
+        self.staff = User.objects.create_user(username="connect-staff", email="connect-staff@example.test", password="Strong-test-password-123", is_staff=True)
 
     def test_directory_requires_login_and_lists_provider_state(self):
         self.assertEqual(self.client.get(reverse("integrations:directory")).status_code, 302)
