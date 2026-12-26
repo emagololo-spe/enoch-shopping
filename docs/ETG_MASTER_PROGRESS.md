@@ -3303,3 +3303,17 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added tests for role-gated UI controls; API tests cover viewer denial, supervisor approval, separation of duties, mandatory evidence and ledger rollback.
 - New code is committed to `solid-invention`; automated CI is still running. Do not mark this workflow verified until the latest branch-head run passes.
 - No new dependency, `requirements.txt` change, migration, production data change or deployment.
+
+
+## ETG Cloud Media Storage foundation — 2026-12-26
+
+- Added a configurable S3-compatible default media storage backend using django-storages.
+- General media storage remains disabled by default; local FileSystemStorage remains the default until the owner provisions and tests a bucket.
+- When explicitly enabled, configuration requires a bucket and region, rejects non-HTTPS custom endpoints, and requires credentials as a pair or a host workload role.
+- Object ACLs remain disabled, signed media URLs expire after five minutes, and file overwrite is disabled.
+- Static assets remain on the existing WhiteNoise storage backend. General media and private trade evidence use separate buckets/configuration.
+- Added `django-storages[s3]` to `requirements.txt` and documented the new environment variables in `.env.example`.
+- Added `docs/ETG_CLOUD_MEDIA_STORAGE.md` with bucket security, migration, rollback and activation safeguards.
+- Repository audit found GitHub reports 232,388 KB repository size (about 227 MiB). Read-only inspection found duplicate media image blobs and an MP3 in tracked media; no files were deleted.
+- No cloud bucket was provisioned, no credentials were added, no existing media was migrated, and no production setting was enabled.
+- Fresh CI verification is required for the code changes. No database migration or production deployment was performed.
