@@ -1532,3 +1532,38 @@ class GeneralMediaOperationsHealthSummaryTests(TestCase):
         self.assertContains(response, "Disabled")
         self.assertContains(response, "does not contact the storage provider")
         self.assertNotContains(response, "media-quarantine/health-summary")
+
+
+class ETGWorkerHeartbeatServiceTests(TestCase):
+    def test_heartbeat_creates_and_refreshes_same_worker_instance(self):
+        from django.utils import timezone
+        from .models import ETGWorkerHeartbeat
+        from .worker_heartbeat import record_worker_heartbeat
+
+        started = timezone.now()
+        first = record_worker_heartbeat(
+            worker_name="general-media-scan", instance_id="instance-test-1",
+            started_at=started,
+        )
+        second = record_worker_heartbeat(
+            worker_name="general-media-scan", instance_id="instance-test-1",
+            started_at=started,
+        )
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(
+            ETGWorkerHeartbeat.objects.filter(
+                worker_name="general-media-scan", instance_id="instance-test-1",
+            ).count(),
+            1,
+        )
+        self.assertEqual(second.status, ETGWorkerHeartbeat.Status.RUNNING)
+
+    def test_heartbeat_rejects_unsupported_status(self):
+        from django.utils import timezone
+        from .worker_heartbeat import record_worker_heartbeat
+
+        with self.assertRaises(ValueError):
+            record_worker_heartbeat(
+                worker_name="general-media-scan", instance_id="instance-test-2",
+                started_at=timezone.now(), status="healthy-ish",
+            )
