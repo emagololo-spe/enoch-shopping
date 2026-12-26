@@ -26,6 +26,8 @@ def build_storage_inventory(scan_limit=DEFAULT_SCAN_LIMIT):
     scan_limit_reached = False
 
     for model in apps.get_models():
+        if model._meta.proxy or model._meta.abstract:
+            continue
         for field in model._meta.get_fields():
             if not isinstance(field, models.FileField):
                 continue
@@ -61,6 +63,8 @@ def build_storage_inventory(scan_limit=DEFAULT_SCAN_LIMIT):
                 total_missing_local += missing_local
                 if scanned < reference_count and remaining == 0:
                     scan_limit_reached = True
+            elif reference_count and is_local and not remaining:
+                scan_limit_reached = True
             elif reference_count and not is_local:
                 unknown_size_fields += 1
 
