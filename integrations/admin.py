@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
-    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
 )
 
 
@@ -84,3 +84,12 @@ class TradeComplianceReviewAdmin(admin.ModelAdmin):
     list_filter = ("status",)
     search_fields = ("opportunity__title", "origin_country_checks", "destination_country_checks")
     readonly_fields = ("created_at", "updated_at", "reviewed_at")
+
+
+
+@admin.register(TradeEvidenceRecord)
+class TradeEvidenceRecordAdmin(admin.ModelAdmin):
+    list_display = ("title", "document_type", "compliance_review", "review_status", "storage_backend", "recorded_by", "reviewed_by")
+    list_filter = ("document_type", "review_status", "storage_backend")
+    search_fields = ("title", "reference_number", "compliance_review__opportunity__title")
+    readonly_fields = ("created_at", "updated_at", "recorded_by", "reviewed_by", "reviewed_at")
