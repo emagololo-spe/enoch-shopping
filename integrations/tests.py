@@ -1415,3 +1415,50 @@ class GeneralMediaRetrievalServiceTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+
+
+class GeneralMediaRetrievalViewTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from .models import GeneralMediaAsset
+        User = get_user_model()
+        self.owner = User.objects.create_user(
+            username="media-stream-owner", email="media-stream-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.other = User.objects.create_user(
+            username="media-stream-other", email="media-stream-other@example.test",
+            password="Strong-test-password-123",
+        )
+        now = timezone.now()
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.PRODUCT_IMAGE,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/stream-private-key",
+            sha256_checksum="d" * 64,
+            content_type="image/jpeg",
+            file_size_bytes=4,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+            scanned_at=now, moderation_reviewed_at=now, released_at=now,
+            owner=self.owner,
+        )
+
+    def test_other_customer_gets_denied_and_no_private_stream(self):
+        self.client.force_login(self.other)
+        response = self.client.get(reverse("integrations:retrieve_general_media", args=[self.asset.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    @patch("integrations.general_media_retrieval.open_released_general_media_asset")
+    def test_owner_gets_no_store_attachment_stream(self, retrieve):
+        body = Mock()
+        body.iter_chunks.return_value = [b"DATA"]
+        retrieve.return_value = (self.asset, body)
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("integrations:retrieve_general_media", args=[self.asset.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "private, no-store, max-age=0")
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+        self.assertIn("attachment;", response["Content-Disposition"])
+        self.assertEqual(b"".join(response.streaming_content), b"DATA")
+        body.close.assert_called_once()
