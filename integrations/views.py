@@ -11,7 +11,8 @@ from django.utils import timezone
 from django.db import models
 from django.views.decorators.http import require_POST
 
-from .private_storage import verify_private_trade_storage\nfrom .models import (
+from .private_storage import verify_private_trade_storage
+from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
     PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
 )
