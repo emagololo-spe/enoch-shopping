@@ -9,7 +9,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from integrations.models import TradeEvidenceDeletionEvent, TradeEvidenceRecord
+from integrations.models import TradeEvidenceDeletionApproval, TradeEvidenceDeletionEvent, TradeEvidenceRecord
 from integrations.private_storage import _build_s3_client, verify_private_trade_storage
 
 
@@ -33,7 +33,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--delete", action="store_true", help="Perform deletion; default is report-only.")
-        parser.add_argument("--approved-by", default="", help="Username of the authorising ETG superuser.")
+        parser.add_argument("--approval-id", type=int, default=None, help="Single-use approval created by a superuser in Django Admin.")
         parser.add_argument("--reason", default="", help="Required business reason for deletion (max 500 chars).")
         parser.add_argument("--limit", type=int, default=50)
 
@@ -52,18 +52,22 @@ class Command(BaseCommand):
                     f"WOULD DELETE evidence={record.pk} retention_until={record.retention_until} "
                     f"key={record.private_object_key} legal_hold={record.legal_hold}"
                 )
-            self.stdout.write("Deletion requires --delete, a superuser approver and a reason.")
+            self.stdout.write("Deletion requires --delete and a single-use approval created by a superuser in Django Admin.")
             return
 
-        username = options["approved_by"].strip()
-        reason = options["reason"].strip()
-        if not username or not reason or len(reason) > 500:
-            raise CommandError("--delete requires --approved-by and a reason of 1–500 characters.")
-        User = get_user_model()
+        approval_id = options["approval_id"]
+        if not approval_id:
+            raise CommandError("--delete requires --approval-id for a single-use superuser approval.")
         try:
-            approver = User.objects.get(username=username, is_active=True, is_superuser=True)
-        except User.DoesNotExist as exc:
-            raise CommandError("--approved-by must identify an active superuser.") from exc
+            approval = TradeEvidenceDeletionApproval.objects.select_related("evidence", "approved_by").get(pk=approval_id)
+        except TradeEvidenceDeletionApproval.DoesNotExist as exc:
+            raise CommandError("The deletion approval does not exist.") from exc
+        if approval.used_at is not None or not approval.approved_by.is_active or not approval.approved_by.is_superuser:
+            raise CommandError("The deletion approval is already used or its approver is no longer authorised.")
+        reason = approval.reason
+        records = list(eligible_expired_evidence().filter(pk=approval.evidence_id)[:1])
+        if not records:
+            raise CommandError("The approved evidence is no longer eligible; no deletion was attempted.")
 
         try:
             client = _build_s3_client()
@@ -78,6 +82,9 @@ class Command(BaseCommand):
             key = record.private_object_key
             with transaction.atomic():
                 locked = TradeEvidenceRecord.objects.select_for_update().get(pk=record.pk)
+                locked_approval = TradeEvidenceDeletionApproval.objects.select_for_update().get(pk=approval.pk)
+                if locked_approval.used_at is not None or locked_approval.evidence_id != locked.pk:
+                    raise CommandError("The deletion approval has already been consumed or does not match this record.")
                 # Recheck eligibility under lock immediately before authorising deletion.
                 if (
                     locked.legal_hold or locked.retention_until is None
@@ -91,10 +98,12 @@ class Command(BaseCommand):
                 ):
                     self.stdout.write(f"RETAINED evidence={locked.pk}: eligibility changed.")
                     continue
+                locked_approval.used_at = timezone.now()
+                locked_approval.save(update_fields=("used_at",))
                 TradeEvidenceDeletionEvent.objects.create(
                     evidence=locked, action=TradeEvidenceDeletionEvent.Action.REQUESTED,
                     object_key=key, sha256_checksum=locked.sha256_checksum,
-                    approved_by=approver, reason=reason,
+                    approved_by=locked_approval.approved_by, reason=reason,
                 )
             try:
                 result = client.delete_object(Bucket=settings.ETG_TRADE_STORAGE_BUCKET, Key=key)
@@ -109,7 +118,7 @@ class Command(BaseCommand):
                     TradeEvidenceDeletionEvent.objects.create(
                         evidence=locked, action=TradeEvidenceDeletionEvent.Action.DELETED,
                         object_key=key, sha256_checksum=locked.sha256_checksum,
-                        approved_by=approver, reason=reason,
+                        approved_by=approval.approved_by, reason=reason,
                     )
                 deleted += 1
                 self.stdout.write(f"DELETED evidence={record.pk}; metadata and audit history retained.")
