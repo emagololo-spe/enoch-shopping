@@ -3576,3 +3576,11 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - ERROR incidents are High severity; stale heartbeat incidents are Medium severity. The command requires an active Infrastructure supervisor/owner or ETG administrator to act as the accountable creator. If none exists, it safely skips creation.
 - Repeated syncs do not create duplicate incidents or repeat notifications. Recovery does not automatically resolve an incident; a supervisor must verify the worker and resolve it through the audited lifecycle.
 - This is a command foundation only. It is not scheduled, no worker process was started, no production migration was applied and no external notification channel was enabled. Scheduling, recovery monitoring and alert escalation remain follow-up work.
+
+### Render cron readiness for worker alert sync (2026-12-26)
+- The worker-alert command now supports a non-mutating `--dry-run` mode. It reports eligible candidates without creating incidents.
+- If no active Infrastructure supervisor/owner or ETG administrator can be found, the command exits non-zero with a safe error. This lets a scheduled service report the run as failed rather than silently succeeding.
+- Added a fully commented optional Cron service example to `render.yaml`: `etg-worker-alert-sync`, every five minutes in UTC, sharing the existing PostgreSQL database. It remains commented out and cannot create a Render service during Blueprint sync.
+- Suggested initial operating procedure: run `python manage.py sync_worker_alert_incidents --dry-run` manually, inspect output, then enable a separately approved Cron service only after confirming current Render pricing, environment variables, and failure notifications.
+- Render Cron uses UTC; Kampala local time is UTC+3. The five-minute schedule is an initial conservative polling interval, not an active schedule.
+- Render Cron does not automatically retry failed invocations. Configure failure notifications in the Render Dashboard. No service was created, no schedule activated, no production migration applied, and no deployment performed.
