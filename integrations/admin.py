@@ -1,5 +1,8 @@
 from django.contrib import admin
-from .models import IntegrationConnection, IntegrationProvider
+from .models import (
+    IntegrationConnection, IntegrationProvider, PartnerOrganisation,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity,
+)
 
 
 @admin.register(IntegrationProvider)
@@ -16,16 +19,17 @@ class IntegrationConnectionAdmin(admin.ModelAdmin):
     list_filter = ("status", "provider__category")
     search_fields = ("provider__name", "credential_reference")
     readonly_fields = ("provider", "status", "credential_reference", "configuration_note", "last_verified_at", "updated_by", "updated_at")
+
     def has_add_permission(self, request):
         return False
+
     def has_change_permission(self, request, obj=None):
         return False
+
     def has_delete_permission(self, request, obj=None):
         return False
+
     fields = ("provider", "status", "credential_reference", "configuration_note", "last_verified_at", "updated_by", "updated_at")
-
-
-from .models import PartnerOrganisation, PartnershipEnquiry
 
 
 @admin.register(PartnerOrganisation)
@@ -42,3 +46,25 @@ class PartnershipEnquiryAdmin(admin.ModelAdmin):
     list_filter = ("status", "partnership_type", "country")
     search_fields = ("organisation_name", "contact_name", "email")
     readonly_fields = ("contact_name", "email", "organisation_name", "country", "partnership_type", "message", "created_at")
+
+
+@admin.register(TradeOpportunity)
+class TradeOpportunityAdmin(admin.ModelAdmin):
+    list_display = ("title", "kind", "origin_country", "destination_country", "status", "is_public", "published_at", "expires_on")
+    list_filter = ("kind", "status", "is_public", "origin_country", "destination_country")
+    search_fields = ("title", "product_or_sector", "origin_country", "destination_country")
+    readonly_fields = ("created_at", "updated_at")
+    fieldsets = (
+        ("Opportunity", {"fields": ("title", "kind", "product_or_sector", "origin_country", "destination_country", "summary", "description", "quantity_and_terms")}),
+        ("Commercial details (staff only)", {"fields": ("indicative_price", "currency", "contact_email")}),
+        ("Publication controls", {"fields": ("status", "is_public", "published_at", "expires_on")}),
+        ("Audit", {"fields": ("created_by", "created_at", "updated_at")}),
+    )
+
+
+@admin.register(TradeEnquiry)
+class TradeEnquiryAdmin(admin.ModelAdmin):
+    list_display = ("contact_name", "organisation_name", "country", "enquiry_type", "status", "created_at", "reviewed_by")
+    list_filter = ("status", "enquiry_type", "country")
+    search_fields = ("contact_name", "email", "organisation_name", "message")
+    readonly_fields = ("opportunity", "contact_name", "email", "organisation_name", "country", "enquiry_type", "message", "created_at")
