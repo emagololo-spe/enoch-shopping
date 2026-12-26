@@ -69,6 +69,7 @@ def ticket_detail(request, ticket_id):
     return render(request, "support/ticket_detail.html", {"ticket": ticket, "form": form})
 
 
+@login_required
 @user_passes_test(lambda user: user.is_staff)
 @require_POST
 def ticket_update_status(request, ticket_id):
