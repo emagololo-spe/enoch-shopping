@@ -98,8 +98,8 @@ This checklist describes the target product, not a claim that every pictured cap
 | PayPal, Stripe | Payment provider setup, webhook/signature verification and reconciliation | Partial (payment foundations exist; provider-specific live status must be verified separately) |
 | GitHub | Repository connection with scoped permissions | External dependency |
 | More… | Extensible reviewed integration catalogue | Planned |
-| All Connected / connection health | Must reflect actual provider connection state; never a hard-coded success badge | Planned |
-| Manage Your Connections | Consent, scopes, tokens, status, revoke and audit screen | Planned |
+| All Connected / connection health | Must reflect actual provider connection state; never a hard-coded success badge | Partial (dashboard Global Connect cards now aggregate listed providers by category and show only service-verified connected counts, setup/disconnected counts and attention states; scheduled health probes and provider adapters remain pending) |
+| Manage Your Connections | Consent, scopes, tokens, status, revoke and audit screen | Partial (staff configuration and audit logging exist; user consent/scope lifecycle, token vault and provider verification adapters remain pending) |
 
 ## 7. Quick Actions
 
