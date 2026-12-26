@@ -556,6 +556,8 @@ def retrieve_trade_evidence(request, evidence_id):
     try:
         metadata = client.head_object(Bucket=bucket, Key=key)
         object_metadata = metadata.get("Metadata", {})
+        if not metadata.get("ETag"):
+            return HttpResponse("Document integrity verification failed.", status=503)
         if (
             metadata.get("ContentLength") != record.file_size_bytes
             or object_metadata.get("sha256", "").lower() != record.sha256_checksum.lower()
