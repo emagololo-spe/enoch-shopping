@@ -3420,3 +3420,15 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added route `/integrations/media/<id>/retrieve/`. It does not make content public and does not yet support public advertising/marketplace embedding or HTTP range playback.
 - Added tests for owner access, other-customer denial, unreleased denial, checksum mismatch, append-only audit and safe streaming headers.
 - The new access-event migration is `0015_general_media_access_audit`. Current-head CI must pass before this phase is marked verified. No storage bucket or feature switch has been enabled.
+
+
+### General media → advertising association foundation (2026-12-26)
+- Added optional protected one-to-one GeneralMediaAsset relations to Banner, VideoAd video, VideoAd thumbnail and Sponsorship logo.
+- Existing legacy image/video fields and existing records are preserved. No historical files were copied, deleted, reclassified or treated as scanned.
+- Database PROTECT prevents deletion of linked assets; one-to-one constraints prevent attaching the same asset to multiple records in the same slot.
+- Advertiser REST serializers expose the association fields as read-only. Advertisers cannot supply arbitrary quarantine asset IDs.
+- Added migration `advertising.0004_general_media_asset_links`, depending on `integrations.0015_general_media_access_audit`.
+- Added regression tests for legacy creative compatibility, protected deletion, unique links and serializer restrictions.
+- Fixed the moderation centre's missing Django messages display so staff see release-gate and validation feedback after a POST/redirect.
+- This is schema groundwork only. Uploads are not yet routed into quarantine, links are not yet automatically assigned, public delivery is not enabled, and no existing adverts were migrated. Keep storage/scanning feature switches disabled until provider infrastructure is configured and separately approved.
+- CI on the newest branch head must pass before this work is considered verified.
