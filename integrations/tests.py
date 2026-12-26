@@ -1832,3 +1832,18 @@ class WorkerAlertIncidentSyncTests(TestCase):
         self.assertEqual(result["created"], 1)
         self.assertEqual(incident.severity, ETGOperationalIncident.Severity.MEDIUM)
         self.assertIn("heartbeat stale", incident.title)
+
+    def test_dry_run_reports_candidates_without_creating_incidents(self):
+        from django.utils import timezone
+        from .models import ETGOperationalIncident, ETGWorkerHeartbeat
+        from .worker_heartbeat import record_worker_heartbeat
+        from .management.commands.sync_worker_alert_incidents import sync_worker_alert_incidents
+        record_worker_heartbeat(
+            worker_name="general-media-scan",
+            instance_id="dry-run-worker-instance",
+            started_at=timezone.now(),
+            status=ETGWorkerHeartbeat.Status.ERROR,
+        )
+        result = sync_worker_alert_incidents(dry_run=True)
+        self.assertEqual(result["created"], 1)
+        self.assertEqual(ETGOperationalIncident.objects.count(), 0)
