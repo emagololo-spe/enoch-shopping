@@ -1291,17 +1291,22 @@ class AdvertisingGeneralMediaAttachmentServiceTests(TestCase):
 
     def test_upload_api_fails_closed_when_storage_or_scanning_is_disabled(self):
         from django.test import override_settings
+        from unittest.mock import patch
 
         client = APIClient()
         client.force_authenticate(user=self.owner)
         with override_settings(ETG_MEDIA_STORAGE_ENABLED=False, ETG_MEDIA_SCAN_ENABLED=False):
-            response = client.post(
-                reverse("advertising-banner-upload-media", args=[self.banner.pk]),
-                {"file": SimpleUploadedFile("banner.png", b"fake-image")},
-                format="multipart",
-            )
+            with patch(
+                "integrations.general_media_storage.store_quarantined_general_media_upload"
+            ) as store_upload:
+                response = client.post(
+                    reverse("advertising-banner-upload-media", args=[self.banner.pk]),
+                    {"file": SimpleUploadedFile("banner.png", b"fake-image")},
+                    format="multipart",
+                )
         self.assertEqual(response.status_code, 503)
-        self.assertFalse(response.data["accepted"])
+        self.assertNotIn("asset_id", response.data)
+        store_upload.assert_not_called()
 
     def test_upload_api_sends_file_to_private_quarantine_and_attaches_it(self):
         from django.test import override_settings
