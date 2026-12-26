@@ -327,6 +327,14 @@ ETG_TRADE_STORAGE_ACCESS_KEY_ID = os.getenv("ETG_TRADE_STORAGE_ACCESS_KEY_ID", "
 ETG_TRADE_STORAGE_SECRET_ACCESS_KEY = os.getenv("ETG_TRADE_STORAGE_SECRET_ACCESS_KEY", "")
 ETG_TRADE_STORAGE_KMS_KEY_ID = os.getenv("ETG_TRADE_STORAGE_KMS_KEY_ID", "").strip()
 
+# Malware scanning is opt-in and requires a separately managed ClamAV daemon.
+ETG_TRADE_SCAN_ENABLED = os.getenv("ETG_TRADE_SCAN_ENABLED", "false").lower() in {"1", "true", "yes"}
+ETG_TRADE_SCAN_CLAMAV_HOST = os.getenv("ETG_TRADE_SCAN_CLAMAV_HOST", "").strip()
+ETG_TRADE_SCAN_CLAMAV_PORT = int(os.getenv("ETG_TRADE_SCAN_CLAMAV_PORT", "3310"))
+ETG_TRADE_SCAN_TIMEOUT_SECONDS = int(os.getenv("ETG_TRADE_SCAN_TIMEOUT_SECONDS", "90"))
+ETG_TRADE_SCAN_MAX_BYTES = int(os.getenv("ETG_TRADE_SCAN_MAX_BYTES", str(20 * 1024 * 1024)))
+ETG_TRADE_SCAN_POLL_SECONDS = int(os.getenv("ETG_TRADE_SCAN_POLL_SECONDS", "5"))
+
 
 # ============================================================
 # DEFAULT PRIMARY KEY
