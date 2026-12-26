@@ -21,3 +21,18 @@ def ticket_response_sla(ticket, now=None):
     active = ticket.status not in ("resolved", "closed")
     return {"target_hours": hours, "due_at": due_at, "overdue": active and now > due_at,
             "remaining_seconds": max(0, int((due_at - now).total_seconds())) if active else 0}
+
+
+def privacy_review_overdue(request_item, now=None):
+    """Operational review-age flag; not a statutory privacy response deadline."""
+    from datetime import timedelta
+    now = now or timezone.now()
+    try:
+        days = int(getattr(settings, "ETG_PRIVACY_REVIEW_TARGET_DAYS", 7))
+    except (TypeError, ValueError):
+        days = 7
+    if days < 1:
+        days = 7
+    active = request_item.status in {"received", "reviewing", "needs_information", "approved"}
+    due_at = request_item.received_at + timedelta(days=days)
+    return {"target_days": days, "due_at": due_at, "overdue": active and now > due_at}
