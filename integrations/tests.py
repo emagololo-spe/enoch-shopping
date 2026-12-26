@@ -809,18 +809,18 @@ class ClamAVHealthCheckTests(TestCase):
         connection = Mock()
         connection.__enter__ = Mock(return_value=connection)
         connection.__exit__ = Mock(return_value=False)
-        connection.recv.return_value = b"PONG\\0"
+        connection.recv.return_value = b"PONG\0"
         connect.return_value = connection
         scanner = ClamAVScanner(host="clamav.internal")
         self.assertTrue(scanner.ping())
-        connection.sendall.assert_called_once_with(b"PING\\0")
+        connection.sendall.assert_called_once_with(b"PING\0")
 
     @patch("integrations.clamav_scanner.socket.create_connection")
     def test_daemon_ping_failure_fails_closed(self, connect):
         connection = Mock()
         connection.__enter__ = Mock(return_value=connection)
         connection.__exit__ = Mock(return_value=False)
-        connection.recv.return_value = b"NOT-PONG\\0"
+        connection.recv.return_value = b"NOT-PONG\0"
         connect.return_value = connection
         scanner = ClamAVScanner(host="clamav.internal")
         with self.assertRaises(MalwareScanError):
