@@ -416,3 +416,7 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Evidence register displays scan status and scanner metadata.
 - [x] Acceptance is blocked until a trusted clean scan result exists.
 - [ ] Actual scanner provider, quarantine workflow, worker and file upload remain pending; the UI does not imply scanning is live.
+
+
+- [x] Restricted evidence register includes historical scanner outcomes and references.
+- [ ] Real malware scanning and quarantine are pending integration; displayed history is empty until a trusted scanner adapter is connected.
