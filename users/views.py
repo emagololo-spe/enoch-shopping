@@ -222,3 +222,79 @@ def customer_security_center(request):
         "email_verified": request.user.email_verified,
         "phone_verified": request.user.phone_verified,
     })
+
+
+from django.contrib import messages as django_messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+from .models import CustomerDataRightsRequest, CustomerDataRightsEvent
+
+
+@login_required
+def customer_privacy_centre(request):
+    """Self-service privacy request intake; fulfilment remains a controlled staff process."""
+    if request.method == "POST":
+        request_type = str(request.POST.get("request_type", "")).strip()
+        description = str(request.POST.get("description", "")).strip()
+        affected_data = str(request.POST.get("affected_data", "")).strip()
+        valid_types = {choice[0] for choice in CustomerDataRightsRequest.RequestType.choices}
+        if request_type not in valid_types or not description or len(description) > 3000 or len(affected_data) > 500:
+            django_messages.error(request, "Choose a request type and provide a description of no more than 3,000 characters.")
+            return redirect("customer_privacy_centre")
+        active_statuses = (
+            CustomerDataRightsRequest.Status.RECEIVED,
+            CustomerDataRightsRequest.Status.REVIEWING,
+            CustomerDataRightsRequest.Status.NEEDS_INFORMATION,
+            CustomerDataRightsRequest.Status.APPROVED,
+        )
+        if CustomerDataRightsRequest.objects.filter(
+            requester=request.user, status__in=active_statuses
+        ).count() >= 5:
+            django_messages.error(request, "You already have five open privacy requests. Please wait for ETG to review them.")
+            return redirect("customer_privacy_centre")
+        with transaction.atomic():
+            item = CustomerDataRightsRequest.objects.create(
+                requester=request.user,
+                request_type=request_type,
+                description=description,
+                affected_data=affected_data,
+            )
+            CustomerDataRightsEvent.objects.create(
+                request=item, actor=request.user, previous_status="",
+                new_status=item.status, note="Customer submitted a privacy-rights request.",
+            )
+        django_messages.success(request, f"Your privacy request #{item.pk} has been received. ETG staff will review it.")
+        return redirect("customer_privacy_centre")
+
+    requests = CustomerDataRightsRequest.objects.filter(
+        requester=request.user
+    ).prefetch_related("events")
+    return render(request, "users/privacy_centre.html", {
+        "privacy_requests": requests,
+        "request_types": CustomerDataRightsRequest.RequestType.choices,
+    })
+
+
+@login_required
+@require_POST
+def withdraw_customer_privacy_request(request, request_id):
+    with transaction.atomic():
+        item = get_object_or_404(
+            CustomerDataRightsRequest.objects.select_for_update(),
+            pk=request_id, requester=request.user,
+        )
+        if item.status != CustomerDataRightsRequest.Status.RECEIVED:
+            django_messages.error(request, "Only a newly received request can be withdrawn here. Contact ETG support for help with a request already under review.")
+            return redirect("customer_privacy_centre")
+        previous = item.status
+        item.status = CustomerDataRightsRequest.Status.WITHDRAWN
+        item.closed_at = timezone.now()
+        item.save(update_fields=("status", "closed_at", "updated_at"))
+        CustomerDataRightsEvent.objects.create(
+            request=item, actor=request.user, previous_status=previous,
+            new_status=item.status, note="Customer withdrew the request before staff review.",
+        )
+    django_messages.success(request, f"Privacy request #{item.pk} was withdrawn.")
+    return redirect("customer_privacy_centre")
