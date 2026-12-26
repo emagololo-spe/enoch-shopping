@@ -564,6 +564,8 @@ class AccountingPeriod(models.Model):
             previous = AccountingPeriod.objects.get(pk=self.pk)
             if previous.status == self.Status.CLOSED:
                 raise ValidationError("Closed accounting periods are immutable.")
+            if any(getattr(previous, field) != getattr(self, field) for field in ("code", "name", "start_date", "end_date", "created_by_id")):
+                raise ValidationError("Accounting period definitions cannot be edited after creation.")
             if self.status == self.Status.CLOSED and not getattr(self, "_closing_via_service", False):
                 raise ValidationError("Use the controlled accounting period close service.")
         self.__dict__.pop("_closing_via_service", None)
@@ -573,6 +575,8 @@ class AccountingPeriod(models.Model):
     def delete(self, *args, **kwargs):
         if self.status == self.Status.CLOSED or self.closed_at:
             raise ValidationError("Closed accounting periods cannot be deleted.")
+        if JournalEntry.objects.filter(entry_date__gte=self.start_date, entry_date__lte=self.end_date).exists():
+            raise ValidationError("Accounting periods containing journal activity cannot be deleted.")
         super().delete(*args, **kwargs)
 
     def __str__(self):
