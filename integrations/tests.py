@@ -1589,7 +1589,8 @@ class ETGOperationalIncidentServiceTests(TestCase):
         from .models import ETGOperationalIncident, ETGOperationalIncidentEvent
         from .operational_incidents import (
             create_operational_incident, acknowledge_operational_incident,
-            resolve_operational_incident, reopen_operational_incident,
+            assign_operational_incident, resolve_operational_incident,
+            reopen_operational_incident,
         )
         incident = create_operational_incident(
             actor=self.staff, title="Scanner unavailable",
@@ -1597,6 +1598,11 @@ class ETGOperationalIncidentServiceTests(TestCase):
             source="general-media-scan", severity="high",
         )
         self.assertEqual(incident.status, ETGOperationalIncident.Status.OPEN)
+        assign_operational_incident(
+            incident_id=incident.pk, actor=self.supervisor, assignee=self.staff,
+        )
+        incident.refresh_from_db()
+        self.assertEqual(incident.assigned_to_id, self.staff.pk)
         acknowledge_operational_incident(
             incident_id=incident.pk, actor=self.staff, note="Investigating service logs.",
         )
