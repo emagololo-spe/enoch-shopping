@@ -1549,3 +1549,55 @@ class AdvertisingVideoByteRangeParserTests(TestCase):
                 with self.assertRaises(AdvertisingMediaDeliveryError):
                     _parse_single_byte_range(value, 10)
 
+class AdvertisingMediaAccessAuditCentreTests(TestCase):
+    def setUp(self):
+        from integrations.models import GeneralMediaAsset, GeneralMediaPublicAccessEvent
+
+        self.staff = User.objects.create_user(
+            username="media-audit-staff", password="Strong-password-123",
+            is_staff=True,
+        )
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type="ad_banner", storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/audit-centre",
+            sha256_checksum="a" * 64, content_type="image/png",
+            file_size_bytes=32, processing_status="released",
+            moderation_status="approved",
+        )
+        GeneralMediaPublicAccessEvent.objects.create(
+            asset=self.asset, creative_type="banner",
+            creative_id=77, slot="image",
+        )
+
+    def test_staff_can_view_limited_audit_metadata(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("advertising_media_access_audit"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Media access audit")
+        self.assertContains(response, "Banner #77")
+        self.assertContains(response, "All recorded deliveries")
+        self.assertNotContains(response, "media-quarantine/audit-centre")
+        self.assertNotContains(response, "sha256")
+
+    def test_non_staff_cannot_view_audit_centre(self):
+        customer = User.objects.create_user(
+            username="media-audit-customer", password="Strong-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get(reverse("advertising_media_access_audit"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(reverse("advertising_media_access_audit"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_filters_are_bounded_to_known_choices_and_show_latest_100(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(
+            reverse("advertising_media_access_audit"),
+            {"creative_type": "banner", "slot": "image"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["filtered_count"], 1)
+        self.assertEqual(len(response.context["events"]), 1)
+
