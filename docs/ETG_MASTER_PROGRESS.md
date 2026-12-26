@@ -3112,3 +3112,14 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Added tests for privacy assignment, customer denial, append-only event history and admin audit.
 - [ ] Staff capacity balancing, reassignment approval rules, response-time analytics and escalation automation remain future work.
 - [ ] CI for the latest dashboard and assignment changes is pending; no production deployment or migration has been performed.
+
+
+## Customer Care response history and performance reporting (2026-12-26)
+- [x] Staff-only 7/30/90-day reporting window for support and privacy operations.
+- [x] First-response timing uses the first staff-authored ticket reply; customer replies do not count as staff responses.
+- [x] Resolution timing uses recorded ticket `resolved_at`; unresolved tickets are excluded from averages.
+- [x] Privacy completion timing uses recorded `closed_at` for completed requests; open requests are excluded.
+- [x] Team activity aggregates assigned tickets, staff reply counts and privacy audit-event counts.
+- [x] Regression tests cover calculations, reporting-window validation, staff-only access and exclusion of message bodies, privacy descriptions and internal notes.
+- [ ] Historical trend charts, response SLA configuration, escalation automation and exportable management reports remain planned. Metrics are operational indicators, not legal deadlines or individual performance ratings.
+- [ ] CI execution and integrated regression verification pending; no production migration or deployment performed.
