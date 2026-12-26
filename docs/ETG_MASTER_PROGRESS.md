@@ -2894,3 +2894,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added regression tests for unconfigured provider state and user consent display. No provider secrets, private business data or live provider requests are exposed by the dashboard.
 - Corrected a stray literal newline escape in the Quick Actions markup while updating the template.
 - Dashboard image-parity checklist updated. Latest CI for this batch is pending; no production deployment or database migration performed.
+
+
+## ETG Global Connect — dashboard connection-state summaries (2026-12-26)
+- Replaced the dashboard's static, generic “Not connected” integration cards with category summaries derived from the Global Connect provider and connection records.
+- Categories show listed-provider totals, only service-verified connected counts, pending/setup or disconnected counts, and providers needing attention. A category with no listed providers is explicitly labelled as such.
+- Added a regression test that creates an available integration and marks another connected only through `record_successful_connection_check`; dashboard totals are checked against the seeded provider catalogue.
+- This is status reporting, not a claim that OAuth, provider APIs, secret vaults, webhooks or scheduled health checks are implemented. The dashboard links to the integration directory for details.
+- AI dashboard readiness/consent work is also committed; CI is still running for the latest combined branch changes. No production deployment or database migration performed.
