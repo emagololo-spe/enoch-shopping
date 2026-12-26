@@ -276,10 +276,66 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-STORAGES = {
-    "default": {
+# Customer-facing uploads use local storage by default. Enable S3-compatible
+# object storage only after a private bucket and least-privilege identity exist.
+ETG_MEDIA_STORAGE_ENABLED = os.getenv(
+    "ETG_MEDIA_STORAGE_ENABLED", "false"
+).strip().lower() in {"1", "true", "yes"}
+ETG_MEDIA_STORAGE_BUCKET = os.getenv(
+    "ETG_MEDIA_STORAGE_BUCKET", ""
+).strip()
+ETG_MEDIA_STORAGE_REGION = os.getenv(
+    "ETG_MEDIA_STORAGE_REGION", ""
+).strip()
+ETG_MEDIA_STORAGE_ENDPOINT_URL = os.getenv(
+    "ETG_MEDIA_STORAGE_ENDPOINT_URL", ""
+).strip()
+ETG_MEDIA_STORAGE_ACCESS_KEY_ID = os.getenv(
+    "ETG_MEDIA_STORAGE_ACCESS_KEY_ID", ""
+).strip()
+ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY = os.getenv(
+    "ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY", ""
+)
+
+if ETG_MEDIA_STORAGE_ENABLED:
+    from django.core.exceptions import ImproperlyConfigured
+
+    if not ETG_MEDIA_STORAGE_BUCKET or not ETG_MEDIA_STORAGE_REGION:
+        raise ImproperlyConfigured(
+            "ETG media storage requires a bucket name and region."
+        )
+    if ETG_MEDIA_STORAGE_ENDPOINT_URL and not ETG_MEDIA_STORAGE_ENDPOINT_URL.startswith("https://"):
+        raise ImproperlyConfigured(
+            "ETG media storage custom endpoints must use HTTPS."
+        )
+    if bool(ETG_MEDIA_STORAGE_ACCESS_KEY_ID) != bool(ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY):
+        raise ImproperlyConfigured(
+            "Set both ETG media storage access key and secret, or use the host's workload role."
+        )
+
+    DEFAULT_MEDIA_STORAGE = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": ETG_MEDIA_STORAGE_BUCKET,
+            "region_name": ETG_MEDIA_STORAGE_REGION,
+            "endpoint_url": ETG_MEDIA_STORAGE_ENDPOINT_URL or None,
+            "access_key": ETG_MEDIA_STORAGE_ACCESS_KEY_ID or None,
+            "secret_key": ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY or None,
+            "default_acl": None,
+            "file_overwrite": False,
+            "querystring_auth": True,
+            "querystring_expire": 300,
+            "signature_version": "s3v4",
+            "object_parameters": {"CacheControl": "max-age=300"},
+        },
+    }
+else:
+    DEFAULT_MEDIA_STORAGE = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
-    },
+    }
+
+STORAGES = {
+    "default": DEFAULT_MEDIA_STORAGE,
     "staticfiles": {
         "BACKEND": (
             "whitenoise.storage.CompressedStaticFilesStorage"
