@@ -17,6 +17,7 @@ urlpatterns = [
     path("business-os/advertising/moderation/", staff_campaign_moderation, name="advertising_staff_moderation"),
     path("business-os/advertising/billing/", staff_campaign_billing, name="advertising_staff_billing"),
     path("learn/", include("education.urls")),
+    path("support/", include("support.urls")),
     path("digital-services/", include("digital_services.urls")),
     path("", include("storefront.urls")),
     path("admin/", admin.site.urls),
