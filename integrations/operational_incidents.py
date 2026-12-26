@@ -2,10 +2,53 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
+import logging
 
 from users.access_control import has_division_access
 
 from .models import ETGOperationalIncident, ETGOperationalIncidentEvent
+
+logger = logging.getLogger(__name__)
+
+
+def _queue_incident_notifications(users, incident, title, message):
+    """Create private in-app alerts after the incident transaction commits."""
+    recipient_ids = sorted({user.pk for user in users if user and getattr(user, "is_active", False)})
+    if not recipient_ids:
+        return
+
+    def deliver():
+        from django.contrib.auth import get_user_model
+        from notifications.services import create_notification
+        recipients = get_user_model().objects.filter(pk__in=recipient_ids, is_active=True)
+        for recipient in recipients:
+            try:
+                create_notification(
+                    recipient, title, message,
+                    notification_type="system",
+                    related_id=incident.pk,
+                    related_type="operational_incident",
+                )
+            except Exception:
+                logger.exception("Could not deliver ETG incident notification for incident %s", incident.pk)
+
+    transaction.on_commit(deliver)
+
+
+def _incident_supervisors():
+    from django.contrib.auth import get_user_model
+    return get_user_model().objects.filter(
+        is_active=True, is_staff=True,
+        groups__name__in=(
+            "ETG:DIVISION:infrastructure:supervisor",
+            "ETG:DIVISION:infrastructure:owner",
+            "ETG:GROUP:ADMIN",
+        ),
+    ).distinct()
+
+
+def _incident_owners(incident):
+    return [incident.created_by, incident.assigned_to]
 
 
 def _require_incident_staff(actor, minimum_role="staff"):
@@ -35,6 +78,10 @@ def create_operational_incident(*, actor, title, summary, source, severity="medi
         title=title, summary=summary, source=source, severity=severity, created_by=actor,
     )
     _event(incident, actor, ETGOperationalIncidentEvent.Action.CREATED)
+    _queue_incident_notifications(
+        _incident_supervisors(), incident, "New ETG operational incident",
+        f"{incident.get_severity_display()} incident recorded: {incident.title}",
+    )
     return incident
 
 
@@ -49,6 +96,10 @@ def acknowledge_operational_incident(*, incident_id, actor, note=""):
     incident.acknowledged_at = timezone.now()
     incident.save(update_fields=("status", "acknowledged_by", "acknowledged_at", "updated_at"))
     _event(incident, actor, ETGOperationalIncidentEvent.Action.ACKNOWLEDGED, note)
+    _queue_incident_notifications(
+        _incident_owners(incident), incident, "ETG incident acknowledged",
+        f"Your incident has been acknowledged: {incident.title}",
+    )
     return incident
 
 
@@ -63,6 +114,10 @@ def assign_operational_incident(*, incident_id, actor, assignee):
     incident.assigned_to = assignee
     incident.save(update_fields=("assigned_to", "updated_at"))
     _event(incident, actor, ETGOperationalIncidentEvent.Action.ASSIGNED, f"Assigned to infrastructure user {assignee.pk}.")
+    _queue_incident_notifications(
+        [assignee], incident, "ETG incident assigned to you",
+        f"You have been assigned an operational incident: {incident.title}",
+    )
     return incident
 
 
@@ -81,6 +136,10 @@ def resolve_operational_incident(*, incident_id, actor, note):
     incident.resolution_note = note
     incident.save(update_fields=("status", "resolved_by", "resolved_at", "resolution_note", "updated_at"))
     _event(incident, actor, ETGOperationalIncidentEvent.Action.RESOLVED, note)
+    _queue_incident_notifications(
+        _incident_owners(incident), incident, "ETG incident resolved",
+        f"The operational incident has been marked resolved: {incident.title}",
+    )
     return incident
 
 
@@ -104,4 +163,9 @@ def reopen_operational_incident(*, incident_id, actor, note):
         "resolved_at", "resolution_note", "updated_at",
     ))
     _event(incident, actor, ETGOperationalIncidentEvent.Action.REOPENED, note)
+    _queue_incident_notifications(
+        list(_incident_owners(incident)) + list(_incident_supervisors()),
+        incident, "ETG incident reopened",
+        f"An operational incident has been reopened: {incident.title}",
+    )
     return incident
