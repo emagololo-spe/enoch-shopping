@@ -3510,3 +3510,12 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - The dashboard does not run external provider probes on page load, expose bucket names/regions/endpoints/credentials, enumerate private objects, or record failed public delivery attempts. Delivery metric counts successful delivery audit events only.
 - Added regression assertions for aggregate metrics, safe configuration messaging and private-location non-disclosure.
 - CI for the current feature set must pass on the latest branch head before treating it as verified. No feature switches were enabled and no production infrastructure, migration or deployment was changed.
+
+
+### ETG Infrastructure Operations Centre (2026-12-26)
+- Added a read-only staff workspace at /business-os/infrastructure/ for authenticated staff with Infrastructure Viewer access.
+- Executes a minimal SELECT 1 against the configured application database and reports only Connected/Unavailable/Check failed; database hostnames, credentials, connection strings and raw provider errors are never exposed.
+- Shows the configured database engine category, private-media storage switch, malware-scanning switch and Django DEBUG state.
+- Explicitly distinguishes a configuration switch from verified provider/worker health. No external storage/scanner probes, restarts, configuration writes, alert delivery or destructive actions are performed.
+- Added a Business OS shortcut visible in the existing Infrastructure access section and regression tests for viewer access, unscoped staff denial and customer redirection.
+- Provider-level health, worker heartbeats, alert delivery and uptime history remain future work. No production deployment, migration or infrastructure activation was performed.
