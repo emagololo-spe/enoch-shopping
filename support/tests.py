@@ -191,3 +191,64 @@ class StaffCustomerCareDashboardTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.privacy.refresh_from_db()
         self.assertIsNone(self.privacy.assigned_to)
+
+    def test_performance_report_calculates_first_response_resolution_and_privacy_completion(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from users.models import CustomerDataRightsEvent, CustomerDataRightsRequest
+        now = timezone.now()
+        ticket = SupportTicket.objects.create(
+            requester=self.customer, subject="Measured ticket",
+            created_at=now - timedelta(hours=10),
+        )
+        TicketReply.objects.create(
+            ticket=ticket, author=self.customer, body="Customer follow-up",
+            created_at=now - timedelta(hours=9),
+        )
+        TicketReply.objects.create(
+            ticket=ticket, author=self.agent, body="Private staff response",
+            created_at=now - timedelta(hours=8),
+        )
+        ticket.status = SupportTicket.Status.RESOLVED
+        ticket.resolved_at = now - timedelta(hours=2)
+        ticket.save(update_fields=("status", "resolved_at"))
+        privacy = CustomerDataRightsRequest.objects.create(
+            requester=self.customer,
+            request_type=CustomerDataRightsRequest.RequestType.ACCESS,
+            description="Secret privacy description",
+            received_at=now - timedelta(hours=6),
+        )
+        privacy.status = CustomerDataRightsRequest.Status.COMPLETED
+        privacy.closed_at = now - timedelta(hours=1)
+        privacy.save(update_fields=("status", "closed_at"))
+        CustomerDataRightsEvent.objects.create(
+            request=privacy, actor=self.agent,
+            previous_status="reviewing", new_status="completed",
+            note="Sensitive internal note must not appear",
+        )
+        self.client.force_login(self.agent)
+        response = self.client.get(reverse("support:staff_customer_care"), {"period": "30"})
+        self.assertEqual(response.status_code, 200)
+        report = response.context["performance"]
+        self.assertEqual(report["tickets_created"], 2)
+        self.assertEqual(report["tickets_with_staff_response"], 1)
+        self.assertEqual(report["first_response_hours"], 2.0)
+        self.assertEqual(report["tickets_resolved"], 1)
+        self.assertEqual(report["resolution_hours"], 8.0)
+        self.assertEqual(report["privacy_received"], 1)
+        self.assertEqual(report["privacy_completed"], 1)
+        self.assertEqual(report["privacy_completion_hours"], 5.0)
+        self.assertContains(response, "care-agent")
+        self.assertNotContains(response, "Private staff response")
+        self.assertNotContains(response, "Secret privacy description")
+        self.assertNotContains(response, "Sensitive internal note must not appear")
+
+    def test_performance_period_is_limited_to_supported_windows(self):
+        self.client.force_login(self.agent)
+        response = self.client.get(reverse("support:staff_customer_care"), {"period": "365"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["performance"]["period_days"], 30)
+
+    def test_performance_report_is_staff_only(self):
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(reverse("support:staff_customer_care"), {"period": "7"}).status_code, 403)
