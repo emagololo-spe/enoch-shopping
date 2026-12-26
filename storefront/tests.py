@@ -475,6 +475,9 @@ class StaffFinancialControlCenterTests(TestCase):
         self.assertContains(response, "/api/admin/group-finance/ledger/profit-and-loss/")
         self.assertContains(response, "/api/admin/group-finance/ledger/balance-sheet/")
         self.assertContains(response, "Generate profit")
+        self.assertContains(response, "Accounting Periods &amp; Closing")
+        self.assertContains(response, "/api/admin/group-finance/ledger/periods/")
+        self.assertContains(response, "Create accounting period")
 
     def test_non_staff_cannot_open_financial_control_centre(self):
         User = get_user_model()
