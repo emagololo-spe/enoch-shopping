@@ -129,21 +129,21 @@ This checklist describes the target product, not a claim that every pictured cap
 
 | Reference element | Required behaviour | Status |
 |---|---|---|
-| Latest News & Updates / View All | Editorial feed with dated, attributable content | Planned |
-| ETG expands global partnerships | Only publish verified company announcements | Planned |
-| Learn with ETG Education | Link to learning catalogue | Planned |
-| Grow Your Business | Link to business tools/onboarding | Partial |
-| ETG Worldwide Vision | “A smarter, connected and prosperous world” brand panel | Partial |
-| Join ETG Today | Registration/onboarding CTA | Partial |
+| Latest News & Updates / View All | Editorial feed with dated, attributable content | Partial (staff-authored, dated, category-labelled announcements; dashboard latest-three panel and public feed exclude drafts/future items; scheduled workflow and media attachments pending) |
+| ETG expands global partnerships | Only publish verified company announcements | Planned (no partnership announcement is published without verified evidence) |
+| Learn with ETG Education | Link to learning catalogue | Partial (education catalogue link exists) |
+| Grow Your Business | Link to business tools/onboarding | Partial (dashboard panel links to Seller Centre; broader business onboarding pending) |
+| ETG Worldwide Vision | “A smarter, connected and prosperous world” brand panel | Implemented (vision panel now appears on dashboard with Uganda-to-global mission statement) |
+| Join ETG Today | Registration/onboarding CTA | Partial (dashboard CTA links to the existing registration route; full guided ETG onboarding remains pending) |
 
 ## 10. Footer trust strip
 
 | Reference element | Required behaviour | Status |
 |---|---|---|
-| Secure & Reliable / Your data is protected | Accurate security claims supported by controls and policies | Partial |
-| Global Reach / Local to Worldwide | Localisation, country/currency support and international readiness | Partial |
-| 24/7 Support / We are here to help | Only promise staffed support if service coverage exists; otherwise state support hours | Planned |
-| Trusted Partners / Grow together | Verified partner directory and consent-based logos | Planned |
+| Secure & Reliable / Your data is protected | Accurate security claims supported by controls and policies | Partial (trust strip describes existing account controls and role-scoped workspaces without promising absolute security) |
+| Global Reach / Local to Worldwide | Localisation, country/currency support and international readiness | Partial (Uganda-first positioning; international rollout remains planned) |
+| 24/7 Support / We are here to help | Only promise staffed support if service coverage exists; otherwise state support hours | Partial (support ticket link and honest notice that response hours are not guaranteed; no 24/7 claim) |
+| Trusted Partners / Grow together | Verified partner directory and consent-based logos | Partial (provider verification status is disclosed; public verified partner directory and approved logos pending) |
 | ETG — Building a Smarter, Connected and Prosperous World | Consistent company tagline | Partial |
 
 ## 11. Global acceptance requirements not visible as a single card
