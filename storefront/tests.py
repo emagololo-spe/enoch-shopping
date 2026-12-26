@@ -1478,3 +1478,29 @@ class EtgDashboardFinanceNavigationTests(TestCase):
         self.assertNotContains(response, "/business-os/ledger-reconciliation/")
         self.assertNotContains(response, "/business-os/finance-reconciliation/")
         self.assertNotContains(response, "/business-os/advertising/billing/")
+
+
+class EtgDashboardGlobalConnectNavigationTests(TestCase):
+    def test_global_connect_directory_is_available_from_dashboard(self):
+        customer = get_user_model().objects.create_user(
+            username="etg-connect-navigation-customer",
+            email="etg-connect-navigation-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="/integrations/"')
+        self.assertNotContains(response, 'href="/integrations/business-os/"')
+
+    def test_staff_dashboard_exposes_integration_management(self):
+        staff = get_user_model().objects.create_user(
+            username="etg-connect-navigation-staff",
+            email="etg-connect-navigation-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="/integrations/business-os/"')
