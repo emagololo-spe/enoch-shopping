@@ -279,8 +279,15 @@ class ShoppingDivisionSellerProfileGovernanceTests(APITestCase):
         from users.access_control import division_group_name
         self.Group = Group
         self.division_group_name = division_group_name
-        self.staff = User.objects.create_user(username="seller-admin-staff", is_staff=True)
-        self.owner = User.objects.create_user(username="seller-profile-owner")
+        self.staff = User.objects.create_user(
+            username="seller-admin-staff",
+            email="seller-admin-staff@example.test",
+            is_staff=True,
+        )
+        self.owner = User.objects.create_user(
+            username="seller-profile-owner",
+            email="seller-profile-owner@example.test",
+        )
         self.seller = SellerProfile.objects.create(
             user=self.owner, store_name="Governance Store", store_slug="governance-store",
         )
