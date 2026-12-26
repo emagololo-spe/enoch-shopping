@@ -618,3 +618,29 @@ class GeneralMediaScanEvent(models.Model):
 
     def __str__(self):
         return f"{self.asset_id}: {self.scanner_name} — {self.outcome}"
+
+
+class GeneralMediaModerationEvent(models.Model):
+    """Append-only audit of general-media moderation and release decisions."""
+
+    class Action(models.TextChoices):
+        APPROVED = "approved", "Approved for release"
+        REJECTED = "rejected", "Rejected"
+        RELEASED = "released", "Released from quarantine"
+
+    asset = models.ForeignKey(GeneralMediaAsset, on_delete=models.PROTECT, related_name="moderation_events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="etg_media_moderation_events")
+    action = models.CharField(max_length=16, choices=Action.choices)
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("General media moderation events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("General media moderation events cannot be deleted.")
