@@ -129,6 +129,64 @@ class FinanceAuditEventListView(generics.ListAPIView):
     queryset = FinanceAuditEvent.objects.select_related("actor")
 
 
+class SellerPayoutReviewView(StaffAPIView):
+    """Finance supervisor review of a seller payout request."""
+
+    etg_sensitive_action = True
+
+    def post(self, request, pk):
+        from sellers.models import SellerPayout
+        from .services import review_seller_payout
+
+        try:
+            payout = review_seller_payout(
+                pk, request.user, request.data.get("decision", ""),
+                request.data.get("note", ""),
+            )
+        except SellerPayout.DoesNotExist:
+            return Response({"detail": "Seller payout not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response({
+            "id": payout.pk, "status": payout.status,
+            "reviewed_by": payout.reviewed_by.username,
+            "reviewed_at": payout.reviewed_at.isoformat(),
+        })
+
+
+class SellerPayoutSettleView(StaffAPIView):
+    """Record externally completed seller payment with evidence and ledger posting."""
+
+    etg_sensitive_action = True
+
+    def post(self, request, pk):
+        from sellers.models import SellerPayout
+        from .services import settle_seller_payout_with_evidence
+
+        try:
+            payout = settle_seller_payout_with_evidence(
+                pk, request.user,
+                request.data.get("provider_reference", ""),
+                request.data.get("evidence_reference", ""),
+                request.data.get("refund_reconciliation_reference", ""),
+            )
+        except SellerPayout.DoesNotExist:
+            return Response({"detail": "Seller payout not found."}, status=404)
+        except (DjangoValidationError, ValueError) as exc:
+            messages = exc.messages if isinstance(exc, DjangoValidationError) else [str(exc)]
+            return Response({"detail": messages}, status=400)
+        return Response({
+            "id": payout.pk, "status": payout.status,
+            "amount": str(payout.amount), "currency": payout.currency,
+            "provider_reference": payout.provider_reference,
+            "settlement_evidence_reference": payout.settlement_evidence_reference,
+            "refund_reconciliation_reference": payout.refund_reconciliation_reference,
+            "settled_by": payout.settled_by.username,
+            "settled_at": payout.settled_at.isoformat(),
+            "ledger_posted": True,
+        })
+
+
 class FinanceOperationsQueueView(StaffAPIView):
     """Read-only combined refund and seller-payout queues for Finance staff."""
 
