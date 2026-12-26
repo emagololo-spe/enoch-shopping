@@ -2979,3 +2979,18 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Evidence register displays scan history for staff review.
 - [ ] CI validation for scan state, event migration and audit tests is pending.
 - [ ] Scanner engine, queue worker, quarantine bucket and actual file scanning are not connected; no file is uploaded or scanned yet.
+
+
+### Private ClamAV scanner worker foundation
+- [x] Added a bounded ClamAV INSTREAM client with host/port/timeout validation, maximum byte limit and SHA-256 calculation.
+- [x] Added a private Django management-command worker; no public HTTP scanner endpoint.
+- [x] Worker requires both scanning and private storage feature switches and a successful private-bucket control verification before starting.
+- [x] Worker claims queued evidence under a database row lock and reads only the dedicated quarantine backend/prefix.
+- [x] Worker compares object length, scanned byte count and SHA-256 with recorded metadata; all failures become ERROR, never CLEAN.
+- [x] Added scan-in-progress state, lease timestamps, ten-minute stale-lease recovery and graceful SIGTERM handling.
+- [x] Re-scans clear earlier staff acceptance while the scan is pending.
+- [x] Added tests for ClamAV protocol outcomes, invalid hosts, size limits, disabled worker and quarantine-only object access.
+- [x] Added operational guide at docs/ETG_MALWARE_SCAN_WORKER.md.
+- [ ] CI for worker, protocol tests and migrations is pending.
+- [ ] No ClamAV daemon or private bucket has been provisioned; worker is not deployed and both feature switches remain false.
+- [ ] No upload, quarantine writer, clean-object promotion or retrieval path exists yet.
