@@ -589,3 +589,10 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Unscoped staff are denied access to payout administration.
 - [ ] Automated provider disbursement, bank/mobile-money reconciliation and production settlement integrations remain pending.
 - [ ] CI verification pending; no production deployment or migration.
+
+
+## Finance refund test correction (2026-12-26)
+
+- Updated Finance viewer and unscoped staff refund-list tests to inspect the paginated `results` collection rather than the response envelope keys.
+- This is a test-only correction; no customer or staff access policy was changed.
+- Fresh CI verification pending; no deployment or migration.
