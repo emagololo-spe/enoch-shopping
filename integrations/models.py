@@ -297,6 +297,13 @@ class TradeEvidenceRecord(models.Model):
         REJECTED = "rejected", "Rejected or unreadable"
         REPLACEMENT = "replacement", "Replacement requested"
 
+    class ScanStatus(models.TextChoices):
+        NOT_SCANNED = "not_scanned", "Not scanned"
+        QUEUED = "queued", "Queued for malware scan"
+        CLEAN = "clean", "Scanner reported clean"
+        INFECTED = "infected", "Malware detected"
+        ERROR = "error", "Scanner error"
+
     compliance_review = models.ForeignKey(
         TradeComplianceReview, on_delete=models.CASCADE, related_name="evidence_records"
     )
@@ -310,6 +317,10 @@ class TradeEvidenceRecord(models.Model):
     content_type = models.CharField(max_length=120, blank=True)
     file_size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
     review_status = models.CharField(max_length=16, choices=ReviewStatus.choices, default=ReviewStatus.PENDING)
+    scan_status = models.CharField(max_length=16, choices=ScanStatus.choices, default=ScanStatus.NOT_SCANNED)
+    scanner_name = models.CharField(max_length=80, blank=True)
+    scan_reference = models.CharField(max_length=160, blank=True)
+    scanned_at = models.DateTimeField(null=True, blank=True)
     private_review_note = models.TextField(max_length=2000, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="recorded_trade_evidence")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_trade_evidence")
@@ -334,6 +345,8 @@ class TradeEvidenceRecord(models.Model):
             raise ValidationError({"private_object_key": "Use a private object key, not a URL or filesystem traversal path."})
         if self.content_type and len(self.content_type) > 120:
             raise ValidationError({"content_type": "Content type is too long."})
+        if self.review_status == self.ReviewStatus.ACCEPTED and self.scan_status != self.ScanStatus.CLEAN:
+            raise ValidationError({"review_status": "Evidence cannot be accepted until the trusted malware scanner reports clean."})
 
     def __str__(self):
         return f"{self.title} — {self.compliance_review.opportunity.title}"
