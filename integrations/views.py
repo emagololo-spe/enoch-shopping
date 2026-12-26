@@ -414,10 +414,14 @@ def update_trade_evidence_record(request, evidence_id):
     if status not in {value for value, _label in TradeEvidenceRecord.ReviewStatus.choices}:
         messages.error(request, "Choose a valid evidence review status.")
         return redirect("integrations:trade_evidence_register")
+    if status == TradeEvidenceRecord.ReviewStatus.ACCEPTED and record.scan_status != TradeEvidenceRecord.ScanStatus.CLEAN:
+        messages.error(request, "Evidence cannot be accepted until the trusted malware scanner reports clean.")
+        return redirect("integrations:trade_evidence_register")
     record.review_status = status
     record.private_review_note = request.POST.get("private_review_note", "").strip()[:2000]
     record.reviewed_by = request.user
     record.reviewed_at = timezone.now()
+    record.full_clean()
     record.save(update_fields=("review_status", "private_review_note", "reviewed_by", "reviewed_at", "updated_at"))
     LogEntry.objects.log_action(
         user_id=request.user.pk,
