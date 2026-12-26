@@ -1661,6 +1661,15 @@ class ETGOperationalIncidentCentreViewTests(TestCase):
         )
         group, _ = Group.objects.get_or_create(name="ETG:DIVISION:infrastructure:staff")
         self.staff.groups.add(group)
+        self.supervisor = get_user_model().objects.create_user(
+            username="incident-centre-supervisor",
+            email="incident-centre-supervisor@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        supervisor_group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:infrastructure:supervisor"
+        )
+        self.supervisor.groups.add(supervisor_group)
 
     def test_infrastructure_staff_can_record_incident_from_centre(self):
         self.client.force_login(self.staff)
