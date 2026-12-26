@@ -596,3 +596,15 @@ This checklist describes the target product, not a claim that every pictured cap
 - Updated Finance viewer and unscoped staff refund-list tests to inspect the paginated `results` collection rather than the response envelope keys.
 - This is a test-only correction; no customer or staff access policy was changed.
 - Fresh CI verification pending; no deployment or migration.
+
+
+
+## Dashboard parity — Finance operational control centre (2026-12-26)
+
+- [x] Unified read-only refund and seller-payout queues added to the Finance API.
+- [x] Existing refund and payout event histories surfaced without creating duplicate audit ledgers.
+- [x] Finance viewer access inherited; unscoped staff denied; write methods are not exposed.
+- [x] Payout destination references excluded from the combined queue response.
+- [x] Totals grouped by currency and status, never added across currencies.
+- [ ] CI verification for this new endpoint pending.
+- [ ] Actual payment-provider settlement and external bank/mobile-money reconciliation remain separate future integrations.
