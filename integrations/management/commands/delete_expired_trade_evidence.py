@@ -85,6 +85,7 @@ class Command(BaseCommand):
                     or locked.review_status != TradeEvidenceRecord.ReviewStatus.ACCEPTED
                     or locked.scan_status != TradeEvidenceRecord.ScanStatus.CLEAN
                     or locked.storage_backend != "s3-approved"
+                    or locked.private_object_key != key
                     or not locked.private_object_key.startswith("approved/")
                     or locked.storage_deleted_at is not None
                 ):
