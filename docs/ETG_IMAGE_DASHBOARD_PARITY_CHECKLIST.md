@@ -579,3 +579,13 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Regression tests cover unscoped staff denial and viewer read-only behaviour.
 - [ ] Provider settlement, payout execution and customer refund notifications remain separate pending workflows; approval is not payment.
 - [ ] CI verification pending; no production migration or deployment.
+
+
+## Dashboard parity — Finance seller payout administration (2026-12-26)
+
+- [x] Finance viewers can inspect seller payout records and immutable event history.
+- [x] Finance supervisors can manage payout processing and settlement evidence.
+- [x] Payout creation remains seller-originated; staff cannot create or delete payout records in Django Admin.
+- [x] Unscoped staff are denied access to payout administration.
+- [ ] Automated provider disbursement, bank/mobile-money reconciliation and production settlement integrations remain pending.
+- [ ] CI verification pending; no production deployment or migration.
