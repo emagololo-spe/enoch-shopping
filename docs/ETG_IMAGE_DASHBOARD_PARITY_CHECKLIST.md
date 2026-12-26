@@ -359,3 +359,7 @@ This checklist describes the target product, not a claim that every pictured cap
 - [ ] Configure a vetted provider hostname and deployment secret; verify real connectivity before enabling live responses.
 - [ ] Secure response streaming, formal safety evaluation and scheduled provider health checks.
 - [ ] Permission-aware retrieval from ETG business data, with per-division authorisation and audit logging; no business records are exposed to the assistant in this foundation.
+
+
+- [x] ETG AI public marketplace knowledge: bounded lookup of active catalogue listings in active categories, restricted to platform-owned and verified-seller products; general/marketplace scopes only. No customer, finance, staff, seller-private or logistics records are sent to the provider.
+- [ ] Provider consent/notice and deployment-level privacy review before live third-party AI use.
