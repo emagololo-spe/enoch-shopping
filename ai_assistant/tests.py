@@ -3,9 +3,10 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from django.urls import reverse
 
-from .models import AIProviderConfig, Conversation, Message
+from .models import AI_DATA_CONSENT_VERSION, AIDataConsent, AIProviderConfig, Conversation, Message
 from .services import (
     AIProviderUnavailable, build_public_marketplace_context, generate_reply, provider_readiness,
 )
@@ -43,6 +44,45 @@ class ETGAIAssistantTests(TestCase):
         self.assertEqual(self.client.get(reverse("ai_assistant:conversation", args=[self.conversation.pk])).status_code, 404)
         self.assertEqual(self.client.get(reverse("ai_assistant:conversation_api", args=[self.conversation.pk])).status_code, 404)
         self.assertEqual(self.client.post(reverse("ai_assistant:archive", args=[self.conversation.pk])).status_code, 404)
+
+    def test_provider_request_is_blocked_without_user_consent(self):
+        AIProviderConfig.objects.create(
+            name="Test",
+            model_name="model-x",
+            api_base_url="https://api.example.test/v1",
+            credential_reference="ETG_AI_API_KEY",
+        )
+        with patch("ai_assistant.services.urlopen") as mock_urlopen:
+            with self.assertRaises(AIProviderUnavailable):
+                generate_reply(self.conversation)
+        mock_urlopen.assert_not_called()
+
+    def test_user_can_grant_and_revoke_external_ai_consent(self):
+        self.client.force_login(self.customer)
+        url = reverse("ai_assistant:conversation", args=[self.conversation.pk])
+        denied = self.client.post(url, {"action": "grant_ai_consent"})
+        self.assertEqual(denied.status_code, 302)
+        self.assertFalse(AIDataConsent.objects.filter(user=self.customer).exists())
+
+        granted = self.client.post(url, {
+            "action": "grant_ai_consent",
+            "consent_confirmed": "yes",
+        })
+        self.assertEqual(granted.status_code, 302)
+        consent = AIDataConsent.objects.get(user=self.customer)
+        self.assertTrue(consent.is_current)
+        self.assertTrue(self.client.get(
+            reverse("ai_assistant:conversation_api", args=[self.conversation.pk])
+        ).json()["external_ai_consent"])
+
+        revoked = self.client.post(url, {"action": "revoke_ai_consent"})
+        self.assertEqual(revoked.status_code, 302)
+        consent.refresh_from_db()
+        self.assertIsNotNone(consent.revoked_at)
+        self.assertFalse(consent.is_current)
+        self.assertFalse(self.client.get(
+            reverse("ai_assistant:conversation_api", args=[self.conversation.pk])
+        ).json()["external_ai_consent"])
 
     def test_provider_settings_are_staff_only(self):
         self.client.force_login(self.customer)
@@ -93,6 +133,11 @@ class ETGAIAssistantTests(TestCase):
     @patch("ai_assistant.services.urlopen")
     def test_provider_reply_is_stored_only_after_valid_response(self, mock_urlopen):
         AIProviderConfig.objects.create(name="Test", model_name="model-x", api_base_url="https://api.example.test/v1", credential_reference="ETG_AI_API_KEY")
+        AIDataConsent.objects.create(
+            user=self.customer,
+            consent_version=AI_DATA_CONSENT_VERSION,
+            granted_at=timezone.now(),
+        )
         Message.objects.create(conversation=self.conversation, role=Message.Role.USER, content="Hello")
         class Response:
             status = 200
