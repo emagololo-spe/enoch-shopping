@@ -2817,3 +2817,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added regression tests for profit transfer, balance, audit record, closed-period posting rejection, draft-journal close blocking, staff-only access and overlapping period rejection.
 - Profit & Loss excludes flagged closing journals so historical period performance remains visible; the Balance Sheet includes closing journals so the retained-earnings transfer is reflected.
 - Added tests for zero-net periods, multi-currency closing, net-loss transfer and financial statements after close. CI is pending for the latest commits. These are operational development controls only; production migration, independent finance approval and statutory audit controls have not been performed.
+
+
+## ETG Help & Support milestone — 2026-12-26
+- Added a dedicated support ticket workflow at /support/ for authenticated customers and staff.
+- Customers can create tickets, see only their own requests, follow replies and respond while a ticket is open. Staff can review the global queue, reply, assign themselves on first response and move tickets through open, in-progress, waiting-customer, resolved and closed states.
+- Ticket status changes are recorded in Django's admin LogEntry audit trail. Ticket replies retain author and timestamp; tickets are protected from cross-customer access.
+- Added staff/customer access tests and integrated the support app into Django settings and URL routing. Added Help & Support links to ETG sidebar and Quick Actions.
+- No external helpdesk, email notification or live-chat provider is connected. Support availability is not represented as 24/7.
