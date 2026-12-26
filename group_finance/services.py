@@ -534,3 +534,111 @@ def settle_seller_payout(payout_id, actor):
                     memo=f"Record evidenced payout settlement #{payout.pk}"),
     ])
     return post_journal_entry(journal.pk, actor)
+
+
+
+@transaction.atomic
+def review_seller_payout(payout_id, actor, decision, note=""):
+    """Move a pending seller payout into processing or cancel it with an audit trail."""
+    from sellers.models import SellerPayout, SellerPayoutEvent
+
+    payout = SellerPayout.objects.select_for_update().select_related("seller").get(pk=payout_id)
+    if payout.status != SellerPayout.Status.PENDING:
+        raise ValidationError("Only pending seller payouts can be reviewed.")
+    if payout.seller.user_id == actor.pk:
+        raise ValidationError("A seller cannot review their own payout request.")
+    decision = str(decision or "").strip().lower()
+    note = str(note or "").strip()
+    if decision not in {"approve", "cancel"}:
+        raise ValidationError("Decision must be approve or cancel.")
+    if decision == "cancel" and len(note) < 5:
+        raise ValidationError("A cancellation reason of at least five characters is required.")
+
+    previous_status = payout.status
+    payout.status = (
+        SellerPayout.Status.PROCESSING
+        if decision == "approve" else SellerPayout.Status.CANCELLED
+    )
+    payout.reviewed_by = actor
+    payout.reviewed_at = timezone.now()
+    if decision == "cancel":
+        payout.rejection_reason = note
+    payout.save(update_fields=[
+        "status", "reviewed_by", "reviewed_at", "rejection_reason", "paid_at",
+    ])
+    SellerPayoutEvent.objects.create(
+        payout=payout,
+        event_type=SellerPayoutEvent.EventType.STATUS_CHANGED,
+        previous_status=previous_status,
+        new_status=payout.status,
+        actor=actor,
+        note=note[:500],
+    )
+    FinanceAuditEvent.objects.create(
+        entity_type="seller_payout", object_id=payout.pk,
+        action="approved_for_processing" if decision == "approve" else "cancelled",
+        actor=actor, note=note,
+        metadata={"amount": str(payout.amount), "currency": payout.currency},
+    )
+    return payout
+
+
+@transaction.atomic
+def settle_seller_payout_with_evidence(
+    payout_id, actor, provider_reference, evidence_reference,
+    refund_reconciliation_reference,
+):
+    """Record an evidenced external payment and post its seller-liability journal atomically."""
+    from sellers.models import SellerPayout, SellerPayoutEvent
+
+    payout = SellerPayout.objects.select_for_update().select_related("seller").get(pk=payout_id)
+    provider_reference = str(provider_reference or "").strip()
+    evidence_reference = str(evidence_reference or "").strip()
+    refund_reconciliation_reference = str(refund_reconciliation_reference or "").strip()
+    if payout.status != SellerPayout.Status.PROCESSING:
+        raise ValidationError("Only processing seller payouts can be settled.")
+    if payout.reviewed_by_id == actor.pk:
+        raise ValidationError("The payout reviewer cannot settle the same payout.")
+    if not all((provider_reference, evidence_reference, refund_reconciliation_reference)):
+        raise ValidationError(
+            "Provider reference, settlement evidence and refund-reconciliation reference are required."
+        )
+    if SellerPayout.objects.filter(provider_reference=provider_reference).exclude(pk=payout.pk).exists():
+        raise ValidationError("This provider reference has already been used for another payout.")
+
+    previous_status = payout.status
+    payout.status = SellerPayout.Status.PAID
+    payout.provider_reference = provider_reference
+    payout.settlement_evidence_reference = evidence_reference
+    payout.refund_reconciliation_reference = refund_reconciliation_reference
+    payout.settled_by = actor
+    payout.settled_at = timezone.now()
+    payout.save(update_fields=[
+        "status", "provider_reference", "settlement_evidence_reference",
+        "refund_reconciliation_reference", "settled_by", "settled_at", "paid_at",
+    ])
+
+    # This posts the existing seller-payable/clearing journal. Any failure rolls
+    # back the payout status and evidence update with this outer transaction.
+    settle_seller_payout(payout.pk, actor)
+
+    SellerPayoutEvent.objects.create(
+        payout=payout,
+        event_type=SellerPayoutEvent.EventType.STATUS_CHANGED,
+        previous_status=previous_status,
+        new_status=payout.status,
+        actor=actor,
+        note="Provider-confirmed seller payout recorded with reconciliation evidence.",
+    )
+    FinanceAuditEvent.objects.create(
+        entity_type="seller_payout", object_id=payout.pk,
+        action="provider_payment_confirmed", actor=actor,
+        note="External payout evidence recorded and seller liability journal posted.",
+        metadata={
+            "amount": str(payout.amount), "currency": payout.currency,
+            "provider_reference": provider_reference,
+            "evidence_reference": evidence_reference,
+            "refund_reconciliation_reference": refund_reconciliation_reference,
+        },
+    )
+    return payout
