@@ -178,3 +178,81 @@ class CustomerSecurityCentrePageTests(TestCase):
         self.assertContains(response, "Customer Security Centre")
         self.assertContains(response, "Verify email or phone")
         self.assertContains(response, "Generate / refresh QR")
+
+
+class EtgDivisionAccessControlTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        self.owner = User.objects.create_superuser(
+            username="etg-owner", email="etg-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="division-staff", email="division-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = User.objects.create_user(
+            username="division-customer", email="division-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.group = Group.objects.create(name="ETG:DIVISION:finance:staff")
+
+    def test_scoped_roles_respect_hierarchy_and_division_boundaries(self):
+        from .access_control import has_division_access
+        self.staff.groups.add(self.group)
+        self.assertTrue(has_division_access(self.staff, "finance", "viewer"))
+        self.assertTrue(has_division_access(self.staff, "finance", "staff"))
+        self.assertFalse(has_division_access(self.staff, "finance", "supervisor"))
+        self.assertFalse(has_division_access(self.staff, "shopping", "viewer"))
+        self.assertFalse(has_division_access(self.customer, "finance", "viewer"))
+        self.assertTrue(has_division_access(self.owner, "finance", "owner"))
+        self.assertFalse(has_division_access(self.staff, "unknown-division", "viewer"))
+
+    def test_owner_only_access_centre_and_audited_grant_revoke(self):
+        from django.contrib.admin.models import LogEntry
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get("/business-os/access-control/").status_code, 403)
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get("/business-os/access-control/").status_code, 403)
+        self.client.force_login(self.owner)
+        response = self.client.get("/business-os/access-control/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Division Access Control")
+        granted = self.client.post("/business-os/access-control/", {
+            "action": "grant", "user_id": self.staff.pk,
+            "division": "finance", "role": "supervisor",
+        })
+        self.assertRedirects(granted, "/business-os/access-control/")
+        self.assertTrue(self.staff.groups.filter(name="ETG:DIVISION:finance:supervisor").exists())
+        revoked = self.client.post("/business-os/access-control/", {
+            "action": "revoke", "user_id": self.staff.pk,
+            "division": "finance", "role": "supervisor",
+        })
+        self.assertRedirects(revoked, "/business-os/access-control/")
+        self.assertFalse(self.staff.groups.filter(name="ETG:DIVISION:finance:supervisor").exists())
+        self.assertEqual(LogEntry.objects.filter(
+            user=self.owner, change_message__contains="ETG division access",
+        ).count(), 2)
+
+    def test_owner_cannot_assign_access_to_customer_or_invalid_division(self):
+        self.client.force_login(self.owner)
+        denied = self.client.post("/business-os/access-control/", {
+            "action": "grant", "user_id": self.customer.pk,
+            "division": "finance", "role": "owner",
+        })
+        self.assertEqual(denied.status_code, 404)
+        invalid = self.client.post("/business-os/access-control/", {
+            "action": "grant", "user_id": self.staff.pk,
+            "division": "not-a-division", "role": "owner",
+        })
+        self.assertRedirects(invalid, "/business-os/access-control/")
+        self.assertFalse(self.staff.groups.exists())
+
+    def test_global_admin_group_is_scoped_to_active_staff(self):
+        from django.contrib.auth.models import Group
+        from .access_control import GLOBAL_ADMIN_GROUP, has_division_access
+        global_group = Group.objects.create(name=GLOBAL_ADMIN_GROUP)
+        self.staff.groups.add(global_group)
+        self.assertTrue(has_division_access(self.staff, "research", "supervisor"))
+        self.customer.groups.add(global_group)
+        self.assertFalse(has_division_access(self.customer, "research", "viewer"))
