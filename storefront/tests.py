@@ -1704,6 +1704,40 @@ class StaffFinanceOperationsCenterTests(TestCase):
         self.assertContains(response, "Finance Operations Control Centre")
         self.assertContains(response, "/api/admin/group-finance/operations/queues/")
 
+    def test_only_finance_supervisors_receive_payout_action_controls(self):
+        from django.contrib.auth.models import Group
+
+        User = get_user_model()
+        supervisor = User.objects.create_user(
+            username="finance-operations-supervisor",
+            email="finance-operations-supervisor@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        supervisor_group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:finance:supervisor"
+        )
+        supervisor.groups.add(supervisor_group)
+        self.client.force_login(supervisor)
+        response = self.client.get("/business-os/finance-operations/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "const canManagePayouts=true")
+
+        viewer = User.objects.create_user(
+            username="finance-operations-viewer",
+            email="finance-operations-viewer@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        viewer_group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:finance:viewer"
+        )
+        viewer.groups.add(viewer_group)
+        self.client.force_login(viewer)
+        response = self.client.get("/business-os/finance-operations/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "const canManagePayouts=false")
+
     def test_non_staff_cannot_open_finance_operations_workspace(self):
         User = get_user_model()
         customer = User.objects.create_user(
