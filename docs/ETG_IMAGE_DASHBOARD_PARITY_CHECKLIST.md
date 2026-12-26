@@ -529,3 +529,10 @@ This checklist describes the target product, not a claim that every pictured cap
 | Role assignment | Grant/revoke scoped division access for active staff | Implemented with owner-only UI and admin audit |
 | Division endpoint enforcement | Each module checks the required division and role before data/action access | Partial (shared policy and decorator ready; existing endpoints still require integration) |
 | Staff lifecycle governance | Onboarding, offboarding, access expiry and periodic review | Planned |
+
+
+## Division access governance — Finance
+
+| Reference area | Required behaviour | Status |
+|---|---|---|
+| Finance & Payments / Business OS finance APIs | Require Finance division role; viewers read only; staff submit routine records; supervisors approve/settle/post/close; group owner retains global override | Partial (Finance API module gate and role thresholds added with tests; record-level business-division partitioning, UI integration and CI confirmation remain pending) |
