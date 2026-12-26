@@ -404,3 +404,9 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Staff-only evidence register linked from the Global Trade dashboard panel.
 - [x] Metadata and internal review status are recorded against compliance reviews.
 - [ ] Actual secure document upload/retrieval, encrypted object storage, malware scanning and retention controls remain planned and are not represented as implemented.
+
+
+### Trade evidence storage readiness panel
+- [x] Staff-only storage verification action on the evidence register.
+- [x] Shows disabled/configuration state without exposing secrets.
+- [ ] Upload/download UI intentionally absent until secure storage and malware controls are operational.
