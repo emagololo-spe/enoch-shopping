@@ -68,7 +68,7 @@
       <a class="side-link" href="/advertising/campaigns/"><i class="fa-solid fa-bullhorn"></i> Advertise with ETG</a>
       <a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}"><i class="fa-solid fa-truck-fast"></i> Logistics & Transport</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/"><i class="fa-solid fa-qrcode"></i> QR & OTP Verification</a>{% endif %}
       <a class="side-link" href="/integrations/"><i class="fa-solid fa-diagram-project"></i> Global Connect</a>
-      <a class="side-link" href="#ai"><i class="fa-solid fa-wand-magic-sparkles"></i> ETG AI Assistant</a>
+      <a class="side-link" href="/ai/"><i class="fa-solid fa-wand-magic-sparkles"></i> ETG AI Assistant</a>
       <div class="side-label">YOUR ACCOUNT</div>
       <a class="side-link" href="/account/"><i class="fa-regular fa-user"></i> Account & Profile</a>
       <a class="side-link" href="#notifications"><i class="fa-regular fa-bell"></i> Notifications</a>
@@ -87,7 +87,7 @@
         <a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a>
         <a class="side-link" href="/business-os/advertising/billing/">Advertising Billing</a>
         <a class="side-link" href="/integrations/business-os/">Manage Integrations</a>
-        {% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="/advertising/campaigns/">Advertise with ETG</a><a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="#ai">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a><a class="side-link" href="/account/security/">Security Centre & QR</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/">Shipment QR Scanner</a>{% endif %}
+        {% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="/advertising/campaigns/">Advertise with ETG</a><a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="/ai/">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a><a class="side-link" href="/account/security/">Security Centre & QR</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/">Shipment QR Scanner</a>{% endif %}
       </details>
       <section class="welcome">
         <div><div class="eyebrow">Partner · Invest · Innovate · Grow</div><h1>Welcome to ETG Global Workspace</h1><p>One connected platform for business, technology, innovation and opportunity.</p></div>
@@ -198,7 +198,7 @@
         </article>
       </section>
       <section class="bottom-grid">
-        <article class="mini-panel" id="ai"><div class="mini-top"><i class="fa-solid fa-wand-magic-sparkles"></i><h3>ETG AI Assistant</h3></div><p>A future assistant for finding services, helping teams and connecting ETG workspaces.</p><div class="empty-state" style="margin-top:12px">AI provider and secure assistant workflow are not configured yet. No automated actions are being performed.</div></article>
+        <article class="mini-panel" id="ai"><div class="mini-top"><i class="fa-solid fa-wand-magic-sparkles"></i><h3>ETG AI Assistant</h3></div><p>A shared assistant workspace for questions across ETG divisions, with private conversation history and governed provider settings.</p><div class="empty-state" style="margin-top:12px">The conversation workspace is ready. AI-generated replies remain unavailable until a provider adapter and credentials are configured.</div><a class="section-link" href="/ai/" style="display:inline-block;margin-top:12px">Open ETG AI Assistant →</a></article>
         <article class="mini-panel" id="tv-radio"><div class="mini-top"><i class="fa-solid fa-tower-broadcast"></i><h3>Global TV & Radio</h3></div><p>Broadcasting, live programmes, audio and video services.</p><div class="empty-state" style="margin-top:12px">No authorised station or streaming source is connected. Live broadcasts will appear here when configured.</div></article>
         <article class="mini-panel" id="finance">
           <div class="mini-top"><i class="fa-solid fa-chart-pie"></i><h3>Commission Overview</h3></div>
