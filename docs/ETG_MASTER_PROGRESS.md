@@ -3223,3 +3223,11 @@ Validation: changes committed to the feature branch; fresh GitHub Actions verifi
 ## Customer Care reporting test expectation — 2026-12-26
 
 The CI rerun exposed one remaining assertion mismatch: the performance test fixture creates one baseline privacy request in setUp and then creates a second completed request in the measurement test. The 30-day received total correctly includes both, so the expected value is 2 (not 1). The production aggregation is unchanged; only the test expectation is corrected to match the metric definition.
+
+
+## Shopping governance CI repair — 2026-12-26
+
+- CI found that the seller-governance test fixture created users without unique email values; the custom user model requires unique email addresses. Fixtures now use distinct test addresses.
+- Existing product-moderation workflow tests predated division-scoped permissions and used an unscoped staff account. Their moderator fixture now receives the Shopping supervisor role, while dedicated governance tests continue to verify unscoped denial and viewer read-only behaviour.
+- The non-pending moderation test therefore reaches the intended pending-only object lookup and continues to expect 404 after authorisation.
+- These are test-fixture corrections; production access rules are unchanged. **Correction committed; fresh CI verification pending.**
