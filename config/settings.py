@@ -317,6 +317,16 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "security@enocktechnologies
 ETG_SMS_BACKEND = os.getenv("ETG_SMS_BACKEND", "")
 ETG_AI_ALLOWED_HOSTS = [host.strip().lower() for host in os.getenv("ETG_AI_ALLOWED_HOSTS", "").split(",") if host.strip()]
 
+# Private trade-document storage remains disabled until a bucket is provisioned
+# and its access/encryption controls pass the explicit staff verification.
+ETG_TRADE_STORAGE_ENABLED = os.getenv("ETG_TRADE_STORAGE_ENABLED", "false").lower() in {"1", "true", "yes"}
+ETG_TRADE_STORAGE_BUCKET = os.getenv("ETG_TRADE_STORAGE_BUCKET", "").strip()
+ETG_TRADE_STORAGE_REGION = os.getenv("ETG_TRADE_STORAGE_REGION", "").strip()
+ETG_TRADE_STORAGE_ENDPOINT_URL = os.getenv("ETG_TRADE_STORAGE_ENDPOINT_URL", "").strip()
+ETG_TRADE_STORAGE_ACCESS_KEY_ID = os.getenv("ETG_TRADE_STORAGE_ACCESS_KEY_ID", "")
+ETG_TRADE_STORAGE_SECRET_ACCESS_KEY = os.getenv("ETG_TRADE_STORAGE_SECRET_ACCESS_KEY", "")
+ETG_TRADE_STORAGE_KMS_KEY_ID = os.getenv("ETG_TRADE_STORAGE_KMS_KEY_ID", "").strip()
+
 
 # ============================================================
 # DEFAULT PRIMARY KEY
