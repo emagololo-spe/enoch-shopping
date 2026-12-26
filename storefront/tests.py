@@ -1792,3 +1792,50 @@ class StaffStorageManagementCentreTests(TestCase):
         self.client.force_login(customer)
         response = self.client.get("/business-os/storage/")
         self.assertEqual(response.status_code, 302)
+
+
+class StaffInfrastructureOperationsCentreTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+
+        self.staff = get_user_model().objects.create_user(
+            username="infrastructure-operations-viewer",
+            email="infrastructure-operations-viewer@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:infrastructure:viewer"
+        )
+        self.staff.groups.add(group)
+
+    def test_infrastructure_viewer_can_open_read_only_operations_centre(self):
+        self.client.force_login(self.staff)
+        response = self.client.get("/business-os/infrastructure/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Infrastructure Operations Centre")
+        self.assertContains(response, "Live connection check")
+        self.assertContains(response, "configuration only")
+        self.assertContains(response, "Monitoring boundary")
+        self.assertNotContains(response, "DATABASE_URL")
+
+    def test_unscoped_staff_is_denied(self):
+        staff = get_user_model().objects.create_user(
+            username="infrastructure-operations-unscoped",
+            email="infrastructure-operations-unscoped@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/infrastructure/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_is_redirected_to_login(self):
+        customer = get_user_model().objects.create_user(
+            username="infrastructure-operations-customer",
+            email="infrastructure-operations-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get("/business-os/infrastructure/")
+        self.assertEqual(response.status_code, 302)
