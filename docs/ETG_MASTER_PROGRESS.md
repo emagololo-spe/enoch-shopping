@@ -3027,3 +3027,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Added regression tests for dry-run, age filtering, linked-object retention, explicit deletion and fail-closed storage readiness.
 - [x] Confirmed `requirements.txt` includes `boto3`, required for S3-compatible private object storage on hosting.
 - [ ] Private bucket and hosting environment variables remain unconfigured; do not run deletion or enable uploads in production until storage permissions, backups and retention policy are approved.
+
+
+## ETG trade evidence approved-storage promotion — 2026-12-26
+- [x] Added a controlled promotion service and management command for evidence that is both scanner-CLEAN and explicitly staff-ACCEPTED.
+- [x] Promotion copies only from `quarantine/` to a separate `approved/` prefix in the same private bucket; it verifies source and destination size and SHA-256 metadata.
+- [x] Database storage pointer changes only after the approved copy passes integrity checks; source quarantine cleanup runs after transaction commit.
+- [x] Failed copy/integrity/database operations retain the original quarantine pointer and attempt to remove the incomplete destination copy.
+- [x] Added regression tests for eligible promotion, pending review, non-clean scan and failed destination integrity.
+- [ ] Authenticated staff retrieval, access audit, retention policy and secure deletion remain future work. No public/presigned links are created.
+- [ ] Promotion is not enabled in hosting: private bucket and worker configuration remain unprovisioned.
