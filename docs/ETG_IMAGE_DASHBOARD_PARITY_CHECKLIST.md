@@ -438,3 +438,10 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Successful upload creates a pending evidence record in quarantine and queues malware scanning.
 - [x] UI distinguishes queued evidence from accepted evidence; no public link or download action is exposed.
 - [ ] Secure staff retrieval, clean-object promotion and retention controls remain pending.
+
+
+### Trade evidence quarantine recovery
+- [x] Staff/operator management command lists old unreferenced objects in private quarantine using paginated listing.
+- [x] Dry-run is the default; explicit `--delete` is required for removal.
+- [x] Evidence-linked objects and objects younger than the threshold are always retained.
+- [ ] Hosting storage bucket, IAM permissions, backup/retention policy and operational runbook remain to be configured and reviewed.
