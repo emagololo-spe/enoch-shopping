@@ -853,8 +853,9 @@ def public_advertising_media(request, creative_type, creative_id, slot):
     )
 
     try:
-        asset, body = open_public_advertising_media(
+        asset, body, byte_range = open_public_advertising_media(
             creative_type, creative_id, slot,
+            range_header=request.headers.get("Range"),
         )
     except AdvertisingMediaDeliveryError:
         return HttpResponse("Media not found.", status=404, content_type="text/plain")
@@ -873,8 +874,16 @@ def public_advertising_media(request, creative_type, creative_id, slot):
 
     response = StreamingHttpResponse(
         chunks(), content_type=asset.content_type,
+        status=206 if byte_range else 200,
     )
-    response["Content-Length"] = str(asset.file_size_bytes)
+    if byte_range:
+        start, end = byte_range
+        response["Content-Range"] = f"bytes {start}-{end}/{asset.file_size_bytes}"
+        response["Accept-Ranges"] = "bytes"
+        response["Content-Length"] = str(end - start + 1)
+    else:
+        response["Accept-Ranges"] = "bytes" if slot == "video_file" else "none"
+        response["Content-Length"] = str(asset.file_size_bytes)
     response["Content-Disposition"] = "inline"
     response["Cache-Control"] = "private, no-store, max-age=0"
     response["Pragma"] = "no-cache"
