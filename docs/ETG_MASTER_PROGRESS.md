@@ -3558,3 +3558,6 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Migration and automated tests must pass before this milestone is marked verified. No production migration was applied.
 
 - The incident centre now includes supervisor-only assignment to an active Infrastructure staff member; invalid or missing assignee IDs are handled without exposing an application error.
+
+- Added incident queue filters for status and severity, plus unfiltered open/acknowledged/resolved counts. The list remains capped at the latest 100 matching incidents; filters do not change role permissions.
+- Added automated coverage for status/severity filtering and queue counts. CI verification for the latest branch head remains pending.
