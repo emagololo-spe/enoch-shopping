@@ -3537,3 +3537,12 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - The heartbeat registry is shared by general-media and trade-evidence scanning workers. This reports process activity only; it does not expose scan payloads, private object keys or provider credentials.
 - Abrupt process termination is detected as stale after the configured freshness window. A worker heartbeat is not a job-success metric.
 - No worker process was started, no scan feature switches were enabled, and no production migration was applied.
+
+
+### Worker failure reporting and operational alerts (2026-12-26)
+- Both the general-media scanner and trade-evidence scanner now record an explicit ERROR heartbeat when an unexpected exception escapes their worker loop, then re-raise the exception so the process still fails visibly to its supervisor.
+- Graceful shutdown continues to record STOPPED; normal polling/processing refreshes RUNNING. Abrupt termination remains detectable as a stale RUNNING heartbeat.
+- Infrastructure Operations Centre now derives a small operational alert list from latest worker heartbeats with ERROR or stale status. The view does not infer alerts from missing worker records or claim that unmonitored services are healthy.
+- Added a staff-scope test verifying error alerts are visible without exposing worker instance identifiers.
+- These alerts are derived from current heartbeat records, not a durable incident register; there is no acknowledgement/resolution history or external notification delivery yet.
+- CI is required to validate the latest worker-loop changes. No worker process was started, no scanner/storage switches were enabled, and no production migration was applied.
