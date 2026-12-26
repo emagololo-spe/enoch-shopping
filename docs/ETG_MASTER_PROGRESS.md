@@ -3068,3 +3068,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Added customer navigation link and operational documentation at `docs/ETG_CUSTOMER_PRIVACY_CENTRE.md`.
 - [ ] Actual export, correction, restriction and deletion fulfilment, identity re-verification for sensitive requests, customer notifications, statutory response-time policy and legal review remain future work. Requests do not automatically change or erase customer records.
 - [ ] Migration and full CI validation pending; no production migration or account deletion has been performed.
+
+
+## ETG customer privacy notifications and staff tracking — 2026-12-26
+- [x] Customer submissions create an account-scoped in-app notification using the existing ETG Notifications model.
+- [x] Authorised staff status changes notify only the requester; notification copy excludes request descriptions and internal staff notes.
+- [x] Existing authenticated notification API continues to enforce per-user notification ownership.
+- [x] Added staff-only /business-os/privacy-requests/ queue with open, unassigned, over-seven-day and completed metrics, plus status/assignment filters and Admin review links.
+- [x] Added regression tests for notification creation, privacy-safe message content, staff-only queue access and queue rendering.
+- [ ] Email/SMS delivery, escalation scheduling, legally approved response targets and controlled request fulfilment remain pending. Seven-day ageing is an operational indicator, not a statutory deadline.
+- [ ] Full CI validation is running; no production deployment or migration has been performed.
