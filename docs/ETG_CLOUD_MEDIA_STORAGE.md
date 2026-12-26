@@ -74,3 +74,8 @@ Set secrets only in the hosting provider's secret manager. Never commit real cre
 ## Storage Management Centre
 
 The first read-only management view is available at `/business-os/storage/` to staff with Infrastructure Viewer access (or the existing global-admin/superuser policy). It inventories database references to configured FileField/ImageField fields across installed Django apps. Local filesystem file sizes are measured with a 5,000-reference per-request scan cap; missing local files are counted. The page does not show filenames, paths, signed URLs, object contents, customer identities or storage credentials. Remote object sizes and provider costs are not queried because per-object network scans are unsuitable for a dashboard; connect provider-level metrics before presenting remote capacity or cost as facts. No upload, delete, migration or activation action is provided.
+
+
+## Advertising upload validation — initial controls
+
+Advertising creative uploads now pass through shared content checks before they are accepted by advertiser forms, REST serializers and the Django admin forms. Images are decoded and verified by Pillow and limited to JPEG/PNG/WebP, 5 MB and 40 million pixels. Video uploads are limited to MP4/WebM container signatures and 100 MB. The request-body ceiling defaults to 120 MiB and the in-memory upload threshold defaults to 2.5 MiB; values can be set with `ETG_MAX_REQUEST_BODY_BYTES` and `ETG_UPLOAD_MEMORY_THRESHOLD_BYTES`. These checks are not malware scanning, do not fully decode videos, and do not quarantine files. Configure Render/proxy request limits consistently. Keep untrusted media out of public delivery until a malware-scanning/quarantine workflow is implemented.
