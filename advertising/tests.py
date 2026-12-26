@@ -325,6 +325,32 @@ class CampaignBillingServiceTests(TestCase):
             invoice=invoice, event_type="campaign_activated",
         ).exists())
 
+    def test_campaign_with_quarantined_creative_cannot_be_activated(self):
+        from integrations.models import GeneralMediaAsset
+
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        verify_campaign_payment(
+            invoice, self.staff, "mobile_money", "MEDIA-GATE-RECEIPT-1",
+        )
+        asset = GeneralMediaAsset.objects.create(
+            asset_type="ad_banner", storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/campaign-activation-gate",
+            sha256_checksum="c" * 64, content_type="image/png",
+            file_size_bytes=256, processing_status="queued",
+            owner=self.advertiser, created_by=self.advertiser,
+        )
+        banner = Banner.objects.create(
+            campaign=self.campaign, title="Quarantined creative",
+            image="ads/legacy-fallback.png", media_asset=asset,
+            link_url="https://example.com", placement="header",
+        )
+        with self.assertRaises(ValidationError):
+            activate_paid_campaign(self.campaign, self.staff)
+        self.campaign.refresh_from_db()
+        banner.refresh_from_db()
+        self.assertEqual(self.campaign.status, "approved")
+        self.assertFalse(banner.active)
+
     def test_payment_reference_cannot_be_reused(self):
         invoice = issue_campaign_invoice(self.campaign, self.advertiser)
         verify_campaign_payment(invoice, self.staff, "mobile_money", "RECEIPT-UNIQUE-1")
