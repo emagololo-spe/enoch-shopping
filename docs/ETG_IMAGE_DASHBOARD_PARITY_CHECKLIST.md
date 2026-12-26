@@ -425,3 +425,9 @@ This checklist describes the target product, not a claim that every pictured cap
 ### Trade malware scanner worker
 - [x] Scanner worker foundation and scan progress visibility are implemented in code.
 - [ ] Worker service, private ClamAV daemon, quarantine bucket and file upload remain unprovisioned/unconfigured; do not present scanning as live.
+
+
+### Trade evidence quarantine writer foundation
+- [x] Server-side quarantine writer helper validates magic signatures, byte limits, SHA-256 and generated quarantine object keys.
+- [x] Upload helper fails closed unless upload, private storage and malware-scanning feature switches and private-bucket verification all pass.
+- [ ] No staff upload form/route, retrieval endpoint, clean-object promotion or retention/deletion workflow is exposed yet.
