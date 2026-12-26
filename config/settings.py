@@ -351,6 +351,15 @@ STORAGES = {
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Bound request bodies while keeping large advertising videos streamed to disk
+# after Django's small in-memory upload threshold.
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.getenv("ETG_MAX_REQUEST_BODY_BYTES", str(120 * 1024 * 1024))
+)
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.getenv("ETG_UPLOAD_MEMORY_THRESHOLD_BYTES", str(2.5 * 1024 * 1024))
+)
+
 # Vercel's application filesystem is not persistent storage.
 # Configure external object storage for product/ad uploads.
 
