@@ -1,7 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
-from .models import IntegrationConnection, IntegrationProvider
+from .models import (
+    IntegrationConnection, IntegrationProvider, PartnerOrganisation,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity,
+)
 from .services import record_successful_connection_check
 
 
@@ -75,14 +78,12 @@ class GlobalConnectTests(TestCase):
 
 class PartnerNetworkTests(TestCase):
     def setUp(self):
-        from django.contrib.auth import get_user_model
         self.staff = get_user_model().objects.create_user(
             username="partner-staff", email="partner-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
 
     def test_public_directory_only_shows_verified_and_published_organisations(self):
-        from .models import PartnerOrganisation
         PartnerOrganisation.objects.create(name="Unverified Prospect", status="prospect", is_public=True)
         PartnerOrganisation.objects.create(name="Verified but Private", status="verified", is_public=False)
         PartnerOrganisation.objects.create(
@@ -97,7 +98,6 @@ class PartnerNetworkTests(TestCase):
         self.assertNotContains(response, "Verified but Private")
 
     def test_public_enquiry_submission_creates_new_unapproved_record(self):
-        from .models import PartnershipEnquiry
         response = self.client.post(reverse("integrations:partner_network"), {
             "contact_name": "A Partner", "email": "partner@example.test",
             "organisation_name": "Example Organisation", "country": "Uganda",
@@ -109,7 +109,6 @@ class PartnerNetworkTests(TestCase):
         self.assertEqual(enquiry.organisation_name, "Example Organisation")
 
     def test_invalid_enquiry_is_not_saved(self):
-        from .models import PartnershipEnquiry
         response = self.client.post(reverse("integrations:partner_network"), {
             "contact_name": "A Partner", "email": "not-an-email",
             "organisation_name": "Example Organisation", "country": "Uganda",
@@ -119,7 +118,6 @@ class PartnerNetworkTests(TestCase):
         self.assertEqual(PartnershipEnquiry.objects.count(), 0)
 
     def test_honeypot_submission_is_not_saved(self):
-        from .models import PartnershipEnquiry
         response = self.client.post(reverse("integrations:partner_network"), {
             "company_website": "spam.example", "contact_name": "Bot",
         })
@@ -127,8 +125,6 @@ class PartnerNetworkTests(TestCase):
         self.assertEqual(PartnershipEnquiry.objects.count(), 0)
 
     def test_staff_can_review_enquiries_but_customers_cannot(self):
-        from django.contrib.auth import get_user_model
-        from .models import PartnershipEnquiry
         enquiry = PartnershipEnquiry.objects.create(
             contact_name="A Partner", email="partner@example.test",
             organisation_name="Example Organisation", country="Uganda",
@@ -144,10 +140,103 @@ class PartnerNetworkTests(TestCase):
         self.assertEqual(enquiry.reviewed_by, self.staff)
 
     def test_verified_organisation_cannot_be_published_if_status_is_changed(self):
-        from .models import PartnerOrganisation
         partner = PartnerOrganisation.objects.create(name="Test Partner", status="verified", is_public=True)
         partner.status = PartnerOrganisation.Status.SUSPENDED
         partner.save()
         partner.refresh_from_db()
         self.assertFalse(partner.is_public)
         self.assertIsNone(partner.verified_at)
+
+
+class TradeOpportunityTests(TestCase):
+    def setUp(self):
+        self.staff = get_user_model().objects.create_user(
+            username="trade-staff", email="trade-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = get_user_model().objects.create_user(
+            username="trade-customer", email="trade-customer@example.test",
+            password="Strong-test-password-123",
+        )
+
+    def create_opportunity(self, **overrides):
+        values = {
+            "title": "Ugandan coffee export enquiry",
+            "kind": TradeOpportunity.Kind.EXPORT,
+            "product_or_sector": "Coffee",
+            "origin_country": "Uganda",
+            "destination_country": "United Arab Emirates",
+            "summary": "Public summary for a potential coffee export opportunity.",
+            "description": "Details are reviewed by ETG before publication.",
+            "contact_email": "private-trade@example.test",
+            "status": TradeOpportunity.Status.PUBLISHED,
+            "is_public": True,
+        }
+        values.update(overrides)
+        return TradeOpportunity.objects.create(**values)
+
+    def test_public_page_shows_only_published_public_opportunities(self):
+        self.create_opportunity()
+        self.create_opportunity(
+            title="Draft beans", status=TradeOpportunity.Status.DRAFT,
+            is_public=False,
+        )
+        self.create_opportunity(
+            title="Private published lead", is_public=False,
+        )
+        response = self.client.get(reverse("integrations:trade_opportunities"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ugandan coffee export enquiry")
+        self.assertNotContains(response, "Draft beans")
+        self.assertNotContains(response, "Private published lead")
+        self.assertNotContains(response, "private-trade@example.test")
+
+    def test_trade_enquiry_is_saved_as_new_and_linked_to_public_opportunity(self):
+        opportunity = self.create_opportunity()
+        response = self.client.post(reverse("integrations:trade_opportunities"), {
+            "opportunity": str(opportunity.pk), "contact_name": "Buyer Contact",
+            "email": "buyer@example.test", "organisation_name": "Buyer Ltd",
+            "country": "United Arab Emirates", "enquiry_type": "import",
+            "message": "Please provide more information.",
+        })
+        self.assertEqual(response.status_code, 302)
+        enquiry = TradeEnquiry.objects.get()
+        self.assertEqual(enquiry.status, TradeEnquiry.Status.NEW)
+        self.assertEqual(enquiry.opportunity, opportunity)
+        self.assertEqual(enquiry.enquiry_type, TradeOpportunity.Kind.EXPORT)
+
+    def test_invalid_trade_enquiry_is_not_saved(self):
+        response = self.client.post(reverse("integrations:trade_opportunities"), {
+            "contact_name": "Buyer", "email": "invalid", "country": "Uganda",
+            "enquiry_type": "unknown", "message": "Hello",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(TradeEnquiry.objects.count(), 0)
+
+    def test_honeypot_trade_submission_is_not_saved(self):
+        response = self.client.post(reverse("integrations:trade_opportunities"), {
+            "company_website": "spam.example",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(TradeEnquiry.objects.count(), 0)
+
+    def test_non_staff_cannot_access_trade_enquiry_review(self):
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(reverse("integrations:trade_enquiries")).status_code, 302)
+
+    def test_staff_can_review_trade_enquiries(self):
+        enquiry = TradeEnquiry.objects.create(
+            contact_name="Buyer", email="buyer@example.test",
+            country="Uganda", enquiry_type=TradeOpportunity.Kind.IMPORT,
+            message="Looking for a supplier.",
+        )
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse("integrations:trade_enquiries")).status_code, 200)
+        response = self.client.post(
+            reverse("integrations:update_trade_enquiry", args=[enquiry.pk]),
+            {"status": TradeEnquiry.Status.QUALIFIED},
+        )
+        self.assertEqual(response.status_code, 302)
+        enquiry.refresh_from_db()
+        self.assertEqual(enquiry.status, TradeEnquiry.Status.QUALIFIED)
+        self.assertEqual(enquiry.reviewed_by, self.staff)
