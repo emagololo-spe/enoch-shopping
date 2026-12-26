@@ -44,3 +44,12 @@ No external service or new package is required for this workflow. The migration 
 - The staff queue at /business-os/privacy-requests/ is restricted to staff and reports open, unassigned, over-seven-day and completed counts. It supports status and assignment filters and links to the protected Django Admin review record.
 - The seven-day figure is an internal ageing indicator only, not a statutory deadline or legal conclusion. No response-time promise is made.
 - Email/SMS providers, scheduled escalation, legal response targets and actual request fulfilment remain unconfigured or pending.
+
+
+## Unified customer communications
+
+Customers can open the Customer Communication Centre at /support/communications/. It combines their own support requests, privacy requests and unread notification count. The underlying support and privacy records remain access-controlled by their respective account ownership checks.
+
+Support ticket creation notifies the requester. Staff replies and ticket status changes notify the requester; customer replies notify the assigned agent when an assignment exists. Notification messages contain ticket reference and status/event only, not the text of private conversations. The existing support ticket detail page remains the secure place to read and write conversation messages.
+
+This is in-app notification delivery only. Email/SMS, real-time chat, attachments and automated service-level escalations are not enabled.
