@@ -391,3 +391,10 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Public directory shows only published, explicitly public and unexpired opportunities.
 - [x] Public enquiry intake and staff-only review link are available.
 - [ ] Supplier/buyer verification, compliance and customs workflows, shipping quotations, trade finance, contracts and transaction settlement remain planned.
+
+
+## ETG Global Trade — extended dashboard parity
+- [x] Public supplier/buyer directory and application intake links.
+- [x] Staff-only supplier/buyer verification queue and internal compliance review register.
+- [x] Dashboard links are role-aware: public users see directory/application; staff also see review workspaces.
+- [ ] Secure document intake and evidence vault, external verification, sanctions/export-control screening, customs and legal sign-off remain planned.
