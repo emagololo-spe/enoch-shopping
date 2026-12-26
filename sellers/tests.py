@@ -325,3 +325,68 @@ class ShoppingDivisionSellerProfileGovernanceTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.seller.refresh_from_db()
         self.assertEqual(self.seller.description, "Reviewed by Shopping")
+
+
+
+class SellerPayoutAdminGovernanceTests(APITestCase):
+    def setUp(self):
+        from django.contrib import admin
+        from django.contrib.auth.models import Group
+        from django.test import RequestFactory
+        from users.access_control import division_group_name
+        from .admin import SellerPayoutAdmin, SellerPayoutEventAdmin
+        from .models import SellerPayout, SellerPayoutEvent
+
+        self.factory = RequestFactory()
+        self.site = admin.site
+        self.payout_admin = SellerPayoutAdmin(SellerPayout, self.site)
+        self.event_admin = SellerPayoutEventAdmin(SellerPayoutEvent, self.site)
+        self.viewer = User.objects.create_user(
+            username="payout-finance-viewer", email="payout-finance-viewer@example.test",
+            is_staff=True,
+        )
+        self.supervisor = User.objects.create_user(
+            username="payout-finance-supervisor", email="payout-finance-supervisor@example.test",
+            is_staff=True,
+        )
+        self.unscoped = User.objects.create_user(
+            username="payout-unscoped-staff", email="payout-unscoped-staff@example.test",
+            is_staff=True,
+        )
+        viewer_group, _ = Group.objects.get_or_create(
+            name=division_group_name("finance", "viewer")
+        )
+        supervisor_group, _ = Group.objects.get_or_create(
+            name=division_group_name("finance", "supervisor")
+        )
+        self.viewer.groups.add(viewer_group)
+        self.supervisor.groups.add(supervisor_group)
+
+    def request_for(self, user):
+        request = self.factory.get("/admin/sellers/sellerpayout/")
+        request.user = user
+        return request
+
+    def test_unscoped_staff_cannot_access_payout_admin(self):
+        request = self.request_for(self.unscoped)
+        self.assertFalse(self.payout_admin.has_module_permission(request))
+        self.assertFalse(self.payout_admin.has_view_permission(request))
+        self.assertFalse(self.payout_admin.has_change_permission(request))
+
+    def test_finance_viewer_can_view_but_not_change_payouts(self):
+        request = self.request_for(self.viewer)
+        self.assertTrue(self.payout_admin.has_module_permission(request))
+        self.assertTrue(self.payout_admin.has_view_permission(request))
+        self.assertFalse(self.payout_admin.has_change_permission(request))
+        self.assertFalse(self.payout_admin.has_add_permission(request))
+        self.assertFalse(self.payout_admin.has_delete_permission(request))
+        self.assertTrue(self.event_admin.has_view_permission(request))
+        self.assertFalse(self.event_admin.has_add_permission(request))
+
+    def test_finance_supervisor_can_manage_but_not_create_or_delete_payouts(self):
+        request = self.request_for(self.supervisor)
+        self.assertTrue(self.payout_admin.has_change_permission(request))
+        self.assertFalse(self.payout_admin.has_add_permission(request))
+        self.assertFalse(self.payout_admin.has_delete_permission(request))
+        self.assertTrue(self.event_admin.has_view_permission(request))
+        self.assertFalse(self.event_admin.has_change_permission(request))
