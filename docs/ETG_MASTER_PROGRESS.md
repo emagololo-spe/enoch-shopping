@@ -2912,4 +2912,16 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Staff-only enquiry review screen, status updates and Django admin records.
 - [x] Dashboard Partner Network card links to the public directory and staff review workspace.
 - [ ] Email acknowledgement/notifications, document due diligence, signed agreement/e-signature, partner portal, risk scoring and country-specific legal checks.
-- [ ] Run migration and automated tests in CI; do not deploy or migrate production without approval.
+- [x] GitHub CI run 51904051430 passed Django system checks, migration consistency and automated tests on branch solid-invention. Production deployment/migration remains unapproved and was not performed.
+
+
+## ETG International Trade & Opportunities — foundation
+- [x] Trade opportunity records for import, export, distribution and investment categories, with origin/destination, product/sector, public summary, description, indicative commercial fields, expiry and publication controls.
+- [x] Public trade directory displays only explicitly public, published opportunities within their publication window; draft, private, closed and expired records are excluded.
+- [x] Private opportunity contact email is not rendered on the public page.
+- [x] Public trade enquiry form validates required fields, email, enquiry type and message length; includes a basic honeypot and stores enquiries as NEW.
+- [x] Opportunity enquiries are linked only to a currently published public opportunity; general trade enquiries are also accepted.
+- [x] Staff-only trade enquiry review page, status workflow and Django admin records.
+- [x] Dashboard Global Trade tile and panel now link to the public workspace; staff receive a review link.
+- [ ] Supplier/buyer verification, document and compliance checks, customs/tariff data, shipping quotations, trade finance, contract/e-signature, escrow, dispute resolution, external trade data and payment/settlement integrations.
+- [ ] Run migration and automated tests in CI before treating this module as validated. No live trade listings are seeded; no real suppliers, buyers, deals or transactions are represented.
