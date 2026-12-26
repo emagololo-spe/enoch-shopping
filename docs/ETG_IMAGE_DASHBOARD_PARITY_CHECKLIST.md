@@ -479,3 +479,11 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Customer Communication Centre combines customer-owned support tickets, privacy requests and unread notification totals; support ticket events create safe in-app notifications.
 - [ ] Fulfilment workflows, secure export delivery, verified correction/deletion, email/SMS delivery and approved legal response policy remain pending.
 - [ ] Privacy requests do not automatically expose, modify or delete account, order, payment or trade records.
+
+
+## Dashboard parity — Staff Customer Care
+- [x] Staff-only Customer Care dashboard entry point with operational KPI cards for support and privacy work.
+- [x] Unified queue filters by request type, status, assignment and seven-day age band.
+- [x] Queue rows link to protected ticket conversations and privacy review; ticket self-assignment is audited.
+- [x] Customer privacy descriptions and staff-only notes are excluded from the dashboard overview.
+- [ ] Inline privacy assignment, response-time analytics, escalation automation and external email/SMS channels remain pending.
