@@ -363,3 +363,7 @@ This checklist describes the target product, not a claim that every pictured cap
 
 - [x] ETG AI public marketplace knowledge: bounded lookup of active catalogue listings in active categories, restricted to platform-owned and verified-seller products; general/marketplace scopes only. No customer, finance, staff, seller-private or logistics records are sent to the provider.
 - [ ] Provider consent/notice and deployment-level privacy review before live third-party AI use.
+
+
+- [x] ETG AI third-party data-use notice and explicit, revocable per-user consent. Provider calls are blocked server-side without current consent; this is a prerequisite, not proof of provider compliance.
+- [ ] Provider-specific privacy/legal review and deployment configuration before live third-party AI processing.
