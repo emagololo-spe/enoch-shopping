@@ -536,3 +536,8 @@ This checklist describes the target product, not a claim that every pictured cap
 | Reference area | Required behaviour | Status |
 |---|---|---|
 | Finance & Payments / Business OS finance APIs | Require Finance division role; viewers read only; staff submit routine records; supervisors approve/settle/post/close; group owner retains global override | Partial (Finance API module gate and role thresholds added with tests; record-level business-division partitioning, UI integration and CI confirmation remain pending) |
+
+
+| Reference area | Required behaviour | Status |
+|---|---|---|
+| Orders & Delivery / dispatch board | Logistics division viewers can inspect operational dispatch queue; only Logistics supervisors can assign/reassign drivers and vehicles; customers retain private shipment tracking | Partial (dispatch API role gate and regression tests added; other staff logistics endpoints and row-level partner/region partitions remain pending) |
