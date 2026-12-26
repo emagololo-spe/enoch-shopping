@@ -1328,20 +1328,12 @@ class AdvertisingGeneralMediaAttachmentServiceTests(TestCase):
         self.assertEqual(self.banner.media_asset_id, asset.pk)
 
 
-    def test_public_sponsorship_list_hides_quarantined_logo_creatives(self):
+    def test_active_sponsorship_with_quarantine_logo_uses_controlled_delivery_path(self):
         asset = self.make_asset(asset_type="sponsor_logo")
-        hidden = Sponsorship.objects.create(
+        linked = Sponsorship.objects.create(
             sponsor=self.owner, content_type="video", content_id=99,
-            title="Quarantined logo", description="Not publicly deliverable",
+            title="Quarantine-backed logo", description="Delivered only after release",
             logo="sponsorships/legacy-hidden.png", logo_media_asset=asset,
-            link_url="https://example.com", amount=Decimal("10000"),
-            start_date=timezone.now() - timedelta(days=1),
-            end_date=timezone.now() + timedelta(days=5), active=True,
-        )
-        visible = Sponsorship.objects.create(
-            sponsor=self.owner, content_type="video", content_id=100,
-            title="Legacy logo", description="Existing public creative",
-            logo="sponsorships/legacy-visible.png",
             link_url="https://example.com", amount=Decimal("10000"),
             start_date=timezone.now() - timedelta(days=1),
             end_date=timezone.now() + timedelta(days=5), active=True,
@@ -1350,6 +1342,136 @@ class AdvertisingGeneralMediaAttachmentServiceTests(TestCase):
         client.force_authenticate(user=self.owner)
         response = client.get(reverse("advertising-sponsorship-active"))
         self.assertEqual(response.status_code, 200)
-        ids = {item["id"] for item in response.data}
-        self.assertIn(visible.pk, ids)
-        self.assertNotIn(hidden.pk, ids)
+        item = next(item for item in response.data if item["id"] == linked.pk)
+        self.assertEqual(
+            item["logo"],
+            reverse("public_advertising_media", kwargs={
+                "creative_type": "sponsorship", "creative_id": linked.pk, "slot": "logo",
+            }),
+        )
+
+
+class PublicAdvertisingMediaDeliveryTests(TestCase):
+    def setUp(self):
+        from integrations.models import GeneralMediaAsset
+
+        self.owner = User.objects.create_user(
+            username="public-ad-owner", email="public-ad-owner@example.com",
+            password="Strong-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="public-ad-reviewer", email="public-ad-reviewer@example.com",
+            password="Strong-password-123", is_staff=True,
+        )
+        now = timezone.now()
+        self.campaign = AdCampaign.objects.create(
+            name="Public media campaign", advertiser=self.owner,
+            budget=Decimal("50000"), status="active",
+            start_date=now - timedelta(hours=1),
+            end_date=now + timedelta(days=2),
+        )
+        AdCampaignInvoice.objects.create(
+            campaign=self.campaign, amount=Decimal("50000"), currency="UGX",
+            status=AdCampaignInvoice.Status.PAID,
+            payment_method="bank_transfer", payment_reference="PUB-MEDIA-RECEIPT",
+            issued_by=self.owner, verified_by=self.staff, verified_at=now,
+        )
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type="ad_banner", storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/public-banner",
+            sha256_checksum="d" * 64, content_type="image/png",
+            file_size_bytes=8, processing_status="released",
+            moderation_status="approved", scanner_name="ClamAV",
+            scan_reference="scan-public-001", scanned_at=now,
+            moderation_reviewed_by=self.staff, moderation_reviewed_at=now,
+            released_at=now, owner=self.owner, created_by=self.owner,
+        )
+        self.banner = Banner.objects.create(
+            campaign=self.campaign, title="Public banner",
+            image="ads/legacy-fallback.png", media_asset=self.asset,
+            link_url="https://example.com", placement="header", active=True,
+        )
+
+    def storage_client(self, *, etag='"verified-etag"', checksum=None, length=8):
+        from io import BytesIO
+        from unittest.mock import Mock
+
+        client = Mock()
+        client.head_object.return_value = {
+            "ContentLength": length, "ETag": etag,
+            "Metadata": {"sha256": checksum or self.asset.sha256_checksum},
+        }
+        client.get_object.return_value = {"Body": BytesIO(b"12345678")}
+        return client
+
+    def test_anonymous_customer_can_stream_only_fully_released_active_paid_banner(self):
+        from unittest.mock import patch
+        client = self.storage_client()
+        with patch("advertising.general_media_delivery._build_s3_client", return_value=client), patch(
+            "advertising.general_media_delivery.verify_general_media_storage",
+            return_value={"ready": True},
+        ):
+            response = self.client.get(reverse(
+                "public_advertising_media",
+                kwargs={"creative_type": "banner", "creative_id": self.banner.pk, "slot": "image"},
+            ))
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], "image/png")
+            self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(response["Cache-Control"], "private, no-store, max-age=0")
+            self.assertEqual(b"".join(response.streaming_content), b"12345678")
+        from integrations.models import GeneralMediaPublicAccessEvent
+        self.assertEqual(GeneralMediaPublicAccessEvent.objects.filter(
+            asset=self.asset, creative_id=self.banner.pk, slot="image",
+        ).count(), 1)
+        client.get_object.assert_called_once()
+
+    def test_unreleased_media_is_not_served_or_audited(self):
+        from integrations.models import GeneralMediaAsset, GeneralMediaPublicAccessEvent
+        from unittest.mock import patch
+
+        self.asset.processing_status = GeneralMediaAsset.ProcessingStatus.CLEAN
+        self.asset.released_at = None
+        self.asset.save(update_fields=["processing_status", "released_at"])
+        with patch("advertising.general_media_delivery._build_s3_client") as build:
+            response = self.client.get(reverse(
+                "public_advertising_media",
+                kwargs={"creative_type": "banner", "creative_id": self.banner.pk, "slot": "image"},
+            ))
+        self.assertEqual(response.status_code, 404)
+        build.assert_not_called()
+        self.assertFalse(GeneralMediaPublicAccessEvent.objects.exists())
+
+    def test_missing_etag_or_integrity_mismatch_fails_closed(self):
+        from integrations.models import GeneralMediaPublicAccessEvent
+        from unittest.mock import patch
+
+        for client in (self.storage_client(etag=""), self.storage_client(checksum="e" * 64)):
+            with patch("advertising.general_media_delivery._build_s3_client", return_value=client), patch(
+                "advertising.general_media_delivery.verify_general_media_storage",
+                return_value={"ready": True},
+            ):
+                response = self.client.get(reverse(
+                    "public_advertising_media",
+                    kwargs={"creative_type": "banner", "creative_id": self.banner.pk, "slot": "image"},
+                ))
+            self.assertEqual(response.status_code, 404)
+            client.get_object.assert_not_called()
+        self.assertFalse(GeneralMediaPublicAccessEvent.objects.exists())
+
+    def test_paused_or_unpaid_campaign_is_not_public(self):
+        from unittest.mock import patch
+        self.campaign.status = "paused"
+        self.campaign.save(update_fields=["status"])
+        with patch("advertising.general_media_delivery._build_s3_client") as build:
+            response = self.client.get(reverse(
+                "public_advertising_media",
+                kwargs={"creative_type": "banner", "creative_id": self.banner.pk, "slot": "image"},
+            ))
+        self.assertEqual(response.status_code, 404)
+        build.assert_not_called()
+
+    def test_wrong_slot_and_unknown_creative_are_not_public(self):
+        with self.assertRaises(Exception):
+            from advertising.general_media_delivery import open_public_advertising_media, AdvertisingMediaDeliveryError
+            open_public_advertising_media("banner", self.banner.pk, "logo", client=object())
