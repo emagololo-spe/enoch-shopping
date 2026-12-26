@@ -228,7 +228,7 @@ def close_accounting_period(period_id, actor, retained_earnings_account_id):
     for currency, balances in sorted(by_currency.items()):
         debit_total = sum((row[1] for row in balances), Decimal("0.00"))
         credit_total = sum((row[2] for row in balances), Decimal("0.00"))
-        if debit_total == credit_total:
+        if not balances:
             continue
         journal = JournalEntry.objects.create(
             reference=f"ETG-CLOSE-{period.code}-{currency}",
@@ -250,7 +250,7 @@ def close_accounting_period(period_id, actor, retained_earnings_account_id):
                 credit=debit_total - credit_total,
                 memo=f"Transfer net profit for {period.code}",
             ))
-        else:
+        elif credit_total > debit_total:
             lines.append(JournalLine(
                 journal=journal, account=retained, debit=credit_total - debit_total,
                 credit=Decimal("0.00"),
