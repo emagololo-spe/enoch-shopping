@@ -2955,6 +2955,7 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Verification requires bucket reachability, all four S3 Block Public Access controls, BucketOwnerEnforced object ownership, and server-side encryption (SSE-S3 or SSE-KMS).
 - [x] If a KMS key ID is configured, the bucket's default encryption must use that exact key.
 - [x] Custom storage endpoints must use HTTPS; provider errors are not exposed to staff.
+- [x] Added `docs/ETG_PRIVATE_STORAGE_SETUP.md` with bucket controls, environment variables, least-privilege verification permissions and go-live prerequisites.
 - [ ] This is verification only: no test object, evidence upload, download, public URL or presigned URL is created.
 - [ ] Actual document handling remains disabled pending a provisioned provider, least-privilege IAM policy, encryption/key ownership review, malware scanning/quarantine, short-lived controlled retrieval, access audit and retention/deletion process.
 - [ ] CI for this storage verification milestone is pending. Do not enable storage or deploy until configuration and CI are independently verified.
