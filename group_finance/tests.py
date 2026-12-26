@@ -794,3 +794,20 @@ class AccountingPeriodCloseTests(APITestCase):
         self.assertFalse(closing.lines.filter(account=self.retained).exists())
         self.assertEqual(sum((line.debit for line in closing.lines.all()), Decimal("0.00")), Decimal("500.00"))
         self.assertEqual(sum((line.credit for line in closing.lines.all()), Decimal("0.00")), Decimal("500.00"))
+
+
+    def test_closed_period_is_immutable(self):
+        from django.core.exceptions import ValidationError
+        from .services import close_accounting_period
+        period, _ = close_accounting_period(self.period.pk, self.staff, self.retained.pk)
+        period.name = "Altered after close"
+        with self.assertRaises(ValidationError):
+            period.save()
+
+    def test_close_api_rejects_invalid_retained_account_identifier(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            f"/api/admin/group-finance/ledger/periods/{self.period.pk}/close/",
+            {"retained_earnings_account": "not-an-id"}, format="json",
+        )
+        self.assertEqual(response.status_code, 400)
