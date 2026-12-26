@@ -14,5 +14,6 @@ def record_successful_connection_check(connection_id, *, verifier):
         return connection
     connection.status = IntegrationConnection.Status.CONNECTED
     connection.last_verified_at = timezone.now()
+    connection._verified_by_service = True
     connection.save(update_fields=("status", "last_verified_at", "updated_at"))
     return connection
