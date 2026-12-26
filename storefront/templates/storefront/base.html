@@ -534,6 +534,7 @@
                     {% if request.user.is_authenticated %}
                         <a class="nav-link-custom" href="/account/security/"><i class="fa-solid fa-shield-halved"></i> Security & QR</a>
                         <a class="nav-link-custom" href="/account/privacy/"><i class="fa-solid fa-user-shield"></i> Privacy Centre</a>
+                        <a class="nav-link-custom" href="{% url "support:communication_centre" %}"><i class="fa-solid fa-headset"></i> Help Centre</a>
                         <a class="nav-link-custom" href="{% url 'storefront:orders' %}">
                             <i class="fa-solid fa-box"></i> My Orders
                         </a>
