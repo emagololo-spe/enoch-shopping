@@ -136,3 +136,56 @@ class CustomerPrivacyCentreTests(TestCase):
             CustomerDataRightsRequest.objects.get(requester=self.customer).status,
             CustomerDataRightsRequest.Status.RECEIVED,
         )
+
+
+class CustomerPrivacyNotificationTests(TestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username="privacy-notify-customer", email="privacy-notify@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff = User.objects.create_superuser(
+            username="privacy-notify-staff", email="privacy-notify-staff@example.test",
+            password="Strong-test-password-123",
+        )
+
+    def test_submission_creates_private_in_app_notification(self):
+        from notifications.models import Notification
+        self.client.force_login(self.customer)
+        self.client.post(reverse("customer_privacy_centre"), {
+            "request_type": CustomerDataRightsRequest.RequestType.ACCESS,
+            "description": "Please provide a copy of my profile data.",
+        })
+        notification = Notification.objects.get(user=self.customer)
+        self.assertEqual(notification.related_type, "privacy_request")
+        self.assertEqual(notification.kind, "privacy_request")
+        self.assertIn("received", notification.message.lower())
+        self.assertNotIn("Please provide a copy", notification.message)
+
+    def test_staff_status_change_notifies_customer_without_private_note(self):
+        from notifications.models import Notification
+        item = CustomerDataRightsRequest.objects.create(
+            requester=self.customer,
+            request_type=CustomerDataRightsRequest.RequestType.ACCESS,
+            description="Sensitive private description.",
+        )
+        request = RequestFactory().post("/")
+        request.user = self.staff
+        item.status = CustomerDataRightsRequest.Status.NEEDS_INFORMATION
+        item.staff_note = "Internal-only review note with sensitive context."
+        form = Mock(changed_data=["status", "staff_note"])
+        model_admin = CustomerDataRightsRequestAdmin(CustomerDataRightsRequest, admin.site)
+        model_admin.save_model(request, item, form, change=True)
+        notification = Notification.objects.get(user=self.customer)
+        self.assertIn("needs more information", notification.message.lower())
+        self.assertNotIn("Internal-only", notification.message)
+        self.assertNotIn("Sensitive private description", notification.message)
+
+    def test_staff_queue_is_staff_only_and_shows_metrics(self):
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("customer_privacy_request_queue"))
+        self.assertEqual(response.status_code, 403)
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("customer_privacy_request_queue"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("metrics", response.context)
