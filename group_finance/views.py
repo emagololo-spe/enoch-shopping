@@ -423,9 +423,14 @@ class LedgerBalanceSheetView(StaffAPIView):
             elif account_type == "equity":
                 amount = credit - debit
                 bucket["equity"] += amount
-            else:
-                amount = credit - debit if account_type == "income" else debit - credit
+            elif account_type == "income":
+                amount = credit - debit
                 bucket["earnings"] += amount
+            else:
+                # Expenses reduce accumulated earnings; keep the displayed
+                # expense balance positive while subtracting it from equity.
+                amount = debit - credit
+                bucket["earnings"] -= amount
             accounts.append({
                 "code": row["account__code"], "account": row["account__name"],
                 "account_type": account_type, "currency": currency, "amount": format(amount, ".2f"),
