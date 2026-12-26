@@ -61,3 +61,69 @@ class IntegrationConnection(models.Model):
         super().save(*args, **kwargs)
         if hasattr(self, "_verified_by_service"):
             del self._verified_by_service
+
+
+class PartnerOrganisation(models.Model):
+    class Status(models.TextChoices):
+        PROSPECT = "prospect", "Prospective"
+        UNDER_REVIEW = "under_review", "Under review"
+        VERIFIED = "verified", "Verified partner"
+        SUSPENDED = "suspended", "Suspended"
+
+    name = models.CharField(max_length=160, unique=True)
+    country = models.CharField(max_length=80, blank=True)
+    sector = models.CharField(max_length=100, blank=True)
+    website_url = models.URLField(blank=True)
+    public_summary = models.CharField(max_length=320, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PROSPECT)
+    is_public = models.BooleanField(default=False)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("name",)
+
+    def save(self, *args, **kwargs):
+        if self.status != self.Status.VERIFIED:
+            self.verified_at = None
+            self.is_public = False
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
+class PartnershipEnquiry(models.Model):
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        REVIEWING = "reviewing", "Reviewing"
+        CONTACTED = "contacted", "Contacted"
+        ACCEPTED = "accepted", "Accepted"
+        DECLINED = "declined", "Declined"
+
+    class Type(models.TextChoices):
+        TECHNOLOGY = "technology", "Technology"
+        DISTRIBUTION = "distribution", "Distribution"
+        SUPPLY = "supply", "Supply and sourcing"
+        INVESTMENT = "investment", "Investment"
+        LOGISTICS = "logistics", "Logistics"
+        EDUCATION = "education", "Education and research"
+        OTHER = "other", "Other"
+
+    contact_name = models.CharField(max_length=120)
+    email = models.EmailField()
+    organisation_name = models.CharField(max_length=160)
+    country = models.CharField(max_length=80)
+    partnership_type = models.CharField(max_length=20, choices=Type.choices)
+    message = models.TextField(max_length=2000)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.NEW)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_partnership_enquiries")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"{self.organisation_name} — {self.get_partnership_type_display()}"
