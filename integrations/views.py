@@ -850,13 +850,32 @@ def operational_incident_center(request):
             "ETG:GROUP:ADMIN",
         ),
     ).distinct().order_by("username")
+    status_filter = request.GET.get("status", "").strip()
+    severity_filter = request.GET.get("severity", "").strip()
+    incident_queryset = ETGOperationalIncident.objects.all()
+    if status_filter in ETGOperationalIncident.Status.values:
+        incident_queryset = incident_queryset.filter(status=status_filter)
+    else:
+        status_filter = ""
+    if severity_filter in ETGOperationalIncident.Severity.values:
+        incident_queryset = incident_queryset.filter(severity=severity_filter)
+    else:
+        severity_filter = ""
     incidents = (
-        ETGOperationalIncident.objects.select_related(
+        incident_queryset.select_related(
             "created_by", "assigned_to", "acknowledged_by", "resolved_by",
         ).prefetch_related("events__actor")[:100]
     )
+    incident_counts = {
+        "open": ETGOperationalIncident.objects.filter(status=ETGOperationalIncident.Status.OPEN).count(),
+        "acknowledged": ETGOperationalIncident.objects.filter(status=ETGOperationalIncident.Status.ACKNOWLEDGED).count(),
+        "resolved": ETGOperationalIncident.objects.filter(status=ETGOperationalIncident.Status.RESOLVED).count(),
+    }
     return render(request, "integrations/operational_incident_center.html", {
         "incidents": incidents,
+        "status_filter": status_filter,
+        "severity_filter": severity_filter,
+        "incident_counts": incident_counts,
         "can_manage": has_division_access(request.user, "infrastructure", "staff"),
         "can_resolve": has_division_access(request.user, "infrastructure", "supervisor"),
         "severity_choices": ETGOperationalIncident.Severity.choices,
