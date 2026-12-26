@@ -123,7 +123,7 @@ def open_public_advertising_media(
             raise AdvertisingMediaDeliveryError("Media not found.")
         byte_range = _parse_single_byte_range(range_header, asset.file_size_bytes)
         if range_header and slot != "video_file":
-            raise AdvertisingMediaRangeNotSatisfiable(size)
+            raise AdvertisingMediaRangeNotSatisfiable(asset.file_size_bytes)
         get_args = {"Bucket": bucket, "Key": asset.private_object_key, "IfMatch": etag}
         if byte_range:
             get_args["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
