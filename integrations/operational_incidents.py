@@ -63,7 +63,7 @@ def _event(incident, actor, action, note=""):
 
 
 @transaction.atomic
-def create_operational_incident(*, actor, title, summary, source, severity="medium"):
+def create_operational_incident(*, actor, title, summary, source, severity="medium", source_key=None):
     _require_incident_staff(actor, "staff")
     title = (title or "").strip()
     summary = (summary or "").strip()
@@ -74,8 +74,11 @@ def create_operational_incident(*, actor, title, summary, source, severity="medi
         raise ValidationError("A valid incident source is required.")
     if severity not in ETGOperationalIncident.Severity.values:
         raise ValidationError("Unsupported incident severity.")
+    if source_key is not None and (not isinstance(source_key, str) or len(source_key) > 64):
+        raise ValidationError("Invalid incident source reference.")
     incident = ETGOperationalIncident.objects.create(
-        title=title, summary=summary, source=source, severity=severity, created_by=actor,
+        title=title, summary=summary, source=source, severity=severity,
+        source_key=source_key, created_by=actor,
     )
     _event(incident, actor, ETGOperationalIncidentEvent.Action.CREATED)
     _queue_incident_notifications(
