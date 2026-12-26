@@ -458,7 +458,7 @@ def upload_trade_evidence(request):
                 action_flag=1,
                 change_message="Trade evidence uploaded to private quarantine and queued for malware scanning.",
             )
-    except (TradeUploadError, ValidationError, ValueError, KeyError):
+    except Exception:
         if stored:
             try:
                 _build_s3_client().delete_object(
