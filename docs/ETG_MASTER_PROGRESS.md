@@ -3561,3 +3561,10 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 
 - Added incident queue filters for status and severity, plus unfiltered open/acknowledged/resolved counts. The list remains capped at the latest 100 matching incidents; filters do not change role permissions.
 - Added automated coverage for status/severity filtering and queue counts. CI verification for the latest branch head remains pending.
+
+### Incident notification integration (2026-12-26)
+- Reused the existing notifications app and `create_notification` service; no second notification subsystem or email provider was introduced.
+- New incidents notify active Infrastructure supervisors, Infrastructure owners and the ETG admin group. Assignment notifies the assignee. Acknowledgement and resolution notify the incident creator and assignee. Reopening notifies those owners and Infrastructure supervisors.
+- Notifications are in-app system notifications linked to the incident ID/type. They contain only the incident title/severity and action summary, not private object keys, credentials, customer records or scanner payloads.
+- Notification delivery is scheduled after the incident transaction commits. Delivery failures are logged and do not undo the incident lifecycle change.
+- Automated tests cover supervisor-only creation notification and assignee notification. No email/SMS/push delivery or external alert channel is configured.
