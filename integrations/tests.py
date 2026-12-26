@@ -1809,3 +1809,26 @@ class WorkerAlertIncidentSyncTests(TestCase):
         self.assertEqual(result["created"], 0)
         self.assertEqual(result["reason"], "no_active_infrastructure_supervisor")
         self.assertEqual(ETGOperationalIncident.objects.count(), 0)
+
+    def test_stale_running_heartbeat_creates_one_medium_incident(self):
+        from datetime import timedelta
+        from django.test import override_settings
+        from django.utils import timezone
+        from .models import ETGOperationalIncident, ETGWorkerHeartbeat
+        from .worker_heartbeat import record_worker_heartbeat
+        from .management.commands.sync_worker_alert_incidents import sync_worker_alert_incidents
+        heartbeat = record_worker_heartbeat(
+            worker_name="trade-evidence-scan",
+            instance_id="stale-worker-instance",
+            started_at=timezone.now(),
+            status=ETGWorkerHeartbeat.Status.RUNNING,
+        )
+        ETGWorkerHeartbeat.objects.filter(pk=heartbeat.pk).update(
+            last_seen_at=timezone.now() - timedelta(minutes=10)
+        )
+        with override_settings(ETG_WORKER_HEARTBEAT_STALE_SECONDS=180):
+            result = sync_worker_alert_incidents()
+        incident = ETGOperationalIncident.objects.get(source_key__isnull=False)
+        self.assertEqual(result["created"], 1)
+        self.assertEqual(incident.severity, ETGOperationalIncident.Severity.MEDIUM)
+        self.assertIn("heartbeat stale", incident.title)
