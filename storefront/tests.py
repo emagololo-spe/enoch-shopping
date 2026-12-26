@@ -26,6 +26,8 @@ class ETGDashboardRoutingTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Enock Shopping Center")
+        self.assertContains(response, "AN ELEVATE TECHNOLOGIES GROUP COMPANY")
+        self.assertContains(response, "part of Elevate Technologies Group (ETG)")
 
     def test_dashboard_does_not_present_unverified_metrics_as_real_values(self):
         response = self.client.get(reverse("storefront:etg_dashboard"))
