@@ -19,6 +19,7 @@
 <body>
 <header><div class="brand"><span class="mark">ETG</span><span>ENOCK TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">MEDIA GOVERNANCE</small></span></div><a href="/business-os/">← Business OS</a></header>
 <main>
+  {% if messages %}<section class="panel" aria-live="polite">{% for message in messages %}<p class="notice">{{ message }}</p>{% endfor %}</section>{% endif %}
   <div class="eyebrow">Trust · Safety · Infrastructure</div>
   <h1>General Media Moderation Centre</h1>
   <p class="intro">Review media after its private malware scan. A clean scan does not automatically approve content. Approval does not publish it. Release records a controlled workflow decision only; public delivery is not connected yet.</p>
