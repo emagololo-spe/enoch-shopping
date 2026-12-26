@@ -3132,3 +3132,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Resolved/closed and not-yet-overdue tickets cannot be escalated. Customer access is denied. Targets are operational service goals, not legal deadlines or promises of staffed coverage.
 - Regression coverage added for overdue calculations, staff escalation/audit, customer denial and non-overdue protection. CI validation pending.
 - No database model/migration, new package, production deployment or production data change was introduced.
+
+
+
+## Customer Care privacy-request escalation — 2026-12-26
+
+- Active privacy requests receive a configurable operational review-age indicator (default 7 days; override with `ETG_PRIVACY_REVIEW_TARGET_DAYS`). This is not a statutory deadline or legal determination.
+- Staff can escalate an overdue privacy request to a selected active staff supervisor. The assignment is protected by a row lock, and an append-only CustomerDataRightsEvent plus Django Admin audit entry records the action.
+- The selected supervisor receives an in-app notification containing only the request reference and dashboard instruction; no customer description or staff note is included.
+- Customer access is denied; non-overdue and inactive requests cannot be escalated. Regression tests added. CI verification pending.
+- No schema migration, new dependency, production deployment or production data change.
