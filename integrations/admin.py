@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
-    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord, TradeEvidenceScanEvent, TradeEvidenceAccessEvent, TradeEvidenceDeletionEvent,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord, TradeEvidenceScanEvent, TradeEvidenceAccessEvent, TradeEvidenceDeletionEvent, TradeEvidenceDeletionApproval,
 )
 
 
@@ -156,3 +156,34 @@ class TradeEvidenceAccessEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+
+@admin.register(TradeEvidenceDeletionApproval)
+class TradeEvidenceDeletionApprovalAdmin(admin.ModelAdmin):
+    list_display = ("evidence", "approved_by", "reason", "approved_at", "used_at")
+    search_fields = ("evidence__title", "approved_by__username", "reason")
+    readonly_fields = ("approved_by", "approved_at", "used_at")
+    fields = ("evidence", "reason", "approved_by", "approved_at", "used_at")
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        from django.core.exceptions import ValidationError
+        if not request.user.is_superuser:
+            raise ValidationError("Only a superuser can authorise evidence deletion.")
+        obj.approved_by = request.user
+        super().save_model(request, obj, form, change)
