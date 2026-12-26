@@ -434,6 +434,29 @@ def etg_dashboard(request):
     ai_consent_granted = (
         has_current_ai_data_consent(request.user) if request.user.is_authenticated else False
     )
+    from integrations.models import IntegrationProvider
+    integration_counts = IntegrationProvider.objects.filter(is_listed=True).values(
+        "category"
+    ).annotate(
+        total=Count("pk"),
+        connected=Count("connection", filter=Q(connection__status="connected")),
+        needs_attention=Count("connection", filter=Q(connection__status="error")),
+        pending=Count("connection", filter=Q(connection__status__in=("planned", "available", "credentials_pending"))),
+        disconnected=Count("connection", filter=Q(connection__status="disconnected")),
+    )
+    integration_counts_by_category = {row["category"]: row for row in integration_counts}
+    integration_category_summaries = [
+        {
+            "category": value,
+            "label": label,
+            "total": integration_counts_by_category.get(value, {}).get("total", 0),
+            "connected": integration_counts_by_category.get(value, {}).get("connected", 0),
+            "needs_attention": integration_counts_by_category.get(value, {}).get("needs_attention", 0),
+            "pending": integration_counts_by_category.get(value, {}).get("pending", 0),
+            "disconnected": integration_counts_by_category.get(value, {}).get("disconnected", 0),
+        }
+        for value, label in IntegrationProvider.Category.choices
+    ]
     today = timezone.localdate()
     month_start = today.replace(day=1)
     previous_month_end = month_start - timedelta(days=1)
@@ -553,6 +576,7 @@ def etg_dashboard(request):
             "ai_provider_ready": ai_provider_ready,
             "ai_provider_status": ai_provider_status,
             "ai_consent_granted": ai_consent_granted,
+            "integration_category_summaries": integration_category_summaries,
         },
     )
 
