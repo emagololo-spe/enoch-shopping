@@ -1709,3 +1709,39 @@ class ETGOperationalIncidentCentreViewTests(TestCase):
         self.assertContains(response, "Critical scanner failure")
         self.assertNotContains(response, "Low queue delay")
         self.assertEqual(response.context["incident_counts"]["open"], 2)
+
+
+    def test_incident_creation_notifies_only_infrastructure_supervisors(self):
+        from notifications.models import Notification
+        from .operational_incidents import create_operational_incident
+        with self.captureOnCommitCallbacks(execute=True):
+            incident = create_operational_incident(
+                actor=self.staff, title="Private storage unavailable",
+                summary="The private media storage check failed.",
+                source="media-storage", severity="high",
+            )
+        self.assertTrue(Notification.objects.filter(
+            user=self.supervisor, related_type="operational_incident",
+            related_id=incident.pk,
+        ).exists())
+        self.assertFalse(Notification.objects.filter(
+            user=self.staff, related_type="operational_incident",
+            related_id=incident.pk,
+        ).exists())
+
+    def test_incident_assignment_notifies_assignee(self):
+        from notifications.models import Notification
+        from .operational_incidents import create_operational_incident, assign_operational_incident
+        with self.captureOnCommitCallbacks(execute=True):
+            incident = create_operational_incident(
+                actor=self.staff, title="Delayed media scan",
+                summary="The scanner queue is delayed.",
+                source="media-scan", severity="medium",
+            )
+            assign_operational_incident(
+                incident_id=incident.pk, actor=self.supervisor, assignee=self.staff,
+            )
+        self.assertTrue(Notification.objects.filter(
+            user=self.staff, related_type="operational_incident",
+            related_id=incident.pk, title="ETG incident assigned to you",
+        ).exists())
