@@ -398,3 +398,9 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Staff-only supplier/buyer verification queue and internal compliance review register.
 - [x] Dashboard links are role-aware: public users see directory/application; staff also see review workspaces.
 - [ ] Secure document intake and evidence vault, external verification, sanctions/export-control screening, customs and legal sign-off remain planned.
+
+
+## ETG trade evidence dashboard parity
+- [x] Staff-only evidence register linked from the Global Trade dashboard panel.
+- [x] Metadata and internal review status are recorded against compliance reviews.
+- [ ] Actual secure document upload/retrieval, encrypted object storage, malware scanning and retention controls remain planned and are not represented as implemented.
