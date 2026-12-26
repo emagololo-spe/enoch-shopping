@@ -3218,3 +3218,8 @@ Implemented Shopping division gates for catalogue administration, seller profile
 Boundaries deliberately preserved: public browsing, cart, checkout, customer-owned orders/refunds, seller product workflows and seller order visibility have not been placed behind Shopping division gates. Logistics fulfilment and Finance refund review remain in their respective governance workstreams. This is module-level access; it does not create per-region or per-seller ETG staff partitions.
 
 Validation: changes committed to the feature branch; fresh GitHub Actions verification required. No schema migrations, production data changes, or deployment.
+
+
+## Customer Care reporting test expectation — 2026-12-26
+
+The CI rerun exposed one remaining assertion mismatch: the performance test fixture creates one baseline privacy request in setUp and then creates a second completed request in the measurement test. The 30-day received total correctly includes both, so the expected value is 2 (not 1). The production aggregation is unchanged; only the test expectation is corrected to match the metric definition.
