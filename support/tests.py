@@ -197,18 +197,16 @@ class StaffCustomerCareDashboardTests(TestCase):
         from django.utils import timezone
         from users.models import CustomerDataRightsEvent, CustomerDataRightsRequest
         now = timezone.now()
-        ticket = SupportTicket.objects.create(
-            requester=self.customer, subject="Measured ticket",
-            created_at=now - timedelta(hours=10),
-        )
-        TicketReply.objects.create(
+        ticket = SupportTicket.objects.create(requester=self.customer, subject="Measured ticket")
+        SupportTicket.objects.filter(pk=ticket.pk).update(created_at=now - timedelta(hours=10))
+        customer_reply = TicketReply.objects.create(
             ticket=ticket, author=self.customer, body="Customer follow-up",
-            created_at=now - timedelta(hours=9),
         )
-        TicketReply.objects.create(
+        TicketReply.objects.filter(pk=customer_reply.pk).update(created_at=now - timedelta(hours=9))
+        staff_reply = TicketReply.objects.create(
             ticket=ticket, author=self.agent, body="Private staff response",
-            created_at=now - timedelta(hours=8),
         )
+        TicketReply.objects.filter(pk=staff_reply.pk).update(created_at=now - timedelta(hours=8))
         ticket.status = SupportTicket.Status.RESOLVED
         ticket.resolved_at = now - timedelta(hours=2)
         ticket.save(update_fields=("status", "resolved_at"))
@@ -216,8 +214,8 @@ class StaffCustomerCareDashboardTests(TestCase):
             requester=self.customer,
             request_type=CustomerDataRightsRequest.RequestType.ACCESS,
             description="Secret privacy description",
-            received_at=now - timedelta(hours=6),
         )
+        CustomerDataRightsRequest.objects.filter(pk=privacy.pk).update(received_at=now - timedelta(hours=6))
         privacy.status = CustomerDataRightsRequest.Status.COMPLETED
         privacy.closed_at = now - timedelta(hours=1)
         privacy.save(update_fields=("status", "closed_at"))
