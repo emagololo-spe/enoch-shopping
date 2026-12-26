@@ -284,6 +284,63 @@ class StaffCustomerCareDashboardTests(TestCase):
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.priority, SupportTicket.Priority.NORMAL)
 
+
+    def test_overdue_privacy_escalation_assigns_supervisor_audits_and_notifies(self):
+        from datetime import timedelta
+        from django.contrib.admin.models import LogEntry
+        from django.test import override_settings
+        from django.utils import timezone
+        from notifications.models import Notification
+        from users.models import CustomerDataRightsEvent, CustomerDataRightsRequest
+        privacy = CustomerDataRightsRequest.objects.create(
+            requester=self.customer, request_type=CustomerDataRightsRequest.RequestType.ACCESS,
+            description="Confidential request details",
+        )
+        CustomerDataRightsRequest.objects.filter(pk=privacy.pk).update(received_at=timezone.now() - timedelta(days=9))
+        self.client.force_login(self.agent)
+        with override_settings(ETG_PRIVACY_REVIEW_TARGET_DAYS=7):
+            response = self.client.post(
+                reverse("support:staff_escalate_privacy_request", args=[privacy.pk]),
+                {"supervisor_id": self.agent.pk},
+            )
+        self.assertRedirects(response, reverse("support:staff_customer_care"))
+        privacy.refresh_from_db()
+        self.assertEqual(privacy.assigned_to, self.agent)
+        event = CustomerDataRightsEvent.objects.get(request=privacy)
+        self.assertIn("Overdue case escalated", event.note)
+        self.assertTrue(LogEntry.objects.filter(object_id=str(privacy.pk), user=self.agent, change_message__contains="Escalated overdue privacy request").exists())
+        notice = Notification.objects.get(user=self.agent, related_type="privacy_request", related_id=privacy.pk)
+        self.assertNotIn("Confidential request details", notice.message)
+
+    def test_customer_cannot_escalate_privacy_request(self):
+        from users.models import CustomerDataRightsRequest
+        privacy = CustomerDataRightsRequest.objects.create(
+            requester=self.customer, request_type=CustomerDataRightsRequest.RequestType.ACCESS,
+            description="Private",
+        )
+        self.client.force_login(self.customer)
+        response = self.client.post(
+            reverse("support:staff_escalate_privacy_request", args=[privacy.pk]),
+            {"supervisor_id": self.agent.pk},
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_privacy_escalation_rejects_non_overdue_request(self):
+        from django.test import override_settings
+        from users.models import CustomerDataRightsRequest
+        privacy = CustomerDataRightsRequest.objects.create(
+            requester=self.customer, request_type=CustomerDataRightsRequest.RequestType.ACCESS,
+            description="Private",
+        )
+        self.client.force_login(self.agent)
+        with override_settings(ETG_PRIVACY_REVIEW_TARGET_DAYS=30):
+            self.client.post(
+                reverse("support:staff_escalate_privacy_request", args=[privacy.pk]),
+                {"supervisor_id": self.agent.pk},
+            )
+        privacy.refresh_from_db()
+        self.assertIsNone(privacy.assigned_to_id)
+
     def test_performance_report_is_staff_only(self):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(reverse("support:staff_customer_care"), {"period": "7"}).status_code, 403)
