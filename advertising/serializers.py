@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from django.urls import reverse
 
 from .upload_security import validate_image_upload, validate_video_upload
 
@@ -84,6 +85,18 @@ class VideoAdSerializer(CampaignOwnedSerializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.video_media_asset_id:
+            data["video_file"] = reverse("public_advertising_media", kwargs={
+                "creative_type": "videoad", "creative_id": instance.pk, "slot": "video_file",
+            })
+        if instance.thumbnail_media_asset_id:
+            data["thumbnail"] = reverse("public_advertising_media", kwargs={
+                "creative_type": "videoad", "creative_id": instance.pk, "slot": "thumbnail",
+            })
+        return data
+
     class Meta:
         model = VideoAd
         fields = "__all__"
@@ -102,6 +115,14 @@ class BannerSerializer(CampaignOwnedSerializer):
             return validate_image_upload(value)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.media_asset_id:
+            data["image"] = reverse("public_advertising_media", kwargs={
+                "creative_type": "banner", "creative_id": instance.pk, "slot": "image",
+            })
+        return data
 
     class Meta:
         model = Banner
@@ -160,6 +181,14 @@ class SponsorshipSerializer(serializers.ModelSerializer):
             return validate_image_upload(value)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.logo_media_asset_id:
+            data["logo"] = reverse("public_advertising_media", kwargs={
+                "creative_type": "sponsorship", "creative_id": instance.pk, "slot": "logo",
+            })
+        return data
 
     class Meta:
         model = Sponsorship
