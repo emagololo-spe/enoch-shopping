@@ -89,7 +89,8 @@ class VideoAdSerializer(CampaignOwnedSerializer):
         fields = "__all__"
         read_only_fields = (
             "id", "views", "clicks", "active", "created_at",
-            "updated_at", "view_through_rate",
+            "updated_at", "view_through_rate", "video_media_asset",
+            "thumbnail_media_asset",
         )
 
 
@@ -107,7 +108,7 @@ class BannerSerializer(CampaignOwnedSerializer):
         fields = "__all__"
         read_only_fields = (
             "id", "impressions", "clicks", "active", "created_at",
-            "updated_at", "ctr",
+            "updated_at", "ctr", "media_asset",
         )
 
 
@@ -165,7 +166,7 @@ class SponsorshipSerializer(serializers.ModelSerializer):
         fields = "__all__"
         read_only_fields = (
             "id", "sponsor", "impressions", "clicks", "active",
-            "created_at", "updated_at", "ctr",
+            "created_at", "updated_at", "ctr", "logo_media_asset",
         )
 
     def validate(self, attrs):
