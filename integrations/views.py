@@ -783,6 +783,50 @@ def retrieve_general_media(request, asset_id):
 
 
 @login_required
+def export_operational_incidents(request):
+    """Download a bounded, role-protected CSV of non-identity incident metadata."""
+    import csv
+    from django.core.exceptions import PermissionDenied
+    from django.http import HttpResponse
+    from users.access_control import has_division_access
+    from .models import ETGOperationalIncident
+
+    if not has_division_access(request.user, "infrastructure", "viewer"):
+        raise PermissionDenied("Infrastructure viewer access is required.")
+
+    queryset = ETGOperationalIncident.objects.all()
+    status_filter = request.GET.get("status", "").strip()
+    severity_filter = request.GET.get("severity", "").strip()
+    if status_filter in ETGOperationalIncident.Status.values:
+        queryset = queryset.filter(status=status_filter)
+    if severity_filter in ETGOperationalIncident.Severity.values:
+        queryset = queryset.filter(severity=severity_filter)
+
+    rows = queryset.order_by("-created_at", "-pk").values_list(
+        "title", "source", "severity", "status", "created_at",
+        "acknowledged_at", "resolved_at",
+    )[:5000]
+
+    def safe_cell(value):
+        value = "" if value is None else str(value)
+        # Prevent spreadsheet formula execution, including after leading whitespace.
+        if value.lstrip().startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
+
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="etg-operational-incidents.csv"'
+    response["Cache-Control"] = "private, no-store, max-age=0"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["X-Export-Max-Rows"] = "5000"
+    writer = csv.writer(response)
+    writer.writerow(("Title", "Source", "Severity", "Status", "Created at", "Acknowledged at", "Resolved at"))
+    for row in rows:
+        writer.writerow([safe_cell(value.isoformat() if hasattr(value, "isoformat") else value) for value in row])
+    return response
+
+
+@login_required
 def operational_incident_center(request):
     """Infrastructure-scoped incident register with audited lifecycle actions."""
     from django.contrib import messages
