@@ -1627,3 +1627,57 @@ class ETGDashboardGlobalConnectStatusTests(TestCase):
         self.assertGreaterEqual(social["pending"], 1)
         self.assertContains(response, f'1 verified connected · {social["total"]} listed')
         self.assertContains(response, f'{social["pending"]} awaiting setup or disconnected')
+
+
+class ShoppingDivisionProductModerationTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        from catalog.models import Category, Product
+        from users.access_control import division_group_name
+        self.Group = Group
+        self.division_group_name = division_group_name
+        self.staff = get_user_model().objects.create_user(
+            username="marketplace-moderator", is_staff=True,
+        )
+        category = Category.objects.create(name="Moderation tests", slug="moderation-tests")
+        self.product = Product.objects.create(
+            name="Moderation candidate", slug="moderation-candidate",
+            category=category, sku="MODERATION-CANDIDATE-001",
+            price="12000.00", status=Product.Status.PENDING,
+        )
+
+    def grant(self, role):
+        group, _ = self.Group.objects.get_or_create(
+            name=self.division_group_name("shopping", role)
+        )
+        self.staff.groups.add(group)
+
+    def test_unscoped_staff_cannot_open_product_moderation(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("storefront:staff_product_moderation"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_shopping_viewer_can_view_pending_products_but_cannot_approve(self):
+        self.grant("viewer")
+        self.client.force_login(self.staff)
+        page = self.client.get(reverse("storefront:staff_product_moderation"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Moderation candidate")
+        denied = self.client.post(
+            reverse("storefront:staff_product_moderation"),
+            {"product_id": self.product.pk, "decision": "approve"},
+        )
+        self.assertEqual(denied.status_code, 403)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.status, "pending")
+
+    def test_shopping_supervisor_can_approve_and_publish_product(self):
+        self.grant("supervisor")
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            reverse("storefront:staff_product_moderation"),
+            {"product_id": self.product.pk, "decision": "approve"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.status, "active")
