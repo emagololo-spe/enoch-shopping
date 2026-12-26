@@ -2850,3 +2850,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - The conversation UI now saves the user's message and stores an assistant response only after a valid provider response. If readiness checks fail or the provider is unavailable, the user message remains saved and no fabricated answer is inserted.
 - Added tests for allowlist enforcement, environment-secret readiness, invalid endpoints/references, blocked unallowlisted calls and mocked successful provider responses.
 - No provider host has been allowlisted and no live API credential has been configured by this change. Therefore live AI replies remain disabled in the current deployment.
+
+
+## ETG AI — public marketplace knowledge retrieval (2026-12-26)
+- [x] Added bounded public catalogue retrieval for ETG AI general and marketplace conversations only (maximum five matches).
+- [x] Retrieval includes only active products in active categories, owned by Enock Shopping Center or a verified seller; pending/unverified sellers and draft/inactive listings are excluded.
+- [x] Context contains only public product name, category, displayed price/currency, public store name, coarse in-stock status and a short public description. SKU, exact stock quantity, seller accounts, customer orders, balances, staff data, payment records and delivery/GPS data are excluded.
+- [x] Catalogue text is explicitly treated as untrusted reference data; the assistant is instructed not to infer delivery, warranties, discounts or seller contact details.
+- [x] Added regression coverage for verified-seller/platform listings, draft and pending-seller exclusion, inactive categories, unmatched queries and division scoping.
+- [ ] Run integrated AI assistant tests and CI; review query relevance and provider-side privacy notice before enabling a live external provider. No provider credentials or production configuration were changed.
