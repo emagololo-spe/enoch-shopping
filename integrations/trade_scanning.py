@@ -33,6 +33,7 @@ def record_trusted_scan_result(record, *, outcome, scanner_name, scan_reference)
     locked.scanner_name = scanner_name
     locked.scan_reference = scan_reference
     locked.scanned_at = timezone.now()
+    locked.scan_started_at = None
     if outcome != TradeEvidenceRecord.ScanStatus.CLEAN:
         locked.review_status = TradeEvidenceRecord.ReviewStatus.PENDING
         locked.reviewed_by = None
@@ -40,7 +41,7 @@ def record_trusted_scan_result(record, *, outcome, scanner_name, scan_reference)
     locked.full_clean()
     locked.save(update_fields=(
         "scan_status", "scanner_name", "scan_reference", "scanned_at",
-        "review_status", "reviewed_by", "reviewed_at", "updated_at",
+        "review_status", "reviewed_by", "reviewed_at", "scan_started_at", "updated_at",
     ))
     TradeEvidenceScanEvent.objects.create(
         evidence=locked,
