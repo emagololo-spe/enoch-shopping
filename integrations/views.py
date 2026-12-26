@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
-    PartnershipEnquiry, TradeEnquiry, TradeOpportunity,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview,
 )
 
 
@@ -214,3 +214,138 @@ def update_trade_enquiry(request, enquiry_id):
     )
     messages.success(request, "Trade enquiry status updated.")
     return redirect("integrations:trade_enquiries")
+
+
+
+def trade_party_directory(request):
+    profiles = TradePartyProfile.objects.filter(
+        verification_status=TradePartyProfile.VerificationStatus.VERIFIED,
+        is_public=True,
+    ).only("organisation_name", "country", "party_type", "sector", "website_url", "public_description")
+    return render(request, "integrations/trade_party_directory.html", {"profiles": profiles})
+
+
+def trade_party_apply(request):
+    if request.method == "POST":
+        if request.POST.get("company_website", "").strip():
+            messages.success(request, "Your supplier or buyer application has been received.")
+            return redirect("integrations:trade_party_apply")
+        fields = ("contact_name", "contact_email", "organisation_name", "country", "party_type", "sector", "website_url", "public_description")
+        values = {field: request.POST.get(field, "").strip() for field in fields}
+        errors = []
+        if any(not values[field] for field in ("contact_name", "contact_email", "organisation_name", "country", "party_type", "sector", "public_description")):
+            errors.append("Complete all required fields.")
+        try:
+            validate_email(values["contact_email"])
+        except ValidationError:
+            errors.append("Enter a valid email address.")
+        if values["party_type"] not in {v for v, _ in TradePartyProfile.PartyType.choices}:
+            errors.append("Choose supplier, buyer or both.")
+        if len(values["public_description"]) > 360:
+            errors.append("The public description must be 360 characters or fewer.")
+        if errors:
+            for error in errors:
+                messages.error(request, error)
+        else:
+            profile = TradePartyProfile(**values)
+            try:
+                profile.full_clean()
+                profile.save()
+            except ValidationError as exc:
+                for field_errors in exc.message_dict.values():
+                    for error in field_errors:
+                        messages.error(request, error)
+            else:
+                messages.success(request, "Your application is pending ETG review. It will not appear in the directory unless ETG verifies and publishes it.")
+                return redirect("integrations:trade_party_directory")
+    return render(request, "integrations/trade_party_apply.html", {
+        "party_types": TradePartyProfile.PartyType.choices,
+    })
+
+
+@login_required
+@staff_member_required
+def trade_party_reviews(request):
+    profiles = TradePartyProfile.objects.select_related("reviewed_by")
+    return render(request, "integrations/trade_party_reviews.html", {
+        "profiles": profiles,
+        "status_choices": TradePartyProfile.VerificationStatus.choices,
+    })
+
+
+@login_required
+@staff_member_required
+@require_POST
+def update_trade_party(request, profile_id):
+    profile = get_object_or_404(TradePartyProfile, pk=profile_id)
+    status = request.POST.get("verification_status", "")
+    allowed = {value for value, _label in TradePartyProfile.VerificationStatus.choices}
+    if status not in allowed:
+        messages.error(request, "Choose a valid verification status.")
+        return redirect("integrations:trade_party_reviews")
+    profile.verification_status = status
+    profile.is_public = status == TradePartyProfile.VerificationStatus.VERIFIED and request.POST.get("is_public") == "on"
+    profile.private_review_note = request.POST.get("private_review_note", "").strip()[:2000]
+    profile.reviewed_by = request.user
+    profile.reviewed_at = timezone.now()
+    profile.save()
+    LogEntry.objects.log_action(
+        user_id=request.user.pk,
+        content_type_id=ContentType.objects.get_for_model(TradePartyProfile).pk,
+        object_id=str(profile.pk), object_repr=str(profile)[:200], action_flag=CHANGE,
+        change_message=f"Trade party verification status set to {status}; public={profile.is_public}.",
+    )
+    messages.success(request, "Supplier/buyer review saved.")
+    return redirect("integrations:trade_party_reviews")
+
+
+@login_required
+@staff_member_required
+def trade_compliance_reviews(request):
+    reviews = TradeComplianceReview.objects.select_related("opportunity", "reviewed_by")
+    opportunities = TradeOpportunity.objects.order_by("-created_at")
+    return render(request, "integrations/trade_compliance_reviews.html", {
+        "reviews": reviews,
+        "opportunities": opportunities,
+        "status_choices": TradeComplianceReview.Status.choices,
+    })
+
+
+@login_required
+@staff_member_required
+@require_POST
+def create_trade_compliance_review(request):
+    opportunity = get_object_or_404(TradeOpportunity, pk=request.POST.get("opportunity"))
+    review, created = TradeComplianceReview.objects.get_or_create(opportunity=opportunity)
+    if not created:
+        messages.info(request, "A compliance review record already exists for this opportunity.")
+    else:
+        messages.success(request, "Internal compliance review record created.")
+    return redirect("integrations:trade_compliance_reviews")
+
+
+@login_required
+@staff_member_required
+@require_POST
+def update_trade_compliance_review(request, review_id):
+    review = get_object_or_404(TradeComplianceReview, pk=review_id)
+    status = request.POST.get("status", "")
+    if status not in {value for value, _label in TradeComplianceReview.Status.choices}:
+        messages.error(request, "Choose a valid review status.")
+        return redirect("integrations:trade_compliance_reviews")
+    review.status = status
+    review.origin_country_checks = request.POST.get("origin_country_checks", "").strip()[:500]
+    review.destination_country_checks = request.POST.get("destination_country_checks", "").strip()[:500]
+    review.document_checklist = request.POST.get("document_checklist", "").strip()[:2000]
+    review.internal_notes = request.POST.get("internal_notes", "").strip()[:3000]
+    review.reviewed_by = request.user
+    review.reviewed_at = timezone.now()
+    review.save()
+    LogEntry.objects.log_action(
+        user_id=request.user.pk,
+        content_type_id=ContentType.objects.get_for_model(TradeComplianceReview).pk,
+        object_id=str(review.pk), object_repr=str(review)[:200], action_flag=CHANGE,
+        change_message=f"Internal trade compliance review updated to {status}.",
+    )
+    messages.success(request, "Internal compliance review updated. This is not a government clearance or legal certification.")
+    return redirect("integrations:trade_compliance_reviews")
