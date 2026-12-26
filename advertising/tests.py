@@ -1472,6 +1472,10 @@ class PublicAdvertisingMediaDeliveryTests(TestCase):
         build.assert_not_called()
 
     def test_wrong_slot_and_unknown_creative_are_not_public(self):
-        with self.assertRaises(Exception):
-            from advertising.general_media_delivery import open_public_advertising_media, AdvertisingMediaDeliveryError
+        from advertising.general_media_delivery import (
+            AdvertisingMediaDeliveryError, open_public_advertising_media,
+        )
+        with self.assertRaises(AdvertisingMediaDeliveryError):
             open_public_advertising_media("banner", self.banner.pk, "logo", client=object())
+        with self.assertRaises(AdvertisingMediaDeliveryError):
+            open_public_advertising_media("banner", 999999, "image", client=object())
