@@ -24,10 +24,11 @@ python manage.py delete_expired_trade_evidence
 Review the report, then authorise a deletion run only with an active superuser identity and a reason:
 
 ```bash
-python manage.py delete_expired_trade_evidence --delete --approved-by <superuser-username> --reason "Retention period expired; reviewed and approved"
+python manage.py delete_expired_trade_evidence --delete --approval-id <single-use-approval-id>
 ```
 
-- The command rechecks eligibility under a database row lock before each deletion.
+- A superuser first creates a single-use deletion approval for the exact evidence record in Django Admin, recording the reason. The command accepts that approval ID; it does not accept a typed username as proof of authorisation.
+- The command rechecks eligibility under a database row lock before each deletion and consumes the approval exactly once.
 - It records append-only REQUESTED, DELETED or FAILED events with the object key, checksum, approver, reason and timestamp.
 - A successful object deletion marks the evidence storage state as deleted but retains the database record, checksum, retention date, access history, scan history and deletion audit.
 - A failed deletion is marked for investigation/retry; it is not reported as successful.
