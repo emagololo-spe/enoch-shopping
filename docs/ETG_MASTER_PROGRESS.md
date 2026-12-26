@@ -3037,3 +3037,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Added regression tests for eligible promotion, pending review, non-clean scan and failed destination integrity.
 - [ ] Authenticated staff retrieval, access audit, retention policy and secure deletion remain future work. No public/presigned links are created.
 - [ ] Promotion is not enabled in hosting: private bucket and worker configuration remain unprovisioned.
+
+
+## ETG secure trade-document retrieval — 2026-12-26
+- [x] Added staff-only authenticated retrieval for evidence in the approved private storage prefix.
+- [x] Retrieval requires CLEAN malware scan, ACCEPTED staff review, approved storage alias/prefix, verified private bucket controls and matching object size/SHA-256 metadata.
+- [x] Files stream through the authenticated Django response as attachment with private no-store cache headers and MIME sniffing disabled; no public or presigned URL is generated.
+- [x] Added immutable access events retaining the staff account, evidence record, approved object key, delivery method and timestamp; read-only Django Admin audit view.
+- [x] Added staff register action only for eligible evidence and migration/tests.
+- [ ] Retention policy, secure deletion, backup policy and operational hosting configuration remain future work.
