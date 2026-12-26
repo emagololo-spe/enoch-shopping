@@ -196,3 +196,16 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - Existing legacy-only campaigns and sponsorships retain their existing activation/listing behaviour.
 - Added regression tests proving campaigns with linked quarantine media remain approved/inactive and public sponsorship listings omit linked media creatives.
 - This guard is not the final public delivery solution. The next phase must implement a dedicated, permission-checked public media streaming endpoint and wire serializers/templates to it before removing the temporary activation/listing block.
+
+
+### Phase 13 — controlled public advertising-media delivery (2026-12-26)
+- Added advertising/general_media_delivery.py. Public delivery is resolved through a fixed creative-type/slot allow-list and the creative's relation; callers cannot request an arbitrary GeneralMediaAsset ID.
+- Banner and video delivery requires an active creative, active campaign, campaign date window, paid invoice and verified payment timestamp. Sponsorship logo delivery requires an active sponsorship within its own date window.
+- Every request rechecks RELEASED processing state, APPROVED moderation, scan identity/reference and timestamps, moderator identity, release timestamp, exact asset category, allow-listed MIME type, private backend and generated quarantine-key prefix.
+- The adapter verifies private bucket controls, object byte count and SHA-256 metadata. A missing ETag or integrity mismatch fails closed; the object is fetched with IfMatch and streamed by the application.
+- Added an anonymous public route at /advertising/media/<creative_type>/<creative_id>/<slot>/. It streams inline with nosniff, no-referrer, sandbox CSP and private no-store caching; no public/signed object URL is generated. Video byte-range requests are not implemented yet.
+- Added append-only GeneralMediaPublicAccessEvent audit records that do not require a logged-in user. Migration 0016 creates this audit table.
+- Banner, video and sponsorship serializers now substitute controlled delivery paths for legacy FileField URLs whenever a quarantine asset is linked.
+- Campaign activation now permits linked assets only after all linked media is RELEASED + APPROVED with complete scan/review/release evidence. Sponsorship active listings include linked records, whose logos resolve through the controlled route.
+- Automated tests cover released delivery, anonymous access audit, unreleased rejection, missing ETag, checksum mismatch, paused campaign, unknown creative and wrong slot.
+- The public delivery path is application-streamed, not CDN-optimised. Storage/scanning switches remain off by default; no bucket, scanner, worker, production migration or deployment was enabled. Full CI is required before this phase is marked verified.
