@@ -1399,7 +1399,7 @@ class PublicAdvertisingMediaDeliveryTests(TestCase):
         client = Mock()
         client.head_object.return_value = {
             "ContentLength": length, "ETag": etag,
-            "Metadata": {"sha256": checksum or self.asset.sha256_checksum},
+            "Metadata": {"sha256": checksum or self.asset.sha256_checksum, "detected-content-type": self.asset.content_type},
         }
         client.get_object.return_value = {"Body": BytesIO(b"12345678")}
         return client
@@ -1458,6 +1458,21 @@ class PublicAdvertisingMediaDeliveryTests(TestCase):
             self.assertEqual(response.status_code, 404)
             client.get_object.assert_not_called()
         self.assertFalse(GeneralMediaPublicAccessEvent.objects.exists())
+
+    def test_stored_content_type_metadata_mismatch_fails_closed(self):
+        from unittest.mock import patch
+        client = self.storage_client()
+        client.head_object.return_value["Metadata"]["detected-content-type"] = "image/jpeg"
+        with patch("advertising.general_media_delivery._build_s3_client", return_value=client), patch(
+            "advertising.general_media_delivery.verify_general_media_storage",
+            return_value={"ready": True},
+        ):
+            response = self.client.get(reverse(
+                "public_advertising_media",
+                kwargs={"creative_type": "banner", "creative_id": self.banner.pk, "slot": "image"},
+            ))
+        self.assertEqual(response.status_code, 404)
+        client.get_object.assert_not_called()
 
     def test_paused_or_unpaid_campaign_is_not_public(self):
         from unittest.mock import patch
