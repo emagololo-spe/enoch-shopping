@@ -56,6 +56,8 @@ class IntegrationConnection(models.Model):
         return f"{self.provider.name}: {self.get_status_display()}"
 
     def save(self, *args, **kwargs):
-        if self.status == self.Status.CONNECTED and not self.last_verified_at:
-            raise ValueError("A connection cannot be marked connected without a successful verification timestamp.")
+        if self.status == self.Status.CONNECTED and (not self.last_verified_at or not getattr(self, "_verified_by_service", False)):
+            raise ValueError("A connection can only be marked connected by a successful provider verification service.")
         super().save(*args, **kwargs)
+        if hasattr(self, "_verified_by_service"):
+            del self._verified_by_service
