@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.shortcuts import get_object_or_404, redirect, render
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.db import models, transaction
 from django.views.decorators.http import require_GET, require_POST
@@ -720,3 +720,41 @@ def general_media_moderation_action_api(request, asset_id):
         "moderation_status": result.moderation_status,
         "released_at": result.released_at.isoformat() if result.released_at else None,
     })
+
+
+@login_required
+@require_GET
+def retrieve_general_media(request, asset_id):
+    """Authenticated owner/staff retrieval; only released media can be streamed."""
+    from django.core.exceptions import PermissionDenied
+    from .general_media_retrieval import (
+        GeneralMediaRetrievalError, open_released_general_media_asset,
+    )
+    try:
+        asset, body = open_released_general_media_asset(
+            asset_id, actor=request.user,
+        )
+    except PermissionDenied:
+        return HttpResponse("Media is not available to this account.", status=403)
+    except GeneralMediaRetrievalError:
+        return HttpResponse("Secure media retrieval is unavailable.", status=404)
+
+    def stream_media():
+        try:
+            for chunk in body.iter_chunks(chunk_size=64 * 1024):
+                if chunk:
+                    yield chunk
+        finally:
+            body.close()
+
+    response = StreamingHttpResponse(
+        stream_media(), content_type="application/octet-stream",
+    )
+    response["Content-Disposition"] = f'attachment; filename="etg-media-{asset.pk}.bin"'
+    response["Content-Length"] = str(asset.file_size_bytes)
+    response["Cache-Control"] = "private, no-store, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Referrer-Policy"] = "no-referrer"
+    response["Content-Security-Policy"] = "sandbox"
+    return response
