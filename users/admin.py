@@ -59,6 +59,9 @@ class CustomerDataRightsRequestAdmin(admin.ModelAdmin):
                 request=obj, actor=request.user, previous_status=previous_status,
                 new_status=obj.status, note=note,
             )
+            if obj.status != previous_status:
+                from .privacy_notifications import notify_privacy_request_customer
+                notify_privacy_request_customer(obj)
 
 
 @admin.register(CustomerDataRightsEvent)
