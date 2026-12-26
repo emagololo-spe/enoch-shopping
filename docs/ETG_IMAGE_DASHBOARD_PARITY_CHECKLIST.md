@@ -445,3 +445,9 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Dry-run is the default; explicit `--delete` is required for removal.
 - [x] Evidence-linked objects and objects younger than the threshold are always retained.
 - [ ] Hosting storage bucket, IAM permissions, backup/retention policy and operational runbook remain to be configured and reviewed.
+
+
+### Trade evidence approved private storage
+- [x] Clean-scanned and staff-accepted evidence can be copied from quarantine to a distinct private approved prefix.
+- [x] Source and destination object metadata are checked against the recorded size and SHA-256 before the database pointer changes.
+- [ ] Staff-only retrieval with access audit, retention and secure deletion remain pending; no public links are exposed.
