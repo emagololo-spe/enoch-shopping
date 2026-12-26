@@ -3546,3 +3546,13 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added a staff-scope test verifying error alerts are visible without exposing worker instance identifiers.
 - These alerts are derived from current heartbeat records, not a durable incident register; there is no acknowledgement/resolution history or external notification delivery yet.
 - CI is required to validate the latest worker-loop changes. No worker process was started, no scanner/storage switches were enabled, and no production migration was applied.
+
+
+### ETG operational incident register — first implementation (2026-12-26)
+- Added ETGOperationalIncident current-state records and append-only ETGOperationalIncidentEvent audit history.
+- Added migration integrations.0018_etg_operational_incidents after worker-heartbeat migration 0017.
+- Added controlled lifecycle services: create, acknowledge, assign, resolve and reopen. Infrastructure staff can record and acknowledge incidents; Infrastructure supervisors can assign, resolve and reopen. Assignees must themselves have Infrastructure staff access.
+- Resolution and reopening require an explanatory note. State changes are atomic and row-locked; event records cannot be edited or deleted through model methods.
+- Added the Infrastructure-scoped Operational Incident Centre at /integrations/business-os/operational-incidents/ (route name integrations:operational_incident_center) and a Business OS shortcut. It displays the latest 100 incidents and their audit events.
+- This is a manual register: worker alerts are not automatically converted to incidents; no external notifications, SLA timers, escalation policy or incident metrics are connected yet.
+- Migration and automated tests must pass before this milestone is marked verified. No production migration was applied.
