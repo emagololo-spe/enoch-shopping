@@ -3374,3 +3374,12 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Clean results leave moderation pending; this service cannot approve or release content.
 - Added tests for matching clean scans, infected files, checksum/size mismatch, moderation remaining pending and duplicate-result rejection.
 - No storage writer, worker, upload integration, public delivery, or production switch is enabled. CI for the current branch head remains pending.
+
+
+### General media quarantine — phase 3 private storage adapter (2026-12-26)
+- Added integrations/general_media_storage.py as a dedicated S3-compatible quarantine adapter, isolated from trade-evidence storage configuration.
+- Fails closed unless general media storage is explicitly enabled and its bucket configuration is valid; verifies bucket reachability, four public-access-block settings, BucketOwnerEnforced ownership and encryption at rest before uploading.
+- Streams bounded image/video uploads, computes SHA-256, detects content from signatures, and writes generated media-quarantine/ keys with application/octet-stream and attachment disposition. No public or signed URL is generated.
+- Creates a queued/pending GeneralMediaAsset record only after object upload; attempts cleanup if the database record cannot be saved.
+- Added tests for disabled default, verified private upload, failed verification and signature-based content detection. Latest CI is pending; no claim of test success yet.
+- Not connected to advertising or marketplace upload forms/API/admin; no worker, moderation/release or public delivery path exists. General-media storage remains disabled by default; no bucket was provisioned or activated.
