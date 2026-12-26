@@ -1,6 +1,8 @@
 from django.contrib import admin, messages
 from django.utils import timezone
 
+from users.access_control import has_division_access
+
 from .models import SellerProfile, SellerPayout, SellerPayoutEvent
 
 
@@ -38,6 +40,22 @@ class SellerProfileAdmin(admin.ModelAdmin):
 
 @admin.register(SellerPayout)
 class SellerPayoutAdmin(admin.ModelAdmin):
+    def has_module_permission(self, request):
+        return has_division_access(request.user, "finance", "viewer")
+
+    def has_view_permission(self, request, obj=None):
+        return has_division_access(request.user, "finance", "viewer")
+
+    def has_add_permission(self, request):
+        # Payout records originate from authenticated seller requests, not staff.
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return has_division_access(request.user, "finance", "supervisor")
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     list_display = (
         "id", "seller", "amount", "currency", "status", "payout_method",
         "created_at", "reviewed_at", "settled_at",
@@ -139,6 +157,12 @@ class SellerPayoutAdmin(admin.ModelAdmin):
 
 @admin.register(SellerPayoutEvent)
 class SellerPayoutEventAdmin(admin.ModelAdmin):
+    def has_module_permission(self, request):
+        return has_division_access(request.user, "finance", "viewer")
+
+    def has_view_permission(self, request, obj=None):
+        return has_division_access(request.user, "finance", "viewer")
+
     list_display = ("payout", "event_type", "previous_status", "new_status", "actor", "created_at")
     list_filter = ("event_type", "new_status", "created_at")
     search_fields = ("payout__seller__store_name", "actor__username", "note")
