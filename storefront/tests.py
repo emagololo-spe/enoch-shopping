@@ -1560,6 +1560,6 @@ class ETGDashboardVisionAndTrustTests(TestCase):
         self.assertContains(response, "/seller-center/")
         self.assertContains(response, "Join ETG Today")
         self.assertContains(response, "/register/")
-        self.assertContains(response, "Security &amp; Privacy")
+        self.assertContains(response, "Security & Privacy")
         self.assertContains(response, "response hours are not guaranteed")
         self.assertContains(response, "Provider status is shown only after verification")
