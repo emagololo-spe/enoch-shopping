@@ -203,3 +203,76 @@ class TradeEnquiry(models.Model):
 
     def __str__(self):
         return f"{self.contact_name} — {self.get_enquiry_type_display()}"
+
+
+class TradePartyProfile(models.Model):
+    class PartyType(models.TextChoices):
+        SUPPLIER = "supplier", "Supplier"
+        BUYER = "buyer", "Buyer"
+        BOTH = "both", "Supplier and buyer"
+
+    class VerificationStatus(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        REVIEWING = "reviewing", "Under review"
+        VERIFIED = "verified", "Verified by ETG review"
+        REJECTED = "rejected", "Not approved"
+        SUSPENDED = "suspended", "Suspended"
+
+    contact_name = models.CharField(max_length=120)
+    contact_email = models.EmailField()
+    organisation_name = models.CharField(max_length=160)
+    country = models.CharField(max_length=80)
+    party_type = models.CharField(max_length=12, choices=PartyType.choices)
+    sector = models.CharField(max_length=120)
+    website_url = models.URLField(blank=True)
+    public_description = models.CharField(max_length=360)
+    verification_status = models.CharField(max_length=16, choices=VerificationStatus.choices, default=VerificationStatus.PENDING)
+    is_public = models.BooleanField(default=False)
+    private_review_note = models.TextField(max_length=2000, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_trade_parties")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("organisation_name",)
+        indexes = [models.Index(fields=("verification_status", "is_public"), name="trade_party_public_idx")]
+
+    def save(self, *args, **kwargs):
+        from django.utils import timezone
+        if self.verification_status != self.VerificationStatus.VERIFIED:
+            self.is_public = False
+            self.verified_at = None
+        elif self.verified_at is None:
+            self.verified_at = timezone.now()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.organisation_name} ({self.get_party_type_display()})"
+
+
+class TradeComplianceReview(models.Model):
+    class Status(models.TextChoices):
+        NOT_STARTED = "not_started", "Not started"
+        REVIEWING = "reviewing", "Under review"
+        ACTION_REQUIRED = "action_required", "Further checks required"
+        CLEARED = "cleared", "Internal review cleared"
+        REJECTED = "rejected", "Not cleared"
+
+    opportunity = models.ForeignKey(TradeOpportunity, on_delete=models.CASCADE, related_name="compliance_reviews")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.NOT_STARTED)
+    origin_country_checks = models.CharField(max_length=500, blank=True)
+    destination_country_checks = models.CharField(max_length=500, blank=True)
+    document_checklist = models.TextField(max_length=2000, blank=True)
+    internal_notes = models.TextField(max_length=3000, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="trade_compliance_reviews")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-updated_at",)
+
+    def __str__(self):
+        return f"Internal compliance review: {self.opportunity.title}"
