@@ -301,6 +301,7 @@ class TradeEvidenceRecord(models.Model):
     class ScanStatus(models.TextChoices):
         NOT_SCANNED = "not_scanned", "Not scanned"
         QUEUED = "queued", "Queued for malware scan"
+        SCANNING = "scanning", "Malware scan in progress"
         CLEAN = "clean", "Scanner reported clean"
         INFECTED = "infected", "Malware detected"
         ERROR = "error", "Scanner error"
