@@ -425,6 +425,15 @@ def etg_dashboard(request):
     """
     ETG group landing dashboard with real, permission-scoped marketplace metrics.
     """
+    from ai_assistant.models import AIProviderConfig
+    from ai_assistant.services import has_current_ai_data_consent, provider_readiness
+
+    ai_provider_ready, ai_provider_status = provider_readiness(
+        AIProviderConfig.objects.order_by("-updated_at").first()
+    )
+    ai_consent_granted = (
+        has_current_ai_data_consent(request.user) if request.user.is_authenticated else False
+    )
     today = timezone.localdate()
     month_start = today.replace(day=1)
     previous_month_end = month_start - timedelta(days=1)
@@ -541,6 +550,9 @@ def etg_dashboard(request):
             "refund_rows": refund_rows,
             "commission_seller_profile": seller_profile,
             "seller_wallet_balances": seller_wallet_balances(seller_profile) if seller_profile else [],
+            "ai_provider_ready": ai_provider_ready,
+            "ai_provider_status": ai_provider_status,
+            "ai_consent_granted": ai_consent_granted,
         },
     )
 
