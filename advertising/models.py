@@ -71,6 +71,14 @@ class VideoAd(models.Model):
     description = models.TextField(verbose_name="Ad Description")
     video_file = models.FileField(upload_to='ads/videos/', verbose_name="Video File")
     thumbnail = models.ImageField(upload_to='ads/thumbnails/', verbose_name="Thumbnail")
+    video_media_asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="advertising_video_file",
+    )
+    thumbnail_media_asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="advertising_video_thumbnail",
+    )
     duration_seconds = models.PositiveIntegerField(verbose_name="Duration (seconds)")
     placement = models.CharField(max_length=50, choices=PLACEMENT_CHOICES, verbose_name="Placement")
     call_to_action_url = models.URLField(blank=True, verbose_name="Call-to-Action URL")
@@ -118,6 +126,10 @@ class Banner(models.Model):
     campaign = models.ForeignKey(AdCampaign, on_delete=models.CASCADE, related_name="banners", verbose_name="Campaign")
     title = models.CharField(max_length=255, verbose_name="Banner Title")
     image = models.ImageField(upload_to='ads/banners/', verbose_name="Banner Image")
+    media_asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="advertising_banner",
+    )
     link_url = models.URLField(verbose_name="Link URL")
     size = models.CharField(max_length=20, choices=SIZE_CHOICES, default='300x250', verbose_name="Size")
     custom_width = models.PositiveIntegerField(null=True, blank=True, verbose_name="Custom Width (px)")
@@ -230,6 +242,10 @@ class Sponsorship(models.Model):
     title = models.CharField(max_length=255, verbose_name="Sponsorship Title")
     description = models.TextField(verbose_name="Sponsorship Description")
     logo = models.ImageField(upload_to='sponsorships/', verbose_name="Sponsor Logo")
+    logo_media_asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="advertising_sponsorship_logo",
+    )
     link_url = models.URLField(verbose_name="Link URL")
     amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Sponsorship Amount (UGX)")
     start_date = models.DateTimeField(verbose_name="Start Date")
