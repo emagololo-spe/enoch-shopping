@@ -127,3 +127,79 @@ class PartnershipEnquiry(models.Model):
 
     def __str__(self):
         return f"{self.organisation_name} — {self.get_partnership_type_display()}"
+
+
+class TradeOpportunity(models.Model):
+    class Kind(models.TextChoices):
+        IMPORT = "import", "Import opportunity"
+        EXPORT = "export", "Export opportunity"
+        DISTRIBUTION = "distribution", "Distribution opportunity"
+        INVESTMENT = "investment", "Investment opportunity"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        REVIEW = "review", "Under review"
+        PUBLISHED = "published", "Published"
+        CLOSED = "closed", "Closed"
+
+    title = models.CharField(max_length=180)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    product_or_sector = models.CharField(max_length=120)
+    origin_country = models.CharField(max_length=80)
+    destination_country = models.CharField(max_length=80)
+    summary = models.CharField(max_length=360)
+    description = models.TextField(max_length=4000)
+    quantity_and_terms = models.CharField(max_length=240, blank=True)
+    indicative_price = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    currency = models.CharField(max_length=3, default="USD")
+    contact_email = models.EmailField(blank=True, help_text="Private; visible only to authorised staff.")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.DRAFT)
+    is_public = models.BooleanField(default=False)
+    published_at = models.DateTimeField(null=True, blank=True)
+    expires_on = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="created_trade_opportunities")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-published_at", "-created_at")
+        indexes = [models.Index(fields=("status", "is_public", "published_at"), name="trade_public_date_idx")]
+
+    def save(self, *args, **kwargs):
+        from django.utils import timezone
+        if self.status != self.Status.PUBLISHED or not self.is_public:
+            self.is_public = False
+        else:
+            if self.published_at is None:
+                self.published_at = timezone.now()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.title
+
+
+class TradeEnquiry(models.Model):
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        REVIEWING = "reviewing", "Reviewing"
+        CONTACTED = "contacted", "Contacted"
+        QUALIFIED = "qualified", "Qualified"
+        DECLINED = "declined", "Declined"
+
+    opportunity = models.ForeignKey(TradeOpportunity, null=True, blank=True, on_delete=models.SET_NULL, related_name="enquiries")
+    contact_name = models.CharField(max_length=120)
+    email = models.EmailField()
+    organisation_name = models.CharField(max_length=160, blank=True)
+    country = models.CharField(max_length=80)
+    enquiry_type = models.CharField(max_length=20, choices=TradeOpportunity.Kind.choices)
+    message = models.TextField(max_length=2000)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.NEW)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_trade_enquiries")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"{self.contact_name} — {self.get_enquiry_type_display()}"
