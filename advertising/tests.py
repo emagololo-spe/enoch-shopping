@@ -923,7 +923,7 @@ class AdvertisingUploadSecurityTests(TestCase):
         from .upload_security import validate_video_upload
 
         upload = SimpleUploadedFile(
-            "creative.mp4", b"\\x00\\x00\\x00\\x18ftypisom0000"
+            "creative.mp4", b"\x00\x00\x00\x18ftypisom0000"
         )
         self.assertIs(validate_video_upload(upload), upload)
         self.assertEqual(upload.tell(), 0)
@@ -941,7 +941,7 @@ class AdvertisingUploadSecurityTests(TestCase):
         from .upload_security import validate_video_upload
 
         upload = SimpleUploadedFile(
-            "large.mp4", b"\\x00\\x00\\x00\\x18ftypisom0000"
+            "large.mp4", b"\x00\x00\x00\x18ftypisom0000"
         )
         with self.assertRaises(DjangoValidationError):
             validate_video_upload(upload, max_bytes=8)
