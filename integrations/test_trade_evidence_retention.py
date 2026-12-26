@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from integrations.models import (
-    TradeComplianceReview, TradeEvidenceDeletionEvent, TradeEvidenceRecord,
+    TradeComplianceReview, TradeEvidenceDeletionApproval, TradeEvidenceDeletionEvent, TradeEvidenceRecord,
     TradeOpportunity,
 )
 
@@ -94,11 +94,13 @@ class TradeEvidenceRetentionTests(TestCase):
         client.delete_object.return_value = {"ResponseMetadata": {"HTTPStatusCode": 204}}
         build.return_value = client
         verify.return_value = {"ready": True}
+        approval = TradeEvidenceDeletionApproval.objects.create(
+            evidence=self.record, approved_by=self.owner,
+            reason="Approved retention expiry after records review",
+        )
         call_command(
             "delete_expired_trade_evidence", "--delete",
-            "--approved-by", self.owner.username,
-            "--reason", "Approved retention expiry after records review",
-            stdout=Mock(),
+            "--approval-id", str(approval.pk), stdout=Mock(),
         )
         self.record.refresh_from_db()
         self.assertEqual(self.record.storage_deletion_status, "deleted")
@@ -115,11 +117,9 @@ class TradeEvidenceRetentionTests(TestCase):
         )
 
     def test_non_superuser_cannot_authorise_deletion(self):
-        with self.assertRaises(CommandError):
-            call_command(
-                "delete_expired_trade_evidence", "--delete",
-                "--approved-by", self.staff.username, "--reason", "Attempt",
-                stdout=Mock(),
+        with self.assertRaises(ValidationError):
+            TradeEvidenceDeletionApproval.objects.create(
+                evidence=self.record, approved_by=self.staff, reason="Attempt",
             )
 
     def test_deletion_event_is_append_only(self):
@@ -151,11 +151,13 @@ class TradeEvidenceRetentionTests(TestCase):
         client.delete_object.side_effect = RuntimeError("provider unavailable")
         build.return_value = client
         verify.return_value = {"ready": True}
+        approval = TradeEvidenceDeletionApproval.objects.create(
+            evidence=self.record, approved_by=self.owner,
+            reason="Approved expiry; provider failure test",
+        )
         call_command(
             "delete_expired_trade_evidence", "--delete",
-            "--approved-by", self.owner.username,
-            "--reason", "Approved expiry; provider failure test",
-            stdout=Mock(), stderr=Mock(),
+            "--approval-id", str(approval.pk), stdout=Mock(), stderr=Mock(),
         )
         self.record.refresh_from_db()
         self.assertEqual(self.record.storage_deletion_status, "failed")
