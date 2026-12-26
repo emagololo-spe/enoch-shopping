@@ -3,6 +3,9 @@ from django.test import TestCase
 from django.urls import reverse
 
 
+User = get_user_model()
+
+
 class ETGDashboardRoutingTests(TestCase):
     def test_root_displays_the_etg_group_dashboard(self):
         response = self.client.get(reverse("storefront:etg_dashboard"))
