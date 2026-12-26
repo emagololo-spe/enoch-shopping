@@ -69,3 +69,31 @@ class AIProviderConfig(models.Model):
 
     def __str__(self):
         return self.name
+
+
+
+AI_DATA_CONSENT_VERSION = "2026-12-26-v1"
+
+
+class AIDataConsent(models.Model):
+    """Per-user, revocable permission to send conversation content to the configured AI provider."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="etg_ai_data_consent",
+    )
+    consent_version = models.CharField(max_length=32)
+    granted_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def is_current(self):
+        return (
+            self.consent_version == AI_DATA_CONSENT_VERSION
+            and self.revoked_at is None
+        )
+
+    def __str__(self):
+        return f"AI data consent for user {self.user_id}"
