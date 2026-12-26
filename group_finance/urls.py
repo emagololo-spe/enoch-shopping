@@ -28,6 +28,6 @@ urlpatterns = [
     path("ledger/trial-balance/", LedgerTrialBalanceView.as_view(), name="group-finance-trial-balance"),
     path("ledger/profit-and-loss/", LedgerProfitAndLossView.as_view(), name="group-finance-profit-and-loss"),
     path("ledger/balance-sheet/", LedgerBalanceSheetView.as_view(), name="group-finance-balance-sheet"),
-    path("ledger/reconciliation/", LedgerReconciliationView.as_view(), name="group-finance-ledger-reconciliation"),
+    path("ledger/periods/", AccountingPeriodListCreateView.as_view(), name="group-finance-accounting-periods"),\n    path("ledger/periods/<int:pk>/close/", AccountingPeriodCloseView.as_view(), name="group-finance-accounting-period-close"),\n    path("ledger/reconciliation/", LedgerReconciliationView.as_view(), name="group-finance-ledger-reconciliation"),
     path("audit-events/", FinanceAuditEventListView.as_view(), name="group-finance-audit-events"),
 ]
