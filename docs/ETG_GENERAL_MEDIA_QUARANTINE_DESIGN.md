@@ -177,3 +177,14 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - The response clearly states that the asset remains private. The endpoint does not upload, scan, approve, release, activate or publish media.
 - Added tests for successful owner-scoped attachment, cross-advertiser denial, safe response fields and all four advertising media slots.
 - New upload intake and public delivery remain separate work.
+
+
+### Phase 11 — advertising upload intake API (2026-12-26)
+- Added authenticated `upload-media` actions for Banner, VideoAd and Sponsorship records. Uploads use multipart field `file`; video ads additionally require the explicit `video_file` or `thumbnail` slot.
+- New uploads are accepted only when both `ETG_MEDIA_STORAGE_ENABLED` and `ETG_MEDIA_SCAN_ENABLED` are enabled. Otherwise the endpoint returns HTTP 503 and confirms no file was accepted.
+- Uploads are streamed through the existing private storage adapter, which enforces configured byte limits, derives content type from file signatures, hashes content, verifies private-bucket controls and stores only generated quarantine keys.
+- Asset ownership is assigned to the authenticated advertiser. The upload action then attaches the asset through the trusted service; asset IDs supplied by advertisers are not accepted by this upload route.
+- Success returns HTTP 202 and safe asset status only. No storage key, filename, signed URL or public URL is returned.
+- If an unexpected association conflict occurs after the private object is stored, the asset remains quarantined and unserved; it is not silently deleted.
+- Added tests for disabled-by-default fail-closed behaviour and mocked successful private upload/attachment. Actual cloud storage and scanner integration remain dependent on operator provisioning and configuration.
+- No feature switch was enabled and no production bucket or worker was provisioned.
