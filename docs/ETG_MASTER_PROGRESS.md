@@ -3584,3 +3584,11 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Suggested initial operating procedure: run `python manage.py sync_worker_alert_incidents --dry-run` manually, inspect output, then enable a separately approved Cron service only after confirming current Render pricing, environment variables, and failure notifications.
 - Render Cron uses UTC; Kampala local time is UTC+3. The five-minute schedule is an initial conservative polling interval, not an active schedule.
 - Render Cron does not automatically retry failed invocations. Configure failure notifications in the Render Dashboard. No service was created, no schedule activated, no production migration applied, and no deployment performed.
+
+### ETG operational incident reporting dashboard (2026-12-26)
+- Expanded the Infrastructure-scoped Operational Incident Centre with a reporting snapshot: open/acknowledged/resolved totals, incidents created in the last 24 hours and 30 days, open incidents older than 24 hours, and unresolved high/critical incidents.
+- Added average acknowledgement and resolution durations from timestamped incidents created in the last 30 days. Each calculation is bounded to the latest 5,000 timestamp samples; empty samples display as unavailable rather than zero.
+- Added a worker heartbeat snapshot using only the latest heartbeat per worker name: running, stale, error, stopped and other/stopping states. Instance IDs and host/process details are not rendered.
+- The 24-hour age threshold and 30-day reporting window are operational indicators, not contractual SLAs. Heartbeats indicate process activity only and do not prove successful job processing.
+- Existing Infrastructure Viewer access remains required; the report introduces no new permissions, write actions, migrations, external probes or background jobs.
+- Added regression coverage for incident age, severity, acknowledgement/resolution duration, worker status and instance-ID privacy. CI must pass on the latest branch head before this milestone is considered verified.
