@@ -629,7 +629,7 @@ class GeneralMediaModerationEvent(models.Model):
         RELEASED = "released", "Released from quarantine"
 
     asset = models.ForeignKey(GeneralMediaAsset, on_delete=models.PROTECT, related_name="moderation_events")
-    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="etg_media_moderation_events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="etg_media_moderation_events")
     action = models.CharField(max_length=16, choices=Action.choices)
     note = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
