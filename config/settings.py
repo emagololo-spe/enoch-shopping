@@ -315,6 +315,7 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes"}
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "security@enocktechnologies.com")
 ETG_SMS_BACKEND = os.getenv("ETG_SMS_BACKEND", "")
+ETG_AI_ALLOWED_HOSTS = [host.strip().lower() for host in os.getenv("ETG_AI_ALLOWED_HOSTS", "").split(",") if host.strip()]
 
 
 # ============================================================
