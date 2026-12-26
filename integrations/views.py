@@ -435,6 +435,18 @@ def update_trade_evidence_record(request, evidence_id):
 @require_POST
 def verify_trade_storage(request):
     result = verify_private_trade_storage()
+    check_summary = ", ".join(
+        f"{name}={'pass' if passed else 'fail'}"
+        for name, passed in result.get("checks", {}).items()
+    )
+    LogEntry.objects.log_action(
+        user_id=request.user.pk,
+        content_type_id=None,
+        object_id="trade-storage",
+        object_repr="ETG private trade storage verification",
+        action_flag=CHANGE,
+        change_message=f"Storage verification ready={result['ready']}; {check_summary or 'no provider checks executed'}.",
+    )
     if result["ready"]:
         messages.success(request, result["message"])
     else:
