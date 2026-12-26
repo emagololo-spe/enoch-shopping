@@ -2902,3 +2902,14 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added a regression test that creates an available integration and marks another connected only through `record_successful_connection_check`; dashboard totals are checked against the seeded provider catalogue.
 - This is status reporting, not a claim that OAuth, provider APIs, secret vaults, webhooks or scheduled health checks are implemented. The dashboard links to the integration directory for details.
 - AI dashboard readiness/consent work is also committed; CI is still running for the latest combined branch changes. No production deployment or database migration performed.
+
+
+## ETG Partner Network — organisation directory and partnership intake
+- [x] Partner organisation records with prospect, under-review, verified and suspended states.
+- [x] Public directory displays only organisations explicitly marked both verified and public; non-verified records cannot remain public when saved.
+- [x] Public partnership proposal form with server-side required-field, email and category validation plus a basic honeypot.
+- [x] Enquiries remain unapproved by default and are separate from partner records or signed agreements.
+- [x] Staff-only enquiry review screen, status updates and Django admin records.
+- [x] Dashboard Partner Network card links to the public directory and staff review workspace.
+- [ ] Email acknowledgement/notifications, document due diligence, signed agreement/e-signature, partner portal, risk scoring and country-specific legal checks.
+- [ ] Run migration and automated tests in CI; do not deploy or migrate production without approval.
