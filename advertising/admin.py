@@ -1,4 +1,5 @@
 from django.contrib import admin
+from .forms import SecureBannerAdminForm, SecureSponsorshipAdminForm, SecureVideoAdAdminForm
 from .models import (
     AdCampaign, VideoAd, Banner, ProductPromotion,
     AdMetrics, Sponsorship, AdRequest, AdCampaignInvoice, AdBillingEvent
@@ -43,6 +44,7 @@ class AdCampaignAdmin(admin.ModelAdmin):
 
 @admin.register(VideoAd)
 class VideoAdAdmin(admin.ModelAdmin):
+    form = SecureVideoAdAdminForm
     list_display = ['title', 'campaign', 'placement', 'priority', 'views', 'clicks', 'active', 'created_at']
     list_filter = ['placement', 'active', 'created_at']
     search_fields = ['title', 'campaign__name']
@@ -70,6 +72,7 @@ class VideoAdAdmin(admin.ModelAdmin):
 
 @admin.register(Banner)
 class BannerAdmin(admin.ModelAdmin):
+    form = SecureBannerAdminForm
     list_display = ['title', 'campaign', 'placement', 'size', 'priority', 'impressions', 'clicks', 'ctr', 'active']
     list_filter = ['placement', 'size', 'active', 'created_at']
     search_fields = ['title', 'campaign__name']
@@ -121,6 +124,7 @@ class ProductPromotionAdmin(admin.ModelAdmin):
 
 @admin.register(Sponsorship)
 class SponsorshipAdmin(admin.ModelAdmin):
+    form = SecureSponsorshipAdminForm
     list_display = ['title', 'sponsor', 'content_type', 'amount', 'impressions', 'clicks', 'ctr', 'active']
     list_filter = ['content_type', 'active', 'start_date', 'end_date']
     search_fields = ['title', 'sponsor__username', 'description']
