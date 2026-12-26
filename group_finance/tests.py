@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from rest_framework.test import APITestCase
 
 from .models import (BusinessDivision, Expense, ExpenseCategory, FinanceAuditEvent,
@@ -26,6 +27,9 @@ class GroupFinanceAPITests(APITestCase):
             username="etg-finance-payer", email="etg-finance-payer@example.test",
             password="strong-test-password", is_staff=True,
         )
+        finance_supervisor = Group.objects.create(name="ETG:DIVISION:finance:supervisor")
+        self.reviewer.groups.add(finance_supervisor)
+        self.payer.groups.add(finance_supervisor)
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
         self.category = ExpenseCategory.objects.get(code="software-services")
         cash = LedgerAccount.objects.create(code="TEST-CASH", name="Test cash", account_type="asset", normal_balance="debit")
@@ -184,6 +188,43 @@ class GroupFinanceAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(same_person_settlement.status_code, 400)
+
+
+    def test_staff_without_finance_scope_is_denied_and_viewer_is_read_only(self):
+        viewer = get_user_model().objects.create_user(
+            username="finance-viewer", email="finance-viewer@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        viewer.groups.add(Group.objects.create(name="ETG:DIVISION:finance:viewer"))
+        unscoped = get_user_model().objects.create_user(
+            username="finance-unscoped", email="finance-unscoped@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        self.client.force_authenticate(unscoped)
+        self.assertEqual(self.client.get("/api/admin/group-finance/dashboard/").status_code, 403)
+        self.client.force_authenticate(viewer)
+        self.assertEqual(self.client.get("/api/admin/group-finance/dashboard/").status_code, 200)
+        denied_write = self.client.post("/api/admin/group-finance/budgets/", {}, format="json")
+        self.assertEqual(denied_write.status_code, 403)
+
+    def test_finance_staff_can_submit_but_cannot_approve(self):
+        staff = get_user_model().objects.create_user(
+            username="finance-operator", email="finance-operator@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        staff.groups.add(Group.objects.create(name="ETG:DIVISION:finance:staff"))
+        self.client.force_authenticate(staff)
+        response = self.client.post("/api/admin/group-finance/expenses/", {
+            "division": self.division.pk, "category": self.category.pk,
+            "description": "Operational software expense", "amount": "50000.00",
+            "currency": "UGX", "expense_date": "2026-12-26",
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        denied = self.client.post(
+            f"/api/admin/group-finance/expenses/{response.data['id']}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(denied.status_code, 403)
 
 
 class GroupFinanceIncomeTests(APITestCase):
