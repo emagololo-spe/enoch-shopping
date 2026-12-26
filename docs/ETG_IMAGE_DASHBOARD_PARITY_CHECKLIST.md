@@ -375,3 +375,11 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Public /news/ feed excludes drafts and future-dated announcements; empty state does not invent company news.
 - [ ] Editorial approval policy, scheduled publication workflow, media attachments and external press/news syndication remain future work.
 - [ ] Verify migration and regression tests in CI before marking the news module fully validated.
+
+
+## ETG Partner Network — partnership and international relationship foundation
+- [x] Partner directory and partnership enquiry route linked from ETG dashboard.
+- [x] Only verified and explicitly public partner organisations appear in the public directory.
+- [x] Partnership enquiries are stored separately from partner records and start as new/unapproved.
+- [x] Staff-only review and status workflow; acceptance status is not represented as a signed agreement.
+- [ ] Partner due diligence, document verification, agreement/e-signature, partner portal, notifications and legal review.
