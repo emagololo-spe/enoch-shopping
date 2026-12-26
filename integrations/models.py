@@ -703,3 +703,32 @@ class GeneralMediaPublicAccessEvent(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("General media public access events cannot be deleted.")
+
+
+class ETGWorkerHeartbeat(models.Model):
+    """Minimal operational heartbeat; deliberately stores no hostnames or secrets."""
+
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        STOPPING = "stopping", "Stopping"
+        STOPPED = "stopped", "Stopped"
+        ERROR = "error", "Error"
+
+    worker_name = models.SlugField(max_length=80)
+    instance_id = models.CharField(max_length=64)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.RUNNING)
+    started_at = models.DateTimeField()
+    last_seen_at = models.DateTimeField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("worker_name", "-last_seen_at")
+        constraints = [
+            models.UniqueConstraint(fields=("worker_name", "instance_id"), name="etg_worker_instance_uniq"),
+        ]
+        indexes = [
+            models.Index(fields=("worker_name", "last_seen_at"), name="etg_worker_seen_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.worker_name}: {self.status}"
