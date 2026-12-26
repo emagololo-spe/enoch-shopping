@@ -50,3 +50,7 @@ them.
 
 No division should be presented as operational until its services, approvals,
 tests and production monitoring exist.
+
+
+## Background worker monitoring
+The Infrastructure Operations Centre reads the ETGWorkerHeartbeat registry. Workers report an opaque instance identifier, status and timestamps; sensitive hostnames, command arguments and secrets are not stored. A running heartbeat becomes stale after the configured freshness window. Missing heartbeats are reported as not reporting, never assumed stopped. The general-media scan worker is the first integrated worker. Other workers require explicit heartbeat integration before they can be represented as monitored.
