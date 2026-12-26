@@ -153,6 +153,8 @@ def staff_customer_care_dashboard(request):
         "active_privacy": privacy.filter(status__in=active_privacy_statuses).count(),
         "unassigned_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to__isnull=True).count(),
         "ageing_privacy": privacy.filter(status__in=active_privacy_statuses, received_at__lt=cutoff).count(),
+        "my_active_tickets": tickets.filter(status__in=active_ticket_statuses, assigned_to=request.user).count(),
+        "my_active_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to=request.user).count(),
     }
 
     kind = request.GET.get("kind", "")
@@ -236,4 +238,33 @@ def staff_assign_ticket_to_me(request, ticket_id):
         change_message=f"Assigned support ticket to staff user {request.user.pk}; previous assignee id: {previous_assignee or 'none'}.",
     )
     messages.success(request, f"{ticket.reference} is assigned to you.")
+    return redirect("support:staff_customer_care")
+
+
+@login_required
+@require_POST
+def staff_assign_privacy_request_to_me(request, request_id):
+    from django.core.exceptions import PermissionDenied
+    from users.models import CustomerDataRightsRequest, CustomerDataRightsEvent
+    if not request.user.is_staff:
+        raise PermissionDenied
+    with transaction.atomic():
+        item = get_object_or_404(CustomerDataRightsRequest.objects.select_for_update(), pk=request_id)
+        previous_assignee = item.assigned_to_id
+        if previous_assignee != request.user.pk:
+            item.assigned_to = request.user
+            item.save(update_fields=("assigned_to", "updated_at"))
+            CustomerDataRightsEvent.objects.create(
+                request=item, actor=request.user, previous_status=item.status,
+                new_status=item.status,
+                note=f"Assignment changed by authorised staff; previous assignee id: {previous_assignee or 'none'}, new assignee id: {request.user.pk}.",
+            )
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(CustomerDataRightsRequest).pk,
+                object_id=str(item.pk), object_repr=str(item)[:200],
+                action_flag=CHANGE,
+                change_message=f"Assigned privacy request to staff user {request.user.pk}; previous assignee id: {previous_assignee or 'none'}.",
+            )
+    messages.success(request, f"Privacy request #{item.pk} is assigned to you.")
     return redirect("support:staff_customer_care")
