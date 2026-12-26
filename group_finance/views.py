@@ -336,8 +336,10 @@ class JournalEntryPostView(StaffAPIView):
         return Response(JournalEntryReadSerializer(journal).data)
 
 
-def _posted_ledger_rows(start_date=None, end_date=None, as_of=None):
+def _posted_ledger_rows(start_date=None, end_date=None, as_of=None, exclude_closing=False):
     rows = JournalLine.objects.filter(journal__status=JournalEntry.Status.POSTED)
+    if exclude_closing:
+        rows = rows.filter(journal__is_closing_entry=False)
     if start_date:
         rows = rows.filter(journal__entry_date__gte=start_date)
     if end_date:
@@ -374,7 +376,7 @@ class LedgerProfitAndLossView(StaffAPIView):
             return Response({"detail": "start_date must not be later than end_date."}, status=status.HTTP_400_BAD_REQUEST)
         totals = {}
         accounts = []
-        for row in _posted_ledger_rows(start_date=start, end_date=end):
+        for row in _posted_ledger_rows(start_date=start, end_date=end, exclude_closing=True):
             currency = row["journal__currency"]
             bucket = totals.setdefault(currency, {"revenue": ZERO, "expenses": ZERO})
             debit, credit = row["debit_total"] or ZERO, row["credit_total"] or ZERO
@@ -393,7 +395,7 @@ class LedgerProfitAndLossView(StaffAPIView):
             "net_profit": format(value["revenue"] - value["expenses"], ".2f"),
         } for currency, value in sorted(totals.items())]
         return Response({
-            "basis": "Posted journals only; draft entries are excluded. Amounts remain separated by currency.",
+            "basis": "Posted operating journals only; period-closing journals are excluded so closed-period performance remains visible. Amounts remain separated by currency.",
             "start_date": start.isoformat(), "end_date": end.isoformat(),
             "summary_by_currency": summary, "accounts": accounts,
         })
@@ -449,9 +451,9 @@ class LedgerBalanceSheetView(StaffAPIView):
                 "balanced": value["assets"] == liabilities_equity,
             })
         return Response({
-            "basis": "Posted journals only, through the selected date. Income and expenses are shown as unclosed accumulated earnings; no closing journal is fabricated.",
+            "basis": "Posted journals through the selected date, including posted period-closing journals. Amounts remain separated by currency.",
             "as_of": as_of.isoformat(), "summary_by_currency": summary, "accounts": accounts,
-            "limitations": ["This operational statement is not an audited statutory balance sheet.", "Formal period close, tax, depreciation and retained-earnings transfer workflows are not yet implemented."],
+            "limitations": ["This operational statement is not an audited statutory balance sheet.", "Tax, depreciation, audited statutory reporting and formal period-close approval controls remain outside this operational report."],
         })
 
 
