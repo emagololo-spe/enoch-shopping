@@ -3272,3 +3272,13 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Automated tests cover unscoped-staff denial, viewer read access, read-only behaviour, amount grouping and destination-reference exclusion.
 - No new dependency or database migration. Provider transfers and bank/mobile-money statement reconciliation remain external integrations; this queue does not initiate payments.
 - Latest baseline CI for the preceding refund pagination correction passed. CI for this new queue change is pending; no production deployment or live financial-record changes.
+
+
+## Finance operations workspace — dashboard integration (2026-12-26)
+
+- Added staff-only browser workspace at `/business-os/finance-operations/` for the Finance-scoped combined refund and seller-payout queues.
+- Workspace calls the read-only Finance API; Finance Viewer+ access is enforced by the API, while unscoped staff receive an access error rather than broad financial data.
+- Added mobile and desktop navigation from the ETG global dashboard and a shortcut in Business OS.
+- Workspace supports search, independent status filters, currency/status totals, review/settlement metadata and expandable event history.
+- No approval, settlement, transfer or mutation controls are exposed. No new dependency or migration.
+- Added staff-route access tests. CI verification pending; no production deployment.
