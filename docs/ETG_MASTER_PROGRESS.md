@@ -3156,3 +3156,17 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [ ] Division-level workload attribution is not available because current support and privacy request models do not include a division field. This milestone is therefore shared Customer Care only, not a full all-division supervisor console.
 - [ ] Workload capacity limits, configurable staffing targets, trend charts, division routing and on-call schedules remain future work.
 - [ ] CI validation pending. No new model, migration, package or production deployment was introduced.
+
+
+## ETG division access governance foundation (2026-12-26)
+
+- [x] Central division access policy defines all 14 ETG divisions and four ordered division roles: viewer, staff, supervisor and division owner.
+- [x] Access is backed by Django Groups, avoiding new role tables and database migrations.
+- [x] Superuser accounts retain immutable group-owner authority; a separate ETG:GROUP:ADMIN group grants staff-wide application scope without superuser privileges.
+- [x] Non-staff accounts cannot obtain division access merely by membership in a group.
+- [x] Owner-only Division Access Control Centre grants/revokes scoped roles for active staff, validates division/role choices and writes Django admin audit entries.
+- [x] Business OS exposes the access-control shortcut only to superusers.
+- [x] Reusable division_access_required() decorator and has_division_access() policy are available for explicit enforcement on division endpoints.
+- [ ] Existing application endpoints are not automatically restricted by the new division policy yet; each operational module must be connected to the policy and tested before division-level access can be claimed.
+- [ ] Staff role onboarding/offboarding automation, dual approval for sensitive grants, access expiry, periodic recertification and access reports remain planned.
+- [ ] No new dependency, model or migration. CI validation pending; no production deployment or live permission assignment performed.
