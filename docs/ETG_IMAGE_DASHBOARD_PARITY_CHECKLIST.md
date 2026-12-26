@@ -467,3 +467,12 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Append-only deletion audit is retained with evidence metadata; retrieval is disabled after successful storage deletion.
 - [ ] Customer-facing retention notices, legally approved category-specific schedules, provider version purge and backup lifecycle remain pending.
 - [ ] No production storage deletion, automatic scheduler or live storage activation has taken place.
+
+
+### Customer privacy centre and data-rights dashboard parity
+- [x] Signed-in customers can open a Privacy Centre from account navigation.
+- [x] Customer request types cover access, portability, correction, deletion, restriction/objection and privacy concerns.
+- [x] Customers can track only their own requests and withdraw a request only before staff review.
+- [x] Staff review, assignment, status and immutable audit history are available in Django Admin.
+- [ ] Fulfilment workflows, secure export delivery, verified correction/deletion, customer notifications and approved legal response policy remain pending.
+- [ ] Privacy requests do not automatically expose, modify or delete account, order, payment or trade records.
