@@ -3180,3 +3180,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added regression coverage for unscoped staff denial, viewer read-only access, finance staff submission and supervisor-only approvals.
 - This is module-level Finance access. It does **not** yet implement record-by-record access partitions for each operating division; financial records still need a reviewed ownership/visibility model before that can be claimed.
 - No new dependency, model, migration, production data change or deployment was introduced. CI validation is pending.
+
+
+## Division governance integration — Logistics dispatch
+
+- Added a Logistics-specific DRF permission policy to the shipment dispatch board and dispatch assignment endpoint.
+- The dispatch board requires an explicit Logistics viewer (or higher) role. Assigning/reassigning a delivery partner, driver and vehicle requires Logistics supervisor (or higher).
+- Ordinary staff without Logistics scope are denied. Customers and seller-facing shipment/fulfilment flows retain their existing authentication and ownership rules.
+- Added regression coverage for unscoped staff denial, viewer board access and viewer assignment denial.
+- This is a targeted dispatch integration only. Shipment status transitions, QR/OTP scanner, exception review, location updates, and staff web console remain on their previous staff checks pending a separate review; do not claim all Logistics endpoints are division-isolated.
+- No new dependency, model, migration, production data change or deployment was introduced. CI validation is pending.
