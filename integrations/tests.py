@@ -1094,3 +1094,80 @@ class GeneralMediaScanWorkerTests(TestCase):
         asset.refresh_from_db()
         self.assertEqual(asset.processing_status, GeneralMediaAsset.ProcessingStatus.ERROR)
         self.assertEqual(asset.scan_events.get().outcome, GeneralMediaScanEvent.Outcome.ERROR)
+
+
+class GeneralMediaModerationServiceTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from .models import GeneralMediaAsset
+        self.staff = get_user_model().objects.create_user(
+            username="media-moderator", password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = get_user_model().objects.create_user(
+            username="media-customer", password="Strong-test-password-123",
+        )
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/moderation-test/banner",
+            sha256_checksum="e" * 64,
+            content_type="image/png",
+            file_size_bytes=128,
+            processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
+            scanned_at=timezone.now(),
+        )
+
+    def test_only_staff_can_approve_clean_media(self):
+        from django.core.exceptions import PermissionDenied
+        from .general_media_moderation import moderate_general_media_asset
+        with self.assertRaises(PermissionDenied):
+            moderate_general_media_asset(self.asset.pk, actor=self.customer, decision="approve")
+        result = moderate_general_media_asset(self.asset.pk, actor=self.staff, decision="approve")
+        self.assertEqual(result.moderation_status, "approved")
+        self.assertEqual(result.processing_status, "clean")
+        self.assertEqual(result.moderation_events.get().action, "approved")
+
+    def test_approval_before_clean_scan_is_rejected(self):
+        from django.core.exceptions import ValidationError
+        from .general_media_moderation import moderate_general_media_asset
+        self.asset.processing_status = "queued"
+        self.asset.scanned_at = None
+        self.asset.save(update_fields=("processing_status", "scanned_at"))
+        with self.assertRaises(ValidationError):
+            moderate_general_media_asset(self.asset.pk, actor=self.staff, decision="approve")
+        self.assertEqual(self.asset.moderation_events.count(), 0)
+
+    def test_rejection_requires_reason_and_is_audited(self):
+        from django.core.exceptions import ValidationError
+        from .general_media_moderation import moderate_general_media_asset
+        from .models import GeneralMediaAsset
+        with self.assertRaises(ValidationError):
+            moderate_general_media_asset(self.asset.pk, actor=self.staff, decision="reject", note="no")
+        result = moderate_general_media_asset(self.asset.pk, actor=self.staff, decision="reject", note="Brand policy violation")
+        self.assertEqual(result.processing_status, GeneralMediaAsset.ProcessingStatus.REJECTED)
+        self.assertEqual(result.moderation_status, GeneralMediaAsset.ModerationStatus.REJECTED)
+        self.assertEqual(result.moderation_events.get().action, "rejected")
+
+    def test_release_requires_clean_scan_and_approval_and_is_audited(self):
+        from .general_media_moderation import moderate_general_media_asset, release_approved_general_media_asset
+        from .models import GeneralMediaAsset
+        from django.core.exceptions import ValidationError
+        with self.assertRaises(ValidationError):
+            release_approved_general_media_asset(self.asset.pk, actor=self.staff)
+        moderate_general_media_asset(self.asset.pk, actor=self.staff, decision="approve", note="Creative reviewed")
+        result = release_approved_general_media_asset(self.asset.pk, actor=self.staff, note="Approved for delivery")
+        self.assertEqual(result.processing_status, GeneralMediaAsset.ProcessingStatus.RELEASED)
+        self.assertIsNotNone(result.released_at)
+        self.assertEqual(result.moderation_events.count(), 2)
+        self.assertEqual(result.moderation_events.first().action, "released")
+
+    def test_moderation_audit_events_are_append_only(self):
+        from .general_media_moderation import moderate_general_media_asset
+        from django.core.exceptions import ValidationError
+        moderate_general_media_asset(self.asset.pk, actor=self.staff, decision="approve")
+        event = self.asset.moderation_events.get()
+        event.note = "tampered"
+        with self.assertRaises(ValidationError):
+            event.save()
+        with self.assertRaises(ValidationError):
+            event.delete()
