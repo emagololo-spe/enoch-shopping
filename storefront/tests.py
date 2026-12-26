@@ -1563,3 +1563,35 @@ class ETGDashboardVisionAndTrustTests(TestCase):
         self.assertContains(response, "Security & Privacy")
         self.assertContains(response, "response hours are not guaranteed")
         self.assertContains(response, "Provider status is shown only after verification")
+
+
+class ETGDashboardAIAssistantStatusTests(TestCase):
+    def test_dashboard_shows_actual_unconfigured_ai_provider_state(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["ai_provider_ready"])
+        self.assertFalse(response.context["ai_consent_granted"])
+        self.assertContains(response, "AI replies are not available yet.")
+        self.assertContains(response, "Provider metadata is incomplete.")
+        self.assertContains(response, "Review AI workspace &amp; data-use notice")
+
+    def test_dashboard_reflects_current_user_ai_consent_without_claiming_provider_ready(self):
+        from django.utils import timezone
+        from ai_assistant.models import AI_DATA_CONSENT_VERSION, AIDataConsent
+        customer = get_user_model().objects.create_user(
+            username="etg-dashboard-ai-consent",
+            email="etg-dashboard-ai-consent@example.test",
+            password="Strong-test-password-123",
+        )
+        AIDataConsent.objects.create(
+            user=customer,
+            consent_version=AI_DATA_CONSENT_VERSION,
+            granted_at=timezone.now(),
+        )
+        self.client.force_login(customer)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["ai_consent_granted"])
+        self.assertFalse(response.context["ai_provider_ready"])
+        self.assertContains(response, "Your external AI permission is enabled")
+        self.assertContains(response, "Open ETG AI Assistant")
