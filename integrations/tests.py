@@ -1495,3 +1495,37 @@ class GeneralMediaPublicAccessAuditTests(TestCase):
         with self.assertRaises(ValidationError):
             event.delete()
 
+
+
+class GeneralMediaOperationsHealthSummaryTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from .models import GeneralMediaAsset, GeneralMediaPublicAccessEvent
+
+        self.staff = get_user_model().objects.create_user(
+            username="media-health-staff", email="media-health-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/health-summary",
+            sha256_checksum="a" * 64,
+            content_type="image/png",
+            file_size_bytes=256,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+        )
+        GeneralMediaPublicAccessEvent.objects.create(
+            asset=self.asset, creative_type="banner", creative_id=7, slot="image",
+        )
+
+    def test_staff_dashboard_shows_aggregate_workflow_counts(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("general_media_moderation_center"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["status_counts"]["total"], 1)
+        self.assertEqual(response.context["status_counts"]["released"], 1)
+        self.assertEqual(response.context["recent_public_deliveries"], 1)
+        self.assertContains(response, "Public deliveries · 24h")
+        self.assertNotContains(response, "media-quarantine/health-summary")
