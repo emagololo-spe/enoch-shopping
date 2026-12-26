@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
-    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord, TradeEvidenceScanEvent,
 )
 from .services import record_successful_connection_check
 from .private_storage import verify_private_trade_storage
@@ -625,6 +625,9 @@ class TradeEvidenceMalwareGateTests(TestCase):
         self.evidence.refresh_from_db()
         self.assertEqual(self.evidence.scan_status, TradeEvidenceRecord.ScanStatus.CLEAN)
         self.assertIsNotNone(self.evidence.scanned_at)
+        event = TradeEvidenceScanEvent.objects.get(evidence=self.evidence)
+        self.assertEqual(event.outcome, TradeEvidenceRecord.ScanStatus.CLEAN)
+        self.assertEqual(event.scan_reference, "scan-job-0001")
         response = self.client.post(
             reverse("integrations:update_trade_evidence_record", args=[self.evidence.pk]),
             {"review_status": TradeEvidenceRecord.ReviewStatus.ACCEPTED, "private_review_note": "Scanner cleared; staff reviewed."},
@@ -655,3 +658,33 @@ class TradeEvidenceMalwareGateTests(TestCase):
                 scanner_name="",
                 scan_reference="",
             )
+
+
+
+class TradeEvidenceScanAuditTests(TestCase):
+    def test_scan_events_are_append_only(self):
+        User = get_user_model()
+        opportunity = TradeOpportunity.objects.create(
+            title="Scan audit immutability", kind=TradeOpportunity.Kind.EXPORT,
+            product_or_sector="Coffee", origin_country="Uganda",
+            destination_country="Kenya", summary="Audit test",
+            description="Audit immutability test",
+        )
+        review = TradeComplianceReview.objects.create(opportunity=opportunity)
+        evidence = TradeEvidenceRecord.objects.create(
+            compliance_review=review,
+            document_type=TradeEvidenceRecord.DocumentType.OTHER,
+            title="Audit evidence",
+        )
+        record_trusted_scan_result(
+            evidence,
+            outcome=TradeEvidenceRecord.ScanStatus.CLEAN,
+            scanner_name="ETG-Scanner",
+            scan_reference="immutable-001",
+        )
+        event = TradeEvidenceScanEvent.objects.get(evidence=evidence)
+        with self.assertRaises(ValidationError):
+            event.save()
+        with self.assertRaises(ValidationError):
+            event.delete()
+        self.assertEqual(TradeEvidenceScanEvent.objects.filter(evidence=evidence).count(), 1)
