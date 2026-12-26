@@ -129,3 +129,11 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - Release changes workflow state only. It does not make a public URL, generate a signed URL, copy the object to a public bucket or expose a download endpoint. A separate controlled delivery design is still required.
 - Added migration 0014 and tests for customer denial, scan gate, rejection reason, release gate and append-only audit.
 - No moderation HTTP endpoint or staff UI exists yet; services are internal only. Do not connect public advertising delivery until authorised retrieval and parent-record linkage are implemented.
+
+
+## Phase 6 — staff moderation centre and API
+- Added a staff-only Business OS screen with bounded status filtering and approve/reject/release forms.
+- Added a staff-only queue API (maximum 100 records) and action API. Responses omit object keys, backend names, filenames, URLs and file contents.
+- Rejection reason and approval/release gates remain enforced by the transactional moderation services; audit events remain append-only.
+- This phase still does not implement media retrieval or publication. A released status is an internal workflow state only.
+- Tests cover staff-only access, safe metadata, API limits and action gating. Current-head CI must pass before this phase is marked verified.
