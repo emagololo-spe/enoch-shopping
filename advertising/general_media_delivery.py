@@ -2,6 +2,8 @@
 
 Public access is resolved through an active creative, never by arbitrary asset ID.
 """
+import re
+
 from django.conf import settings
 from django.utils import timezone
 
@@ -62,7 +64,8 @@ def open_public_advertising_media(creative_type, creative_id, slot, *, client=No
         or not asset.scanner_name or not asset.scan_reference
         or not asset.scanned_at or not asset.moderation_reviewed_at
         or not asset.moderation_reviewed_by_id or not asset.released_at
-        or not asset.sha256_checksum or asset.file_size_bytes < 1
+        or not re.fullmatch(r"[a-fA-F0-9]{64}", asset.sha256_checksum or "")
+        or asset.file_size_bytes < 1
         or asset.storage_backend != "s3-media-quarantine"
         or not asset.private_object_key.startswith("media-quarantine/")
         or asset.private_object_key.startswith("/")
@@ -81,6 +84,7 @@ def open_public_advertising_media(creative_type, creative_id, slot, *, client=No
             not etag
             or head.get("ContentLength") != asset.file_size_bytes
             or metadata.get("sha256", "").lower() != asset.sha256_checksum.lower()
+            or metadata.get("detected-content-type", "") != asset.content_type
         ):
             raise AdvertisingMediaDeliveryError("Media not found.")
         result = client.get_object(
