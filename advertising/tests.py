@@ -1,4 +1,7 @@
 from datetime import timedelta
+import io
+from types import SimpleNamespace
+from unittest.mock import patch
 from decimal import Decimal
 
 from django.contrib.admin import AdminSite
@@ -1611,3 +1614,46 @@ class AdvertisingMediaAccessAuditCentreTests(TestCase):
         self.assertEqual(response.context["filtered_count"], 1)
         self.assertEqual(len(response.context["events"]), 1)
 
+
+
+class AdvertisingPublicMediaViewRangeTests(TestCase):
+    def test_video_range_returns_206_and_closes_stream(self):
+        body = io.BytesIO(b"0123456789")
+        asset = SimpleNamespace(content_type="video/mp4", file_size_bytes=10)
+        with patch(
+            "advertising.general_media_delivery.open_public_advertising_media",
+            return_value=(asset, body, (2, 5)),
+        ):
+            response = self.client.get(
+                reverse(
+                    "public_advertising_media",
+                    kwargs={"creative_type": "videoad", "creative_id": 42, "slot": "video_file"},
+                ),
+                HTTP_RANGE="bytes=2-5",
+            )
+            self.assertEqual(response.status_code, 206)
+            self.assertEqual(response["Content-Range"], "bytes 2-5/10")
+            self.assertEqual(response["Content-Length"], "4")
+            self.assertEqual(response["Accept-Ranges"], "bytes")
+            self.assertEqual(b"".join(response.streaming_content), b"2345")
+            response.close()
+            self.assertTrue(body.closed)
+
+    def test_unsatisfiable_range_returns_416_with_total_size(self):
+        from .general_media_delivery import AdvertisingMediaRangeNotSatisfiable
+
+        with patch(
+            "advertising.general_media_delivery.open_public_advertising_media",
+            side_effect=AdvertisingMediaRangeNotSatisfiable(10),
+        ):
+            response = self.client.get(
+                reverse(
+                    "public_advertising_media",
+                    kwargs={"creative_type": "videoad", "creative_id": 42, "slot": "video_file"},
+                ),
+                HTTP_RANGE="bytes=99-",
+            )
+        self.assertEqual(response.status_code, 416)
+        self.assertEqual(response["Content-Range"], "bytes */10")
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+        self.assertIn("no-store", response["Cache-Control"])
