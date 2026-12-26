@@ -30,3 +30,32 @@ databases:
     databaseName: enock
     user: enock
     plan: free
+
+# OPTIONAL ETG WORKER-ALERT CRON SERVICE — deliberately disabled.
+# Do not uncomment until a separate, paid/approved Render Cron service is intended.
+# Suggested schedule: every 5 minutes, evaluated in UTC (Kampala is UTC+3).
+# First validate manually with: python manage.py sync_worker_alert_incidents --dry-run
+#
+#  - type: cron
+#    name: etg-worker-alert-sync
+#    runtime: python
+#    schedule: "*/5 * * * *"
+#    buildCommand: "./build.sh"
+#    startCommand: "python manage.py sync_worker_alert_incidents"
+#    envVars:
+#      - key: PYTHON_VERSION
+#        value: "3.12.8"
+#      - key: DJANGO_SETTINGS_MODULE
+#        value: "config.settings"
+#      - key: DATABASE_URL
+#        fromDatabase:
+#          name: enock-db
+#          property: connectionString
+#      - key: SECRET_KEY
+#        generateValue: true
+#      - key: DEBUG
+#        value: "False"
+#
+# Configure Render service failure notifications/alerts in the Dashboard.
+# Cron failures exit non-zero; Render does not automatically retry failed runs.
+# Check current Cron pricing and service availability before enabling this block.
