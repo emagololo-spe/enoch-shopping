@@ -13,6 +13,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .private_storage import verify_private_trade_storage, _build_s3_client
 from .trade_uploads import TradeUploadError, store_quarantined_trade_upload
+from .models import GeneralMediaAsset, GeneralMediaModerationEvent
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
     PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord, TradeEvidenceAccessEvent,
@@ -600,3 +601,51 @@ def retrieve_trade_evidence(request, evidence_id):
     response["X-Content-Type-Options"] = "nosniff"
     response["Referrer-Policy"] = "no-referrer"
     return response
+
+
+
+@login_required
+@staff_member_required
+def general_media_moderation_center(request):
+    """Staff review workspace; never exposes private object keys or file URLs."""
+    from django.core.exceptions import PermissionDenied, ValidationError
+    from .general_media_moderation import (
+        moderate_general_media_asset, release_approved_general_media_asset,
+    )
+
+    if request.method == "POST":
+        asset_id = request.POST.get("asset_id", "").strip()
+        action = request.POST.get("action", "").strip()
+        note = request.POST.get("note", "").strip()
+        asset = get_object_or_404(GeneralMediaAsset, pk=asset_id)
+        try:
+            if action in {"approve", "reject"}:
+                moderate_general_media_asset(
+                    asset.pk, actor=request.user, decision=action, note=note,
+                )
+                messages.success(request, "Media moderation decision recorded.")
+            elif action == "release":
+                release_approved_general_media_asset(
+                    asset.pk, actor=request.user, note=note,
+                )
+                messages.success(request, "Media marked released. Public delivery is not enabled by this action.")
+            else:
+                messages.error(request, "Choose a valid moderation action.")
+        except (ValidationError, PermissionDenied) as exc:
+            messages.error(request, str(exc))
+        return redirect("integrations:general_media_moderation_center")
+
+    status_filter = request.GET.get("status", "").strip()
+    allowed_statuses = {value for value, _label in GeneralMediaAsset.ProcessingStatus.choices}
+    assets = GeneralMediaAsset.objects.select_related(
+        "owner", "created_by", "moderation_reviewed_by",
+    ).prefetch_related("moderation_events__actor", "scan_events")
+    if status_filter in allowed_statuses:
+        assets = assets.filter(processing_status=status_filter)
+    assets = assets[:100]
+    return render(request, "integrations/general_media_moderation_center.html", {
+        "assets": assets,
+        "status_filter": status_filter if status_filter in allowed_statuses else "",
+        "status_choices": GeneralMediaAsset.ProcessingStatus.choices,
+        "moderation_actions": GeneralMediaModerationEvent.Action.choices,
+    })
