@@ -323,6 +323,7 @@ class TradeEvidenceRecord(models.Model):
     scanner_name = models.CharField(max_length=80, blank=True)
     scan_reference = models.CharField(max_length=160, blank=True)
     scanned_at = models.DateTimeField(null=True, blank=True)
+    scan_started_at = models.DateTimeField(null=True, blank=True)
     private_review_note = models.TextField(max_length=2000, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="recorded_trade_evidence")
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_trade_evidence")
