@@ -40,6 +40,7 @@ class Command(BaseCommand):
         except MalwareScanError as exc:
             raise CommandError(str(exc)) from exc
 
+        scanner.ping()
         verification = verify_private_trade_storage()
         if not verification.get("ready"):
             raise CommandError("Private trade bucket controls have not passed verification.")
