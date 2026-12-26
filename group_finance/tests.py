@@ -883,3 +883,16 @@ class AccountingPeriodCloseTests(APITestCase):
             period.save()
         with self.assertRaises(ValidationError):
             self.period.delete()
+
+
+    def test_staff_can_close_period_through_api(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            f"/api/admin/group-finance/ledger/periods/{self.period.pk}/close/",
+            {"retained_earnings_account": self.retained.pk}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["status"], "closed")
+        self.assertTrue(response.data["closing_journals"])
+        self.period.refresh_from_db()
+        self.assertEqual(self.period.status, "closed")
