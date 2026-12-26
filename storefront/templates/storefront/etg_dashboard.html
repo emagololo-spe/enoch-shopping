@@ -168,14 +168,23 @@
       </section>
       <section class="two-col">
         <article class="panel" id="connect">
-          <div class="panel-title"><div><h3>ETG Global Connect</h3><small>One hub for external services and integrations</small></div><span class="status">Connection status unverified</span></div>
+          <div class="panel-title"><div><h3>ETG Global Connect</h3><small>One hub for external services and integrations</small></div><a class="status" href="/integrations/">View verified connection status</a></div>
           <div class="connect-grid">
-            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-comments"></i></span><span><strong>Social platforms</strong><small>Not connected</small></span></div>
-            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-credit-card"></i></span><span><strong>Payment providers</strong><small>Not connected</small></span></div>
-            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-envelope"></i></span><span><strong>Email services</strong><small>Not connected</small></span></div>
-            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-cloud"></i></span><span><strong>Cloud services</strong><small>Not connected</small></span></div>
-            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-truck"></i></span><span><strong>Delivery partners</strong><small>Not connected</small></span></div>
-            <div class="connect-card"><span class="connect-logo"><i class="fa-solid fa-plug"></i></span><span><strong>Developer APIs</strong><small>Integration planned</small></span></div>
+            {% for item in integration_category_summaries %}
+              <div class="connect-card">
+                <span class="connect-logo"><i class="fa-solid fa-plug"></i></span>
+                <span>
+                  <strong>{{ item.label }}</strong>
+                  {% if item.total %}
+                    <small>{{ item.connected }} verified connected · {{ item.total }} listed</small>
+                    {% if item.needs_attention %}<small>{{ item.needs_attention }} need attention</small>{% endif %}
+                    {% if item.pending or item.disconnected %}<small>{{ item.pending|add:item.disconnected }} awaiting setup or disconnected</small>{% endif %}
+                  {% else %}
+                    <small>No listed providers</small>
+                  {% endif %}
+                </span>
+              </div>
+            {% endfor %}
           </div>
         </article>
         <article class="panel">
