@@ -424,3 +424,7 @@ LOGGING = {
         },
     },
 }
+
+
+# ETG trade evidence retention is a configurable business policy, not a legal rule.
+ETG_TRADE_EVIDENCE_RETENTION_DAYS = int(os.getenv("ETG_TRADE_EVIDENCE_RETENTION_DAYS", "3650"))
