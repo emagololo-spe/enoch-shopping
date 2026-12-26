@@ -751,6 +751,7 @@ class ETGOperationalIncident(models.Model):
     title = models.CharField(max_length=160)
     summary = models.CharField(max_length=1000)
     source = models.SlugField(max_length=80)
+    source_key = models.CharField(max_length=64, unique=True, null=True, blank=True)
     severity = models.CharField(max_length=12, choices=Severity.choices, default=Severity.MEDIUM)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN)
     created_by = models.ForeignKey(
