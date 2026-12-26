@@ -3352,3 +3352,16 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Defined implementation sequence and acceptance tests for infected files, scanner outages, checksum mismatch, stale/duplicate jobs, access control and safe release.
 - No scanner feature switch, production service, bucket, credential, migration or deployment was changed.
 - Advertising upload CI remains in progress as of this progress update; do not claim the full test suite passed until the latest branch-head workflow completes.
+
+
+## General media quarantine — phase 1 data foundation (2026-12-26)
+
+- Added GeneralMediaAsset and GeneralMediaScanEvent models in the existing integrations app, separate from trade-evidence records.
+- Added migration integrations/migrations/0013_general_media_quarantine.py; it is committed but has not been run against any database.
+- Asset records track media type, private quarantine object key, storage alias, SHA-256, content type, size, owner/creator, optional parent reference, scan status, moderation status and timestamps.
+- New assets default to quarantined and pending. Model validation rejects malformed checksums, empty files, object keys outside the generated media-quarantine/ prefix, approval before a clean scan, and release without a clean scan timestamp, separate moderation approval and release timestamp.
+- Added append-only scan event records with outcome, opaque scan reference, checksum, size and timestamps. Events cannot be updated or deleted through model methods.
+- Added regression tests for safe defaults, private object-key validation, approval/release gates and append-only scan events.
+- No upload path, storage adapter, scanner worker, release endpoint or UI has been connected yet. Existing advertising uploads remain on the earlier validation-only path; do not claim they are malware-scanned.
+- The migration has not been applied locally or in production; no database, bucket, scanner service, secret, feature switch or deployment was changed.
+- CI must verify the latest branch head before this phase is marked complete.
