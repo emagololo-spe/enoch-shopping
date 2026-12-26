@@ -26,8 +26,8 @@ class ClamAVScanner:
         try:
             with socket.create_connection((self.host, self.port), timeout=self.timeout) as conn:
                 conn.settimeout(self.timeout)
-                conn.sendall(b"PING\\0")
-                response = conn.recv(64).split(b"\\0", 1)[0]
+                conn.sendall(b"PING\0")
+                response = conn.recv(64).split(b"\0", 1)[0]
         except (OSError, TimeoutError) as exc:
             raise MalwareScanError("The malware scanner health check failed.") from exc
         if response != b"PONG":
