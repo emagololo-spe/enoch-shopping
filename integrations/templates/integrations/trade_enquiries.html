@@ -1,0 +1,19 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Trade Enquiries{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between gap-2 mb-4"><div><p class="text-primary fw-bold mb-1">BUSINESS OS</p><h1 class="h3">Trade enquiry review</h1><p class="text-muted">Review inbound requests. Qualification is not a signed contract or completed transaction.</p></div><a class="btn btn-outline-primary align-self-start" href="{% url 'integrations:trade_opportunities' %}">Public trade page</a></div>
+  <div class="row g-3">
+    {% for enquiry in enquiries %}
+    <div class="col-12"><article class="card border-0 shadow-sm"><div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between gap-2"><h2 class="h5 mb-0">{{ enquiry.contact_name }}{% if enquiry.organisation_name %} · {{ enquiry.organisation_name }}{% endif %}</h2><span class="badge text-bg-light">{{ enquiry.get_status_display }}</span></div>
+      <p class="small text-muted mb-2">{{ enquiry.email }} · {{ enquiry.country }} · {{ enquiry.get_enquiry_type_display }} · {{ enquiry.created_at|date:"d M Y H:i" }}</p>
+      {% if enquiry.opportunity %}<p class="small fw-semibold">Opportunity: {{ enquiry.opportunity.title }}</p>{% endif %}
+      <p>{{ enquiry.message }}</p>
+      <form method="post" action="{% url 'integrations:update_trade_enquiry' enquiry.pk %}" class="d-flex flex-wrap gap-2">{% csrf_token %}<select class="form-select" name="status" aria-label="Trade enquiry status" style="max-width:220px">{% for value,label in status_choices %}<option value="{{ value }}" {% if enquiry.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn btn-sm btn-primary" type="submit">Update status</button></form>
+      {% if enquiry.reviewed_by %}<p class="small text-muted mt-2 mb-0">Last reviewed by {{ enquiry.reviewed_by }}{% if enquiry.reviewed_at %} · {{ enquiry.reviewed_at|date:"d M Y H:i" }}{% endif %}</p>{% endif %}
+    </div></article></div>
+    {% empty %}<div class="col-12"><div class="alert alert-light">No trade enquiries have been submitted.</div></div>{% endfor %}
+  </div>
+</div>
+{% endblock %}
