@@ -9,6 +9,7 @@ from .models import (
 )
 from .services import record_successful_connection_check
 from .private_storage import verify_private_trade_storage
+from .trade_scanning import record_trusted_scan_result
 
 
 class GlobalConnectTests(TestCase):
@@ -579,3 +580,77 @@ class PrivateTradeStorageVerificationTests(TestCase):
         verify.assert_called_once_with()
         self.client.force_login(self.customer)
         self.assertEqual(self.client.post(reverse("integrations:verify_trade_storage")).status_code, 302)
+
+
+
+class TradeEvidenceMalwareGateTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_user(
+            username="scan-reviewer", email="scan-reviewer@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        opportunity = TradeOpportunity.objects.create(
+            title="Malware gate test", kind=TradeOpportunity.Kind.EXPORT,
+            product_or_sector="Coffee", origin_country="Uganda",
+            destination_country="Kenya", summary="Scan test",
+            description="Malware gate test opportunity",
+        )
+        review = TradeComplianceReview.objects.create(opportunity=opportunity)
+        self.evidence = TradeEvidenceRecord.objects.create(
+            compliance_review=review,
+            document_type=TradeEvidenceRecord.DocumentType.CONTRACT,
+            title="Test contract metadata",
+        )
+        self.client.force_login(self.staff)
+
+    def test_evidence_cannot_be_accepted_before_clean_scan(self):
+        response = self.client.post(
+            reverse("integrations:update_trade_evidence_record", args=[self.evidence.pk]),
+            {"review_status": TradeEvidenceRecord.ReviewStatus.ACCEPTED, "private_review_note": "Looks okay"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.review_status, TradeEvidenceRecord.ReviewStatus.PENDING)
+        self.assertEqual(self.evidence.scan_status, TradeEvidenceRecord.ScanStatus.NOT_SCANNED)
+
+    def test_trusted_clean_scan_allows_later_staff_acceptance(self):
+        record_trusted_scan_result(
+            self.evidence,
+            outcome=TradeEvidenceRecord.ScanStatus.CLEAN,
+            scanner_name="ETG-Test-Scanner",
+            scan_reference="scan-job-0001",
+        )
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.scan_status, TradeEvidenceRecord.ScanStatus.CLEAN)
+        self.assertIsNotNone(self.evidence.scanned_at)
+        response = self.client.post(
+            reverse("integrations:update_trade_evidence_record", args=[self.evidence.pk]),
+            {"review_status": TradeEvidenceRecord.ReviewStatus.ACCEPTED, "private_review_note": "Scanner cleared; staff reviewed."},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.review_status, TradeEvidenceRecord.ReviewStatus.ACCEPTED)
+
+    def test_infected_scan_cannot_leave_evidence_accepted(self):
+        self.evidence.scan_status = TradeEvidenceRecord.ScanStatus.CLEAN
+        self.evidence.review_status = TradeEvidenceRecord.ReviewStatus.ACCEPTED
+        self.evidence.save()
+        record_trusted_scan_result(
+            self.evidence,
+            outcome=TradeEvidenceRecord.ScanStatus.INFECTED,
+            scanner_name="ETG-Test-Scanner",
+            scan_reference="scan-job-0002",
+        )
+        self.evidence.refresh_from_db()
+        self.assertEqual(self.evidence.scan_status, TradeEvidenceRecord.ScanStatus.INFECTED)
+        self.assertEqual(self.evidence.review_status, TradeEvidenceRecord.ReviewStatus.PENDING)
+
+    def test_scan_result_requires_scanner_identity_and_reference(self):
+        with self.assertRaises(Exception):
+            record_trusted_scan_result(
+                self.evidence,
+                outcome=TradeEvidenceRecord.ScanStatus.CLEAN,
+                scanner_name="",
+                scan_reference="",
+            )
