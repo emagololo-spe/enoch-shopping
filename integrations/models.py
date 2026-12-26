@@ -318,6 +318,13 @@ class TradeEvidenceRecord(models.Model):
     sha256_checksum = models.CharField(max_length=64, blank=True)
     content_type = models.CharField(max_length=120, blank=True)
     file_size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
+    retention_until = models.DateField(null=True, blank=True, db_index=True)
+    legal_hold = models.BooleanField(default=False)
+    legal_hold_reason = models.CharField(max_length=500, blank=True)
+    legal_hold_set_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="trade_evidence_legal_holds")
+    legal_hold_set_at = models.DateTimeField(null=True, blank=True)
+    storage_deletion_status = models.CharField(max_length=16, choices=(("active", "Active"), ("deleted", "Deleted"), ("failed", "Deletion failed")), default="active")
+    storage_deleted_at = models.DateTimeField(null=True, blank=True)
     review_status = models.CharField(max_length=16, choices=ReviewStatus.choices, default=ReviewStatus.PENDING)
     scan_status = models.CharField(max_length=16, choices=ScanStatus.choices, default=ScanStatus.NOT_SCANNED)
     scanner_name = models.CharField(max_length=80, blank=True)
@@ -334,6 +341,17 @@ class TradeEvidenceRecord(models.Model):
     class Meta:
         ordering = ("-created_at",)
         indexes = [models.Index(fields=("compliance_review", "review_status"), name="trade_evidence_status_idx")]
+
+    def save(self, *args, **kwargs):
+        from datetime import timedelta
+        from django.conf import settings
+        from django.utils import timezone
+        if self.retention_until is None and self._state.adding:
+            retention_days = max(1, int(getattr(settings, "ETG_TRADE_EVIDENCE_RETENTION_DAYS", 3650)))
+            self.retention_until = timezone.localdate() + timedelta(days=retention_days)
+        if self.legal_hold and (not self.legal_hold_reason.strip() or not self.legal_hold_set_by_id or not self.legal_hold_set_at):
+            raise ValidationError("A legal hold requires a reason, responsible staff member and timestamp.")
+        super().save(*args, **kwargs)
 
     def clean(self):
         from django.core.exceptions import ValidationError
@@ -416,3 +434,36 @@ class TradeEvidenceAccessEvent(models.Model):
 
     def __str__(self):
         return f"{self.evidence_id} accessed by {self.accessed_by_id} at {self.accessed_at}"
+
+
+
+class TradeEvidenceDeletionEvent(models.Model):
+    class Action(models.TextChoices):
+        REQUESTED = "requested", "Deletion authorised and requested"
+        DELETED = "deleted", "Private object deleted"
+        FAILED = "failed", "Deletion failed"
+
+    """Append-only evidence of authorised private-object deletion attempts."""
+    evidence = models.ForeignKey(TradeEvidenceRecord, on_delete=models.PROTECT, related_name="deletion_events")
+    action = models.CharField(max_length=16, choices=Action.choices)
+    object_key = models.CharField(max_length=500)
+    sha256_checksum = models.CharField(max_length=64, blank=True)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="approved_trade_evidence_deletions")
+    reason = models.CharField(max_length=500)
+    detail = models.CharField(max_length=500, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-occurred_at", "-pk")
+        indexes = [models.Index(fields=("evidence", "occurred_at"), name="trade_evidence_delete_idx")]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Trade evidence deletion events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Trade evidence deletion events cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.evidence_id}: {self.action} by {self.approved_by_id}"
