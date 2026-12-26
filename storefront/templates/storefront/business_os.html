@@ -46,6 +46,9 @@
     {% if perms.group_finance.add_businessdivision or perms.group_finance.change_businessdivision %}
       <a class="btn" href="/admin/group_finance/businessdivision/">Manage division records</a>
     {% endif %}
+    {% if user.is_superuser %}
+      <a class="btn alt" href="/business-os/access-control/">Manage ETG division access</a>
+    {% endif %}
     {% if perms.auth.change_group %}
       <a class="btn alt" href="/admin/auth/group/">Manage access groups</a>
     {% endif %}
