@@ -1,11 +1,13 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from unittest.mock import Mock, patch
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
     PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
 )
 from .services import record_successful_connection_check
+from .private_storage import verify_private_trade_storage
 
 
 class GlobalConnectTests(TestCase):
@@ -451,3 +453,114 @@ class TradeEvidenceRegisterTests(TestCase):
         self.assertEqual(record.review_status, TradeEvidenceRecord.ReviewStatus.REPLACEMENT)
         self.assertEqual(record.reviewed_by, self.staff)
         self.assertIsNotNone(record.reviewed_at)
+
+
+
+class PrivateTradeStorageVerificationTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_user(
+            username="storage-staff", email="storage-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = User.objects.create_user(
+            username="storage-customer", email="storage-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(self.staff)
+
+    def private_bucket_client(self, *, public_block=True, encryption="AES256", kms_key=None):
+        client = Mock()
+        client.head_bucket.return_value = {}
+        client.get_public_access_block.return_value = {
+            "PublicAccessBlockConfiguration": {
+                "BlockPublicAcls": public_block,
+                "IgnorePublicAcls": public_block,
+                "BlockPublicPolicy": public_block,
+                "RestrictPublicBuckets": public_block,
+            }
+        }
+        client.get_bucket_ownership_controls.return_value = {
+            "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]}
+        }
+        encryption_rule = {"SSEAlgorithm": encryption}
+        if kms_key:
+            encryption_rule["KMSMasterKeyID"] = kms_key
+        client.get_bucket_encryption.return_value = {
+            "ServerSideEncryptionConfiguration": {
+                "Rules": [{"ApplyServerSideEncryptionByDefault": encryption_rule}]
+            }
+        }
+        return client
+
+    @override_settings(
+        ETG_TRADE_STORAGE_ENABLED=False,
+        ETG_TRADE_STORAGE_BUCKET="",
+        ETG_TRADE_STORAGE_REGION="",
+        ETG_TRADE_STORAGE_ENDPOINT_URL="",
+    )
+    def test_storage_disabled_fails_closed_without_provider_calls(self):
+        client = Mock()
+        result = verify_private_trade_storage(client=client)
+        self.assertFalse(result["ready"])
+        self.assertFalse(result["enabled"])
+        client.head_bucket.assert_not_called()
+
+    @override_settings(
+        ETG_TRADE_STORAGE_ENABLED=True,
+        ETG_TRADE_STORAGE_BUCKET="etg-private-trade-test",
+        ETG_TRADE_STORAGE_REGION="af-south-1",
+        ETG_TRADE_STORAGE_ENDPOINT_URL="",
+        ETG_TRADE_STORAGE_KMS_KEY_ID="",
+    )
+    def test_private_encrypted_bucket_passes_all_controls(self):
+        result = verify_private_trade_storage(client=self.private_bucket_client())
+        self.assertTrue(result["ready"])
+        self.assertTrue(all(result["checks"].values()))
+
+    @override_settings(
+        ETG_TRADE_STORAGE_ENABLED=True,
+        ETG_TRADE_STORAGE_BUCKET="etg-private-trade-test",
+        ETG_TRADE_STORAGE_REGION="af-south-1",
+        ETG_TRADE_STORAGE_ENDPOINT_URL="",
+        ETG_TRADE_STORAGE_KMS_KEY_ID="",
+    )
+    def test_public_bucket_control_failure_blocks_readiness(self):
+        result = verify_private_trade_storage(client=self.private_bucket_client(public_block=False))
+        self.assertFalse(result["ready"])
+        self.assertFalse(result["checks"]["public_access_block"])
+
+    @override_settings(
+        ETG_TRADE_STORAGE_ENABLED=True,
+        ETG_TRADE_STORAGE_BUCKET="etg-private-trade-test",
+        ETG_TRADE_STORAGE_REGION="af-south-1",
+        ETG_TRADE_STORAGE_ENDPOINT_URL="",
+        ETG_TRADE_STORAGE_KMS_KEY_ID="alias/etg-trade-kms",
+    )
+    def test_configured_kms_key_must_match_bucket_encryption(self):
+        result = verify_private_trade_storage(
+            client=self.private_bucket_client(encryption="aws:kms", kms_key="alias/wrong-key")
+        )
+        self.assertFalse(result["ready"])
+        self.assertFalse(result["checks"]["encryption_at_rest"])
+
+    @override_settings(
+        ETG_TRADE_STORAGE_ENABLED=True,
+        ETG_TRADE_STORAGE_BUCKET="etg-private-trade-test",
+        ETG_TRADE_STORAGE_REGION="af-south-1",
+        ETG_TRADE_STORAGE_ENDPOINT_URL="http://storage.example.test",
+    )
+    def test_non_https_custom_endpoint_is_rejected(self):
+        result = verify_private_trade_storage(client=Mock())
+        self.assertFalse(result["ready"])
+        self.assertFalse(result["endpoint_valid"])
+
+    def test_staff_can_trigger_storage_check_but_customer_cannot(self):
+        with patch("integrations.views.verify_private_trade_storage", return_value={
+            "ready": False, "message": "Storage is not approved."
+        }) as verify:
+            response = self.client.post(reverse("integrations:verify_trade_storage"))
+        self.assertEqual(response.status_code, 302)
+        verify.assert_called_once_with()
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.post(reverse("integrations:verify_trade_storage")).status_code, 302)
