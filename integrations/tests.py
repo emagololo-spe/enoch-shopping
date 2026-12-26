@@ -825,3 +825,59 @@ class ClamAVHealthCheckTests(TestCase):
         scanner = ClamAVScanner(host="clamav.internal")
         with self.assertRaises(MalwareScanError):
             scanner.ping()
+
+
+class GeneralMediaQuarantineModelTests(TestCase):
+    def setUp(self):
+        from .models import GeneralMediaAsset
+        self.model = GeneralMediaAsset
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/7f3a9c2d/file",
+            sha256_checksum="a" * 64,
+            content_type="image/png",
+            file_size_bytes=128,
+        )
+
+    def test_new_asset_starts_private_and_pending(self):
+        self.assertEqual(self.asset.processing_status, self.model.ProcessingStatus.QUARANTINED)
+        self.assertEqual(self.asset.moderation_status, self.model.ModerationStatus.PENDING)
+        self.assertEqual(self.asset.scan_events.count(), 0)
+
+    def test_object_key_must_be_inside_private_quarantine_prefix(self):
+        self.asset.private_object_key = "https://example.test/public/file.png"
+        with self.assertRaises(ValidationError):
+            self.asset.full_clean()
+        self.asset.private_object_key = "media-quarantine/../public/file.png"
+        with self.assertRaises(ValidationError):
+            self.asset.full_clean()
+
+    def test_moderation_cannot_approve_unscanned_asset(self):
+        self.asset.moderation_status = self.model.ModerationStatus.APPROVED
+        with self.assertRaises(ValidationError):
+            self.asset.full_clean()
+
+    def test_release_requires_clean_scan_approval_and_timestamp(self):
+        from django.utils import timezone
+        self.asset.processing_status = self.model.ProcessingStatus.RELEASED
+        self.asset.moderation_status = self.model.ModerationStatus.APPROVED
+        self.asset.released_at = timezone.now()
+        with self.assertRaises(ValidationError):
+            self.asset.full_clean()
+
+    def test_scan_events_are_append_only(self):
+        from .models import GeneralMediaScanEvent
+        from django.utils import timezone
+        event = GeneralMediaScanEvent.objects.create(
+            asset=self.asset, scanner_name="ClamAV", scan_reference="scan-opaque-001",
+            outcome=GeneralMediaScanEvent.Outcome.ERROR,
+            sha256_checksum=self.asset.sha256_checksum,
+            file_size_bytes=self.asset.file_size_bytes,
+            completed_at=timezone.now(),
+        )
+        event.scan_reference = "changed"
+        with self.assertRaises(ValidationError):
+            event.save()
+        with self.assertRaises(ValidationError):
+            event.delete()
