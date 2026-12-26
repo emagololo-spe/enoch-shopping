@@ -476,5 +476,6 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Staff review, assignment, status and immutable audit history are available in Django Admin.
 - [x] In-app customer notifications on request receipt and staff status changes; notification content excludes private descriptions and staff notes.
 - [x] Staff-only privacy request queue with ageing/unassigned/completed metrics and status/assignment filters.
+- [x] Customer Communication Centre combines customer-owned support tickets, privacy requests and unread notification totals; support ticket events create safe in-app notifications.
 - [ ] Fulfilment workflows, secure export delivery, verified correction/deletion, email/SMS delivery and approved legal response policy remain pending.
 - [ ] Privacy requests do not automatically expose, modify or delete account, order, payment or trade records.
