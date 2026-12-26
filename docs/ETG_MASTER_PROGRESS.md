@@ -3432,3 +3432,15 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Fixed the moderation centre's missing Django messages display so staff see release-gate and validation feedback after a POST/redirect.
 - This is schema groundwork only. Uploads are not yet routed into quarantine, links are not yet automatically assigned, public delivery is not enabled, and no existing adverts were migrated. Keep storage/scanning feature switches disabled until provider infrastructure is configured and separately approved.
 - CI on the newest branch head must pass before this work is considered verified.
+
+
+### Trusted advertising media attachment service (2026-12-26)
+- Added `advertising/general_media.py` as an internal transaction-protected service for Banner image, VideoAd video, VideoAd thumbnail and Sponsorship logo.
+- Fixed slot allow-list prevents arbitrary model/field selection.
+- Verifies authenticated actor, creative owner, asset owner, exact asset category, image/video content type, private quarantine backend/key prefix and allowed scan state.
+- Staff can assist an advertiser but cannot attach a different user's media.
+- Banner/video assets can only be attached while campaign is draft/rejected and creative inactive; sponsorship logo can only be attached while sponsorship is inactive.
+- Blocks reassigning assets already associated with another parent and blocks replacing an existing creative slot outside a dedicated replacement workflow.
+- Asset association and parent metadata are committed atomically. No scan approval, release, publication or public delivery is performed by this service.
+- Added tests for authorisation, ownership, type/category, infected assets, campaign state, active creatives, parent reassignment and replacement protection.
+- This is not yet connected to advertiser-facing uploads/API/admin. The latest CI must pass before verification.
