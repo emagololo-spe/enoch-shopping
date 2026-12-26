@@ -2936,3 +2936,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Dashboard Global Trade panel now links to the directory, application form and staff review workspaces.
 - [ ] This is an internal business-review workflow only. No identity/business-document upload, external company registry validation, sanctions screening, legal advice, customs clearance, government approval, certification or secure evidence vault is implemented.
 - [ ] Run Django checks, migration consistency and automated tests in CI before treating this addition as validated. No production migration or deployment has been performed.
+
+
+## ETG Trade Evidence Register — metadata and review foundation
+- [x] Added a staff-only evidence register linked to each internal trade compliance review.
+- [x] Staff can record document type/title, issuing country, reference number, private storage alias/object key, SHA-256 checksum, MIME type and file size.
+- [x] Validates SHA-256 format and rejects public URLs, absolute paths and path-traversal object keys.
+- [x] Staff can mark evidence pending, accepted for internal file, rejected/unreadable or replacement requested; reviewer and timestamp are recorded.
+- [x] Evidence metadata is available in Django Admin and the ETG dashboard links to the restricted register.
+- [ ] This is metadata-only. No document bytes are uploaded, downloaded, served, scanned or stored by this feature. A durable private object-storage provider, encryption/key management, malware scanning, signed short-lived retrieval, access audit and retention/deletion policy must be implemented before real documents are handled.
+- [ ] CI validation for the evidence-register addition is pending. Do not deploy or run production migrations without approval.
