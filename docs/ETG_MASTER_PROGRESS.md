@@ -3123,3 +3123,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Regression tests cover calculations, reporting-window validation, staff-only access and exclusion of message bodies, privacy descriptions and internal notes.
 - [ ] Historical trend charts, response SLA configuration, escalation automation and exportable management reports remain planned. Metrics are operational indicators, not legal deadlines or individual performance ratings.
 - [ ] CI execution and integrated regression verification pending; no production migration or deployment performed.
+
+
+## Customer Care response targets and escalation — 2026-12-26
+
+- Staff Customer Care queue evaluates active support tickets against configurable internal response targets: urgent 4h, high 12h, normal 48h and low 72h by default. Deployments may override these through the `ETG_SUPPORT_SLA_HOURS` Django setting; invalid/non-positive values fall back to safe defaults.
+- Dashboard adds an overdue-target metric, per-ticket target state and a staff-only POST escalation action. Escalation raises ticket priority to urgent and appends a Django Admin audit entry for supervisor review.
+- Resolved/closed and not-yet-overdue tickets cannot be escalated. Customer access is denied. Targets are operational service goals, not legal deadlines or promises of staffed coverage.
+- Regression coverage added for overdue calculations, staff escalation/audit, customer denial and non-overdue protection. CI validation pending.
+- No database model/migration, new package, production deployment or production data change was introduced.
