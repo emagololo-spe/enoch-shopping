@@ -3619,3 +3619,13 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added dashboard regression assertions and updated the image-parity checklist.
 - Changes are on `solid-invention`; wait for CI before calling them verified. The ETG dashboard remains the group home, and Enock Shopping Center remains its Marketplace division.
 - No merge to `main`, production migration or deployment was performed.
+
+
+## Separate group and marketplace account profiles — 2026-12-26
+
+- Added `users.ETGAccountProfile` and migration `0005_etg_account_profile` for group-level display identity, job title, division, bio, language and time-zone preferences.
+- Added a sign-in-protected ETG profile page at `/etg/account/`.
+- Updated ETG dashboard profile navigation to use the new ETG page; the existing `/account/` marketplace profile route remains separate.
+- Added regression tests confirming login protection and that editing ETG profile fields does not alter the marketplace user's role or email.
+- ETG profile editing does not grant group staff or administrator permissions. Those remain governed by ETG access control.
+- CI verification is pending. No production migration or deployment was run.
