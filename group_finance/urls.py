@@ -1,7 +1,7 @@
 from django.urls import path
 
 from .views import (
-    DivisionListView, ExpenseCategoryListView, BudgetListCreateView, FinanceOperationsQueueView,
+    DivisionListView, ExpenseCategoryListView, BudgetListCreateView, FinanceOperationsQueueView, SellerPayoutReviewView, SellerPayoutSettleView,
     BudgetApproveView, ExpenseListCreateView, ExpenseReviewView,
     ExpenseSettleView, FinanceAuditEventListView, GroupFinanceDashboardView,
     IncomeRecordListCreateView, IncomeRecordReviewView, AssetRecordListCreateView, AssetEventListCreateView, AssetEventReviewView,
@@ -10,6 +10,8 @@ from .views import (
 
 urlpatterns = [
     path("operations/queues/", FinanceOperationsQueueView.as_view(), name="group-finance-operations-queues"),
+    path("seller-payouts/<int:pk>/review/", SellerPayoutReviewView.as_view(), name="group-finance-seller-payout-review"),
+    path("seller-payouts/<int:pk>/settle/", SellerPayoutSettleView.as_view(), name="group-finance-seller-payout-settle"),
     path("dashboard/", GroupFinanceDashboardView.as_view(), name="group-finance-dashboard"),
     path("divisions/", DivisionListView.as_view(), name="group-finance-divisions"),
     path("categories/", ExpenseCategoryListView.as_view(), name="group-finance-categories"),
