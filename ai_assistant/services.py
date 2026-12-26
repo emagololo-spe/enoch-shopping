@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 
 from django.conf import settings
 
-from .models import AIProviderConfig, Message
+from .models import AI_DATA_CONSENT_VERSION, AIDataConsent, AIProviderConfig, Message
 
 
 class AIProviderUnavailable(Exception):
@@ -102,7 +102,19 @@ def build_public_marketplace_context(conversation, user_message):
     )
 
 
+def has_current_ai_data_consent(user):
+    return AIDataConsent.objects.filter(
+        user=user,
+        consent_version=AI_DATA_CONSENT_VERSION,
+        revoked_at__isnull=True,
+    ).exists()
+
+
 def generate_reply(conversation):
+    if not has_current_ai_data_consent(conversation.owner):
+        raise AIProviderUnavailable(
+            "Review and accept the external AI data-use notice before enabling provider replies."
+        )
     config = AIProviderConfig.objects.order_by("-updated_at").first()
     ready, reason = provider_readiness(config)
     if not ready:
