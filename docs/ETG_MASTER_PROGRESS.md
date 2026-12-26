@@ -3637,3 +3637,13 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Brand promise: “Elevating the World Through Technology.”
 - Enock Shopping remains the separate marketplace product/division with its own customer-facing identity and account profile.
 - The ETG global dashboard and project documentation are being aligned to the approved brand. Legacy Django app names, database identifiers, migration history, marketplace URLs and repository slug are preserved for compatibility until a separately reviewed migration plan exists.
+
+
+## Enock Shopping brand integration — 2026-12-26
+- Kept Enock Shopping as the customer-facing marketplace product.
+- Updated the shared marketplace shell to identify Enock Shopping as part of
+  Elevate Technologies Group (ETG), without replacing its marketplace logo/name.
+- Updated announcement and footer affiliation text and publisher metadata.
+- Added a regression test for the product-to-parent-company relationship.
+- Customer/seller accounts, ETG group profile, routes and data domains remain
+  distinct. This update is a presentation/brand integration, not an account merge.
