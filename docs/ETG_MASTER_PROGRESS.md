@@ -3473,3 +3473,16 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Legacy-only adverts retain their current activation and listing behaviour.
 - Tests cover campaign activation denial and public sponsorship suppression for linked quarantine media.
 - This is a temporary fail-closed gate. Next: implement public delivery that verifies RELEASED + APPROVED + scan metadata and parent creative/campaign active status, then update serializers/templates before lifting the block.
+
+
+### Controlled public advertising-media delivery (2026-12-26)
+- Added a dedicated public delivery service using a fixed creative and media-slot allow-list. Public URLs identify Banner, VideoAd or Sponsorship records; arbitrary media asset IDs are never accepted.
+- Banner/video access requires the creative and campaign to be active, the campaign to be within its date window, and a paid invoice with verified timestamp. Sponsorship logo access requires active status and its date window.
+- Every request rechecks RELEASED + APPROVED state, scanner name/reference, scan timestamp, moderator identity/review timestamp, release timestamp, exact media type, allowed MIME, private backend and quarantine key prefix.
+- Private bucket security is reverified. S3 object size and SHA-256 metadata must match the database; ETag is mandatory and passed through IfMatch. Any provider error or mismatch returns a generic 404.
+- Added anonymous public streaming route /advertising/media/<creative_type>/<creative_id>/<slot>/ with inline disposition, nosniff, sandbox CSP, no-referrer and no-store caching. No signed or public bucket URL is produced. HTTP byte-range streaming is not yet supported for video.
+- Added append-only GeneralMediaPublicAccessEvent records for anonymous deliveries and migration integrations.0016_general_media_public_access_audit.
+- Advertising serializers substitute the controlled route for linked Banner image, VideoAd file/thumbnail and Sponsorship logo values, preserving legacy FileField input handling and legacy output for records without quarantine links.
+- Activation now requires every linked Banner/VideoAd asset to be fully scanned, approved and released; active sponsorship listings now include linked logos whose delivery remains gated per request.
+- Tests cover successful anonymous stream/audit, unreleased denial, missing ETag, checksum mismatch, paused campaign, wrong slot and unknown creative.
+- Code is committed to solid-invention; full CI is pending. Feature switches remain disabled and no production storage, scanner, worker, migration or deployment was activated.
