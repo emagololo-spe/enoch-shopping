@@ -1326,3 +1326,30 @@ class AdvertisingGeneralMediaAttachmentServiceTests(TestCase):
         store_upload.assert_called_once()
         self.banner.refresh_from_db()
         self.assertEqual(self.banner.media_asset_id, asset.pk)
+
+
+    def test_public_sponsorship_list_hides_quarantined_logo_creatives(self):
+        asset = self.make_asset(asset_type="sponsor_logo")
+        hidden = Sponsorship.objects.create(
+            sponsor=self.owner, content_type="video", content_id=99,
+            title="Quarantined logo", description="Not publicly deliverable",
+            logo="sponsorships/legacy-hidden.png", logo_media_asset=asset,
+            link_url="https://example.com", amount=Decimal("10000"),
+            start_date=timezone.now() - timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=5), active=True,
+        )
+        visible = Sponsorship.objects.create(
+            sponsor=self.owner, content_type="video", content_id=100,
+            title="Legacy logo", description="Existing public creative",
+            logo="sponsorships/legacy-visible.png",
+            link_url="https://example.com", amount=Decimal("10000"),
+            start_date=timezone.now() - timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=5), active=True,
+        )
+        client = APIClient()
+        client.force_authenticate(user=self.owner)
+        response = client.get(reverse("advertising-sponsorship-active"))
+        self.assertEqual(response.status_code, 200)
+        ids = {item["id"] for item in response.data}
+        self.assertIn(visible.pk, ids)
+        self.assertNotIn(hidden.pk, ids)
