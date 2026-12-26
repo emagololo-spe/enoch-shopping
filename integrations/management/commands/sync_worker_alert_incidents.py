@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import IntegrityError
 from django.utils import timezone
 
@@ -77,14 +77,31 @@ def sync_worker_alert_incidents(*, now=None):
 class Command(BaseCommand):
     help = "Create deduplicated operational incidents from failed or stale worker heartbeats."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Report eligible worker alerts without creating incidents.",
+        )
+
     def handle(self, *args, **options):
         result = sync_worker_alert_incidents()
         if result["reason"]:
-            self.stdout.write(self.style.WARNING(result["reason"]))
+            raise CommandError(
+                "Worker alert sync could not run: " + result["reason"]
+            )
+        if options["dry_run"]:
+            self.stdout.write(
+                self.style.WARNING(
+                    "Dry run only. Eligible alerts: "
+                    f"{result['created']}; already recorded or skipped: "
+                    f"{result['skipped']}. No incidents were created."
+                )
+            )
             return
         self.stdout.write(
             self.style.SUCCESS(
                 f"Worker alert sync complete: {result['created']} created, "
-                f"{result['skipped']} skipped."
+                f"{result['skipped']} already recorded or skipped."
             )
         )
