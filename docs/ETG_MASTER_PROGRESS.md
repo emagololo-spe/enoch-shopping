@@ -2970,3 +2970,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Scanner fields are read-only in Django Admin; the staff evidence register displays scan state.
 - [ ] No scanner engine, upload stream, quarantine object storage or background worker is connected yet. No file is scanned by this state machine alone.
 - [ ] CI for the scan-state migration and gate tests is pending. Actual file handling remains disabled.
+
+
+### Append-only malware scan audit history
+- [x] Added a separate scan-event record for each trusted scanner result.
+- [x] Stores scanner identity, scan reference, outcome and completion timestamp.
+- [x] Scan events are immutable through model save/delete guards and read-only Django Admin.
+- [x] Evidence register displays scan history for staff review.
+- [ ] CI validation for scan state, event migration and audit tests is pending.
+- [ ] Scanner engine, queue worker, quarantine bucket and actual file scanning are not connected; no file is uploaded or scanned yet.
