@@ -3568,3 +3568,11 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Notifications are in-app system notifications linked to the incident ID/type. They contain only the incident title/severity and action summary, not private object keys, credentials, customer records or scanner payloads.
 - Notification delivery is scheduled after the incident transaction commits. Delivery failures are logged and do not undo the incident lifecycle change.
 - Automated tests cover supervisor-only creation notification and assignee notification. No email/SMS/push delivery or external alert channel is configured.
+
+### Worker alert → incident automation foundation (2026-12-26)
+- Added a nullable unique source_key to operational incidents and migration integrations.0019_incident_source_key.
+- Added management command `python manage.py sync_worker_alert_incidents`. It converts ERROR worker heartbeats and RUNNING heartbeats older than the configured freshness window into incidents.
+- Each worker process instance receives a deterministic SHA-256 fingerprint as its source key. The database unique constraint and atomic incident creation prevent repeat runs or concurrent command runners from creating duplicate incidents for the same process instance.
+- ERROR incidents are High severity; stale heartbeat incidents are Medium severity. The command requires an active Infrastructure supervisor/owner or ETG administrator to act as the accountable creator. If none exists, it safely skips creation.
+- Repeated syncs do not create duplicate incidents or repeat notifications. Recovery does not automatically resolve an incident; a supervisor must verify the worker and resolve it through the audited lifecycle.
+- This is a command foundation only. It is not scheduled, no worker process was started, no production migration was applied and no external notification channel was enabled. Scheduling, recovery monitoring and alert escalation remain follow-up work.
