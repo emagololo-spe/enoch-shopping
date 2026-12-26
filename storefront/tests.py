@@ -1595,3 +1595,35 @@ class ETGDashboardAIAssistantStatusTests(TestCase):
         self.assertFalse(response.context["ai_provider_ready"])
         self.assertContains(response, "Your external AI permission is enabled")
         self.assertContains(response, "Open ETG AI Assistant")
+
+
+class ETGDashboardGlobalConnectStatusTests(TestCase):
+    def test_dashboard_summarises_only_verified_integration_connection_states(self):
+        from integrations.models import IntegrationConnection, IntegrationProvider
+        from integrations.services import record_successful_connection_check
+        available_provider = IntegrationProvider.objects.create(
+            name="ETG Test Social Pending", slug="etg-test-social-pending",
+            category=IntegrationProvider.Category.SOCIAL, is_listed=True,
+        )
+        IntegrationConnection.objects.create(
+            provider=available_provider, status=IntegrationConnection.Status.AVAILABLE,
+        )
+        connected_provider = IntegrationProvider.objects.create(
+            name="ETG Test Social Verified", slug="etg-test-social-verified",
+            category=IntegrationProvider.Category.SOCIAL, is_listed=True,
+        )
+        connected = IntegrationConnection.objects.create(
+            provider=connected_provider, status=IntegrationConnection.Status.AVAILABLE,
+        )
+        record_successful_connection_check(connected.pk, verifier=lambda _connection: True)
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        social = next(
+            item for item in response.context["integration_category_summaries"]
+            if item["category"] == IntegrationProvider.Category.SOCIAL
+        )
+        self.assertEqual(social["total"], 2)
+        self.assertEqual(social["connected"], 1)
+        self.assertEqual(social["pending"], 1)
+        self.assertContains(response, "1 verified connected · 2 listed")
+        self.assertContains(response, "1 awaiting setup or disconnected")
