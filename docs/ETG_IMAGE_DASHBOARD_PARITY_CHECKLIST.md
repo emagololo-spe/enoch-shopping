@@ -625,3 +625,15 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Corrected the read-only queue test to expect the permission-layer 403 for a Finance Viewer write attempt.
 - [ ] Re-run full CI against the corrected branch head before marking the Finance workspace verified.
 - [x] Read-only UI and API design retained; no financial approval or settlement action added to the workspace.
+
+
+## Dashboard parity — Finance payout approval and settlement controls (2026-12-26)
+
+- [x] Finance Supervisors receive payout review controls in the Finance Operations workspace; viewers remain read-only.
+- [x] Pending payouts can be approved for processing or cancelled with a reason through the supervisor API.
+- [x] Processing payouts expose an evidence form requiring provider, settlement and refund-reconciliation references.
+- [x] A different supervisor must record settlement; server-side permissions remain authoritative.
+- [x] Payout becomes paid only after evidence validation and successful existing ledger posting; failures roll back the state change.
+- [x] Payout event history and Finance audit records are written for review and settlement.
+- [ ] Latest full CI on the updated branch head must pass before marking this workflow verified.
+- [ ] Actual bank/mobile-money disbursement and provider reconciliation remain external integrations; the UI does not initiate transfers.
