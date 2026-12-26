@@ -886,3 +886,35 @@ def staff_storage_management_center(request):
         "media_storage_enabled": getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False),
         "media_bucket_configured": bool(getattr(settings, "ETG_MEDIA_STORAGE_BUCKET", "")),
     })
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_infrastructure_operations_center(request):
+    """Read-only application infrastructure status for Infrastructure viewers."""
+    from django.conf import settings
+    from django.db import connection
+    from users.access_control import has_division_access
+
+    if not has_division_access(request.user, "infrastructure", "viewer"):
+        raise PermissionDenied("Infrastructure division viewer access is required.")
+
+    database_status = "Unavailable"
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            database_status = "Connected" if cursor.fetchone() == (1,) else "Check failed"
+    except Exception:
+        # Never disclose database hostnames, credentials, SQL or provider errors.
+        database_status = "Unavailable"
+
+    storage_enabled = bool(getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False))
+    scanner_enabled = bool(getattr(settings, "ETG_MEDIA_SCAN_ENABLED", False))
+    return render(request, "storefront/staff_infrastructure_operations.html", {
+        "site_name": "ETG Infrastructure Operations Centre",
+        "database_status": database_status,
+        "storage_enabled": storage_enabled,
+        "scanner_enabled": scanner_enabled,
+        "debug_enabled": bool(settings.DEBUG),
+        "database_engine": "PostgreSQL" if "postgresql" in connection.settings_dict.get("ENGINE", "") else "Configured database",
+    })
