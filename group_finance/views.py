@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Count, Sum
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import generics, permissions, status
@@ -12,6 +12,8 @@ from rest_framework.views import APIView
 from .permissions import ETGFinancePermission
 
 from commissions.models import CommissionEntry, RefundAdjustment
+from orders.models import RefundRequest
+from sellers.models import SellerPayout
 
 from .models import AccountingPeriod, JournalLine, BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent, LedgerAccount, JournalEntry
 from .serializers import (
@@ -125,6 +127,119 @@ class FinanceAuditEventListView(generics.ListAPIView):
     permission_classes = [ETGFinancePermission]
     serializer_class = FinanceAuditEventSerializer
     queryset = FinanceAuditEvent.objects.select_related("actor")
+
+
+class FinanceOperationsQueueView(StaffAPIView):
+    """Read-only combined refund and seller-payout queues for Finance staff."""
+
+    def get(self, request):
+        try:
+            limit = int(request.query_params.get("limit", "50"))
+        except (TypeError, ValueError):
+            return Response({"detail": "limit must be an integer from 1 to 100."}, status=400)
+        if limit < 1 or limit > 100:
+            return Response({"detail": "limit must be between 1 and 100."}, status=400)
+
+        status_filter = request.query_params.get("status", "").strip()
+        refund_status = request.query_params.get("refund_status", status_filter).strip()
+        payout_status = request.query_params.get("payout_status", status_filter).strip()
+
+        refunds = RefundRequest.objects.select_related(
+            "order_item", "order_item__order", "customer", "reviewed_by"
+        ).prefetch_related("events__actor").order_by("-created_at")
+        payouts = SellerPayout.objects.select_related(
+            "seller", "seller__user", "reviewed_by", "settled_by"
+        ).prefetch_related("events__actor").order_by("-created_at")
+        if refund_status:
+            refunds = refunds.filter(status=refund_status)
+        if payout_status:
+            payouts = payouts.filter(status=payout_status)
+
+        refund_rows = []
+        for item in refunds[:limit]:
+            refund_rows.append({
+                "id": item.pk,
+                "order_id": item.order_item.order_id,
+                "product_name": item.order_item.product_name,
+                "customer": item.customer.username,
+                "amount": format(item.requested_amount, ".2f"),
+                "currency": item.order_item.order.currency,
+                "status": item.status,
+                "reason": item.reason,
+                "review_note": item.review_note,
+                "reviewed_by": item.reviewed_by.username if item.reviewed_by_id else None,
+                "reviewed_at": item.reviewed_at.isoformat() if item.reviewed_at else None,
+                "created_at": item.created_at.isoformat(),
+                "history": [{
+                    "from_status": event.from_status,
+                    "to_status": event.to_status,
+                    "action": event.action,
+                    "actor": event.actor.username if event.actor_id else None,
+                    "note": event.note,
+                    "created_at": event.created_at.isoformat(),
+                } for event in item.events.all()[:10]],
+            })
+
+        payout_rows = []
+        for item in payouts[:limit]:
+            payout_rows.append({
+                "id": item.pk,
+                "seller": item.seller.store_name,
+                "seller_username": item.seller.user.username,
+                "amount": format(item.amount, ".2f"),
+                "currency": item.currency,
+                "status": item.status,
+                "payout_method": item.payout_method,
+                "provider_reference": item.provider_reference,
+                "settlement_evidence_reference": item.settlement_evidence_reference,
+                "refund_reconciliation_reference": item.refund_reconciliation_reference,
+                "reviewed_by": item.reviewed_by.username if item.reviewed_by_id else None,
+                "reviewed_at": item.reviewed_at.isoformat() if item.reviewed_at else None,
+                "settled_by": item.settled_by.username if item.settled_by_id else None,
+                "settled_at": item.settled_at.isoformat() if item.settled_at else None,
+                "created_at": item.created_at.isoformat(),
+                "history": [{
+                    "event_type": event.event_type,
+                    "previous_status": event.previous_status,
+                    "new_status": event.new_status,
+                    "actor": event.actor.username,
+                    "note": event.note,
+                    "created_at": event.created_at.isoformat(),
+                } for event in item.events.all()[:10]],
+            })
+
+        def totals_by_currency(queryset, amount_field):
+            return [{
+                "currency": row["currency"],
+                "status": row["status"],
+                "records": row["records"],
+                "amount": format(row["amount"] or Decimal("0.00"), ".2f"),
+            } for row in queryset.values("currency", "status").annotate(
+                records=Count("id"), amount=Sum(amount_field)
+            ).order_by("currency", "status")]
+
+        return Response({
+            "read_only": True,
+            "limit_per_queue": limit,
+            "filters": {
+                "refund_status": refund_status or None,
+                "payout_status": payout_status or None,
+            },
+            "refunds": refund_rows,
+            "seller_payouts": payout_rows,
+            "refund_totals_by_currency_and_status": totals_by_currency(
+                RefundRequest.objects.select_related("order_item__order"), "requested_amount"
+            ),
+            "payout_totals_by_currency_and_status": totals_by_currency(
+                SellerPayout.objects.all(), "amount"
+            ),
+            "safety_notes": [
+                "This endpoint is read-only; review and settlement actions remain in their separately permissioned workflows.",
+                "Refund approval is not a provider-confirmed refund, and payout approval is not proof of payment.",
+                "Payout destination references and payment credentials are intentionally excluded.",
+                "Amounts are grouped by currency and are never added across currencies.",
+            ],
+        })
 
 
 class GroupFinanceDashboardView(StaffAPIView):
