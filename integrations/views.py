@@ -9,7 +9,7 @@ from django.core.validators import validate_email
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.db import models, transaction
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .private_storage import verify_private_trade_storage, _build_s3_client
 from .trade_uploads import TradeUploadError, store_quarantined_trade_upload
@@ -530,6 +530,7 @@ def verify_trade_storage(request):
 
 @login_required
 @staff_member_required
+@require_GET
 def retrieve_trade_evidence(request, evidence_id):
     """Stream approved evidence to authorised staff and append an access audit event."""
     from django.http import HttpResponse, StreamingHttpResponse
@@ -560,7 +561,7 @@ def retrieve_trade_evidence(request, evidence_id):
             or object_metadata.get("sha256", "").lower() != record.sha256_checksum.lower()
         ):
             return HttpResponse("Document integrity verification failed.", status=503)
-        result = client.get_object(Bucket=bucket, Key=key)
+        result = client.get_object(Bucket=bucket, Key=key, IfMatch=metadata.get("ETag"))
         body = result["Body"]
         TradeEvidenceAccessEvent.objects.create(
             evidence=record,
