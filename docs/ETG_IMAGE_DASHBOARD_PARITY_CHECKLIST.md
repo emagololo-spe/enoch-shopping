@@ -420,3 +420,8 @@ This checklist describes the target product, not a claim that every pictured cap
 
 - [x] Restricted evidence register includes historical scanner outcomes and references.
 - [ ] Real malware scanning and quarantine are pending integration; displayed history is empty until a trusted scanner adapter is connected.
+
+
+### Trade malware scanner worker
+- [x] Scanner worker foundation and scan progress visibility are implemented in code.
+- [ ] Worker service, private ClamAV daemon, quarantine bucket and file upload remain unprovisioned/unconfigured; do not present scanning as live.
