@@ -357,13 +357,18 @@ class TradeEvidenceRecord(models.Model):
 
 
 class TradeEvidenceScanEvent(models.Model):
+    class Outcome(models.TextChoices):
+        CLEAN = "clean", "Scanner reported clean"
+        INFECTED = "infected", "Malware detected"
+        ERROR = "error", "Scanner error"
+
     """Append-only record of a trusted malware scanner result."""
     evidence = models.ForeignKey(
         TradeEvidenceRecord, on_delete=models.PROTECT, related_name="scan_events"
     )
     scanner_name = models.CharField(max_length=80)
     scan_reference = models.CharField(max_length=160)
-    outcome = models.CharField(max_length=16, choices=TradeEvidenceRecord.ScanStatus.choices)
+    outcome = models.CharField(max_length=16, choices=Outcome.choices)
     completed_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
 
