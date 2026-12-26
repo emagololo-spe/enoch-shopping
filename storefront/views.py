@@ -742,6 +742,19 @@ def staff_financial_control_center(request):
 
 
 
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_finance_operations_center(request):
+    """Staff shell for the Finance-scoped read-only refund and payout queues."""
+    return render(
+        request,
+        "storefront/staff_finance_operations.html",
+        {"site_name": "ETG Finance Operations Control Centre"},
+    )
+
+
 @staff_member_required
 @ensure_csrf_cookie
 def staff_ledger_reconciliation_center(request):
