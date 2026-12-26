@@ -146,3 +146,13 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - Authenticated retrieval route streams a generic attachment with private no-store caching and security headers. No signed URL or public link is created.
 - Public delivery, video byte-range support, advertising/marketplace integration and CDN delivery remain out of scope until separately designed and tested.
 - Migration 0015 creates access audit records. CI is required before marking this phase verified.
+
+
+## Phase 8 — advertising record association foundation (2026-12-26)
+- Added nullable, one-to-one protected links from Banner, VideoAd (video and thumbnail separately), and Sponsorship (logo) to GeneralMediaAsset.
+- Legacy FileField/ImageField values remain unchanged and nullable links preserve all existing adverts. No files were moved and no old creative was assumed to have been scanned.
+- Database PROTECT relationships prevent deletion of a quarantine asset while an advertising record references it; one-to-one constraints prevent reuse of the same asset in the same creative slot across multiple records.
+- Advertiser-facing DRF serializers mark all new association fields read-only. Advertisers cannot attach an arbitrary asset ID or bypass the quarantine workflow.
+- The association is groundwork only: no upload form/API/admin routing, no automatic parent linking, no public ad delivery, and no campaign activation change. A separate trusted staff/service integration must attach the exact asset type after private upload, and publication must independently verify scan, moderation, campaign and billing state.
+- Migration 0004 depends on integrations 0015 and advertising 0003. It adds only nullable relations; existing database rows are preserved.
+- Tests cover legacy compatibility, link protection, unique association and API read-only fields. CI is required before marking the phase verified.
