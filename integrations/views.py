@@ -668,6 +668,9 @@ def general_media_moderation_center(request):
         "moderation_actions": GeneralMediaModerationEvent.Action.choices,
         "status_counts": status_counts,
         "recent_public_deliveries": recent_public_deliveries,
+        # These are configuration switches only, not live provider/scanner health.
+        "media_storage_enabled": bool(getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False)),
+        "media_scanning_enabled": bool(getattr(settings, "ETG_MEDIA_SCAN_ENABLED", False)),
     })
 
 
