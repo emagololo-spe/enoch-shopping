@@ -3170,3 +3170,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [ ] Existing application endpoints are not automatically restricted by the new division policy yet; each operational module must be connected to the policy and tested before division-level access can be claimed.
 - [ ] Staff role onboarding/offboarding automation, dual approval for sensitive grants, access expiry, periodic recertification and access reports remain planned.
 - [ ] No new dependency, model or migration. CI validation pending; no production deployment or live permission assignment performed.
+
+
+## Division governance integration — Finance module
+
+- Added a DRF permission policy for the ETG Finance division. Staff status alone no longer grants access to Group Finance APIs.
+- Finance viewers may read; Finance staff may submit routine records; Finance supervisors may perform approvals, settlements, journal posting, reconciliation and accounting-period closure.
+- Superusers retain global owner access through the central access-control policy.
+- Added regression coverage for unscoped staff denial, viewer read-only access, finance staff submission and supervisor-only approvals.
+- This is module-level Finance access. It does **not** yet implement record-by-record access partitions for each operating division; financial records still need a reviewed ownership/visibility model before that can be claimed.
+- No new dependency, model, migration, production data change or deployment was introduced. CI validation is pending.
