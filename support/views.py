@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 
 from .forms import SupportTicketForm, TicketReplyForm
 from .models import SupportTicket
-from .sla import ticket_response_sla
+from .sla import ticket_response_sla, privacy_review_overdue
 from .customer_notifications import notify_ticket_customer, notify_ticket_assignee
 
 
@@ -155,6 +155,7 @@ def staff_customer_care_dashboard(request):
         "active_privacy": privacy.filter(status__in=active_privacy_statuses).count(),
         "unassigned_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to__isnull=True).count(),
         "ageing_privacy": privacy.filter(status__in=active_privacy_statuses, received_at__lt=cutoff).count(),
+        "overdue_privacy_review": privacy.filter(status__in=active_privacy_statuses, received_at__lt=now - timedelta(days=7)).count(),
         "my_active_tickets": tickets.filter(status__in=active_ticket_statuses, assigned_to=request.user).count(),
         "my_active_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to=request.user).count(),
     }
@@ -210,6 +211,7 @@ def staff_customer_care_dashboard(request):
             item.queue_kind = "privacy"
             item.queue_date = item.received_at
             item.age_days = max(0, (now - item.received_at).days)
+            item.review_sla = privacy_review_overdue(item, now)
             queue.append(item)
     queue.sort(key=lambda item: item.queue_date)
     status_choices = list(SupportTicket.Status.choices) + [
@@ -306,6 +308,7 @@ def staff_customer_care_dashboard(request):
         "kind": kind, "assignment": assignment, "age": age, "status": status,
         "status_choices": status_choices,
         "privacy_admin_url": "/admin/users/customerdatarightsrequest/",
+        "staff_supervisors": User.objects.filter(is_staff=True, is_active=True).only("id", "username").order_by("username"),
     })
 
 
@@ -384,3 +387,46 @@ def staff_escalate_ticket(request, ticket_id):
     messages.success(request, f"{ticket.reference} was escalated for supervisor review.")
     return redirect("support:staff_customer_care")
 
+
+@login_required
+@require_POST
+def staff_escalate_privacy_request(request, request_id):
+    """Assign an overdue privacy case to a selected staff supervisor and audit it."""
+    from django.core.exceptions import PermissionDenied
+    from django.contrib.auth import get_user_model
+    from users.models import CustomerDataRightsRequest, CustomerDataRightsEvent
+    from notifications.models import Notification
+    if not request.user.is_staff:
+        raise PermissionDenied
+    User = get_user_model()
+    supervisor = get_object_or_404(User, pk=request.POST.get("supervisor_id"), is_staff=True, is_active=True)
+    with transaction.atomic():
+        item = get_object_or_404(CustomerDataRightsRequest.objects.select_for_update(), pk=request_id)
+        if item.status not in {"received", "reviewing", "needs_information", "approved"}:
+            messages.error(request, "Only active privacy requests can be escalated.")
+            return redirect("support:staff_customer_care")
+        if not privacy_review_overdue(item):
+            messages.error(request, "This privacy request has not passed its operational review target.")
+            return redirect("support:staff_customer_care")
+        previous_assignee = item.assigned_to_id
+        item.assigned_to = supervisor
+        item.save(update_fields=("assigned_to", "updated_at"))
+        CustomerDataRightsEvent.objects.create(
+            request=item, actor=request.user, previous_status=item.status,
+            new_status=item.status,
+            note=f"Overdue case escalated for supervisor review; previous assignee id: {previous_assignee or 'none'}, supervisor id: {supervisor.pk}.",
+        )
+        LogEntry.objects.log_action(
+            user_id=request.user.pk,
+            content_type_id=ContentType.objects.get_for_model(CustomerDataRightsRequest).pk,
+            object_id=str(item.pk), object_repr=str(item)[:200], action_flag=CHANGE,
+            change_message=f"Escalated overdue privacy request to supervisor user {supervisor.pk}.",
+        )
+        Notification.objects.create(
+            user=supervisor, title="Privacy request escalated",
+            message=f"Privacy request #{item.pk} requires supervisor review. Open the staff Customer Care dashboard.",
+            kind="privacy_escalation", notification_type="account",
+            related_id=item.pk, related_type="privacy_request",
+        )
+    messages.success(request, f"Privacy request #{item.pk} was escalated to {supervisor.username}.")
+    return redirect("support:staff_customer_care")
