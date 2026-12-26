@@ -881,3 +881,61 @@ class GeneralMediaQuarantineModelTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+
+
+class GeneralMediaScanResultServiceTests(TestCase):
+    def setUp(self):
+        from .models import GeneralMediaAsset
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/ab12/file",
+            sha256_checksum="b" * 64,
+            content_type="image/png",
+            file_size_bytes=256,
+            processing_status=GeneralMediaAsset.ProcessingStatus.SCANNING,
+        )
+        self.asset.refresh_from_db()
+
+    def record(self, **overrides):
+        from .general_media_scanning import record_trusted_general_media_scan_result
+        values = {
+            "outcome": "clean",
+            "scanner_name": "ClamAV",
+            "scan_reference": "opaque-scan-123",
+            "sha256_checksum": self.asset.sha256_checksum,
+            "file_size_bytes": self.asset.file_size_bytes,
+        }
+        values.update(overrides)
+        return record_trusted_general_media_scan_result(self.asset, **values)
+
+    def test_clean_result_requires_matching_checksum_and_size(self):
+        from .models import GeneralMediaAsset, GeneralMediaScanEvent
+        result = self.record()
+        self.assertEqual(result.processing_status, GeneralMediaAsset.ProcessingStatus.CLEAN)
+        self.assertEqual(result.moderation_status, GeneralMediaAsset.ModerationStatus.PENDING)
+        self.assertEqual(result.scan_events.get().outcome, GeneralMediaScanEvent.Outcome.CLEAN)
+
+    def test_checksum_mismatch_fails_closed_and_is_audited_as_error(self):
+        from .models import GeneralMediaAsset, GeneralMediaScanEvent
+        result = self.record(sha256_checksum="c" * 64)
+        self.assertEqual(result.processing_status, GeneralMediaAsset.ProcessingStatus.ERROR)
+        self.assertEqual(result.scan_events.get().outcome, GeneralMediaScanEvent.Outcome.ERROR)
+
+    def test_size_mismatch_fails_closed(self):
+        from .models import GeneralMediaAsset
+        result = self.record(file_size_bytes=257)
+        self.assertEqual(result.processing_status, GeneralMediaAsset.ProcessingStatus.ERROR)
+
+    def test_infected_result_never_approves_moderation(self):
+        from .models import GeneralMediaAsset, GeneralMediaScanEvent
+        result = self.record(outcome=GeneralMediaScanEvent.Outcome.INFECTED)
+        self.assertEqual(result.processing_status, GeneralMediaAsset.ProcessingStatus.INFECTED)
+        self.assertEqual(result.moderation_status, GeneralMediaAsset.ModerationStatus.PENDING)
+
+    def test_duplicate_result_cannot_overwrite_completed_scan(self):
+        from django.core.exceptions import ValidationError
+        self.record()
+        with self.assertRaises(ValidationError):
+            self.record(outcome="infected", scan_reference="replayed-result")
+        self.assertEqual(self.asset.scan_events.count(), 1)
