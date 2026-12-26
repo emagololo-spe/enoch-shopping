@@ -143,3 +143,21 @@ class TradeEvidenceRetentionTests(TestCase):
         with patch("integrations.management.commands.delete_expired_trade_evidence._build_s3_client") as build:
             call_command("delete_expired_trade_evidence", stdout=Mock())
         build.assert_not_called()
+
+    @patch("integrations.management.commands.delete_expired_trade_evidence.verify_private_trade_storage")
+    @patch("integrations.management.commands.delete_expired_trade_evidence._build_s3_client")
+    def test_storage_failure_is_audited_and_record_remains_retryable(self, build, verify):
+        client = Mock()
+        client.delete_object.side_effect = RuntimeError("provider unavailable")
+        build.return_value = client
+        verify.return_value = {"ready": True}
+        call_command(
+            "delete_expired_trade_evidence", "--delete",
+            "--approved-by", self.owner.username,
+            "--reason", "Approved expiry; provider failure test",
+            stdout=Mock(), stderr=Mock(),
+        )
+        self.record.refresh_from_db()
+        self.assertEqual(self.record.storage_deletion_status, "failed")
+        self.assertIsNone(self.record.storage_deleted_at)
+        self.assertTrue(self.record.deletion_events.filter(action="failed").exists())
