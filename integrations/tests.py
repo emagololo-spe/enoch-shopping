@@ -1720,6 +1720,63 @@ class ETGOperationalIncidentCentreViewTests(TestCase):
         self.assertEqual(response.context["incident_counts"]["open"], 2)
 
 
+    def test_incident_reporting_metrics_include_age_durations_and_worker_snapshot(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import ETGOperationalIncident, ETGWorkerHeartbeat
+        from .operational_incidents import create_operational_incident
+
+        now = timezone.now()
+        old_open = create_operational_incident(
+            actor=self.staff, title="Old critical incident",
+            summary="An unresolved critical service issue remains open.",
+            source="database", severity="critical",
+        )
+        ETGOperationalIncident.objects.filter(pk=old_open.pk).update(
+            created_at=now - timedelta(hours=26),
+        )
+
+        acknowledged = create_operational_incident(
+            actor=self.staff, title="Acknowledged incident",
+            summary="An issue is being investigated by the team.",
+            source="queue", severity="medium",
+        )
+        ETGOperationalIncident.objects.filter(pk=acknowledged.pk).update(
+            created_at=now - timedelta(hours=1),
+            acknowledged_at=now - timedelta(minutes=45),
+            status=ETGOperationalIncident.Status.ACKNOWLEDGED,
+        )
+
+        resolved = create_operational_incident(
+            actor=self.staff, title="Resolved incident",
+            summary="A previously reported service issue was fixed.",
+            source="storage", severity="low",
+        )
+        ETGOperationalIncident.objects.filter(pk=resolved.pk).update(
+            created_at=now - timedelta(hours=2),
+            resolved_at=now - timedelta(hours=1, minutes=20),
+            status=ETGOperationalIncident.Status.RESOLVED,
+        )
+
+        ETGWorkerHeartbeat.objects.create(
+            worker_name="general-media-scan", instance_id="private-test-instance",
+            status=ETGWorkerHeartbeat.Status.RUNNING,
+            started_at=now - timedelta(minutes=5), last_seen_at=now,
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get("/integrations/business-os/operational-incidents/")
+
+        self.assertEqual(response.status_code, 200)
+        metrics = response.context["incident_metrics"]
+        self.assertEqual(metrics["created_30d"], 3)
+        self.assertEqual(metrics["open_over_24h"], 1)
+        self.assertEqual(metrics["high_priority_open"], 1)
+        self.assertEqual(metrics["average_ack_minutes"], 15.0)
+        self.assertEqual(metrics["average_resolution_minutes"], 40.0)
+        self.assertEqual(response.context["worker_health"]["tracked"], 1)
+        self.assertEqual(response.context["worker_health"]["running"], 1)
+        self.assertNotContains(response, "private-test-instance")
+
     def test_incident_creation_notifies_only_infrastructure_supervisors(self):
         from notifications.models import Notification
         from .operational_incidents import create_operational_incident
