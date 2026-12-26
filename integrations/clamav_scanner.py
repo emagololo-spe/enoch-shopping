@@ -28,7 +28,7 @@ class ClamAVScanner:
         try:
             with socket.create_connection((self.host, self.port), timeout=self.timeout) as conn:
                 conn.settimeout(self.timeout)
-                conn.sendall(b"zINSTREAM\\0")
+                conn.sendall(b"zINSTREAM\0")
                 while True:
                     chunk = stream.read(64 * 1024)
                     if not chunk:
@@ -46,14 +46,14 @@ class ClamAVScanner:
                     if not part:
                         break
                     response.extend(part)
-                    if b"\\0" in part:
+                    if b"\0" in part:
                         break
         except MalwareScanError:
             raise
         except (OSError, TimeoutError) as exc:
             raise MalwareScanError("The malware scanner could not complete the scan.") from exc
 
-        message = bytes(response).split(b"\\0", 1)[0].decode("utf-8", "replace")
+        message = bytes(response).split(b"\0", 1)[0].decode("utf-8", "replace")
         if message.endswith(": OK"):
             outcome = "clean"
         elif message.endswith(" FOUND"):
