@@ -510,7 +510,9 @@ class SponsorshipViewSet(viewsets.ModelViewSet):
         sponsorships = Sponsorship.objects.filter(
             active=True,
             start_date__lte=now,
-            end_date__gte=now
+            end_date__gte=now,
+            # Quarantined logos have no public delivery path yet.
+            logo_media_asset__isnull=True,
         )
         serializer = self.get_serializer(sponsorships, many=True)
         return Response(serializer.data)
