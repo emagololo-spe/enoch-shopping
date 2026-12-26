@@ -1748,3 +1748,47 @@ class StaffFinanceOperationsCenterTests(TestCase):
         self.client.force_login(customer)
         response = self.client.get("/business-os/finance-operations/")
         self.assertEqual(response.status_code, 302)
+
+
+class StaffStorageManagementCentreTests(TestCase):
+    def test_infrastructure_viewer_can_open_read_only_storage_centre(self):
+        from django.contrib.auth.models import Group
+
+        staff = get_user_model().objects.create_user(
+            username="storage-infrastructure-viewer",
+            email="storage-infrastructure-viewer@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:infrastructure:viewer"
+        )
+        staff.groups.add(group)
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/storage/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ETG Storage Management Centre")
+        self.assertContains(response, "Read-only visibility")
+        self.assertContains(response, "Provider capacity and billing metrics are not connected")
+        self.assertNotContains(response, "Delete selected files")
+
+    def test_unscoped_staff_cannot_open_storage_centre(self):
+        staff = get_user_model().objects.create_user(
+            username="storage-unscoped-staff",
+            email="storage-unscoped-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/storage/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_cannot_open_storage_centre(self):
+        customer = get_user_model().objects.create_user(
+            username="storage-customer",
+            email="storage-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get("/business-os/storage/")
+        self.assertEqual(response.status_code, 302)
