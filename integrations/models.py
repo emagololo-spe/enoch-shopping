@@ -495,3 +495,119 @@ class TradeEvidenceDeletionApproval(models.Model):
 
     def __str__(self):
         return f"Approval {self.pk} for evidence {self.evidence_id}"
+
+
+class GeneralMediaAsset(models.Model):
+    """Private, non-trade media quarantine record; clean scan is not publication approval."""
+
+    class AssetType(models.TextChoices):
+        AD_BANNER = "ad_banner", "Advertising banner"
+        AD_VIDEO = "ad_video", "Advertising video"
+        AD_THUMBNAIL = "ad_thumbnail", "Advertising thumbnail"
+        SPONSOR_LOGO = "sponsor_logo", "Sponsorship logo"
+        PRODUCT_IMAGE = "product_image", "Product image"
+        PROFILE_IMAGE = "profile_image", "Profile image"
+        OTHER = "other", "Other approved media"
+
+    class ProcessingStatus(models.TextChoices):
+        QUARANTINED = "quarantined", "Private quarantine"
+        QUEUED = "queued", "Waiting for malware scan"
+        SCANNING = "scanning", "Malware scan in progress"
+        CLEAN = "clean", "Scan clean; awaiting moderation"
+        INFECTED = "infected", "Malware detected"
+        ERROR = "error", "Scan failed or unavailable"
+        RELEASED = "released", "Released by an authorised workflow"
+        REJECTED = "rejected", "Rejected"
+
+    class ModerationStatus(models.TextChoices):
+        PENDING = "pending", "Pending moderation"
+        APPROVED = "approved", "Approved for release"
+        REJECTED = "rejected", "Rejected by moderation"
+
+    asset_type = models.CharField(max_length=32, choices=AssetType.choices)
+    storage_backend = models.CharField(max_length=40)
+    private_object_key = models.CharField(max_length=500)
+    sha256_checksum = models.CharField(max_length=64)
+    content_type = models.CharField(max_length=120)
+    file_size_bytes = models.PositiveBigIntegerField()
+    processing_status = models.CharField(max_length=16, choices=ProcessingStatus.choices, default=ProcessingStatus.QUARANTINED)
+    moderation_status = models.CharField(max_length=16, choices=ModerationStatus.choices, default=ModerationStatus.PENDING)
+    scanner_name = models.CharField(max_length=80, blank=True)
+    scan_reference = models.CharField(max_length=160, blank=True)
+    scanned_at = models.DateTimeField(null=True, blank=True)
+    scan_started_at = models.DateTimeField(null=True, blank=True)
+    scan_attempts = models.PositiveSmallIntegerField(default=0)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="etg_media_assets")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="created_etg_media_assets")
+    parent_type = models.CharField(max_length=64, blank=True)
+    parent_id = models.PositiveBigIntegerField(null=True, blank=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        indexes = [
+            models.Index(fields=("processing_status", "created_at"), name="media_asset_queue_idx"),
+            models.Index(fields=("owner", "created_at"), name="media_asset_owner_idx"),
+        ]
+
+    def clean(self):
+        import re
+        if not re.fullmatch(r"[a-fA-F0-9]{64}", self.sha256_checksum or ""):
+            raise ValidationError({"sha256_checksum": "A valid SHA-256 checksum is required."})
+        if self.file_size_bytes is None or self.file_size_bytes < 1:
+            raise ValidationError({"file_size_bytes": "Media assets must contain at least one byte."})
+        key = self.private_object_key or ""
+        if (
+            not key.startswith("media-quarantine/")
+            or key.startswith(("/", "\\\\"))
+            or "://" in key
+            or any(part in {"", ".", ".."} for part in key.split("/"))
+        ):
+            raise ValidationError({"private_object_key": "Use a generated key inside the private media-quarantine prefix."})
+        if self.moderation_status == self.ModerationStatus.APPROVED and self.processing_status not in {
+            self.ProcessingStatus.CLEAN, self.ProcessingStatus.RELEASED,
+        }:
+            raise ValidationError({"moderation_status": "Media cannot be approved before a clean malware scan."})
+        if self.processing_status == self.ProcessingStatus.RELEASED and (
+            self.moderation_status != self.ModerationStatus.APPROVED
+            or not self.scanned_at
+            or not self.released_at
+        ):
+            raise ValidationError({"processing_status": "Release requires a clean scan, moderation approval and release timestamp."})
+
+    def __str__(self):
+        return f"{self.asset_type}: {self.processing_status} ({self.pk or 'unsaved'})"
+
+
+class GeneralMediaScanEvent(models.Model):
+    """Append-only, content-minimised record of a trusted general-media scan."""
+
+    class Outcome(models.TextChoices):
+        CLEAN = "clean", "Scanner reported clean"
+        INFECTED = "infected", "Malware detected"
+        ERROR = "error", "Scanner error"
+
+    asset = models.ForeignKey(GeneralMediaAsset, on_delete=models.PROTECT, related_name="scan_events")
+    scanner_name = models.CharField(max_length=80)
+    scan_reference = models.CharField(max_length=160)
+    outcome = models.CharField(max_length=16, choices=Outcome.choices)
+    sha256_checksum = models.CharField(max_length=64)
+    file_size_bytes = models.PositiveBigIntegerField()
+    completed_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-completed_at", "-pk")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("General media scan events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("General media scan events cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.asset_id}: {self.scanner_name} — {self.outcome}"
