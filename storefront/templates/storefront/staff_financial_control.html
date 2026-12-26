@@ -64,7 +64,7 @@
 </div><div class="actions"><button class="btn primary" id="loadProfitLoss">Generate profit & loss</button><button class="btn" id="loadBalanceSheet">Generate balance sheet</button></div>
 <div class="section"><h3 style="font-size:14px">Profit & loss statement</h3><div id="profitLossReport" class="tablewrap"><div class="empty">Choose a reporting period and generate the report.</div></div></div>
 <div class="section"><h3 style="font-size:14px">Balance sheet</h3><div id="balanceSheetReport" class="tablewrap"><div class="empty">Choose an as-at date and generate the report.</div></div></div>
-<p class="muted">Important: unclosed earnings are shown separately in equity. This is an operational management report, not an audited statutory statement. Formal period close, tax, depreciation and retained-earnings transfer are not yet automated.</p>
+<p class="muted">Important: before period close, unclosed earnings are shown separately in equity; after close, posted closing journals transfer the result into retained earnings. These are operational management reports, not audited statutory statements. Tax, depreciation, two-person close approval and reopening controls remain future work.</p>
 </div></section>
 <section class="section"><div class="panel"><h2>Accounting Periods &amp; Closing</h2><p class="muted">Create non-overlapping reporting periods. Closing requires no draft journals and transfers the period's net income or loss to an active equity account separately by currency. Closed periods cannot accept new journal postings.</p>
 <form id="periodForm" class="formgrid">
