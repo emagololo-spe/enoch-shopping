@@ -747,11 +747,18 @@ def staff_financial_control_center(request):
 @staff_member_required
 @ensure_csrf_cookie
 def staff_finance_operations_center(request):
-    """Staff shell for the Finance-scoped read-only refund and payout queues."""
+    """Staff Finance workspace; supervisor controls are additionally role-gated."""
+    from users.access_control import has_division_access
+
     return render(
         request,
         "storefront/staff_finance_operations.html",
-        {"site_name": "ETG Finance Operations Control Centre"},
+        {
+            "site_name": "ETG Finance Operations Control Centre",
+            "can_manage_payouts": has_division_access(
+                request.user, "finance", "supervisor"
+            ),
+        },
     )
 
 
