@@ -1618,7 +1618,7 @@ class ETGOperationalIncidentServiceTests(TestCase):
         self.assertEqual(incident.status, ETGOperationalIncident.Status.OPEN)
         self.assertEqual(
             list(incident.events.order_by("pk").values_list("action", flat=True)),
-            ["created", "acknowledged", "resolved", "reopened"],
+            ["created", "assigned", "acknowledged", "resolved", "reopened"],
         )
         self.assertEqual(ETGOperationalIncidentEvent.objects.filter(incident=incident).count(), 5)
 
