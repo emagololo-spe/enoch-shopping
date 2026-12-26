@@ -474,5 +474,7 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Customer request types cover access, portability, correction, deletion, restriction/objection and privacy concerns.
 - [x] Customers can track only their own requests and withdraw a request only before staff review.
 - [x] Staff review, assignment, status and immutable audit history are available in Django Admin.
-- [ ] Fulfilment workflows, secure export delivery, verified correction/deletion, customer notifications and approved legal response policy remain pending.
+- [x] In-app customer notifications on request receipt and staff status changes; notification content excludes private descriptions and staff notes.
+- [x] Staff-only privacy request queue with ageing/unassigned/completed metrics and status/assignment filters.
+- [ ] Fulfilment workflows, secure export delivery, verified correction/deletion, email/SMS delivery and approved legal response policy remain pending.
 - [ ] Privacy requests do not automatically expose, modify or delete account, order, payment or trade records.
