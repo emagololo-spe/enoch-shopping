@@ -1173,3 +1173,72 @@ class GeneralMediaModerationServiceTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+
+
+class GeneralMediaModerationCentreViewTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from .models import GeneralMediaAsset
+        User = get_user_model()
+        self.staff = User.objects.create_user(
+            username="media-centre-staff", email="media-centre-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = User.objects.create_user(
+            username="media-centre-customer", email="media-centre-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/private-object-key-must-not-leak",
+            sha256_checksum="f" * 64,
+            content_type="image/png",
+            file_size_bytes=128,
+            processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
+            scanned_at=timezone.now(),
+        )
+
+    def test_moderation_centre_requires_staff(self):
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("general_media_moderation_center"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_staff_screen_shows_safe_metadata_not_private_storage_details(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(reverse("general_media_moderation_center"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Media asset")
+        self.assertContains(response, "Approve")
+        self.assertNotContains(response, "private-object-key-must-not-leak")
+        self.assertNotContains(response, "s3-media-quarantine")
+
+    def test_staff_can_approve_clean_media_and_audit_decision(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(reverse("general_media_moderation_center"), {
+            "asset_id": self.asset.pk, "action": "approve", "note": "Creative reviewed",
+        })
+        self.assertRedirects(response, reverse("general_media_moderation_center"))
+        self.asset.refresh_from_db()
+        self.assertEqual(self.asset.moderation_status, "approved")
+        self.assertEqual(self.asset.moderation_events.get().action, "approved")
+
+    def test_release_requires_prior_approval(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(reverse("general_media_moderation_center"), {
+            "asset_id": self.asset.pk, "action": "release", "note": "Release attempt",
+        }, follow=True)
+        self.assertContains(response, "Release requires a completed clean scan")
+        self.asset.refresh_from_db()
+        self.assertEqual(self.asset.processing_status, "clean")
+        self.assertIsNone(self.asset.released_at)
+
+    def test_staff_can_reject_with_reason_and_audit(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(reverse("general_media_moderation_center"), {
+            "asset_id": self.asset.pk, "action": "reject", "note": "Brand policy violation",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.asset.refresh_from_db()
+        self.assertEqual(self.asset.processing_status, "rejected")
+        self.assertEqual(self.asset.moderation_events.get().action, "rejected")
