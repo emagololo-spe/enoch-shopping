@@ -68,3 +68,19 @@ class TradeEnquiryAdmin(admin.ModelAdmin):
     list_filter = ("status", "enquiry_type", "country")
     search_fields = ("contact_name", "email", "organisation_name", "message")
     readonly_fields = ("opportunity", "contact_name", "email", "organisation_name", "country", "enquiry_type", "message", "created_at")
+
+
+@admin.register(TradePartyProfile)
+class TradePartyProfileAdmin(admin.ModelAdmin):
+    list_display = ("organisation_name", "country", "party_type", "sector", "verification_status", "is_public", "reviewed_by")
+    list_filter = ("verification_status", "party_type", "country", "sector", "is_public")
+    search_fields = ("organisation_name", "contact_name", "contact_email", "country")
+    readonly_fields = ("created_at", "updated_at", "reviewed_at", "verified_at")
+
+
+@admin.register(TradeComplianceReview)
+class TradeComplianceReviewAdmin(admin.ModelAdmin):
+    list_display = ("opportunity", "status", "reviewed_by", "reviewed_at", "updated_at")
+    list_filter = ("status",)
+    search_fields = ("opportunity__title", "origin_country_checks", "destination_country_checks")
+    readonly_fields = ("created_at", "updated_at", "reviewed_at")
