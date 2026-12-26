@@ -13,7 +13,7 @@ This checklist describes the target product, not a claim that every pictured cap
 | Reference element | Required behaviour | Status |
 |---|---|---|
 | ETG globe/logo and wordmark | Consistent ETG identity in header and responsive navigation | Partial |
-| Company name and tagline | “ELEVATE TECHNOLOGIES GROUP (ETG)” and “Building Technology. Connecting Africa. Empowering the World.” | Partial |
+| Company name and tagline | “ELEVATE TECHNOLOGIES GROUP (ETG)” and “Elevating the World Through Technology.” | Partial |
 | Global search | Search across services/divisions, with useful results and permissions | Partial (active marketplace products, verified stores and active ETG divisions are searchable; private-workspace search and wider ETG service discovery pending) |
 | Notification bell and unread badge | Authenticated notification centre and accurate unread count | Partial (authenticated unread count badge and accessible label; notification preferences and full centre workflow pending) |
 | Messages icon and unread badge | Secure buyer/seller messaging workspace and unread count | Partial (user-scoped incoming unread count badge and accessible label; realtime delivery and broader platform inbox pending) |
