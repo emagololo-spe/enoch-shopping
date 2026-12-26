@@ -946,4 +946,5 @@ def staff_infrastructure_operations_center(request):
         "database_engine": "PostgreSQL" if "postgresql" in connection.settings_dict.get("ENGINE", "") else "Configured database",
         "worker_rows": worker_rows,
         "worker_monitoring_available": worker_monitoring_available,
+        "worker_alerts": [row for row in worker_rows if row["status"] in ("error", "stale")],
     })
