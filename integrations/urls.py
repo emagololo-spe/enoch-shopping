@@ -23,6 +23,7 @@ urlpatterns = [
     path("business-os/trade-compliance/<int:review_id>/update/", views.update_trade_compliance_review, name="update_trade_compliance_review"),
     path("business-os/trade-enquiries/", views.trade_enquiries, name="trade_enquiries"),
     path("business-os/trade-enquiries/<int:enquiry_id>/update/", views.update_trade_enquiry, name="update_trade_enquiry"),
+    path("media/<int:asset_id>/retrieve/", views.retrieve_general_media, name="retrieve_general_media"),
     path("business-os/", views.management, name="management"),
     path("business-os/<int:connection_id>/update/", views.update_connection, name="update_connection"),
 ]
