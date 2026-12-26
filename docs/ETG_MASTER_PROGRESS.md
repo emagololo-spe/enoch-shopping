@@ -3103,3 +3103,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [ ] Confirm integrated CI after this dashboard change. Seven-day ageing is an operational indicator only, not a statutory deadline or legal conclusion.
 - [ ] Privacy assignment is managed in the existing admin review screen; unified inline assignment, response analytics, email/SMS and automated escalation remain future work.
 - [ ] No production deployment or production database migration has been performed.
+
+
+## ETG Customer Care assignment and workload — 2026-12-26
+- [x] Added staff self-assignment for privacy-rights requests from the unified queue; assignment is protected by staff-only POST access and a database row lock.
+- [x] Assignment changes append an immutable CustomerDataRightsEvent entry and create a Django Admin audit entry without copying customer descriptions or staff notes.
+- [x] Added per-staff active support-ticket and active privacy-request workload counts.
+- [x] Added tests for privacy assignment, customer denial, append-only event history and admin audit.
+- [ ] Staff capacity balancing, reassignment approval rules, response-time analytics and escalation automation remain future work.
+- [ ] CI for the latest dashboard and assignment changes is pending; no production deployment or migration has been performed.
