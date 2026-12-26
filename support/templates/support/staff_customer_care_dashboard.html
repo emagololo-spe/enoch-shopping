@@ -16,6 +16,22 @@
 <div class="metric"><span class="muted">My active tickets</span><strong>{{ metrics.my_active_tickets }}</strong></div>
 <div class="metric"><span class="muted">My active privacy requests</span><strong>{{ metrics.my_active_privacy }}</strong></div>
 </div>
+<div class="panel mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-1">Response history & performance</h2><p class="muted mb-0">Aggregate service timings and staff activity; no message or privacy-note content is shown.</p></div>
+<form method="get" class="d-flex align-items-center gap-2"><label class="muted" for="period">Reporting window</label><select class="form-select form-select-sm" id="period" name="period" onchange="this.form.submit()"><option value="7" {% if period == "7" %}selected{% endif %}>7 days</option><option value="30" {% if period == "30" %}selected{% endif %}>30 days</option><option value="90" {% if period == "90" %}selected{% endif %}>90 days</option></select></form></div>
+<div class="metrics">
+<div class="metric"><span class="muted">Tickets received</span><strong>{{ performance.tickets_created }}</strong></div>
+<div class="metric"><span class="muted">Tickets with staff reply</span><strong>{{ performance.tickets_with_staff_response }}</strong></div>
+<div class="metric"><span class="muted">Average first response</span><strong>{% if performance.first_response_hours != None %}{{ performance.first_response_hours }}h{% else %}—{% endif %}</strong></div>
+<div class="metric"><span class="muted">Tickets resolved / closed</span><strong>{{ performance.tickets_resolved }}</strong></div>
+<div class="metric"><span class="muted">Average resolution time</span><strong>{% if performance.resolution_hours != None %}{{ performance.resolution_hours }}h{% else %}—{% endif %}</strong></div>
+<div class="metric"><span class="muted">Privacy requests received</span><strong>{{ performance.privacy_received }}</strong></div>
+<div class="metric"><span class="muted">Privacy requests completed</span><strong>{{ performance.privacy_completed }}</strong></div>
+<div class="metric"><span class="muted">Average privacy completion</span><strong>{% if performance.privacy_completion_hours != None %}{{ performance.privacy_completion_hours }}h{% else %}—{% endif %}</strong></div>
+</div>
+<p class="muted mb-0">Timings use ticket/request creation to the first staff-authored reply, recorded resolution, or recorded privacy completion. Open cases are excluded from average completion times. This is an operational report, not a legal deadline or staff quality score.</p>
+{% if team_performance %}<h3 class="h6 mt-3">Team activity</h3><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Staff member</th><th>Tickets assigned</th><th>Staff replies</th><th>Privacy audit actions</th></tr></thead><tbody>{% for member in team_performance %}<tr><td>{{ member.username }}</td><td>{{ member.assigned_tickets }}</td><td>{{ member.staff_replies }}</td><td>{{ member.privacy_actions }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="muted mt-3 mb-0">No staff activity recorded in this reporting window.</p>{% endif %}
+</div>
 <div class="panel mb-3"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-1">Queue controls</h2><p class="muted mb-0">Filter by work type, status, assignment and age.</p></div><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary btn-sm" href="{% url 'support:ticket_list' %}">All support tickets</a><a class="btn btn-outline-primary btn-sm" href="/business-os/privacy-requests/">Privacy review queue</a><a class="btn btn-outline-secondary btn-sm" href="{{ privacy_admin_url }}">Privacy admin review</a></div></div>
 <form method="get" class="row g-2 mt-2">
 <div class="col-sm-6 col-lg-3"><label class="form-label" for="kind">Work type</label><select class="form-select" id="kind" name="kind"><option value="">All work</option><option value="ticket" {% if kind == "ticket" %}selected{% endif %}>Support tickets</option><option value="privacy" {% if kind == "privacy" %}selected{% endif %}>Privacy requests</option></select></div>
