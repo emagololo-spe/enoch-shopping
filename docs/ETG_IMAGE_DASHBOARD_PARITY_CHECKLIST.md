@@ -501,3 +501,6 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Aggregate cards report ticket volume, first staff response, ticket resolution and privacy completion.
 - [x] Team activity table reports assignment volume, staff replies and privacy audit-event counts without displaying message bodies or private request notes.
 - [ ] Trend visualisations, configurable service targets, escalation automation and scheduled reports remain planned.
+
+
+- Help & Support / Customer Care escalation: Partial (staff queue computes configurable priority-based response targets, flags overdue active tickets and provides audited staff-only escalation to urgent priority for supervisor review; automated alert delivery and supervisor assignment rules remain pending).
