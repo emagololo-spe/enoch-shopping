@@ -674,3 +674,32 @@ class GeneralMediaAccessEvent(models.Model):
 
     def __str__(self):
         return f"Media {self.asset_id} accessed by {self.accessed_by_id}"
+
+
+class GeneralMediaPublicAccessEvent(models.Model):
+    """Append-only, anonymous-safe audit of public advertising media delivery."""
+    asset = models.ForeignKey(
+        GeneralMediaAsset, on_delete=models.PROTECT,
+        related_name="public_access_events",
+    )
+    creative_type = models.CharField(max_length=24)
+    creative_id = models.PositiveBigIntegerField()
+    slot = models.CharField(max_length=24)
+    delivered_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-delivered_at", "-pk")
+        indexes = [
+            models.Index(
+                fields=("asset", "delivered_at"),
+                name="general_media_public_idx",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("General media public access events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("General media public access events cannot be deleted.")
