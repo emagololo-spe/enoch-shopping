@@ -1,0 +1,50 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Global Trade & Opportunities{% endblock %}
+{% block meta_description %}Explore ETG-reviewed import, export, distribution and investment opportunities.{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <header class="mb-4">
+    <p class="text-primary fw-bold mb-1">ENOCK TECHNOLOGIES GROUP</p>
+    <h1 class="h2">Global Trade & Opportunities</h1>
+    <p class="text-muted">A starting point for trade enquiries and cross-border market access. Listings appear only after ETG staff review and publication.</p>
+  </header>
+  <section class="mb-5">
+    <h2 class="h4">Published opportunities</h2>
+    <div class="row g-3">
+      {% for item in opportunities %}
+      <div class="col-12 col-lg-6">
+        <article class="card h-100 border-0 shadow-sm"><div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between gap-2"><span class="badge text-bg-primary">{{ item.get_kind_display }}</span><small class="text-muted">Published {{ item.published_at|date:"d M Y" }}</small></div>
+          <h2 class="h5 mt-2">{{ item.title }}</h2>
+          <p class="small text-primary fw-semibold mb-1">{{ item.product_or_sector }}</p>
+          <p class="small text-muted mb-2">{{ item.origin_country }} → {{ item.destination_country }}</p>
+          <p>{{ item.summary }}</p>
+          {% if item.quantity_and_terms %}<p class="small text-muted">{{ item.quantity_and_terms }}</p>{% endif %}
+          {% if item.expires_on %}<p class="small text-muted mb-0">Enquiry deadline: {{ item.expires_on|date:"d M Y" }}</p>{% endif %}
+        </div></article>
+      </div>
+      {% empty %}
+      <div class="col-12"><div class="alert alert-light border">No trade opportunities are currently approved for public display. ETG does not invent listings, suppliers, buyers or active deals.</div></div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4">
+    <h2 class="h4">Submit a trade enquiry</h2>
+    <p class="text-muted">Tell us what you are looking for. An enquiry is not a confirmed supplier, buyer, contract, investment or transaction.</p>
+    <form method="post">
+      {% csrf_token %}
+      <div aria-hidden="true" style="position:absolute;left:-10000px"><label>Company website<input name="company_website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="row g-3">
+        <div class="col-12"><label class="form-label" for="opportunity">Opportunity (optional)</label><select class="form-select" id="opportunity" name="opportunity"><option value="">General trade enquiry</option>{% for item in opportunities %}<option value="{{ item.pk }}">{{ item.title }} — {{ item.get_kind_display }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-6"><label class="form-label" for="contact_name">Contact person *</label><input class="form-control" id="contact_name" name="contact_name" maxlength="120" required></div>
+        <div class="col-12 col-md-6"><label class="form-label" for="email">Email *</label><input class="form-control" id="email" name="email" type="email" maxlength="254" required></div>
+        <div class="col-12 col-md-6"><label class="form-label" for="organisation_name">Organisation</label><input class="form-control" id="organisation_name" name="organisation_name" maxlength="160"></div>
+        <div class="col-12 col-md-6"><label class="form-label" for="country">Your country *</label><input class="form-control" id="country" name="country" maxlength="80" required></div>
+        <div class="col-12"><label class="form-label" for="enquiry_type">Enquiry type *</label><select class="form-select" id="enquiry_type" name="enquiry_type" required><option value="">Choose type</option>{% for value,label in trade_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="col-12"><label class="form-label" for="message">Your requirements or proposal *</label><textarea class="form-control" id="message" name="message" rows="5" maxlength="2000" required></textarea><div class="form-text">Maximum 2,000 characters. Do not send passwords, payment credentials or confidential customer information.</div></div>
+        <div class="col-12"><button class="btn btn-primary" type="submit">Submit trade enquiry</button></div>
+      </div>
+    </form>
+  </div></section>
+</div>
+{% endblock %}
