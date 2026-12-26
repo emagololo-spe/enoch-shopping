@@ -1261,3 +1261,42 @@ class AdvertisingGeneralMediaAttachmentServiceTests(TestCase):
         )
         sponsorship.refresh_from_db()
         self.assertEqual(sponsorship.logo_media_asset_id, logo_asset.pk)
+
+
+    def test_upload_api_fails_closed_when_storage_or_scanning_is_disabled(self):
+        from django.test import override_settings
+
+        client = APIClient()
+        client.force_authenticate(user=self.owner)
+        with override_settings(ETG_MEDIA_STORAGE_ENABLED=False, ETG_MEDIA_SCAN_ENABLED=False):
+            response = client.post(
+                reverse("advertising-banner-upload-media", args=[self.banner.pk]),
+                {"file": SimpleUploadedFile("banner.png", b"fake-image")},
+                format="multipart",
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(response.data["accepted"])
+
+    def test_upload_api_sends_file_to_private_quarantine_and_attaches_it(self):
+        from django.test import override_settings
+        from unittest.mock import patch
+
+        asset = self.make_asset()
+        client = APIClient()
+        client.force_authenticate(user=self.owner)
+        with override_settings(ETG_MEDIA_STORAGE_ENABLED=True, ETG_MEDIA_SCAN_ENABLED=True):
+            with patch(
+                "integrations.general_media_storage.store_quarantined_general_media_upload",
+                return_value=asset,
+            ) as store_upload:
+                response = client.post(
+                    reverse("advertising-banner-upload-media", args=[self.banner.pk]),
+                    {"file": SimpleUploadedFile("banner.png", b"test-image-bytes")},
+                    format="multipart",
+                )
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.data["asset_id"], asset.pk)
+        self.assertEqual(response.data["processing_status"], "queued")
+        store_upload.assert_called_once()
+        self.banner.refresh_from_db()
+        self.assertEqual(self.banner.media_asset_id, asset.pk)
