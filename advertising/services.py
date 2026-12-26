@@ -200,17 +200,39 @@ def activate_paid_campaign(campaign, reviewer):
     now = timezone.now()
     if locked.end_date <= now or locked.start_date > now:
         raise ValidationError("Campaign is outside its active schedule.")
-    # Until a separately authorised public delivery path exists, a creative
-    # linked to quarantined media must never be activated. Otherwise the
-    # legacy FileField could be served instead of the reviewed replacement.
-    if (
-        Banner.objects.filter(campaign=locked, media_asset__isnull=False).exists()
-        or VideoAd.objects.filter(campaign=locked, video_media_asset__isnull=False).exists()
-        or VideoAd.objects.filter(campaign=locked, thumbnail_media_asset__isnull=False).exists()
-    ):
-        raise ValidationError(
-            "This campaign uses quarantined media. Secure public media delivery must be enabled before activation."
-        )
+    # Linked quarantine media may be used only after its independent scan,
+    # moderation and release gates have all completed. Public delivery checks
+    # these conditions again on every request.
+    linked_assets = []
+    linked_assets.extend(
+        Banner.objects.filter(campaign=locked, media_asset__isnull=False)
+        .values_list("media_asset_id", flat=True)
+    )
+    linked_assets.extend(
+        VideoAd.objects.filter(campaign=locked, video_media_asset__isnull=False)
+        .values_list("video_media_asset_id", flat=True)
+    )
+    linked_assets.extend(
+        VideoAd.objects.filter(campaign=locked, thumbnail_media_asset__isnull=False)
+        .values_list("thumbnail_media_asset_id", flat=True)
+    )
+    if linked_assets:
+        from integrations.models import GeneralMediaAsset
+        ready_count = GeneralMediaAsset.objects.filter(
+            pk__in=linked_assets,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+            scanned_at__isnull=False,
+            moderation_reviewed_at__isnull=False,
+            moderation_reviewed_by__isnull=False,
+            released_at__isnull=False,
+            scanner_name__gt="",
+            scan_reference__gt="",
+        ).count()
+        if ready_count != len(set(linked_assets)):
+            raise ValidationError(
+                "Every linked advertising asset must pass malware scanning, moderation and release before campaign activation."
+            )
     creatives = (
         Banner.objects.filter(campaign=locked).count()
         + VideoAd.objects.filter(campaign=locked).count()
