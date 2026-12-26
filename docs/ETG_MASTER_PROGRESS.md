@@ -3341,3 +3341,14 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - This is file-type/content validation, not malware scanning or full video decoding. Advertising uploads are not automatically quarantined or scanned yet. Reverse-proxy/platform request limits must also be configured consistently.
 - No model schema changes or migrations; `requirements.txt` remains unchanged (Pillow was already installed).
 - CI for these new changes is pending; no production deployment or storage activation.
+
+
+## General media quarantine architecture — 2026-12-26
+
+- Inspected the existing trade-evidence security pipeline: private quarantine writer, ClamAV INSTREAM scanner, database queue consumer, stale-scan recovery, SHA-256/size verification and append-only scan events.
+- Confirmed this is a trade-evidence-specific workflow. It is not yet a general advertising or marketplace media scanner, and its storage/scanner feature switches remain disabled.
+- Added `docs/ETG_GENERAL_MEDIA_QUARANTINE_DESIGN.md` to define a separate general-media quarantine domain while reusing only domain-neutral scanner/storage primitives where safe.
+- The design prioritises advertising uploads, then catalog and profile media; it requires private quarantine, fail-closed scanning, checksum verification, separate moderation approval, controlled release, authorised retrieval and append-only audit.
+- Defined implementation sequence and acceptance tests for infected files, scanner outages, checksum mismatch, stale/duplicate jobs, access control and safe release.
+- No scanner feature switch, production service, bucket, credential, migration or deployment was changed.
+- Advertising upload CI remains in progress as of this progress update; do not claim the full test suite passed until the latest branch-head workflow completes.
