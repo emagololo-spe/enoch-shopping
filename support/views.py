@@ -119,3 +119,121 @@ def customer_communication_centre(request):
         "recent_privacy_requests": privacy_requests.order_by("-received_at")[:5],
     }
     return render(request, "support/customer_communication_centre.html", context)
+
+
+@login_required
+def staff_customer_care_dashboard(request):
+    """Unified staff queue for support and privacy work; seven-day age is operational only."""
+    from datetime import timedelta
+    from django.core.exceptions import PermissionDenied
+    from users.models import CustomerDataRightsRequest
+
+    if not request.user.is_staff:
+        raise PermissionDenied
+    now = timezone.now()
+    cutoff = now - timedelta(days=7)
+    active_ticket_statuses = (
+        SupportTicket.Status.OPEN,
+        SupportTicket.Status.IN_PROGRESS,
+        SupportTicket.Status.WAITING_CUSTOMER,
+    )
+    active_privacy_statuses = (
+        CustomerDataRightsRequest.Status.RECEIVED,
+        CustomerDataRightsRequest.Status.REVIEWING,
+        CustomerDataRightsRequest.Status.NEEDS_INFORMATION,
+        CustomerDataRightsRequest.Status.APPROVED,
+    )
+    tickets = SupportTicket.objects.select_related("requester", "assigned_to")
+    privacy = CustomerDataRightsRequest.objects.select_related("requester", "assigned_to")
+
+    metrics = {
+        "open_tickets": tickets.filter(status__in=active_ticket_statuses).count(),
+        "unassigned_tickets": tickets.filter(status__in=active_ticket_statuses, assigned_to__isnull=True).count(),
+        "ageing_tickets": tickets.filter(status__in=active_ticket_statuses, created_at__lt=cutoff).count(),
+        "active_privacy": privacy.filter(status__in=active_privacy_statuses).count(),
+        "unassigned_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to__isnull=True).count(),
+        "ageing_privacy": privacy.filter(status__in=active_privacy_statuses, received_at__lt=cutoff).count(),
+    }
+
+    kind = request.GET.get("kind", "")
+    assignment = request.GET.get("assignment", "")
+    age = request.GET.get("age", "")
+    status = request.GET.get("status", "")
+    if kind not in {"", "ticket", "privacy"}:
+        kind = ""
+    if assignment not in {"", "unassigned", "assigned", "mine"}:
+        assignment = ""
+    if age not in {"", "ageing", "recent"}:
+        age = ""
+    queue = []
+    if kind in {"", "ticket"}:
+        ticket_rows = tickets
+        valid = {value for value, _label in SupportTicket.Status.choices}
+        if status in valid:
+            ticket_rows = ticket_rows.filter(status=status)
+        if assignment == "unassigned":
+            ticket_rows = ticket_rows.filter(assigned_to__isnull=True)
+        elif assignment == "assigned":
+            ticket_rows = ticket_rows.filter(assigned_to__isnull=False)
+        elif assignment == "mine":
+            ticket_rows = ticket_rows.filter(assigned_to=request.user)
+        if age == "ageing":
+            ticket_rows = ticket_rows.filter(created_at__lt=cutoff)
+        elif age == "recent":
+            ticket_rows = ticket_rows.filter(created_at__gte=cutoff)
+        for item in ticket_rows.order_by("created_at")[:200]:
+            item.queue_kind = "ticket"
+            item.queue_date = item.created_at
+            item.age_days = max(0, (now - item.created_at).days)
+            queue.append(item)
+    if kind in {"", "privacy"}:
+        privacy_rows = privacy
+        valid = {value for value, _label in CustomerDataRightsRequest.Status.choices}
+        if status in valid:
+            privacy_rows = privacy_rows.filter(status=status)
+        if assignment == "unassigned":
+            privacy_rows = privacy_rows.filter(assigned_to__isnull=True)
+        elif assignment == "assigned":
+            privacy_rows = privacy_rows.filter(assigned_to__isnull=False)
+        elif assignment == "mine":
+            privacy_rows = privacy_rows.filter(assigned_to=request.user)
+        if age == "ageing":
+            privacy_rows = privacy_rows.filter(received_at__lt=cutoff)
+        elif age == "recent":
+            privacy_rows = privacy_rows.filter(received_at__gte=cutoff)
+        for item in privacy_rows.order_by("received_at")[:200]:
+            item.queue_kind = "privacy"
+            item.queue_date = item.received_at
+            item.age_days = max(0, (now - item.received_at).days)
+            queue.append(item)
+    queue.sort(key=lambda item: item.queue_date)
+    status_choices = list(SupportTicket.Status.choices) + [
+        choice for choice in CustomerDataRightsRequest.Status.choices
+        if choice[0] not in {value for value, _label in SupportTicket.Status.choices}
+    ]
+    return render(request, "support/staff_customer_care_dashboard.html", {
+        "queue": queue[:300], "metrics": metrics,
+        "kind": kind, "assignment": assignment, "age": age, "status": status,
+        "status_choices": status_choices,
+        "privacy_admin_url": "/admin/users/customerdatarightsrequest/",
+    })
+
+
+@login_required
+@require_POST
+def staff_assign_ticket_to_me(request, ticket_id):
+    from django.core.exceptions import PermissionDenied
+    if not request.user.is_staff:
+        raise PermissionDenied
+    ticket = get_object_or_404(SupportTicket, pk=ticket_id)
+    previous_assignee = ticket.assigned_to_id
+    ticket.assigned_to = request.user
+    ticket.save(update_fields=("assigned_to", "updated_at"))
+    LogEntry.objects.log_action(
+        user_id=request.user.pk,
+        content_type_id=ContentType.objects.get_for_model(SupportTicket).pk,
+        object_id=str(ticket.pk), object_repr=str(ticket)[:200], action_flag=CHANGE,
+        change_message=f"Assigned support ticket to staff user {request.user.pk}; previous assignee id: {previous_assignee or 'none'}.",
+    )
+    messages.success(request, f"{ticket.reference} is assigned to you.")
+    return redirect("support:staff_customer_care")
