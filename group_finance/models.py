@@ -385,7 +385,7 @@ class JournalEntry(models.Model):
         period = AccountingPeriod.objects.filter(
             start_date__lte=self.entry_date, end_date__gte=self.entry_date,
         ).first()
-        if period and period.status == AccountingPeriod.Status.CLOSED and self.status != self.Status.POSTED:
+        if period and period.status == AccountingPeriod.Status.CLOSED:
             raise ValidationError(f"Accounting period {period.code} is closed; new draft journals are not allowed.")
         if self.status == self.Status.POSTED and (not self.posted_by_id or not self.posted_at):
             raise ValidationError("Posted journals require posting actor and timestamp.")
