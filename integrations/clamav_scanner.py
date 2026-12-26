@@ -22,6 +22,18 @@ class ClamAVScanner:
         self.timeout = int(timeout)
         self.max_bytes = int(max_bytes)
 
+    def ping(self):
+        try:
+            with socket.create_connection((self.host, self.port), timeout=self.timeout) as conn:
+                conn.settimeout(self.timeout)
+                conn.sendall(b"PING\\0")
+                response = conn.recv(64).split(b"\\0", 1)[0]
+        except (OSError, TimeoutError) as exc:
+            raise MalwareScanError("The malware scanner health check failed.") from exc
+        if response != b"PONG":
+            raise MalwareScanError("The malware scanner did not return a valid health response.")
+        return True
+
     def scan_stream(self, stream):
         digest = hashlib.sha256()
         total = 0
