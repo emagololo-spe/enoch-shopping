@@ -451,3 +451,10 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Clean-scanned and staff-accepted evidence can be copied from quarantine to a distinct private approved prefix.
 - [x] Source and destination object metadata are checked against the recorded size and SHA-256 before the database pointer changes.
 - [ ] Staff-only retrieval with access audit, retention and secure deletion remain pending; no public links are exposed.
+
+
+### Secure trade evidence retrieval
+- [x] Approved clean and accepted evidence is available only through authenticated staff streaming.
+- [x] Accesses that successfully obtain the private object create append-only audit records; customers cannot use the staff route.
+- [x] No public or presigned document URLs are generated; response is attachment-only and non-cacheable.
+- [ ] Retention, secure deletion and hosting storage operations remain pending.
