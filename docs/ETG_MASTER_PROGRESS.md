@@ -2886,3 +2886,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added a trust-information strip covering account controls/privacy, Uganda-first global reach, support ticket access and verified-provider status.
 - Copy deliberately avoids unsupported claims: no absolute security guarantee, no 24/7 staffed support promise and no claim that unverified providers are connected.
 - Added dashboard regression assertions and updated the image-to-repository parity checklist. CI for these latest changes is pending; no production deployment or database migration was performed.
+
+
+## ETG AI dashboard status transparency (2026-12-26)
+- Connected the ETG global dashboard to the AI assistant's actual provider-readiness check and the signed-in user's current, versioned external-AI consent state.
+- Dashboard now distinguishes an unavailable/unconfigured provider from a ready provider, and does not imply that provider readiness alone authorises sending conversation data. Users are directed to the AI workspace to review the notice and grant or revoke permission.
+- Added regression tests for unconfigured provider state and user consent display. No provider secrets, private business data or live provider requests are exposed by the dashboard.
+- Corrected a stray literal newline escape in the Quick Actions markup while updating the template.
+- Dashboard image-parity checklist updated. Latest CI for this batch is pending; no production deployment or database migration performed.
