@@ -548,3 +548,12 @@ This checklist describes the target product, not a claim that every pictured cap
 - Supervisor support queue now includes all active tickets (assigned and unassigned), with current assignee shown; reassignment remains staff-only and active-ticket-only. **Code updated; CI verification pending.**
 - Customer Care metric querysets now retain foreign-key IDs required by their related-object loading. **Code updated; CI verification pending.**
 - Privacy escalation now checks the explicit overdue flag; non-overdue requests are not reassigned. **Code updated; CI verification pending.**
+
+
+## Shopping division governance — 2026-12-26
+
+- Catalogue API: public product reads preserved; inactive listing visibility requires Shopping viewer; ETG staff product writes require Shopping staff; category writes require Shopping supervisor. **Implemented; CI pending.**
+- Seller profile administration: seller's own profile edits preserved; editing another seller's profile requires Shopping supervisor. **Implemented; CI pending.**
+- Product moderation: Shopping viewer can inspect pending queue; Shopping supervisor can approve/reject. **Implemented; CI pending.**
+- Public browse/cart/checkout and seller-owned product/order workflows remain outside internal ETG division gates. **Preserved by design; regression tests added.**
+- No row-level regional or seller partitioning has been introduced. **Not implemented.**
