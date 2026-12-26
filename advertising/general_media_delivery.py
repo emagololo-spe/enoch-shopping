@@ -49,7 +49,7 @@ def _parse_single_byte_range(range_header, size):
     if not range_header.startswith("bytes=") or "," in range_header:
         raise AdvertisingMediaDeliveryError("Invalid byte range.")
     value = range_header[6:].strip()
-    match = re.fullmatch(r"(\\d*)-(\\d*)", value)
+    match = re.fullmatch(r"(\d*)-(\d*)", value)
     if not match or (not match.group(1) and not match.group(2)):
         raise AdvertisingMediaDeliveryError("Invalid byte range.")
     first, last = match.groups()
