@@ -1898,3 +1898,35 @@ class StaffInfrastructureWorkerHeartbeatTests(TestCase):
         response = self.client.get("/business-os/infrastructure/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Stale")
+
+
+class StaffInfrastructureWorkerAlertTests(TestCase):
+    def test_error_worker_heartbeat_is_listed_as_operational_alert(self):
+        from django.contrib.auth.models import Group
+        from django.utils import timezone
+        from integrations.models import ETGWorkerHeartbeat
+
+        staff = get_user_model().objects.create_user(
+            username="infrastructure-alert-viewer",
+            email="infrastructure-alert-viewer@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:infrastructure:viewer"
+        )
+        staff.groups.add(group)
+        ETGWorkerHeartbeat.objects.create(
+            worker_name="trade-evidence-scan",
+            instance_id="private-error-instance",
+            status=ETGWorkerHeartbeat.Status.ERROR,
+            started_at=timezone.now(),
+            last_seen_at=timezone.now(),
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/infrastructure/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Operational alerts")
+        self.assertContains(response, "Error worker:")
+        self.assertContains(response, "trade-evidence-scan")
+        self.assertNotContains(response, "private-error-instance")
