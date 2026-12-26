@@ -1839,3 +1839,62 @@ class StaffInfrastructureOperationsCentreTests(TestCase):
         self.client.force_login(customer)
         response = self.client.get("/business-os/infrastructure/")
         self.assertEqual(response.status_code, 302)
+
+
+class StaffInfrastructureWorkerHeartbeatTests(TestCase):
+    def test_latest_worker_heartbeat_is_visible_without_instance_identifier(self):
+        from django.contrib.auth.models import Group
+        from django.utils import timezone
+        from integrations.models import ETGWorkerHeartbeat
+
+        staff = get_user_model().objects.create_user(
+            username="infrastructure-worker-viewer",
+            email="infrastructure-worker-viewer@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:infrastructure:viewer"
+        )
+        staff.groups.add(group)
+        ETGWorkerHeartbeat.objects.create(
+            worker_name="general-media-scan",
+            instance_id="private-instance-identifier",
+            status=ETGWorkerHeartbeat.Status.RUNNING,
+            started_at=timezone.now(),
+            last_seen_at=timezone.now(),
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/infrastructure/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "general-media-scan")
+        self.assertContains(response, "Running")
+        self.assertNotContains(response, "private-instance-identifier")
+
+    def test_old_running_heartbeat_is_marked_stale(self):
+        from datetime import timedelta
+        from django.contrib.auth.models import Group
+        from django.utils import timezone
+        from integrations.models import ETGWorkerHeartbeat
+
+        staff = get_user_model().objects.create_user(
+            username="infrastructure-stale-viewer",
+            email="infrastructure-stale-viewer@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:infrastructure:viewer"
+        )
+        staff.groups.add(group)
+        ETGWorkerHeartbeat.objects.create(
+            worker_name="general-media-scan",
+            instance_id="stale-instance",
+            status=ETGWorkerHeartbeat.Status.RUNNING,
+            started_at=timezone.now() - timedelta(minutes=20),
+            last_seen_at=timezone.now() - timedelta(minutes=20),
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/infrastructure/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Stale")
