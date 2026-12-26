@@ -60,3 +60,78 @@ class OneTimeCode(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class CustomerDataRightsRequest(models.Model):
+    class RequestType(models.TextChoices):
+        ACCESS = "access", "Access my personal data"
+        PORTABILITY = "portability", "Receive a portable copy of my data"
+        CORRECTION = "correction", "Correct inaccurate data"
+        DELETION = "deletion", "Request account/data deletion"
+        RESTRICTION = "restriction", "Restrict or object to a use of my data"
+        PRIVACY_CONCERN = "privacy_concern", "Report a privacy concern"
+
+    class Status(models.TextChoices):
+        RECEIVED = "received", "Received"
+        REVIEWING = "reviewing", "Under review"
+        NEEDS_INFORMATION = "needs_information", "More information required"
+        APPROVED = "approved", "Approved for controlled processing"
+        REJECTED = "rejected", "Not approved"
+        COMPLETED = "completed", "Completed"
+        WITHDRAWN = "withdrawn", "Withdrawn by customer"
+
+    requester = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="data_rights_requests"
+    )
+    request_type = models.CharField(max_length=20, choices=RequestType.choices)
+    description = models.TextField(max_length=3000)
+    affected_data = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.RECEIVED)
+    staff_note = models.TextField(max_length=3000, blank=True)
+    assigned_to = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="assigned_data_rights_requests",
+    )
+    received_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-received_at",)
+        indexes = [
+            models.Index(fields=("status", "received_at"), name="data_rights_status_idx"),
+            models.Index(fields=("requester", "received_at"), name="data_rights_user_idx"),
+        ]
+
+    def __str__(self):
+        return f"Privacy request #{self.pk} — {self.get_request_type_display()}"
+
+
+class CustomerDataRightsEvent(models.Model):
+    """Append-only audit history for customer privacy-rights requests."""
+    request = models.ForeignKey(
+        CustomerDataRightsRequest, on_delete=models.PROTECT, related_name="events"
+    )
+    actor = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="data_rights_actions"
+    )
+    previous_status = models.CharField(max_length=20, blank=True)
+    new_status = models.CharField(max_length=20, choices=CustomerDataRightsRequest.Status.choices)
+    note = models.CharField(max_length=1000, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("occurred_at", "pk")
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        if self.pk:
+            raise ValidationError("Customer data-rights events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError("Customer data-rights events cannot be deleted.")
+
+    def __str__(self):
+        return f"Request #{self.request_id}: {self.previous_status or 'created'} → {self.new_status}"
