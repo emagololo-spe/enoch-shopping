@@ -3502,3 +3502,11 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added tests for staff access, customer/anonymous denial, filters and metadata minimisation.
 - Audit is read-only; no exports, deletions, retention changes or operational controls are exposed.
 
+
+
+### Media operations health summary (2026-12-26)
+- Extended the staff-only general media moderation centre with aggregate counts for total assets, queued scans, active scans, scan errors, malware detections, clean assets awaiting moderation, released assets and successful public advertising deliveries in the previous 24 hours.
+- Added explicit configuration-switch indicators for private media storage and malware scanning. The labels clarify that enabled switches are not proof of bucket reachability, security posture, scanner availability or worker health.
+- The dashboard does not run external provider probes on page load, expose bucket names/regions/endpoints/credentials, enumerate private objects, or record failed public delivery attempts. Delivery metric counts successful delivery audit events only.
+- Added regression assertions for aggregate metrics, safe configuration messaging and private-location non-disclosure.
+- CI for the current feature set must pass on the latest branch head before treating it as verified. No feature switches were enabled and no production infrastructure, migration or deployment was changed.
