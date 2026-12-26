@@ -350,3 +350,30 @@ class TradeEvidenceRecord(models.Model):
 
     def __str__(self):
         return f"{self.title} — {self.compliance_review.opportunity.title}"
+
+
+
+class TradeEvidenceScanEvent(models.Model):
+    """Append-only record of a trusted malware scanner result."""
+    evidence = models.ForeignKey(
+        TradeEvidenceRecord, on_delete=models.PROTECT, related_name="scan_events"
+    )
+    scanner_name = models.CharField(max_length=80)
+    scan_reference = models.CharField(max_length=160)
+    outcome = models.CharField(max_length=16, choices=TradeEvidenceRecord.ScanStatus.choices)
+    completed_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-completed_at", "-pk")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Trade evidence scan events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Trade evidence scan events cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.evidence_id}: {self.scanner_name} — {self.outcome}"
