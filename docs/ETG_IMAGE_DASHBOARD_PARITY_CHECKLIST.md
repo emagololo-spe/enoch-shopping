@@ -637,3 +637,12 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Payout event history and Finance audit records are written for review and settlement.
 - [ ] Latest full CI on the updated branch head must pass before marking this workflow verified.
 - [ ] Actual bank/mobile-money disbursement and provider reconciliation remain external integrations; the UI does not initiate transfers.
+
+
+## Dashboard quick-action UI follow-up — 2026-12-26
+
+- Replaced the generic quick-link collection with the six actions shown in the reference image: Create Store, Post Content, Start Live, Join Meeting, Check Orders and View Reports.
+- Actions backed by existing workspaces link to those destinations. Content publishing, live streaming and meeting actions are visibly marked unavailable until their real services are implemented or connected; they are not presented as working buttons.
+- Corrected a literal escaped newline in the old quick-action markup and removed a duplicate `logistics` HTML id so the logistics section anchor resolves to its section.
+- Added dashboard regression assertions for all six labels and disabled-state disclosure.
+- Code committed to `solid-invention`; CI verification is pending. No production deployment or main-branch merge was performed.
