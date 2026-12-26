@@ -3477,7 +3477,7 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Banner/video access requires the creative and campaign to be active, the campaign to be within its date window, and a paid invoice with verified timestamp. Sponsorship logo access requires active status and its date window.
 - Every request rechecks RELEASED + APPROVED state, scanner name/reference, scan timestamp, moderator identity/review timestamp, release timestamp, exact media type, allowed MIME, private backend and quarantine key prefix.
 - Private bucket security is reverified. S3 object size, SHA-256 and signature-derived content-type metadata must match the database; ETag is mandatory and passed through IfMatch. Any provider error or mismatch returns a generic 404.
-- Added anonymous public streaming route /advertising/media/<creative_type>/<creative_id>/<slot>/ with inline disposition, nosniff, sandbox CSP, no-referrer and no-store caching. No signed or public bucket URL is produced. HTTP byte-range streaming is not yet supported for video.
+- Added anonymous public streaming route /advertising/media/<creative_type>/<creative_id>/<slot>/ with inline disposition, nosniff, sandbox CSP, no-referrer and no-store caching. No signed or public bucket URL is produced. Controlled video delivery supports single HTTP byte ranges; application-level 206/416 response tests are now included.
 - Added append-only GeneralMediaPublicAccessEvent records for anonymous deliveries and migration integrations.0016_general_media_public_access_audit.
 - Advertising serializers substitute the controlled route for linked Banner image, VideoAd file/thumbnail and Sponsorship logo values, preserving legacy FileField input handling and legacy output for records without quarantine links.
 - Activation now requires every linked Banner/VideoAd asset to be fully scanned, approved and released; active sponsorship listings now include linked logos whose delivery remains gated per request.
@@ -3489,7 +3489,8 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - S3 reads use the verified object's ETag with an explicit Range request; the application streams the returned body and responds with HTTP 206, Content-Range and the selected Content-Length.
 - Range requests are accepted only for the video_file slot. Multiple ranges, malformed ranges, unsatisfiable ranges and image ranges fail closed.
 - Added parser tests for supported and rejected range forms.
-- This is an initial playback foundation, not yet a full browser/device playback certification. HTTP 416-specific response headers and end-to-end media playback tests remain follow-up work.
+- Added view-level regression tests for HTTP 206 Content-Range/Content-Length and stream cleanup, plus HTTP 416 Content-Range and security headers. CI for the new tests is pending.
+- This is an initial playback foundation, not a full browser/device playback certification; real object-store integration and playback testing remain follow-up work.
 - No storage/scanning switches, production resources, migrations or deployments were activated.
 
 ### Advertising media access audit centre (2026-12-26)
