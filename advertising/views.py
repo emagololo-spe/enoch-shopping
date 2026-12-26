@@ -59,7 +59,7 @@ def _upload_and_attach_quarantined_ad_media(
         and getattr(settings, "ETG_MEDIA_SCAN_ENABLED", False)
     ):
         return Response(
-            {"detail": "Private media storage and malware scanning are not enabled. No file was accepted."},
+            {"detail": "Private media storage and malware scanning are not enabled. No file was accepted.", "accepted": False},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
