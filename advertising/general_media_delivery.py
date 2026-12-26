@@ -42,7 +42,33 @@ def _creative_is_public(creative, creative_type, now):
     return invoice.status == AdCampaignInvoice.Status.PAID and bool(invoice.verified_at)
 
 
-def open_public_advertising_media(creative_type, creative_id, slot, *, client=None):
+def _parse_single_byte_range(range_header, size):
+    """Return (start, end) for one valid HTTP byte range, or None."""
+    if not range_header:
+        return None
+    if not range_header.startswith("bytes=") or "," in range_header:
+        raise AdvertisingMediaDeliveryError("Invalid byte range.")
+    value = range_header[6:].strip()
+    match = re.fullmatch(r"(\\d*)-(\\d*)", value)
+    if not match or (not match.group(1) and not match.group(2)):
+        raise AdvertisingMediaDeliveryError("Invalid byte range.")
+    first, last = match.groups()
+    if not first:
+        suffix = int(last)
+        if suffix <= 0:
+            raise AdvertisingMediaDeliveryError("Invalid byte range.")
+        start, end = max(0, size - suffix), size - 1
+    else:
+        start = int(first)
+        end = min(int(last), size - 1) if last else size - 1
+        if start >= size or end < start:
+            raise AdvertisingMediaDeliveryError("Invalid byte range.")
+    return start, end
+
+
+def open_public_advertising_media(
+    creative_type, creative_id, slot, *, client=None, range_header=None,
+):
     """Open a verified object stream only when its exact parent creative is public."""
     target = _TARGETS.get((creative_type, slot))
     if not target or not str(creative_id).isdigit() or int(creative_id) < 1:
@@ -87,15 +113,19 @@ def open_public_advertising_media(creative_type, creative_id, slot, *, client=No
             or metadata.get("detected-content-type", "") != asset.content_type
         ):
             raise AdvertisingMediaDeliveryError("Media not found.")
-        result = client.get_object(
-            Bucket=bucket, Key=asset.private_object_key, IfMatch=etag,
-        )
+        byte_range = _parse_single_byte_range(range_header, asset.file_size_bytes)
+        if range_header and slot != "video_file":
+            raise AdvertisingMediaDeliveryError("Byte ranges are supported for video only.")
+        get_args = {"Bucket": bucket, "Key": asset.private_object_key, "IfMatch": etag}
+        if byte_range:
+            get_args["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
+        result = client.get_object(**get_args)
         body = result["Body"]
         GeneralMediaPublicAccessEvent.objects.create(
             asset=asset, creative_type=creative_type,
             creative_id=creative.pk, slot=slot,
         )
-        return asset, body
+        return asset, body, byte_range
     except AdvertisingMediaDeliveryError:
         raise
     except Exception as exc:
