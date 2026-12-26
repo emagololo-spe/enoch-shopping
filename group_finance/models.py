@@ -542,8 +542,16 @@ class AccountingPeriod(models.Model):
         indexes = [models.Index(fields=["status", "start_date", "end_date"], name="etg_period_status_dates_idx")]
 
     def clean(self):
+        if not self.code or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in self.code):
+            raise ValidationError("Period code must use uppercase letters, numbers, underscores or hyphens.")
         if self.end_date and self.start_date and self.end_date < self.start_date:
             raise ValidationError("Accounting period end date must not precede its start date.")
+        if self.start_date and self.end_date:
+            overlaps = AccountingPeriod.objects.filter(
+                start_date__lte=self.end_date, end_date__gte=self.start_date,
+            ).exclude(pk=self.pk)
+            if overlaps.exists():
+                raise ValidationError("Accounting periods cannot overlap.")
         if self.status == self.Status.CLOSED and (not self.closed_by_id or not self.closed_at):
             raise ValidationError("Closed periods require a closing actor and timestamp.")
         if self.retained_earnings_account_id and self.retained_earnings_account.account_type != LedgerAccount.AccountType.EQUITY:
@@ -551,6 +559,12 @@ class AccountingPeriod(models.Model):
 
     def save(self, *args, **kwargs):
         self.code = (self.code or "").strip().upper()
+        if self.pk:
+            previous = AccountingPeriod.objects.get(pk=self.pk)
+            if previous.status == self.Status.CLOSED:
+                raise ValidationError("Closed accounting periods are immutable.")
+            if self.status == self.Status.CLOSED and not getattr(self, "_closing_via_service", False):
+                raise ValidationError("Use the controlled accounting period close service.")
         self.full_clean()
         super().save(*args, **kwargs)
 
