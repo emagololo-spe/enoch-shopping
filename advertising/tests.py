@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from users.models import User
 from .admin import AdCampaignAdmin
-from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner, ProductPromotion
+from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner, ProductPromotion, VideoAd, Sponsorship
 from .services import issue_campaign_invoice, verify_campaign_payment, activate_paid_campaign
 from .forms import AdvertiserBannerForm, AdvertiserProductPromotionForm, AdvertiserVideoAdForm
 from catalog.models import Category, Product
@@ -978,3 +978,99 @@ class AdvertisingUploadSecurityTests(TestCase):
         }, files={"image": SimpleUploadedFile("fake.png", b"not-an-image")})
         self.assertFalse(form.is_valid())
         self.assertIn("image", form.errors)
+
+
+class AdvertisingGeneralMediaLinkTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="media-advertiser", email="media-advertiser@example.com",
+            password="Strong-password-123",
+        )
+        self.campaign = AdCampaign.objects.create(
+            name="Quarantine integration", advertiser=self.owner,
+            budget=Decimal("50000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=7),
+        )
+
+    def make_asset(self, asset_type):
+        from integrations.models import GeneralMediaAsset
+
+        return GeneralMediaAsset.objects.create(
+            asset_type=asset_type,
+            storage_backend="s3-media-quarantine",
+            private_object_key=f"media-quarantine/{asset_type}-asset",
+            sha256_checksum="a" * 64,
+            content_type="image/png" if asset_type != "ad_video" else "video/mp4",
+            file_size_bytes=128,
+        )
+
+    def test_existing_legacy_creatives_remain_valid_without_quarantine_links(self):
+        banner = Banner.objects.create(
+            campaign=self.campaign, title="Legacy banner",
+            image="ads/legacy-banner.png", link_url="https://example.com",
+            placement="header",
+        )
+        video = VideoAd.objects.create(
+            campaign=self.campaign, title="Legacy video",
+            description="Existing creative", video_file="ads/legacy.mp4",
+            thumbnail="ads/legacy-thumb.png", duration_seconds=15,
+            placement="homepage",
+        )
+        sponsorship = Sponsorship.objects.create(
+            sponsor=self.owner, content_type="video", content_id=1,
+            title="Legacy sponsor", description="Existing sponsorship",
+            logo="sponsorships/legacy.png", link_url="https://example.com",
+            amount=Decimal("10000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=7),
+        )
+        self.assertIsNone(banner.media_asset_id)
+        self.assertIsNone(video.video_media_asset_id)
+        self.assertIsNone(video.thumbnail_media_asset_id)
+        self.assertIsNone(sponsorship.logo_media_asset_id)
+
+    def test_quarantined_asset_can_be_linked_to_banner(self):
+        asset = self.make_asset("ad_banner")
+        banner = Banner.objects.create(
+            campaign=self.campaign, title="Linked banner",
+            image="ads/legacy-fallback.png", media_asset=asset,
+            link_url="https://example.com", placement="header",
+        )
+        self.assertEqual(banner.media_asset_id, asset.pk)
+
+    def test_linked_asset_cannot_be_deleted(self):
+        from django.db.models.deletion import ProtectedError
+
+        asset = self.make_asset("ad_banner")
+        Banner.objects.create(
+            campaign=self.campaign, title="Protected banner",
+            image="ads/legacy-fallback.png", media_asset=asset,
+            link_url="https://example.com", placement="header",
+        )
+        with self.assertRaises(ProtectedError):
+            asset.delete()
+
+    def test_one_asset_cannot_be_attached_to_two_banners(self):
+        from django.db import IntegrityError, transaction
+
+        asset = self.make_asset("ad_banner")
+        Banner.objects.create(
+            campaign=self.campaign, title="First banner",
+            image="ads/first.png", media_asset=asset,
+            link_url="https://example.com", placement="header",
+        )
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Banner.objects.create(
+                campaign=self.campaign, title="Second banner",
+                image="ads/second.png", media_asset=asset,
+                link_url="https://example.com", placement="footer",
+            )
+
+    def test_advertiser_serializers_cannot_write_quarantine_links(self):
+        from .serializers import BannerSerializer, VideoAdSerializer, SponsorshipSerializer
+
+        self.assertTrue(BannerSerializer().fields["media_asset"].read_only)
+        self.assertTrue(VideoAdSerializer().fields["video_media_asset"].read_only)
+        self.assertTrue(VideoAdSerializer().fields["thumbnail_media_asset"].read_only)
+        self.assertTrue(SponsorshipSerializer().fields["logo_media_asset"].read_only)
