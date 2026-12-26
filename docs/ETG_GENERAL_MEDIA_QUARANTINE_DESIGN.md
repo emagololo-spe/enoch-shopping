@@ -99,3 +99,14 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - A clean result leaves moderation pending; it cannot publish or release the file.
 - Added tests for clean matching results, checksum and size mismatches, infected outcomes, pending moderation and duplicate-result rejection.
 - This service records results only; it does not claim a file was scanned unless a future trusted worker actually invokes it.
+
+
+## Phase 3 — private general-media quarantine storage (2026-12-26)
+- Added integrations/general_media_storage.py with a separate general-media S3-compatible storage adapter; it does not reuse trade-evidence bucket settings or models.
+- Storage is fail-closed unless ETG_MEDIA_STORAGE_ENABLED is true and bucket, region, endpoint and paired credentials/workload identity are valid.
+- Before writing, the adapter verifies bucket reachability, all four public-access-block controls, BucketOwnerEnforced ownership and server-side encryption.
+- Uploads are streamed with bounded sizes (default 5 MiB images, 100 MiB videos), SHA-256 is calculated during streaming, and content type is derived from file signatures rather than browser MIME type or filename.
+- Only allow-listed image/video asset types are accepted. Objects use generated media-quarantine/ keys, application/octet-stream content type and attachment disposition; no public or signed URL is generated.
+- A database record is created as queued/pending only after the private object write succeeds. If record creation fails, the adapter attempts to remove the orphaned object and rejects the upload.
+- Tests cover disabled-by-default behaviour, valid private image upload, failed bucket verification and signature-based content detection.
+- The adapter is not yet connected to advertising forms/API/admin, and no scanner worker or release path exists. The existing feature switch remains off by default.
