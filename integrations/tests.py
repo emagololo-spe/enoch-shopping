@@ -800,3 +800,28 @@ class TradeScanWorkerSafetyTests(TestCase):
         self.assertEqual(record.scan_status, TradeEvidenceRecord.ScanStatus.ERROR)
         storage.get_object.assert_not_called()
         scanner.scan_stream.assert_not_called()
+
+
+
+class ClamAVHealthCheckTests(TestCase):
+    @patch("integrations.clamav_scanner.socket.create_connection")
+    def test_daemon_ping_must_return_pong(self, connect):
+        connection = Mock()
+        connection.__enter__ = Mock(return_value=connection)
+        connection.__exit__ = Mock(return_value=False)
+        connection.recv.return_value = b"PONG\\0"
+        connect.return_value = connection
+        scanner = ClamAVScanner(host="clamav.internal")
+        self.assertTrue(scanner.ping())
+        connection.sendall.assert_called_once_with(b"PING\\0")
+
+    @patch("integrations.clamav_scanner.socket.create_connection")
+    def test_daemon_ping_failure_fails_closed(self, connect):
+        connection = Mock()
+        connection.__enter__ = Mock(return_value=connection)
+        connection.__exit__ = Mock(return_value=False)
+        connection.recv.return_value = b"NOT-PONG\\0"
+        connect.return_value = connection
+        scanner = ClamAVScanner(host="clamav.internal")
+        with self.assertRaises(MalwareScanError):
+            scanner.ping()
