@@ -1504,3 +1504,47 @@ class EtgDashboardGlobalConnectNavigationTests(TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'href="/integrations/business-os/"')
+
+
+class EtgNewsPublicationTests(TestCase):
+    def setUp(self):
+        self.staff = get_user_model().objects.create_user(
+            username="etg-news-editor", email="etg-news-editor@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(self.staff)
+
+    def test_dashboard_and_public_feed_show_only_published_announcements(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        from notifications.models import NewsAnnouncement
+        published = NewsAnnouncement.objects.create(
+            title="ETG learning update", summary="New learning resources are available.",
+            body="Published editorial content.", category=NewsAnnouncement.Category.EDUCATION,
+            is_published=True, published_at=timezone.now() - timedelta(minutes=1),
+            created_by=self.staff,
+        )
+        NewsAnnouncement.objects.create(
+            title="Internal draft", summary="Not for public display.", body="Draft content.",
+            is_published=False, created_by=self.staff,
+        )
+        NewsAnnouncement.objects.create(
+            title="Future announcement", summary="Not yet public.", body="Scheduled content.",
+            is_published=True, published_at=timezone.now() + timedelta(days=1),
+            created_by=self.staff,
+        )
+        dashboard = self.client.get("/")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertEqual(list(dashboard.context["latest_news"]), [published])
+        self.assertContains(dashboard, "ETG learning update")
+        self.assertNotContains(dashboard, "Internal draft")
+        feed = self.client.get("/news/")
+        self.assertEqual(feed.status_code, 200)
+        self.assertContains(feed, "ETG learning update")
+        self.assertNotContains(feed, "Internal draft")
+        self.assertNotContains(feed, "Future announcement")
+
+    def test_news_feed_empty_state_is_truthful(self):
+        response = self.client.get("/news/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "There are no published ETG announcements yet")
