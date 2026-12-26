@@ -344,3 +344,118 @@ class StaffCustomerCareDashboardTests(TestCase):
     def test_performance_report_is_staff_only(self):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(reverse("support:staff_customer_care"), {"period": "7"}).status_code, 403)
+
+
+
+class StaffSupervisorControlCentreTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username="supervisor-customer", email="supervisor-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.supervisor = User.objects.create_user(
+            username="supervisor-one", email="supervisor-one@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.agent = User.objects.create_user(
+            username="supervisor-agent", email="supervisor-agent@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.ticket = SupportTicket.objects.create(
+            requester=self.customer, subject="Public queue subject",
+        )
+        from users.models import CustomerDataRightsRequest
+        self.privacy = CustomerDataRightsRequest.objects.create(
+            requester=self.customer,
+            request_type=CustomerDataRightsRequest.RequestType.ACCESS,
+            description="Highly confidential privacy description",
+        )
+
+    def test_supervisor_centre_is_staff_only(self):
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(reverse("support:staff_supervisor_control_centre")).status_code, 403)
+        self.assertEqual(self.client.post(
+            reverse("support:staff_supervisor_reassign_ticket", args=[self.ticket.pk]),
+            {"assignee_id": self.agent.pk},
+        ).status_code, 403)
+
+    def test_supervisor_centre_shows_workload_and_hides_private_descriptions(self):
+        self.ticket.assigned_to = self.agent
+        self.ticket.save(update_fields=("assigned_to",))
+        self.client.force_login(self.supervisor)
+        response = self.client.get(reverse("support:staff_supervisor_control_centre"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["metrics"]["active_tickets"], 1)
+        self.assertEqual(response.context["metrics"]["active_privacy"], 1)
+        self.assertContains(response, "Public queue subject")
+        self.assertNotContains(response, "Highly confidential privacy description")
+        self.assertContains(response, "division-level attribution is not yet available")
+
+    def test_supervisor_can_reassign_ticket_with_audit_and_safe_notification(self):
+        from django.contrib.admin.models import LogEntry
+        from notifications.models import Notification
+        self.client.force_login(self.supervisor)
+        response = self.client.post(
+            reverse("support:staff_supervisor_reassign_ticket", args=[self.ticket.pk]),
+            {"assignee_id": self.agent.pk},
+        )
+        self.assertRedirects(response, reverse("support:staff_supervisor_control_centre"))
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.assigned_to, self.agent)
+        self.assertTrue(LogEntry.objects.filter(
+            object_id=str(self.ticket.pk), user=self.supervisor,
+            change_message__contains="Supervisor reassigned support ticket",
+        ).exists())
+        notice = Notification.objects.get(user=self.agent, related_type="support_ticket", related_id=self.ticket.pk)
+        self.assertNotIn(self.ticket.subject, notice.message)
+
+    def test_supervisor_can_reassign_privacy_with_append_only_audit_and_notification(self):
+        from django.contrib.admin.models import LogEntry
+        from notifications.models import Notification
+        from users.models import CustomerDataRightsEvent
+        self.client.force_login(self.supervisor)
+        response = self.client.post(
+            reverse("support:staff_supervisor_reassign_privacy", args=[self.privacy.pk]),
+            {"assignee_id": self.agent.pk},
+        )
+        self.assertRedirects(response, reverse("support:staff_supervisor_control_centre"))
+        self.privacy.refresh_from_db()
+        self.assertEqual(self.privacy.assigned_to, self.agent)
+        event = CustomerDataRightsEvent.objects.get(request=self.privacy)
+        self.assertEqual(event.actor, self.supervisor)
+        self.assertIn("Supervisor reassignment", event.note)
+        self.assertTrue(LogEntry.objects.filter(
+            object_id=str(self.privacy.pk), user=self.supervisor,
+            change_message__contains="Supervisor reassigned privacy request",
+        ).exists())
+        notice = Notification.objects.get(user=self.agent, related_type="privacy_request", related_id=self.privacy.pk)
+        self.assertNotIn("Highly confidential privacy description", notice.message)
+
+    def test_reassignment_rejects_nonstaff_assignee_and_closed_cases(self):
+        from django.contrib.auth import get_user_model
+        self.client.force_login(self.supervisor)
+        response = self.client.post(
+            reverse("support:staff_supervisor_reassign_ticket", args=[self.ticket.pk]),
+            {"assignee_id": self.customer.pk},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.ticket.status = SupportTicket.Status.CLOSED
+        self.ticket.save(update_fields=("status",))
+        self.client.post(
+            reverse("support:staff_supervisor_reassign_ticket", args=[self.ticket.pk]),
+            {"assignee_id": self.agent.pk},
+        )
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.assigned_to_id)
+        inactive = get_user_model().objects.create_user(
+            username="inactive-supervisor", email="inactive-supervisor@example.test",
+            password="Strong-test-password-123", is_staff=True, is_active=False,
+        )
+        response = self.client.post(
+            reverse("support:staff_supervisor_reassign_privacy", args=[self.privacy.pk]),
+            {"assignee_id": inactive.pk},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.privacy.refresh_from_db()
+        self.assertIsNone(self.privacy.assigned_to_id)
