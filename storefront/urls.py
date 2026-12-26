@@ -30,7 +30,7 @@ urlpatterns = [
     path("sellers/<slug:store_slug>/", views.seller_storefront, name="seller_storefront"),
     path("cart/", views.page, {"template": "storefront/cart.html"}, name="cart"),
     path("wishlist/", views.page, {"template": "storefront/wishlist.html"}, name="wishlist"),
-    path("account/", views.page, {"template": "storefront/account.html"}, name="account"),
+    path("account/", views.page, {"template": "storefront/account.html"}, name="account"),\n    path("etg/account/", views.etg_account_profile, name="etg_account_profile"),
     path("login/", views.page, {"template": "storefront/login.html"}, name="login"),
     path("register/", views.page, {"template": "storefront/register.html"}, name="register"),
     path("orders/", views.page, {"template": "storefront/orders.html"}, name="orders"),
