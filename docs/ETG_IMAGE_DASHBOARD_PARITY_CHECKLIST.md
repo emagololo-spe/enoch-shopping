@@ -337,3 +337,12 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Finance control centre period creation, listing and close controls.
 - [ ] Two-person close approval and controlled reopening workflow.
 - [ ] Production migration and accounting policy approval (not performed).
+
+
+## ETG Global Connect — provider directory and integration governance
+- [x] Provider catalogue model with categories and official website/documentation references.
+- [x] Workspace-level integration status records and staff management screen.
+- [x] Staff cannot manually mark a provider connected; successful adapter verification is required.
+- [x] Secret-safe configuration reference field; no API key/password/token value field.
+- [x] Seed catalogue for core social, messaging, productivity, developer, commerce and collaboration providers.
+- [ ] Provider-specific OAuth/API adapters, webhook validation, secret-manager wiring, health-check schedules and live external integrations.
