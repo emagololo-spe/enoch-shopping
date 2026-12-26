@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
-    PartnershipEnquiry, TradeEnquiry, TradeOpportunity,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview,
 )
 from .services import record_successful_connection_check
 
@@ -240,3 +240,131 @@ class TradeOpportunityTests(TestCase):
         enquiry.refresh_from_db()
         self.assertEqual(enquiry.status, TradeEnquiry.Status.QUALIFIED)
         self.assertEqual(enquiry.reviewed_by, self.staff)
+
+
+
+class TradePartyAndComplianceTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_user(
+            username="trade-review-staff", email="trade-review-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = User.objects.create_user(
+            username="trade-review-customer", email="trade-review-customer@example.test",
+            password="Strong-test-password-123",
+        )
+
+    def create_opportunity(self):
+        return TradeOpportunity.objects.create(
+            title="Test import opportunity", kind=TradeOpportunity.Kind.IMPORT,
+            product_or_sector="Solar equipment", origin_country="China",
+            destination_country="Uganda", summary="A test opportunity",
+            description="Internal test opportunity",
+        )
+
+    def test_public_party_application_is_pending_and_not_public(self):
+        response = self.client.post(reverse("integrations:trade_party_apply"), {
+            "contact_name": "Supplier Contact", "contact_email": "supplier@example.test",
+            "organisation_name": "Example Solar Ltd", "country": "Uganda",
+            "party_type": "supplier", "sector": "Solar energy",
+            "website_url": "https://example.test",
+            "public_description": "A solar equipment supplier.",
+        })
+        self.assertEqual(response.status_code, 302)
+        profile = TradePartyProfile.objects.get()
+        self.assertEqual(profile.verification_status, TradePartyProfile.VerificationStatus.PENDING)
+        self.assertFalse(profile.is_public)
+
+    def test_invalid_party_application_is_not_saved(self):
+        response = self.client.post(reverse("integrations:trade_party_apply"), {
+            "contact_name": "Supplier Contact", "contact_email": "invalid",
+            "organisation_name": "Example Solar Ltd", "country": "Uganda",
+            "party_type": "unknown", "sector": "Solar energy",
+            "public_description": "A solar equipment supplier.",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(TradePartyProfile.objects.count(), 0)
+
+    def test_party_directory_only_shows_verified_public_profiles(self):
+        TradePartyProfile.objects.create(
+            contact_name="Private Contact", contact_email="private@example.test",
+            organisation_name="Private Pending Ltd", country="Uganda",
+            party_type="supplier", sector="Energy",
+            public_description="Pending profile.",
+        )
+        verified = TradePartyProfile.objects.create(
+            contact_name="Public Contact", contact_email="secret@example.test",
+            organisation_name="Verified Solar Ltd", country="Uganda",
+            party_type="supplier", sector="Solar",
+            public_description="Public approved description.",
+            verification_status=TradePartyProfile.VerificationStatus.VERIFIED,
+            is_public=True,
+        )
+        response = self.client.get(reverse("integrations:trade_party_directory"))
+        self.assertContains(response, "Verified Solar Ltd")
+        self.assertNotContains(response, "Private Pending Ltd")
+        self.assertNotContains(response, "secret@example.test")
+        self.assertIsNotNone(verified.verified_at)
+
+    def test_non_staff_cannot_review_party_applications(self):
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(reverse("integrations:trade_party_reviews")).status_code, 302)
+
+    def test_staff_can_verify_and_publish_party_and_audit_review(self):
+        profile = TradePartyProfile.objects.create(
+            contact_name="Supplier Contact", contact_email="supplier@example.test",
+            organisation_name="Review Solar Ltd", country="Uganda",
+            party_type="supplier", sector="Solar",
+            public_description="Solar supplier.",
+        )
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse("integrations:trade_party_reviews")).status_code, 200)
+        response = self.client.post(reverse("integrations:update_trade_party", args=[profile.pk]), {
+            "verification_status": "verified", "is_public": "on",
+            "private_review_note": "Reviewed using internal checklist.",
+        })
+        self.assertEqual(response.status_code, 302)
+        profile.refresh_from_db()
+        self.assertEqual(profile.verification_status, TradePartyProfile.VerificationStatus.VERIFIED)
+        self.assertTrue(profile.is_public)
+        self.assertEqual(profile.reviewed_by, self.staff)
+        self.assertIsNotNone(profile.verified_at)
+
+    def test_non_verified_party_cannot_be_public(self):
+        profile = TradePartyProfile.objects.create(
+            contact_name="Supplier Contact", contact_email="supplier@example.test",
+            organisation_name="Suspended Solar Ltd", country="Uganda",
+            party_type="supplier", sector="Solar",
+            public_description="Solar supplier.",
+            verification_status=TradePartyProfile.VerificationStatus.SUSPENDED,
+            is_public=True,
+        )
+        self.assertFalse(profile.is_public)
+        self.assertIsNone(profile.verified_at)
+
+    def test_staff_can_create_and_update_internal_compliance_review(self):
+        opportunity = self.create_opportunity()
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse("integrations:trade_compliance_reviews")).status_code, 200)
+        response = self.client.post(reverse("integrations:create_trade_compliance_review"), {
+            "opportunity": opportunity.pk,
+        })
+        self.assertEqual(response.status_code, 302)
+        review = TradeComplianceReview.objects.get(opportunity=opportunity)
+        response = self.client.post(reverse("integrations:update_trade_compliance_review", args=[review.pk]), {
+            "status": "action_required",
+            "origin_country_checks": "Confirm applicable export controls with qualified adviser.",
+            "destination_country_checks": "Confirm Uganda import requirements with competent authority.",
+            "document_checklist": "Commercial invoice; certificate of origin reference pending.",
+            "internal_notes": "Internal review only.",
+        })
+        self.assertEqual(response.status_code, 302)
+        review.refresh_from_db()
+        self.assertEqual(review.status, TradeComplianceReview.Status.ACTION_REQUIRED)
+        self.assertEqual(review.reviewed_by, self.staff)
+        self.assertIsNotNone(review.reviewed_at)
+
+    def test_customer_cannot_access_compliance_register(self):
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get(reverse("integrations:trade_compliance_reviews")).status_code, 302)
