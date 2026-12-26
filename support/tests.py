@@ -169,3 +169,25 @@ class StaffCustomerCareDashboardTests(TestCase):
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.assigned_to, self.agent)
         self.assertTrue(LogEntry.objects.filter(object_id=str(self.ticket.pk), user=self.agent).exists())
+
+
+    def test_staff_can_assign_privacy_request_to_self_with_append_only_history(self):
+        from users.models import CustomerDataRightsEvent
+        from django.contrib.admin.models import LogEntry
+        self.client.force_login(self.agent)
+        response = self.client.post(reverse("support:staff_assign_privacy_request_to_me", args=[self.privacy.pk]))
+        self.assertRedirects(response, reverse("support:staff_customer_care"))
+        self.privacy.refresh_from_db()
+        self.assertEqual(self.privacy.assigned_to, self.agent)
+        event = CustomerDataRightsEvent.objects.get(request=self.privacy)
+        self.assertEqual(event.actor, self.agent)
+        self.assertEqual(event.previous_status, event.new_status)
+        self.assertIn("Assignment changed", event.note)
+        self.assertTrue(LogEntry.objects.filter(object_id=str(self.privacy.pk), user=self.agent).exists())
+
+    def test_customer_cannot_assign_privacy_request(self):
+        self.client.force_login(self.customer)
+        response = self.client.post(reverse("support:staff_assign_privacy_request_to_me", args=[self.privacy.pk]))
+        self.assertEqual(response.status_code, 403)
+        self.privacy.refresh_from_db()
+        self.assertIsNone(self.privacy.assigned_to)
