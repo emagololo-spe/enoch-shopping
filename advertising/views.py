@@ -849,7 +849,8 @@ def advertiser_campaign_center(request):
 def public_advertising_media(request, creative_type, creative_id, slot):
     """Stream only media attached to an active, paid and fully released creative."""
     from .general_media_delivery import (
-        AdvertisingMediaDeliveryError, open_public_advertising_media,
+        AdvertisingMediaDeliveryError, AdvertisingMediaRangeNotSatisfiable,
+        open_public_advertising_media,
     )
 
     try:
@@ -857,6 +858,15 @@ def public_advertising_media(request, creative_type, creative_id, slot):
             creative_type, creative_id, slot,
             range_header=request.headers.get("Range"),
         )
+    except AdvertisingMediaRangeNotSatisfiable as exc:
+        response = HttpResponse(
+            "Requested byte range is not satisfiable.",
+            status=416, content_type="text/plain",
+        )
+        response["Content-Range"] = f"bytes */{exc.size}"
+        response["Cache-Control"] = "private, no-store, max-age=0"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
     except AdvertisingMediaDeliveryError:
         return HttpResponse("Media not found.", status=404, content_type="text/plain")
 
