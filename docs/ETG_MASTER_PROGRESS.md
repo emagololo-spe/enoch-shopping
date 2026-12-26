@@ -3629,3 +3629,11 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added regression tests confirming login protection and that editing ETG profile fields does not alter the marketplace user's role or email.
 - ETG profile editing does not grant group staff or administrator permissions. Those remain governed by ETG access control.
 - CI verification is pending. No production migration or deployment was run.
+
+
+### Corporate brand standardisation (2026-12-26)
+- Approved corporate name: ELEVATE TECHNOLOGIES GROUP (ETG).
+- Founder identity: Enock; founder attribution is retained without using the founder's name as the corporate brand.
+- Brand promise: “Elevating the World Through Technology.”
+- Enock Shopping remains the separate marketplace product/division with its own customer-facing identity and account profile.
+- The ETG global dashboard and project documentation are being aligned to the approved brand. Legacy Django app names, database identifiers, migration history, marketplace URLs and repository slug are preserved for compatibility until a separately reviewed migration plan exists.
