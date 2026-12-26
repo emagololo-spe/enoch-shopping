@@ -167,3 +167,13 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - Attachment does not approve, release, publish or serve the file. Queued assets remain unavailable to customers; scan and moderation are still separate gates.
 - Added tests for owner permissions, staff ownership boundary, wrong media type/category, infected asset rejection, campaign/creative state, parent mismatch and replacement restrictions.
 - This service is an internal trusted primitive only; no advertiser endpoint or upload form calls it yet. CI must pass on the latest branch head before this phase is verified.
+
+
+### Phase 10 — owner-scoped attachment API (2026-12-26)
+- Added authenticated `attach-media` actions to Banner, VideoAd and Sponsorship API viewsets.
+- Advertisers can attach only media they own to their own draft/rejected campaign creative; the API viewset scopes records to the authenticated advertiser and the service independently verifies ownership.
+- Video ads accept only the explicit `video_file` or `thumbnail` slots. Banner and sponsorship slots are fixed by the endpoint.
+- API response contains only creative ID, asset ID and safe processing/moderation states. It omits private storage keys and URLs.
+- The response clearly states that the asset remains private. The endpoint does not upload, scan, approve, release, activate or publish media.
+- Added tests for successful owner-scoped attachment, cross-advertiser denial, safe response fields and all four advertising media slots.
+- New upload intake and public delivery remain separate work.
