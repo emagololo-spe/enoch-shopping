@@ -3592,3 +3592,5 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - The 24-hour age threshold and 30-day reporting window are operational indicators, not contractual SLAs. Heartbeats indicate process activity only and do not prove successful job processing.
 - Existing Infrastructure Viewer access remains required; the report introduces no new permissions, write actions, migrations, external probes or background jobs.
 - Added regression coverage for incident age, severity, acknowledgement/resolution duration, worker status and instance-ID privacy. CI must pass on the latest branch head before this milestone is considered verified.
+
+- Follow-up efficiency hardening: latest-worker status aggregation now uses correlated database subqueries rather than one query per worker; acknowledgement/resolution averages ignore invalid negative-duration records and remain bounded to 5,000 samples.
