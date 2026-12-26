@@ -364,6 +364,8 @@ def trade_evidence_register(request):
         "reviews": reviews,
         "evidence_types": evidence_types,
         "review_statuses": TradeEvidenceRecord.ReviewStatus.choices,
+        "storage_enabled": bool(getattr(settings, "ETG_TRADE_STORAGE_ENABLED", False)),
+        "storage_bucket_configured": bool(getattr(settings, "ETG_TRADE_STORAGE_BUCKET", "")),
         "uploads_enabled": bool(getattr(settings, "ETG_TRADE_UPLOAD_ENABLED", False)),
         "upload_max_bytes": int(getattr(settings, "ETG_TRADE_UPLOAD_MAX_BYTES", 20 * 1024 * 1024)),
     })
