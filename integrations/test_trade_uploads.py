@@ -1,4 +1,3 @@
-from io import BytesIO
 from unittest.mock import Mock
 
 from django.test import SimpleTestCase, override_settings
@@ -17,6 +16,7 @@ class UploadedBytes:
         yield self.data[7:]
 
 
+@override_settings(ETG_TRADE_STORAGE_REGION="us-east-1", ETG_TRADE_STORAGE_ENDPOINT_URL="")
 class TradeQuarantineUploadTests(SimpleTestCase):
     def private_client(self):
         client = Mock()
