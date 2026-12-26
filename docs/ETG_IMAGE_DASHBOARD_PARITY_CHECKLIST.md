@@ -562,3 +562,10 @@ This checklist describes the target product, not a claim that every pictured cap
 ## Customer Care performance metric test correction — 2026-12-26
 
 - Privacy received total counts both requests created in the reporting window, including the fixture's baseline active request and the additional completed request. Test expectation corrected from 1 to 2; reporting implementation unchanged. **Committed; fresh CI pending.**
+
+
+## Shopping governance CI repair — 2026-12-26
+
+- Corrected seller governance fixtures to use unique email addresses required by the custom user model.
+- Updated legacy moderation workflow fixtures to use the Shopping supervisor role; dedicated tests still cover unscoped staff denial and viewer read-only access.
+- Production permissions were not relaxed. **Test correction committed; CI verification pending.**
