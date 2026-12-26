@@ -3492,3 +3492,12 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - This is an initial playback foundation, not yet a full browser/device playback certification. HTTP 416-specific response headers and end-to-end media playback tests remain follow-up work.
 - No storage/scanning switches, production resources, migrations or deployments were activated.
 
+### Advertising media access audit centre (2026-12-26)
+- Added staff-only page at /business-os/advertising/media-audit/ and a Business OS shortcut.
+- Shows total and filtered public delivery counts plus the latest 100 events, with bounded creative-type and slot filters.
+- Displays delivery timestamp, creative type/ID, slot, asset ID and scan/moderation state only.
+- Does not display customer identities, IP addresses, user agents, private object keys, checksums, file contents or URLs.
+- Access requires authenticated staff; customers and anonymous users are redirected/denied by the staff gate.
+- Added tests for staff access, customer/anonymous denial, filters and metadata minimisation.
+- Audit is read-only; no exports, deletions, retention changes or operational controls are exposed.
+
