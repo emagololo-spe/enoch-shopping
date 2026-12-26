@@ -7,6 +7,17 @@
 <div class="ai-wrap">
   <div class="ai-head"><div><p class="ai-muted">ENOCK TECHNOLOGIES GROUP · ONEWORLD</p><h1><i class="fa-solid fa-wand-magic-sparkles" style="color:#7c3aed"></i> ETG AI Assistant</h1><p class="ai-muted">One workspace for questions across ETG divisions.</p></div>{% if request.user.is_staff %}<a href="{% url 'ai_assistant:provider_settings' %}" class="ai-btn secondary">Provider settings</a>{% endif %}</div>
   <div class="ai-notice"><strong>{% if provider_available %}AI provider is configured.{% else %}AI service not ready.{% endif %}</strong> {{ provider_status }}. ETG AI has no access to private business records or automated actions. Do not submit passwords, payment credentials or sensitive personal information.</div>
+  <div class="ai-card" style="margin-bottom:16px">
+    <h2 style="font-size:16px;margin:0 0 8px">External AI data-use permission</h2>
+    <p class="ai-muted" style="line-height:1.7">When enabled and a provider is configured, the messages in your selected conversation, its ETG division and any matching public marketplace catalogue details may be sent to the configured external AI provider to generate a reply. The provider processes that information under its own terms and privacy practices. Do not include passwords, OTPs, payment credentials, private customer details or confidential business information. This permission does not authorise access to private ETG records. You can revoke permission at any time; revocation prevents new provider requests but cannot recall information already sent.</p>
+    {% if ai_consent_granted %}
+      <p style="color:#167044;font-size:13px;font-weight:700">External AI processing permission is currently enabled.</p>
+      <form method="post" style="margin:0">{% csrf_token %}<input type="hidden" name="action" value="revoke_ai_consent"><button class="ai-btn secondary" type="submit">Revoke permission</button></form>
+    {% else %}
+      <p class="ai-muted">External AI processing is disabled until you actively grant permission.</p>
+      <form method="post" style="margin:0">{% csrf_token %}<input type="hidden" name="action" value="grant_ai_consent"><label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;margin:10px 0"><input type="checkbox" name="consent_confirmed" value="yes" required style="margin-top:3px">I understand and agree that the conversation content and the limited public catalogue context described above may be sent to the configured external AI provider to generate replies.</label><button class="ai-btn" type="submit">Grant external AI permission</button></form>
+    {% endif %}
+  </div>
   <div class="ai-layout">
     <aside class="ai-card"><h3 style="margin-top:0">Your conversations</h3><form method="post">{% csrf_token %}<input type="hidden" name="action" value="new"><select name="division" style="width:100%;padding:10px;border:1px solid #d9deea;border-radius:9px;margin-bottom:9px">{% for value,label in divisions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select><button class="ai-btn" style="width:100%">＋ New conversation</button></form><div class="ai-list" style="margin-top:12px">{% for item in conversations %}<a href="{% url 'ai_assistant:conversation' item.pk %}"><strong>{{ item.title|truncatechars:34 }}</strong><br><small class="ai-muted">{{ item.get_division_display }}</small></a>{% empty %}<p class="ai-muted">No conversations yet.</p>{% endfor %}</div></aside>
     <section class="ai-card ai-chat">
