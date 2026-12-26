@@ -111,3 +111,15 @@ tests and production monitoring exist.
 
 ## Background worker monitoring
 The Infrastructure Operations Centre reads the ETGWorkerHeartbeat registry. Workers report an opaque instance identifier, status and timestamps; sensitive hostnames, command arguments and secrets are not stored. A running heartbeat becomes stale after the configured freshness window. Missing heartbeats are reported as not reporting, never assumed stopped. The general-media scan worker is the first integrated worker. Other workers require explicit heartbeat integration before they can be represented as monitored.
+
+
+## Separate ETG and Enock Shopping profiles — 2026-12-26
+
+ETG Group identity and Enock Shopping marketplace profiles are separate records and experiences.
+
+- Shared authentication may let a person sign in once, but it does not merge their profile data or permissions.
+- `users.ETGAccountProfile` stores group-level display name, position, division, biography, language and time-zone preferences.
+- Marketplace customer identity, seller/store profile, orders, delivery details, wallet and commission records remain in their existing marketplace domains.
+- ETG group staff and administrator access is granted through the existing controlled access-management process; editing an ETG profile does not grant privileges.
+- The ETG dashboard account links now point to `/etg/account/`; the existing `/account/` route remains the Enock Shopping profile experience.
+- The new ETG profile page is sign-in protected and only edits the current user's ETG profile. It does not edit the marketplace role or customer/seller records.
