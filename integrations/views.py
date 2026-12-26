@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import JsonResponse
 from django.utils import timezone
 from django.db import models, transaction
 from django.views.decorators.http import require_GET, require_POST
@@ -648,4 +649,74 @@ def general_media_moderation_center(request):
         "status_filter": status_filter if status_filter in allowed_statuses else "",
         "status_choices": GeneralMediaAsset.ProcessingStatus.choices,
         "moderation_actions": GeneralMediaModerationEvent.Action.choices,
+    })
+
+
+@login_required
+@require_GET
+def general_media_moderation_api(request):
+    """Bounded staff queue API with deliberately minimised asset metadata."""
+    if not request.user.is_staff:
+        return JsonResponse({"detail": "Staff access required."}, status=403)
+    status_filter = request.GET.get("status", "").strip()
+    allowed = {value for value, _label in GeneralMediaAsset.ProcessingStatus.choices}
+    queryset = GeneralMediaAsset.objects.all()
+    if status_filter:
+        if status_filter not in allowed:
+            return JsonResponse({"detail": "Invalid processing status."}, status=400)
+        queryset = queryset.filter(processing_status=status_filter)
+    try:
+        limit = int(request.GET.get("limit", "50"))
+    except (TypeError, ValueError):
+        return JsonResponse({"detail": "Limit must be an integer."}, status=400)
+    if not 1 <= limit <= 100:
+        return JsonResponse({"detail": "Limit must be between 1 and 100."}, status=400)
+    rows = []
+    for asset in queryset[:limit]:
+        rows.append({
+            "id": asset.pk,
+            "asset_type": asset.asset_type,
+            "content_type": asset.content_type,
+            "file_size_bytes": asset.file_size_bytes,
+            "processing_status": asset.processing_status,
+            "moderation_status": asset.moderation_status,
+            "scan_attempts": asset.scan_attempts,
+            "scanned_at": asset.scanned_at.isoformat() if asset.scanned_at else None,
+            "moderation_reviewed_at": asset.moderation_reviewed_at.isoformat() if asset.moderation_reviewed_at else None,
+            "created_at": asset.created_at.isoformat(),
+        })
+    return JsonResponse({"count": len(rows), "results": rows})
+
+
+@login_required
+@require_POST
+def general_media_moderation_action_api(request, asset_id):
+    """Staff-only action API; private object locations are never accepted or returned."""
+    from django.core.exceptions import PermissionDenied, ValidationError
+    from .general_media_moderation import (
+        moderate_general_media_asset, release_approved_general_media_asset,
+    )
+    if not request.user.is_staff:
+        return JsonResponse({"detail": "Staff access required."}, status=403)
+    asset = get_object_or_404(GeneralMediaAsset, pk=asset_id)
+    action = request.POST.get("action", "").strip()
+    note = request.POST.get("note", "").strip()
+    try:
+        if action in {"approve", "reject"}:
+            result = moderate_general_media_asset(
+                asset.pk, actor=request.user, decision=action, note=note,
+            )
+        elif action == "release":
+            result = release_approved_general_media_asset(
+                asset.pk, actor=request.user, note=note,
+            )
+        else:
+            return JsonResponse({"detail": "Choose approve, reject or release."}, status=400)
+    except (ValidationError, PermissionDenied) as exc:
+        return JsonResponse({"detail": str(exc)}, status=400)
+    return JsonResponse({
+        "id": result.pk,
+        "processing_status": result.processing_status,
+        "moderation_status": result.moderation_status,
+        "released_at": result.released_at.isoformat() if result.released_at else None,
     })
