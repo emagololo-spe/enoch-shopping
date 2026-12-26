@@ -733,16 +733,30 @@ class AccountingPeriodCloseTests(APITestCase):
         from django.core.exceptions import ValidationError
         from .services import close_accounting_period, post_journal_entry
         close_accounting_period(self.period.pk, self.staff, self.retained.pk)
-        draft = JournalEntry.objects.create(
+        draft = JournalEntry(
             reference="PERIOD-LATE-POST", entry_date="2026-02-20",
             description="Late posting", currency="UGX", created_by=self.staff,
         )
-        JournalLine.objects.create(journal=draft, account=self.cash, debit="10.00")
-        JournalLine.objects.create(journal=draft, account=self.sales, credit="10.00")
+        JournalEntry.objects.bulk_create([draft])
+        draft.refresh_from_db()
+        JournalLine.objects.bulk_create([
+            JournalLine(journal=draft, account=self.cash, debit="10.00"),
+            JournalLine(journal=draft, account=self.sales, credit="10.00"),
+        ])
         with self.assertRaises(ValidationError):
             post_journal_entry(draft.pk, self.staff)
         draft.refresh_from_db()
         self.assertEqual(draft.status, "draft")
+
+    def test_model_rejects_new_draft_journal_in_closed_period(self):
+        from django.core.exceptions import ValidationError
+        from .services import close_accounting_period
+        close_accounting_period(self.period.pk, self.staff, self.retained.pk)
+        with self.assertRaises(ValidationError):
+            JournalEntry.objects.create(
+                reference="PERIOD-NEW-DRAFT", entry_date="2026-02-21",
+                description="Should be blocked", currency="UGX", created_by=self.staff,
+            )
 
     def test_close_is_blocked_when_period_contains_draft_journals(self):
         from django.core.exceptions import ValidationError
