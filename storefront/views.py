@@ -676,6 +676,8 @@ def business_os(request):
         seller_net_reversal_total=Sum("seller_net_reversal_amount"),
     ).order_by("currency")
 
+    from users.access_control import has_division_access
+
     return render(
         request,
         "storefront/business_os.html",
@@ -692,6 +694,7 @@ def business_os(request):
             "pending_income_count": IncomeRecord.objects.filter(status=IncomeRecord.Status.RECORDED).count(),
             "submitted_expense_count": Expense.objects.filter(status=Expense.Status.SUBMITTED).count(),
             "pending_asset_event_count": AssetEvent.objects.filter(status=AssetEvent.Status.PENDING).count(),
+            "can_view_storage": has_division_access(request.user, "infrastructure", "viewer"),
             "draft_budget_count": Budget.objects.filter(status=Budget.Status.DRAFT).count(),
         },
     )
@@ -861,4 +864,25 @@ def staff_product_moderation(request):
     return render(request, "storefront/staff_product_moderation.html", {
         "site_name": "Product moderation",
         "pending_products": pending_products,
+    })
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_storage_management_center(request):
+    """Read-only file-reference inventory for authorised Infrastructure staff."""
+    from django.conf import settings
+    from users.access_control import has_division_access
+    from .storage_inventory import build_storage_inventory
+
+    if not has_division_access(request.user, "infrastructure", "viewer"):
+        raise PermissionDenied("Infrastructure division viewer access is required.")
+
+    inventory = build_storage_inventory()
+    return render(request, "storefront/staff_storage_management.html", {
+        "site_name": "ETG Storage Management Centre",
+        "inventory": inventory["rows"],
+        "summary": inventory["summary"],
+        "media_storage_enabled": getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False),
+        "media_bucket_configured": bool(getattr(settings, "ETG_MEDIA_STORAGE_BUCKET", "")),
     })
