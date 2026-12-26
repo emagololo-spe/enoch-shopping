@@ -2833,3 +2833,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Connected status is protected: staff cannot manually select it. A provider adapter must report a successful verification through the connection service before the record can become connected.
 - Added customer/staff directory and staff management routes, dashboard links, migration seed catalogue and access/security tests.
 - No external provider OAuth/API credentials or provider adapters are configured by this milestone. Seeded providers remain planned/available until configured and successfully verified.
+
+
+## ETG AI Assistant — 2026-12-26
+- Added the `ai_assistant` Django app and a mobile-friendly ETG AI workspace at `/ai/`, with 14 division scopes, private conversation lists, message history, conversation creation and archiving.
+- Conversations and messages are owner-scoped at every page/API lookup. User messages are length-limited and the initial workspace enforces a per-user hourly message cap.
+- Added staff-only provider metadata settings at `/ai/business-os/provider/`. Only provider/model/HTTPS endpoint and an environment-variable or secrets-manager key reference can be recorded; secret values are not accepted or stored.
+- Added a provider status endpoint and clear unavailable-state messaging. No AI-generated responses, tool actions, or external provider calls are enabled until a real adapter, secret configuration, and verification workflow are implemented.
+- Added migration, admin read-only oversight, access/privacy/rate-limit tests and dashboard navigation.
