@@ -2946,3 +2946,15 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Evidence metadata is available in Django Admin and the ETG dashboard links to the restricted register.
 - [ ] This is metadata-only. No document bytes are uploaded, downloaded, served, scanned or stored by this feature. A durable private object-storage provider, encryption/key management, malware scanning, signed short-lived retrieval, access audit and retention/deletion policy must be implemented before real documents are handled.
 - [ ] CI validation for the evidence-register addition is pending. Do not deploy or run production migrations without approval.
+
+
+### Private trade-storage security verification foundation
+- [x] Added an S3-compatible verification adapter using the AWS SDK (boto3); no provider secrets are stored in source control.
+- [x] Storage is disabled by default and requires explicit environment configuration.
+- [x] Staff can manually trigger a bucket security check from the restricted evidence register.
+- [x] Verification requires bucket reachability, all four S3 Block Public Access controls, BucketOwnerEnforced object ownership, and server-side encryption (SSE-S3 or SSE-KMS).
+- [x] If a KMS key ID is configured, the bucket's default encryption must use that exact key.
+- [x] Custom storage endpoints must use HTTPS; provider errors are not exposed to staff.
+- [ ] This is verification only: no test object, evidence upload, download, public URL or presigned URL is created.
+- [ ] Actual document handling remains disabled pending a provisioned provider, least-privilege IAM policy, encryption/key ownership review, malware scanning/quarantine, short-lived controlled retrieval, access audit and retention/deletion process.
+- [ ] CI for this storage verification milestone is pending. Do not enable storage or deploy until configuration and CI are independently verified.
