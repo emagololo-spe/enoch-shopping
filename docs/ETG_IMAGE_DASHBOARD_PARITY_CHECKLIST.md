@@ -367,3 +367,11 @@ This checklist describes the target product, not a claim that every pictured cap
 
 - [x] ETG AI third-party data-use notice and explicit, revocable per-user consent. Provider calls are blocked server-side without current consent; this is a prerequisite, not proof of provider compliance.
 - [ ] Provider-specific privacy/legal review and deployment configuration before live third-party AI processing.
+
+
+## Dashboard parity — Latest News & Updates
+- [x] Staff-authored ETG announcements with category, summary, full content, publication status and timestamp.
+- [x] Dashboard shows the latest three published announcements and links to the public news feed.
+- [x] Public /news/ feed excludes drafts and future-dated announcements; empty state does not invent company news.
+- [ ] Editorial approval policy, scheduled publication workflow, media attachments and external press/news syndication remain future work.
+- [ ] Verify migration and regression tests in CI before marking the news module fully validated.
