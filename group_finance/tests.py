@@ -939,3 +939,62 @@ class AccountingPeriodCloseTests(APITestCase):
         self.assertTrue(response.data["closing_journals"])
         self.period.refresh_from_db()
         self.assertEqual(self.period.status, "closed")
+
+
+
+class FinanceOperationsQueueTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.viewer = User.objects.create_user(
+            username="finance-queue-viewer", email="finance-queue-viewer@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        self.viewer.groups.add(Group.objects.create(name="ETG:DIVISION:finance:viewer"))
+        self.unscoped = User.objects.create_user(
+            username="finance-queue-unscoped", email="finance-queue-unscoped@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        from sellers.models import SellerProfile, SellerPayout
+        self.seller_user = User.objects.create_user(
+            username="finance-queue-seller", email="finance-queue-seller@example.test",
+            password="strong-test-password",
+        )
+        seller = SellerProfile.objects.create(
+            user=self.seller_user, store_name="Queue Test Store", store_slug="queue-test-store"
+        )
+        self.payout = SellerPayout.objects.create(
+            seller=seller, amount="125000.00", currency="UGX",
+            payout_method="mobile_money", destination_reference="MASKED-1234",
+            idempotency_key="finance-queue-payout-test",
+        )
+
+    def test_unscoped_staff_cannot_read_finance_operations_queues(self):
+        self.client.force_authenticate(self.unscoped)
+        response = self.client.get("/api/admin/group-finance/operations/queues/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_finance_viewer_can_read_combined_queue_and_currency_totals(self):
+        self.client.force_authenticate(self.viewer)
+        response = self.client.get("/api/admin/group-finance/operations/queues/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data["read_only"])
+        self.assertEqual(len(response.data["seller_payouts"]), 1)
+        payout = response.data["seller_payouts"][0]
+        self.assertEqual(payout["amount"], "125000.00")
+        self.assertEqual(payout["currency"], "UGX")
+        self.assertNotIn("destination_reference", payout)
+        self.assertEqual(
+            response.data["payout_totals_by_currency_and_status"][0]["amount"],
+            "125000.00",
+        )
+
+    def test_queue_is_read_only_and_rejects_invalid_limit(self):
+        self.client.force_authenticate(self.viewer)
+        response = self.client.post(
+            "/api/admin/group-finance/operations/queues/", {}, format="json"
+        )
+        self.assertEqual(response.status_code, 405)
+        response = self.client.get(
+            "/api/admin/group-finance/operations/queues/?limit=500"
+        )
+        self.assertEqual(response.status_code, 400)
