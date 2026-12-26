@@ -2841,3 +2841,12 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added staff-only provider metadata settings at `/ai/business-os/provider/`. Only provider/model/HTTPS endpoint and an environment-variable or secrets-manager key reference can be recorded; secret values are not accepted or stored.
 - Added a provider status endpoint and clear unavailable-state messaging. No AI-generated responses, tool actions, or external provider calls are enabled until a real adapter, secret configuration, and verification workflow are implemented.
 - Added migration, admin read-only oversight, access/privacy/rate-limit tests and dashboard navigation.
+
+
+### ETG AI provider adapter — 2026-12-26
+- Added an OpenAI-compatible chat-completions adapter with bounded request history, a 20-second timeout, response-size limit, output validation and a strict division-aware system instruction.
+- Outbound calls are disabled unless the provider endpoint uses HTTPS on port 443, its exact hostname appears in `ETG_AI_ALLOWED_HOSTS`, the credential reference is a valid environment-variable name, and that environment variable contains a secret.
+- Provider secrets are read from process environment at runtime only; no secret values are stored in the database or written to logs. Provider errors are reduced to safe user-facing messages.
+- The conversation UI now saves the user's message and stores an assistant response only after a valid provider response. If readiness checks fail or the provider is unavailable, the user message remains saved and no fabricated answer is inserted.
+- Added tests for allowlist enforcement, environment-secret readiness, invalid endpoints/references, blocked unallowlisted calls and mocked successful provider responses.
+- No provider host has been allowlisted and no live API credential has been configured by this change. Therefore live AI replies remain disabled in the current deployment.
