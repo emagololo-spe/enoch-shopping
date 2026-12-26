@@ -88,3 +88,14 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - No enabling `ETG_TRADE_SCAN_ENABLED`, `ETG_TRADE_STORAGE_ENABLED`, or advertising media scanning.
 - No public bucket, public object ACL, or permanent public URL.
 - No automatic deletion of customer uploads.
+
+
+## Phase 2 — trusted scan-result state transition (2026-12-26)
+- Added integrations/general_media_scanning.py with a transaction-protected result recorder for a currently claimed GeneralMediaAsset.
+- Only internal code can call this service; no HTTP endpoint is exposed.
+- Scanner outcomes are restricted to clean, infected or error. The service requires a bounded scanner name, opaque scan reference, valid SHA-256 and positive byte count.
+- The asset must still be in scanning state, preventing replay or duplicate results from overwriting a completed scan.
+- The service compares scanned checksum and byte count to upload metadata. Any mismatch becomes an audited error state, never clean.
+- A clean result leaves moderation pending; it cannot publish or release the file.
+- Added tests for clean matching results, checksum and size mismatches, infected outcomes, pending moderation and duplicate-result rejection.
+- This service records results only; it does not claim a file was scanned unless a future trusted worker actually invokes it.
