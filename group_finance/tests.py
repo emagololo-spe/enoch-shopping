@@ -663,3 +663,114 @@ class LedgerFinancialStatementAPITests(APITestCase):
         self.client.force_authenticate(self.staff)
         response = self.client.get("/api/admin/group-finance/ledger/profit-and-loss/?start_date=2026-03-01&end_date=2026-02-01")
         self.assertEqual(response.status_code, 400)
+
+
+class AccountingPeriodCloseTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_superuser(
+            username="period-close-staff", email="period-close-staff@example.test",
+            password="strong-test-password",
+        )
+        self.customer = User.objects.create_user(
+            username="period-close-customer", email="period-close-customer@example.test",
+            password="strong-test-password",
+        )
+        self.cash = LedgerAccount.objects.create(
+            code="PERIOD-CASH", name="Period cash", account_type="asset", normal_balance="debit",
+        )
+        self.sales = LedgerAccount.objects.create(
+            code="PERIOD-SALES", name="Period income", account_type="income", normal_balance="credit",
+        )
+        self.expenses = LedgerAccount.objects.create(
+            code="PERIOD-EXP", name="Period expense", account_type="expense", normal_balance="debit",
+        )
+        self.retained = LedgerAccount.objects.create(
+            code="PERIOD-RE", name="Retained earnings", account_type="equity", normal_balance="credit",
+        )
+        from .models import AccountingPeriod
+        self.period = AccountingPeriod.objects.create(
+            code="FY26-FEB", name="February 2026", start_date="2026-02-01",
+            end_date="2026-02-28", created_by=self.staff,
+        )
+        from .services import post_journal_entry
+        self.sales_journal = JournalEntry.objects.create(
+            reference="PERIOD-SALES-1", entry_date="2026-02-10",
+            description="Period income", currency="UGX", created_by=self.staff,
+        )
+        JournalLine.objects.create(journal=self.sales_journal, account=self.cash, debit="500.00")
+        JournalLine.objects.create(journal=self.sales_journal, account=self.sales, credit="500.00")
+        post_journal_entry(self.sales_journal.pk, self.staff)
+        self.expense_journal = JournalEntry.objects.create(
+            reference="PERIOD-EXP-1", entry_date="2026-02-12",
+            description="Period expenses", currency="UGX", created_by=self.staff,
+        )
+        JournalLine.objects.create(journal=self.expense_journal, account=self.expenses, debit="200.00")
+        JournalLine.objects.create(journal=self.expense_journal, account=self.cash, credit="200.00")
+        post_journal_entry(self.expense_journal.pk, self.staff)
+
+    def test_close_posts_balanced_currency_specific_retained_earnings_journal(self):
+        from .services import close_accounting_period
+        period, references = close_accounting_period(self.period.pk, self.staff, self.retained.pk)
+        self.assertEqual(period.status, "closed")
+        self.assertEqual(period.closed_by, self.staff)
+        self.assertEqual(len(references), 1)
+        closing = JournalEntry.objects.get(reference=references[0])
+        self.assertEqual(closing.status, "posted")
+        self.assertEqual(closing.currency, "UGX")
+        lines = list(closing.lines.select_related("account"))
+        self.assertEqual(sum((line.debit for line in lines), Decimal("0.00")), Decimal("500.00"))
+        self.assertEqual(sum((line.credit for line in lines), Decimal("0.00")), Decimal("500.00"))
+        retained_line = next(line for line in lines if line.account_id == self.retained.pk)
+        self.assertEqual(retained_line.credit, Decimal("300.00"))
+        self.assertTrue(FinanceAuditEvent.objects.filter(
+            entity_type="accounting_period", object_id=period.pk, action="closed",
+        ).exists())
+
+    def test_posting_into_closed_period_is_rejected(self):
+        from django.core.exceptions import ValidationError
+        from .services import close_accounting_period, post_journal_entry
+        close_accounting_period(self.period.pk, self.staff, self.retained.pk)
+        draft = JournalEntry.objects.create(
+            reference="PERIOD-LATE-POST", entry_date="2026-02-20",
+            description="Late posting", currency="UGX", created_by=self.staff,
+        )
+        JournalLine.objects.create(journal=draft, account=self.cash, debit="10.00")
+        JournalLine.objects.create(journal=draft, account=self.sales, credit="10.00")
+        with self.assertRaises(ValidationError):
+            post_journal_entry(draft.pk, self.staff)
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, "draft")
+
+    def test_close_is_blocked_when_period_contains_draft_journals(self):
+        from django.core.exceptions import ValidationError
+        from .services import close_accounting_period
+        JournalEntry.objects.create(
+            reference="PERIOD-UNPOSTED", entry_date="2026-02-22",
+            description="Unposted work", currency="UGX", created_by=self.staff,
+        )
+        with self.assertRaises(ValidationError):
+            close_accounting_period(self.period.pk, self.staff, self.retained.pk)
+        self.period.refresh_from_db()
+        self.assertEqual(self.period.status, "open")
+
+    def test_close_api_and_period_listing_are_staff_only(self):
+        self.client.force_authenticate(self.customer)
+        self.assertEqual(self.client.get("/api/admin/group-finance/ledger/periods/").status_code, 403)
+        self.assertEqual(self.client.post(
+            f"/api/admin/group-finance/ledger/periods/{self.period.pk}/close/",
+            {"retained_earnings_account": self.retained.pk}, format="json",
+        ).status_code, 403)
+
+    def test_staff_can_create_non_overlapping_period(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.post("/api/admin/group-finance/ledger/periods/", {
+            "code": "FY26-MAR", "name": "March 2026",
+            "start_date": "2026-03-01", "end_date": "2026-03-31",
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        overlap = self.client.post("/api/admin/group-finance/ledger/periods/", {
+            "code": "FY26-FEB-2", "name": "Overlapping period",
+            "start_date": "2026-02-15", "end_date": "2026-03-15",
+        }, format="json")
+        self.assertEqual(overlap.status_code, 400)
