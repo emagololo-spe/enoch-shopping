@@ -3006,3 +3006,14 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [ ] The upload helper is not yet exposed by a web form or route; no documents can be uploaded through ETG's UI.
 - [ ] Add database record/queue orchestration, cleanup recovery, authenticated staff upload UI, private retrieval, access auditing and retention before production use.
 - [ ] No storage bucket or ClamAV daemon is provisioned; feature switches remain false.
+
+
+### Staff trade-evidence quarantine upload workflow
+- [x] Added a staff-only POST upload route and multipart form, hidden while the upload feature switch is off.
+- [x] Validates evidence type, title and uploaded file; uses server-detected content type, generated quarantine key, checksum and actual byte count.
+- [x] Creates the evidence record as QUEUED/PENDING only after the private quarantine write succeeds.
+- [x] Records staff audit history without storing or exposing the original filename or file contents in the audit message.
+- [x] Attempts to remove the quarantine object if database validation or record creation fails.
+- [x] Customer accounts cannot use the staff-only upload route; uploads are never accepted as clean or approved.
+- [ ] Add robust orphan-object reconciliation, restricted staff retrieval after clean scan and approval, and retention/deletion policy.
+- [ ] Upload remains disabled by default; no bucket, scanner daemon or worker service is provisioned.
