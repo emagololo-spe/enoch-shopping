@@ -75,7 +75,8 @@ def workspace(request, conversation_id=None):
     return render(request, "ai_assistant/workspace.html", {
         "conversations": conversations, "conversation": conversation,
         "divisions": Conversation.Division.choices, "provider_available": ready,
-        "provider_status": reason if not ready else "Provider configured and allowlisted.",\n        "ai_consent_granted": has_current_ai_data_consent(request.user),
+        "provider_status": reason if not ready else "Provider configured and allowlisted.",
+        "ai_consent_granted": has_current_ai_data_consent(request.user),
     })
 
 
@@ -96,7 +97,8 @@ def conversation_api(request, conversation_id):
     return JsonResponse({
         "id": conversation.pk, "division": conversation.division, "title": conversation.title,
         "messages": [{"role": item.role, "content": item.content, "created_at": item.created_at.isoformat()} for item in conversation.messages.all()],
-        "ai_available": ready, "notice": reason,\n        "external_ai_consent": has_current_ai_data_consent(request.user),
+        "ai_available": ready, "notice": reason,
+        "external_ai_consent": has_current_ai_data_consent(request.user),
     })
 
 
