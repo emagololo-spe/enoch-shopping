@@ -3594,3 +3594,10 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added regression coverage for incident age, severity, acknowledgement/resolution duration, worker status and instance-ID privacy. CI must pass on the latest branch head before this milestone is considered verified.
 
 - Follow-up efficiency hardening: latest-worker status aggregation now uses correlated database subqueries rather than one query per worker; acknowledgement/resolution averages ignore invalid negative-duration records and remain bounded to 5,000 samples.
+
+### Protected operational incident CSV export (2026-12-26)
+- Added an Infrastructure Viewer-protected CSV export from the Operational Incident Centre, preserving the current status/severity filters.
+- Export includes only incident title, source, severity, status and lifecycle timestamps. It deliberately excludes incident summaries, user identities, worker instance IDs and audit-event notes.
+- Export is bounded to the latest 5,000 matching incidents, marked private/no-store, and applies spreadsheet-formula neutralisation to untrusted text cells.
+- Added regression coverage for role denial, formula injection handling, filter selection, row cap metadata and omission of internal summary details.
+- No new dependency, migration, external service, or production change.
