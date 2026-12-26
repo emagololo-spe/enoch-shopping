@@ -1687,3 +1687,30 @@ class ShoppingDivisionProductModerationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.product.refresh_from_db()
         self.assertEqual(self.product.status, "active")
+
+
+class StaffFinanceOperationsCenterTests(TestCase):
+    def test_staff_can_open_finance_operations_workspace(self):
+        User = get_user_model()
+        staff = User.objects.create_user(
+            username="finance-operations-staff",
+            email="finance-operations-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get("/business-os/finance-operations/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Finance Operations Control Centre")
+        self.assertContains(response, "/api/admin/group-finance/operations/queues/")
+
+    def test_non_staff_cannot_open_finance_operations_workspace(self):
+        User = get_user_model()
+        customer = User.objects.create_user(
+            username="finance-operations-customer",
+            email="finance-operations-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get("/business-os/finance-operations/")
+        self.assertEqual(response.status_code, 302)
