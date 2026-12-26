@@ -14,13 +14,13 @@ Each submission is tied to the authenticated account, receives a reference numbe
 
 ## ETG staff workflow
 
-Authorised staff review requests through Django Admin under Customer data rights requests. Staff can assign a responsible reviewer, update the status and add an internal note. Status/note changes append an immutable event with the acting staff account, previous and new status, note and timestamp. The event register is read-only.
+Authorised staff review requests through Django Admin under Customer data rights requests. Staff can assign a responsible reviewer, update the status and add an internal note. Status/note changes append an immutable event with the acting staff account, previous and new status, note and timestamp. A status change also creates a customer in-app notification. The event register is read-only. Staff can use /business-os/privacy-requests/ to view open, unassigned, ageing and completed counts, and filter the queue by status or assignment.
 
 ## Important processing boundary
 
 This is a secure request-intake and tracking workflow, not an automatic data-export or account-erasure engine. Submitting an access, portability or deletion request does not expose a data archive, delete an account, erase an order, alter a payment, or remove a trade-evidence record. Those actions require a separate verified, approved and auditable fulfilment process.
 
-ETG must assess identity, scope, legal and contractual retention requirements, fraud/security needs, financial records, disputes and legal holds before deciding a request. A request may require clarification, be partially fulfilled, or be declined where justified. Staff should communicate the decision through the approved support process.
+ETG must assess identity, scope, legal and contractual retention requirements, fraud/security needs, financial records, disputes and legal holds before deciding a request. A request may require clarification, be partially fulfilled, or be declined where justified. Staff should communicate the decision through the approved support process. In-app notifications are created on receipt and on staff status changes. Notification text contains only the request reference and a safe status/action message; it never copies the customer's description or internal staff notes. Email and SMS delivery are not enabled by this milestone.
 
 ## Customer safety and data minimisation
 
@@ -34,3 +34,13 @@ ETG must assess identity, scope, legal and contractual retention requirements, f
 ## Hosting and deployment
 
 No external service or new package is required for this workflow. The migration must be applied through the normal approved deployment process. No production migration or account deletion has been performed as part of this development.
+
+
+## Notifications and operational queue
+
+- Customer submissions create an in-app account notification linked to the privacy request.
+- Staff status changes create a second in-app notification; status-only messages are deliberately used for requests needing information, completion and rejection.
+- Notifications use the existing ETG Notifications model and authenticated notification API. They are account-scoped and do not expose request details to other customers.
+- The staff queue at /business-os/privacy-requests/ is restricted to staff and reports open, unassigned, over-seven-day and completed counts. It supports status and assignment filters and links to the protected Django Admin review record.
+- The seven-day figure is an internal ageing indicator only, not a statutory deadline or legal conclusion. No response-time promise is made.
+- Email/SMS providers, scheduled escalation, legal response targets and actual request fulfilment remain unconfigured or pending.
