@@ -3017,3 +3017,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Customer accounts cannot use the staff-only upload route; uploads are never accepted as clean or approved.
 - [ ] Add robust orphan-object reconciliation, restricted staff retrieval after clean scan and approval, and retention/deletion policy.
 - [ ] Upload remains disabled by default; no bucket, scanner daemon or worker service is provisioned.
+
+
+## ETG trade evidence quarantine recovery — 2026-12-26
+- [x] Added `reconcile_trade_quarantine` management command to enumerate objects under the private `quarantine/` prefix using paginated S3 listing.
+- [x] Default execution is report-only; deletion requires explicit `--delete`.
+- [x] Only objects older than the configured age threshold (default 24 hours) are eligible; threshold is bounded to 1–8760 hours.
+- [x] Any object key referenced by any ETG trade evidence record is retained, regardless of scan/review state; newer objects are retained.
+- [x] Added regression tests for dry-run, age filtering, linked-object retention, explicit deletion and fail-closed storage readiness.
+- [x] Confirmed `requirements.txt` includes `boto3`, required for S3-compatible private object storage on hosting.
+- [ ] Private bucket and hosting environment variables remain unconfigured; do not run deletion or enable uploads in production until storage permissions, backups and retention policy are approved.
