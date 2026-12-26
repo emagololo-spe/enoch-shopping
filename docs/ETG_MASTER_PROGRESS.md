@@ -2825,3 +2825,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Ticket status changes are recorded in Django's admin LogEntry audit trail. Ticket replies retain author and timestamp; tickets are protected from cross-customer access.
 - Added staff/customer access tests and integrated the support app into Django settings and URL routing. Added Help & Support links to ETG sidebar and Quick Actions.
 - No external helpdesk, email notification or live-chat provider is connected. Support availability is not represented as 24/7.
+
+
+## ETG Global Connect — 2026-12-26
+- Added a provider directory and workspace-level integration connection registry, with categories for social, messaging, productivity/cloud, developer tools, commerce, meetings, payments and logistics.
+- Added a staff-only management workspace for status, configuration reference and operational notes. Configuration references are names of environment variables/secrets-manager keys only; secret values must never be entered or stored in these records.
+- Connected status is protected: staff cannot manually select it. A provider adapter must report a successful verification through the connection service before the record can become connected.
+- Added customer/staff directory and staff management routes, dashboard links, migration seed catalogue and access/security tests.
+- No external provider OAuth/API credentials or provider adapters are configured by this milestone. Seeded providers remain planned/available until configured and successfully verified.
