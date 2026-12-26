@@ -789,7 +789,6 @@ def operational_incident_center(request):
     from django.contrib.auth import get_user_model
     from django.core.exceptions import PermissionDenied
     from django.shortcuts import redirect, render
-    from django.views.decorators.http import require_http_methods
     from users.access_control import has_division_access
     from .models import ETGOperationalIncident
     from .operational_incidents import (
@@ -838,7 +837,7 @@ def operational_incident_center(request):
                 messages.success(request, "Incident reopened.")
             else:
                 raise ValidationError("Unsupported incident action.")
-        except (ValueError, ETGOperationalIncident.DoesNotExist, ValidationError, PermissionDenied) as exc:
+        except (ValueError, get_user_model().DoesNotExist, ETGOperationalIncident.DoesNotExist, ValidationError, PermissionDenied) as exc:
             messages.error(request, str(exc) if str(exc) else "The incident action could not be completed.")
         return redirect("integrations:operational_incident_center")
 
