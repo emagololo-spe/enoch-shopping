@@ -355,5 +355,7 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Staff-only provider metadata settings; HTTPS endpoint and secret-reference name only.
 - [x] User message length limits and per-user hourly usage cap.
 - [x] Tests for authentication, conversation ownership, message privacy, provider settings and unavailable-provider truthfulness.
-- [ ] Actual provider adapter, environment/secrets-manager wiring, secure response streaming, safety evaluation and provider health checks.
+- [x] OpenAI-compatible provider adapter with strict HTTPS hostname allowlist, environment-variable credential lookup, bounded request/response and safe failure handling.
+- [ ] Configure a vetted provider hostname and deployment secret; verify real connectivity before enabling live responses.
+- [ ] Secure response streaming, formal safety evaluation and scheduled provider health checks.
 - [ ] Permission-aware retrieval from ETG business data, with per-division authorisation and audit logging; no business records are exposed to the assistant in this foundation.
