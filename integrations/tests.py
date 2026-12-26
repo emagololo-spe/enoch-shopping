@@ -1101,10 +1101,12 @@ class GeneralMediaModerationServiceTests(TestCase):
         from django.utils import timezone
         from .models import GeneralMediaAsset
         self.staff = get_user_model().objects.create_user(
-            username="media-moderator", password="Strong-test-password-123", is_staff=True,
+            username="media-moderator", email="media-moderator@example.test",
+            password="Strong-test-password-123", is_staff=True,
         )
         self.customer = get_user_model().objects.create_user(
-            username="media-customer", password="Strong-test-password-123",
+            username="media-customer", email="media-customer@example.test",
+            password="Strong-test-password-123",
         )
         self.asset = GeneralMediaAsset.objects.create(
             asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
