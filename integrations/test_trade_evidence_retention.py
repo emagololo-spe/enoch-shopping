@@ -47,13 +47,14 @@ class TradeEvidenceRetentionTests(TestCase):
             scan_status=TradeEvidenceRecord.ScanStatus.CLEAN,
             review_status=TradeEvidenceRecord.ReviewStatus.ACCEPTED,
         )
+        self.default_retention_until = self.record.retention_until
         self.record.retention_until = timezone.localdate() - timedelta(days=1)
         self.record.save(update_fields=("retention_until", "updated_at"))
 
     def test_new_evidence_receives_configured_retention_date(self):
         self.assertEqual(
-            self.record.retention_until,
-            timezone.localdate() + timedelta(days=3650) - timedelta(days=1),
+            self.default_retention_until,
+            timezone.localdate() + timedelta(days=3650),
         )
 
     def test_legal_hold_requires_reason_actor_and_timestamp(self):
