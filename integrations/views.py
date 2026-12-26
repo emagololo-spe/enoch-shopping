@@ -786,14 +786,16 @@ def retrieve_general_media(request, asset_id):
 def operational_incident_center(request):
     """Infrastructure-scoped incident register with audited lifecycle actions."""
     from django.contrib import messages
+    from django.contrib.auth import get_user_model
     from django.core.exceptions import PermissionDenied
     from django.shortcuts import redirect, render
     from django.views.decorators.http import require_http_methods
     from users.access_control import has_division_access
     from .models import ETGOperationalIncident
     from .operational_incidents import (
-        acknowledge_operational_incident, create_operational_incident,
-        resolve_operational_incident, reopen_operational_incident,
+        acknowledge_operational_incident, assign_operational_incident,
+        create_operational_incident, resolve_operational_incident,
+        reopen_operational_incident,
     )
 
     if not has_division_access(request.user, "infrastructure", "viewer"):
@@ -815,6 +817,13 @@ def operational_incident_center(request):
                     actor=request.user, note=request.POST.get("note", ""),
                 )
                 messages.success(request, "Incident acknowledged.")
+            elif action == "assign":
+                assignee = get_user_model().objects.get(pk=int(request.POST.get("assignee_id", "0")))
+                assign_operational_incident(
+                    incident_id=int(request.POST.get("incident_id", "0")),
+                    actor=request.user, assignee=assignee,
+                )
+                messages.success(request, "Incident assignment updated.")
             elif action == "resolve":
                 resolve_operational_incident(
                     incident_id=int(request.POST.get("incident_id", "0")),
@@ -833,6 +842,15 @@ def operational_incident_center(request):
             messages.error(request, str(exc) if str(exc) else "The incident action could not be completed.")
         return redirect("integrations:operational_incident_center")
 
+    infrastructure_assignees = get_user_model().objects.filter(
+        is_staff=True,
+        groups__name__in=(
+            "ETG:DIVISION:infrastructure:staff",
+            "ETG:DIVISION:infrastructure:supervisor",
+            "ETG:DIVISION:infrastructure:owner",
+            "ETG:GROUP:ADMIN",
+        ),
+    ).distinct().order_by("username")
     incidents = (
         ETGOperationalIncident.objects.select_related(
             "created_by", "assigned_to", "acknowledged_by", "resolved_by",
@@ -843,4 +861,5 @@ def operational_incident_center(request):
         "can_manage": has_division_access(request.user, "infrastructure", "staff"),
         "can_resolve": has_division_access(request.user, "infrastructure", "supervisor"),
         "severity_choices": ETGOperationalIncident.Severity.choices,
+        "infrastructure_assignees": infrastructure_assignees,
     })
