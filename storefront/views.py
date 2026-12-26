@@ -911,6 +911,7 @@ def staff_infrastructure_operations_center(request):
     storage_enabled = bool(getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False))
     scanner_enabled = bool(getattr(settings, "ETG_MEDIA_SCAN_ENABLED", False))
     worker_rows = []
+    worker_monitoring_available = database_status == "Connected"
     if database_status == "Connected":
         try:
             from integrations.models import ETGWorkerHeartbeat
@@ -933,8 +934,9 @@ def staff_infrastructure_operations_center(request):
                 }
             worker_rows = list(latest_by_name.values())
         except Exception:
-            # Monitoring must not turn an otherwise healthy dashboard into an error page.
+            # Missing/unapplied heartbeat schema is unavailable, not an empty worker fleet.
             worker_rows = []
+            worker_monitoring_available = False
     return render(request, "storefront/staff_infrastructure_operations.html", {
         "site_name": "ETG Infrastructure Operations Centre",
         "database_status": database_status,
@@ -943,5 +945,5 @@ def staff_infrastructure_operations_center(request):
         "debug_enabled": bool(settings.DEBUG),
         "database_engine": "PostgreSQL" if "postgresql" in connection.settings_dict.get("ENGINE", "") else "Configured database",
         "worker_rows": worker_rows,
-        "worker_monitoring_available": database_status == "Connected",
+        "worker_monitoring_available": worker_monitoring_available,
     })
