@@ -4,6 +4,8 @@ from . import views
 app_name = "support"
 urlpatterns = [
     path("communications/", views.customer_communication_centre, name="communication_centre"),
+    path("business-os/customer-care/", views.staff_customer_care_dashboard, name="staff_customer_care"),
+    path("business-os/customer-care/tickets/<int:ticket_id>/assign/", views.staff_assign_ticket_to_me, name="staff_assign_ticket_to_me"),
     path("", views.ticket_list, name="ticket_list"),
     path("new/", views.ticket_create, name="ticket_create"),
     path("<int:ticket_id>/", views.ticket_detail, name="ticket_detail"),
