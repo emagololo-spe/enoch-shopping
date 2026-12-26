@@ -1,3 +1,4 @@
+from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from unittest.mock import Mock, patch
 from django.test import TestCase, override_settings
@@ -505,6 +506,20 @@ class PrivateTradeStorageVerificationTests(TestCase):
         self.assertFalse(result["ready"])
         self.assertFalse(result["enabled"])
         client.head_bucket.assert_not_called()
+
+    @override_settings(
+        ETG_TRADE_STORAGE_ENABLED=True,
+        ETG_TRADE_STORAGE_BUCKET="etg-private-trade-test",
+        ETG_TRADE_STORAGE_REGION="af-south-1",
+        ETG_TRADE_STORAGE_ENDPOINT_URL="",
+        ETG_TRADE_STORAGE_KMS_KEY_ID="",
+    )
+    def test_provider_errors_are_not_exposed(self):
+        client = self.private_bucket_client()
+        client.head_bucket.side_effect = Exception("sensitive provider credential detail")
+        result = verify_private_trade_storage(client=client)
+        self.assertFalse(result["ready"])
+        self.assertNotIn("sensitive provider credential detail", result["message"])
 
     @override_settings(
         ETG_TRADE_STORAGE_ENABLED=True,
