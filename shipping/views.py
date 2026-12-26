@@ -10,6 +10,8 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from .permissions import ETGLogisticsDispatchPermission
+
 from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 from .services import transition_shipment
 from .serializers import (
@@ -30,6 +32,11 @@ class ShippingZoneViewSet(viewsets.ReadOnlyModelViewSet):
 class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ShipmentSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_permissions(self):
+        if getattr(self, "action", None) in {"dispatch_board", "assign_dispatch"}:
+            return [ETGLogisticsDispatchPermission()]
+        return super().get_permissions()
 
     def get_queryset(self):
         user = self.request.user
