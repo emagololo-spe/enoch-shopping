@@ -507,3 +507,57 @@ class MarketplaceCommissionPostingMap(models.Model):
 
     def __str__(self):
         return "Marketplace commission and seller liability posting map"
+
+
+class AccountingPeriod(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        CLOSED = "closed", "Closed"
+
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=120)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.OPEN)
+    retained_earnings_account = models.ForeignKey(
+        LedgerAccount, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="accounting_period_closures",
+    )
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="closed_etg_accounting_periods",
+    )
+    closed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="created_etg_accounting_periods",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start_date", "code"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(end_date__gte=models.F("start_date")), name="etg_period_valid_dates"),
+        ]
+        indexes = [models.Index(fields=["status", "start_date", "end_date"], name="etg_period_status_dates_idx")]
+
+    def clean(self):
+        if self.end_date and self.start_date and self.end_date < self.start_date:
+            raise ValidationError("Accounting period end date must not precede its start date.")
+        if self.status == self.Status.CLOSED and (not self.closed_by_id or not self.closed_at):
+            raise ValidationError("Closed periods require a closing actor and timestamp.")
+        if self.retained_earnings_account_id and self.retained_earnings_account.account_type != LedgerAccount.AccountType.EQUITY:
+            raise ValidationError("Retained earnings must map to an equity account.")
+
+    def save(self, *args, **kwargs):
+        self.code = (self.code or "").strip().upper()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.status == self.Status.CLOSED or self.closed_at:
+            raise ValidationError("Closed accounting periods cannot be deleted.")
+        super().delete(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.code} — {self.name}"
