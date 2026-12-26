@@ -45,6 +45,7 @@
     {% if can_view_storage %}
       <a class="btn" href="{% url 'storefront:staff_storage_management_center' %}">Open storage management centre</a>
     {% endif %}
+    <a class="btn" href="{% url 'general_media_moderation_center' %}">Open general media moderation centre</a>
     <a class="btn" href="{% url 'storefront:staff_ledger_reconciliation_center' %}">Open ledger reconciliation &amp; audit centre</a>
     <a class="btn" href="{% url 'storefront:staff_product_moderation' %}">Open product moderation queue</a>
     {% if perms.group_finance.add_businessdivision or perms.group_finance.change_businessdivision %}
