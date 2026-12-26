@@ -10,8 +10,8 @@ from django.views.decorators.http import require_POST
 import re
 from urllib.parse import urlsplit
 
-from .models import AIProviderConfig, Conversation, Message
-from .services import AIProviderUnavailable, generate_reply, provider_readiness
+from .models import AI_DATA_CONSENT_VERSION, AIDataConsent, AIProviderConfig, Conversation, Message
+from .services import AIProviderUnavailable, generate_reply, has_current_ai_data_consent, provider_readiness
 
 
 @login_required
@@ -27,6 +27,30 @@ def workspace(request, conversation_id=None):
                 division = Conversation.Division.GENERAL
             conversation = Conversation.objects.create(owner=request.user, division=division)
             return redirect("ai_assistant:conversation", conversation_id=conversation.pk)
+        if action == "grant_ai_consent":
+            if request.POST.get("consent_confirmed") != "yes":
+                flash_messages.error(request, "Please confirm the AI data-use notice before granting consent.")
+            else:
+                consent, _created = AIDataConsent.objects.get_or_create(
+                    user=request.user,
+                    defaults={
+                        "consent_version": AI_DATA_CONSENT_VERSION,
+                        "granted_at": timezone.now(),
+                    },
+                )
+                consent.consent_version = AI_DATA_CONSENT_VERSION
+                consent.granted_at = timezone.now()
+                consent.revoked_at = None
+                consent.save(update_fields=("consent_version", "granted_at", "revoked_at", "updated_at"))
+                flash_messages.success(request, "External AI processing consent is enabled. You can revoke it at any time.")
+            return redirect("ai_assistant:conversation", conversation_id=conversation.pk) if conversation else redirect("ai_assistant:workspace")
+        if action == "revoke_ai_consent":
+            AIDataConsent.objects.filter(user=request.user, revoked_at__isnull=True).update(
+                revoked_at=timezone.now(),
+                updated_at=timezone.now(),
+            )
+            flash_messages.success(request, "External AI processing consent has been revoked. New messages will not be sent to the AI provider.")
+            return redirect("ai_assistant:conversation", conversation_id=conversation.pk) if conversation else redirect("ai_assistant:workspace")
         if action == "send" and conversation:
             content = request.POST.get("content", "").strip()
             if not content or len(content) > 8000:
@@ -51,7 +75,7 @@ def workspace(request, conversation_id=None):
     return render(request, "ai_assistant/workspace.html", {
         "conversations": conversations, "conversation": conversation,
         "divisions": Conversation.Division.choices, "provider_available": ready,
-        "provider_status": reason if not ready else "Provider configured and allowlisted.",
+        "provider_status": reason if not ready else "Provider configured and allowlisted.",\n        "ai_consent_granted": has_current_ai_data_consent(request.user),
     })
 
 
@@ -72,7 +96,7 @@ def conversation_api(request, conversation_id):
     return JsonResponse({
         "id": conversation.pk, "division": conversation.division, "title": conversation.title,
         "messages": [{"role": item.role, "content": item.content, "created_at": item.created_at.isoformat()} for item in conversation.messages.all()],
-        "ai_available": ready, "notice": reason,
+        "ai_available": ready, "notice": reason,\n        "external_ai_consent": has_current_ai_data_consent(request.user),
     })
 
 
