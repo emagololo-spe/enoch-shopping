@@ -1379,6 +1379,8 @@ class ETGFleetDispatchAssignmentTests(APITestCase):
         self.staff = User.objects.create_user(
             username="dispatch-staff", email="dispatch-staff@example.test", is_staff=True
         )
+        from django.contrib.auth.models import Group
+        self.staff.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:supervisor"))
         self.customer = User.objects.create_user(
             username="dispatch-customer", email="dispatch-customer@example.test"
         )
@@ -1499,6 +1501,22 @@ class ETGFleetDispatchAssignmentTests(APITestCase):
     def test_only_staff_can_access_dispatch_board_and_assignment(self):
         self.client.force_authenticate(self.customer)
         self.assertEqual(self.client.get("/api/shipping/shipments/dispatch-board/").status_code, 403)
+        self.assertEqual(self.assign().status_code, 403)
+
+    def test_dispatch_board_requires_logistics_scope_and_assignment_requires_supervisor(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        unscoped = get_user_model().objects.create_user(
+            username="unscoped-logistics", email="unscoped-logistics@example.test", is_staff=True
+        )
+        self.client.force_authenticate(unscoped)
+        self.assertEqual(self.client.get("/api/shipping/shipments/dispatch-board/").status_code, 403)
+        viewer = get_user_model().objects.create_user(
+            username="logistics-viewer", email="logistics-viewer@example.test", is_staff=True
+        )
+        viewer.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:viewer"))
+        self.client.force_authenticate(viewer)
+        self.assertEqual(self.client.get("/api/shipping/shipments/dispatch-board/").status_code, 200)
         self.assertEqual(self.assign().status_code, 403)
 
     def test_only_processing_or_picked_up_shipments_can_be_assigned(self):
