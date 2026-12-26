@@ -3190,3 +3190,15 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added regression coverage for unscoped staff denial, viewer board access and viewer assignment denial.
 - This is a targeted dispatch integration only. Shipment status transitions, QR/OTP scanner, exception review, location updates, and staff web console remain on their previous staff checks pending a separate review; do not claim all Logistics endpoints are division-isolated.
 - No new dependency, model, migration, production data change or deployment was introduced. CI validation is pending.
+
+
+## CI regression repair — 2026-12-26
+
+The first full CI run after Finance/Logistics governance changes exposed existing Customer Care regressions. The repair on `solid-invention`:
+
+- Keeps related foreign-key IDs selected when Customer Care metrics use `only()` with `select_related()`, preventing Django deferred-field errors.
+- Corrects the privacy escalation guard to check the returned `overdue` boolean rather than treating the result dictionary as a boolean. Non-overdue privacy requests must remain unchanged.
+- Makes the supervisor control centre's support queue show all active tickets, including already assigned work, with assignment state visible. This makes the displayed queue consistent with its reassignment purpose; the separate unassigned metric remains accurate.
+- Preserves privacy-description minimisation and existing staff-only checks.
+
+Validation: the preceding run completed 540 tests with 2 failures and 9 errors. This repair has been committed to the feature branch and requires a fresh CI run; do not treat it as passed until Actions confirms it. No production database, deployment, or migration was touched.
