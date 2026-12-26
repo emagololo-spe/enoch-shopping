@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
+from django.db import IntegrityError
 from django.utils import timezone
 
 from integrations.models import ETGOperationalIncident, ETGWorkerHeartbeat
@@ -42,7 +43,7 @@ def sync_worker_alert_incidents(*, now=None):
         fingerprint = hashlib.sha256(
             f"{heartbeat.worker_name}:{heartbeat.instance_id}".encode("utf-8")
         ).hexdigest()
-        source_key = f"worker-{fingerprint}"
+        source_key = fingerprint
         if ETGOperationalIncident.objects.filter(source_key=source_key).exists():
             skipped += 1
             continue
@@ -64,19 +65,11 @@ def sync_worker_alert_incidents(*, now=None):
         try:
             create_operational_incident(
                 actor=supervisor, title=title, summary=summary,
-                source="worker-heartbeat", severity=severity,
+                source="worker-heartbeat", severity=severity, source_key=source_key,
             )
-            # Store the unique fingerprint immediately after creation. The command is
-            # intentionally single-runner; the unique database constraint is the final guard.
-            incident = ETGOperationalIncident.objects.filter(
-                created_by=supervisor, source="worker-heartbeat", source_key__isnull=True,
-            ).order_by("-pk").first()
-            if incident is not None:
-                incident.source_key = source_key
-                incident.save(update_fields=("source_key", "updated_at"))
             created += 1
-        except Exception:
-            # Continue with other workers; the command's output never includes private IDs.
+        except IntegrityError:
+            # A concurrent runner already recorded this worker process instance.
             skipped += 1
     return {"created": created, "skipped": skipped, "reason": ""}
 
