@@ -3202,3 +3202,19 @@ The first full CI run after Finance/Logistics governance changes exposed existin
 - Preserves privacy-description minimisation and existing staff-only checks.
 
 Validation: the preceding run completed 540 tests with 2 failures and 9 errors. This repair has been committed to the feature branch and requires a fresh CI run; do not treat it as passed until Actions confirms it. No production database, deployment, or migration was touched.
+
+
+## Enock Shopping Center division access — 2026-12-26
+
+Implemented Shopping division gates for catalogue administration, seller profile administration, and product moderation:
+
+- Public catalogue GET requests remain available. Staff can see inactive/pending listings only when they have at least Shopping viewer scope.
+- Product creation/updates by ETG staff require Shopping staff scope. Ordinary sellers retain their existing product ownership workflow; seller object checks continue to restrict edits to their own listings.
+- Category writes require Shopping supervisor scope.
+- Seller profile reads remain public as before. Sellers can still edit their own profiles; ETG staff changing another seller profile require Shopping supervisor scope.
+- Product moderation queue requires Shopping viewer scope; approve/reject POST actions require Shopping supervisor scope.
+- Added regression coverage for unscoped staff, viewer read-only access, staff operational access, supervisor category/moderation access, and seller-owned profile behavior.
+
+Boundaries deliberately preserved: public browsing, cart, checkout, customer-owned orders/refunds, seller product workflows and seller order visibility have not been placed behind Shopping division gates. Logistics fulfilment and Finance refund review remain in their respective governance workstreams. This is module-level access; it does not create per-region or per-seller ETG staff partitions.
+
+Validation: changes committed to the feature branch; fresh GitHub Actions verification required. No schema migrations, production data changes, or deployment.
