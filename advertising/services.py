@@ -200,6 +200,17 @@ def activate_paid_campaign(campaign, reviewer):
     now = timezone.now()
     if locked.end_date <= now or locked.start_date > now:
         raise ValidationError("Campaign is outside its active schedule.")
+    # Until a separately authorised public delivery path exists, a creative
+    # linked to quarantined media must never be activated. Otherwise the
+    # legacy FileField could be served instead of the reviewed replacement.
+    if (
+        Banner.objects.filter(campaign=locked, media_asset__isnull=False).exists()
+        or VideoAd.objects.filter(campaign=locked, video_media_asset__isnull=False).exists()
+        or VideoAd.objects.filter(campaign=locked, thumbnail_media_asset__isnull=False).exists()
+    ):
+        raise ValidationError(
+            "This campaign uses quarantined media. Secure public media delivery must be enabled before activation."
+        )
     creatives = (
         Banner.objects.filter(campaign=locked).count()
         + VideoAd.objects.filter(campaign=locked).count()
