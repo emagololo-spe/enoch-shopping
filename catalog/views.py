@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 from .models import Category, Product
 from .serializers import CategorySerializer, ProductSerializer
 from .permissions import CatalogWritePermission, CategoryWritePermission
+from users.access_control import has_division_access
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
@@ -48,9 +49,9 @@ class ProductViewSet(viewsets.ModelViewSet):
 
         # Staff may explicitly request all products, including inactive ones.
         if (
-            self.request.user.is_authenticated
-            and self.request.user.is_staff
+            self.request.user.is_staff
             and self.request.query_params.get("include_inactive") == "1"
+            and has_division_access(self.request.user, "shopping", "viewer")
         ):
             qs = Product.objects.select_related("seller", "category").all()
 
