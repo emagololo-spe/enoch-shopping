@@ -1563,8 +1563,8 @@ class AdvertisingMediaAccessAuditCentreTests(TestCase):
         from integrations.models import GeneralMediaAsset, GeneralMediaPublicAccessEvent
 
         self.staff = User.objects.create_user(
-            username="media-audit-staff", password="Strong-password-123",
-            is_staff=True,
+            username="media-audit-staff", email="media-audit-staff@example.test",
+            password="Strong-password-123", is_staff=True,
         )
         self.asset = GeneralMediaAsset.objects.create(
             asset_type="ad_banner", storage_backend="s3-media-quarantine",
@@ -1590,7 +1590,8 @@ class AdvertisingMediaAccessAuditCentreTests(TestCase):
 
     def test_non_staff_cannot_view_audit_centre(self):
         customer = User.objects.create_user(
-            username="media-audit-customer", password="Strong-password-123",
+            username="media-audit-customer", email="media-audit-customer@example.test",
+            password="Strong-password-123",
         )
         self.client.force_login(customer)
         response = self.client.get(reverse("advertising_media_access_audit"))
