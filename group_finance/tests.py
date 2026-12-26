@@ -238,6 +238,7 @@ class GroupFinanceIncomeTests(APITestCase):
             username="income-reviewer", email="income-reviewer@example.test",
             password="strong-test-password", is_staff=True,
         )
+        self.reviewer.groups.add(Group.objects.create(name="ETG:DIVISION:finance:supervisor"))
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
         cash = LedgerAccount.objects.create(code="TEST-INCOME-CASH", name="Test receipts", account_type="asset", normal_balance="debit")
         income_account = LedgerAccount.objects.create(code="TEST-INCOME", name="Test income", account_type="income", normal_balance="credit")
@@ -366,6 +367,7 @@ class GroupFinanceAssetLifecycleTests(APITestCase):
             username="asset-event-reviewer", email="asset-event-reviewer@example.test",
             password="strong-test-password", is_staff=True,
         )
+        self.reviewer.groups.add(Group.objects.create(name="ETG:DIVISION:finance:supervisor"))
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
         from .models import AssetRecord
         self.asset = AssetRecord.objects.create(
