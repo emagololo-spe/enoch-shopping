@@ -859,3 +859,13 @@ class AccountingPeriodCloseTests(APITestCase):
         self.assertEqual(balance_row["recorded_equity"], "300.00")
         self.assertEqual(balance_row["unclosed_earnings"], "0.00")
         self.assertTrue(balance_row["balanced"])
+
+
+    def test_accounting_period_definition_cannot_be_edited_or_deleted_after_journals_exist(self):
+        from django.core.exceptions import ValidationError
+        period = self.period
+        period.name = "Renamed period"
+        with self.assertRaises(ValidationError):
+            period.save()
+        with self.assertRaises(ValidationError):
+            self.period.delete()
