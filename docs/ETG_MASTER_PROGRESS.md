@@ -3365,3 +3365,12 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - No upload path, storage adapter, scanner worker, release endpoint or UI has been connected yet. Existing advertising uploads remain on the earlier validation-only path; do not claim they are malware-scanned.
 - The migration has not been applied locally or in production; no database, bucket, scanner service, secret, feature switch or deployment was changed.
 - CI must verify the latest branch head before this phase is marked complete.
+
+
+### General media quarantine — phase 2 scan-result service (2026-12-26)
+- Added integrations/general_media_scanning.py, a transaction-protected internal service that accepts only trusted clean/infected/error outcomes for assets currently in scanning state.
+- Validates scanner identity, opaque scan reference, SHA-256 and positive scanned byte count; compares scanned digest/size with the uploaded asset metadata.
+- Any checksum or size mismatch is recorded as an error, never as clean. Duplicate/replayed results cannot overwrite a completed scan.
+- Clean results leave moderation pending; this service cannot approve or release content.
+- Added tests for matching clean scans, infected files, checksum/size mismatch, moderation remaining pending and duplicate-result rejection.
+- No storage writer, worker, upload integration, public delivery, or production switch is enabled. CI for the current branch head remains pending.
