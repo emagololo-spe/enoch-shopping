@@ -3522,7 +3522,7 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 
 
 ### ETG background-worker heartbeat monitoring (2026-12-26)
-- Added the ETGWorkerHeartbeat registry and migration 0016. Each process instance is identified by a random opaque ID; the dashboard never displays that ID, hostnames, process arguments or secrets.
+- Added the ETGWorkerHeartbeat registry and migration 0017. Each process instance is identified by a random opaque ID; the dashboard never displays that ID, hostnames, process arguments or secrets.
 - Added a reusable heartbeat service with constrained statuses and unique worker-instance identity.
 - The general-media scan worker now reports running heartbeats while polling and a stopped heartbeat during graceful shutdown.
 - Infrastructure Operations Centre displays the latest heartbeat per worker and marks a running instance Stale after the configured freshness window (default 180 seconds). No heartbeat is shown as Not reporting, not as Stopped.
