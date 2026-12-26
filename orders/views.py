@@ -12,7 +12,7 @@ from catalog.models import Product
 from payments.models import Payment
 from shipping.models import Shipment, ShipmentEvent, SellerItemFulfilment, SellerItemFulfilmentEvent
 from commissions.models import RefundAdjustment
-from group_finance.permissions import ETGFinancePermission
+from group_finance.permissions import ETGFinanceSupervisorPermission
 from users.access_control import has_division_access
 from .models import Order, OrderItem, RefundRequest, RefundRequestEvent, OrderTaxSnapshot, StockReservation
 from .serializers import OrderSerializer, RefundRequestSerializer
@@ -231,8 +231,7 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["post"],
-        permission_classes=[ETGFinancePermission],
-        etg_sensitive_action=True,
+        permission_classes=[ETGFinanceSupervisorPermission],
     )
     @transaction.atomic
     def review(self, request, pk=None):
