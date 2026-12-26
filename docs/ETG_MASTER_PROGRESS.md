@@ -3454,3 +3454,14 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added API tests for successful attachment, cross-owner denial, safe response and banner/video/thumbnail/logo associations.
 - This endpoint links existing quarantined asset IDs only. It does not accept file uploads or change scanning/moderation/release/publication state.
 - Latest-head CI verification is pending.
+
+
+### Advertising uploads routed to private quarantine (2026-12-26)
+- Added authenticated multipart `upload-media` API actions for banner, video-ad and sponsorship media.
+- Video upload action supports only `video_file` and `thumbnail`; image/banner and sponsor-logo slots are fixed by their endpoints.
+- Requires both general-media storage and scan feature switches. Disabled switches return HTTP 503 without accepting the file.
+- Uses the existing bounded streaming/private storage adapter: signature-derived MIME type, SHA-256, byte limits, generated private keys and bucket security verification.
+- Uploaded asset is owned by the authenticated advertiser and linked through the trusted attachment service. No advertiser-provided asset ID is trusted by the upload endpoint.
+- API returns HTTP 202 with safe queue/moderation states and no storage URL/key/filename. Media remains private until scan, moderation and publication checks pass.
+- Added tests for disabled feature switches and successful mocked upload-to-quarantine/attachment.
+- Storage and scanning remain disabled by default; no production bucket, scanner, worker or hosting configuration was changed.
