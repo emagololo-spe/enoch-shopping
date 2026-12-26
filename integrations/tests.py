@@ -13,6 +13,8 @@ from .services import record_successful_connection_check
 from .private_storage import verify_private_trade_storage
 from .trade_scanning import record_trusted_scan_result
 from .clamav_scanner import ClamAVScanner, MalwareScanError
+from .management.commands.process_trade_evidence_scans import Command as TradeScanWorkerCommand
+from django.core.management.base import CommandError
 
 
 class GlobalConnectTests(TestCase):
@@ -741,3 +743,60 @@ class ClamAVScannerProtocolTests(TestCase):
     def test_invalid_scanner_host_is_rejected(self):
         with self.assertRaises(MalwareScanError):
             ClamAVScanner(host="https://attacker.example/path")
+
+
+
+class TradeScanWorkerSafetyTests(TestCase):
+    def make_evidence(self, **kwargs):
+        opportunity = TradeOpportunity.objects.create(
+            title="Worker safety test", kind=TradeOpportunity.Kind.EXPORT,
+            product_or_sector="Coffee", origin_country="Uganda",
+            destination_country="Kenya", summary="Worker test",
+            description="Worker safety test opportunity",
+        )
+        review = TradeComplianceReview.objects.create(opportunity=opportunity)
+        defaults = {
+            "compliance_review": review,
+            "document_type": TradeEvidenceRecord.DocumentType.OTHER,
+            "title": "Quarantine test metadata",
+        }
+        defaults.update(kwargs)
+        return TradeEvidenceRecord.objects.create(**defaults)
+
+    @override_settings(ETG_TRADE_SCAN_ENABLED=False)
+    def test_worker_refuses_to_start_when_disabled(self):
+        with self.assertRaises(CommandError):
+            TradeScanWorkerCommand().handle()
+
+    def test_worker_claim_marks_record_scanning_and_resets_acceptance(self):
+        from django.utils import timezone
+        record = self.make_evidence(
+            scan_status=TradeEvidenceRecord.ScanStatus.QUEUED,
+            review_status=TradeEvidenceRecord.ReviewStatus.ACCEPTED,
+            reviewed_at=timezone.now(),
+        )
+        worker = TradeScanWorkerCommand()
+        claimed = worker._claim_next()
+        self.assertEqual(claimed, record.pk)
+        record.refresh_from_db()
+        self.assertEqual(record.scan_status, TradeEvidenceRecord.ScanStatus.SCANNING)
+        self.assertEqual(record.review_status, TradeEvidenceRecord.ReviewStatus.PENDING)
+        self.assertIsNone(record.reviewed_at)
+        self.assertIsNotNone(record.scan_started_at)
+
+    def test_worker_rejects_objects_outside_quarantine_backend(self):
+        record = self.make_evidence(
+            storage_backend="public-bucket",
+            private_object_key="documents/test.pdf",
+            sha256_checksum="a" * 64,
+            file_size_bytes=12,
+            scan_status=TradeEvidenceRecord.ScanStatus.SCANNING,
+        )
+        worker = TradeScanWorkerCommand()
+        storage = Mock()
+        scanner = Mock()
+        worker._scan_one(record.pk, scanner, storage)
+        record.refresh_from_db()
+        self.assertEqual(record.scan_status, TradeEvidenceRecord.ScanStatus.ERROR)
+        storage.get_object.assert_not_called()
+        scanner.scan_stream.assert_not_called()
