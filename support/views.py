@@ -430,3 +430,181 @@ def staff_escalate_privacy_request(request, request_id):
         )
     messages.success(request, f"Privacy request #{item.pk} was escalated to {supervisor.username}.")
     return redirect("support:staff_customer_care")
+
+
+@login_required
+def staff_supervisor_control_centre(request):
+    """Staff-only workload and escalation overview; never exposes case descriptions."""
+    from django.contrib.auth import get_user_model
+    from django.contrib.admin.models import LogEntry
+    from django.contrib.contenttypes.models import ContentType
+    from django.core.exceptions import PermissionDenied
+    from django.db.models import Count, Q
+    from users.models import CustomerDataRightsRequest
+
+    if not request.user.is_staff:
+        raise PermissionDenied
+
+    User = get_user_model()
+    active_ticket_statuses = (
+        SupportTicket.Status.OPEN,
+        SupportTicket.Status.IN_PROGRESS,
+        SupportTicket.Status.WAITING_CUSTOMER,
+    )
+    active_privacy_statuses = (
+        CustomerDataRightsRequest.Status.RECEIVED,
+        CustomerDataRightsRequest.Status.REVIEWING,
+        CustomerDataRightsRequest.Status.NEEDS_INFORMATION,
+        CustomerDataRightsRequest.Status.APPROVED,
+    )
+    now = timezone.now()
+    staff = list(User.objects.filter(is_staff=True, is_active=True).order_by("username"))
+    ticket_counts = {
+        row["assigned_to_id"]: row["total"]
+        for row in SupportTicket.objects.filter(status__in=active_ticket_statuses, assigned_to__isnull=False)
+        .values("assigned_to_id").annotate(total=Count("pk"))
+    }
+    privacy_counts = {
+        row["assigned_to_id"]: row["total"]
+        for row in CustomerDataRightsRequest.objects.filter(status__in=active_privacy_statuses, assigned_to__isnull=False)
+        .values("assigned_to_id").annotate(total=Count("pk"))
+    }
+    workload = [{
+        "staff": member,
+        "tickets": ticket_counts.get(member.pk, 0),
+        "privacy": privacy_counts.get(member.pk, 0),
+        "total": ticket_counts.get(member.pk, 0) + privacy_counts.get(member.pk, 0),
+    } for member in staff]
+    workload.sort(key=lambda row: (row["total"], row["staff"].username.lower()))
+
+    active_tickets = SupportTicket.objects.filter(status__in=active_ticket_statuses)
+    active_privacy = CustomerDataRightsRequest.objects.filter(status__in=active_privacy_statuses)
+    overdue_ticket_ids = [
+        item.pk for item in active_tickets.only("pk", "created_at", "priority", "status")
+        if ticket_response_sla(item, now)["overdue"]
+    ]
+    overdue_privacy_ids = [
+        item.pk for item in active_privacy.only("pk", "received_at", "status")
+        if privacy_review_overdue(item, now)["overdue"]
+    ]
+
+    unassigned_tickets = active_tickets.filter(assigned_to__isnull=True).select_related("requester").order_by("created_at")[:50]
+    unassigned_privacy = active_privacy.filter(assigned_to__isnull=True).select_related("requester").order_by("received_at")[:50]
+
+    ticket_type = ContentType.objects.get_for_model(SupportTicket)
+    privacy_type = ContentType.objects.get_for_model(CustomerDataRightsRequest)
+    escalation_history = list(
+        LogEntry.objects.filter(
+            content_type__in=(ticket_type, privacy_type),
+            change_message__icontains="Escalated",
+        ).select_related("user", "content_type").order_by("-action_time")[:20]
+    )
+    return render(request, "support/staff_supervisor_control_centre.html", {
+        "workload": workload,
+        "staff_supervisors": staff,
+        "unassigned_tickets": unassigned_tickets,
+        "unassigned_privacy": unassigned_privacy,
+        "escalation_history": escalation_history,
+        "metrics": {
+            "active_tickets": active_tickets.count(),
+            "active_privacy": active_privacy.count(),
+            "unassigned_tickets": active_tickets.filter(assigned_to__isnull=True).count(),
+            "unassigned_privacy": active_privacy.filter(assigned_to__isnull=True).count(),
+            "overdue_tickets": len(overdue_ticket_ids),
+            "overdue_privacy": len(overdue_privacy_ids),
+        },
+        "overdue_ticket_ids": set(overdue_ticket_ids),
+        "overdue_privacy_ids": set(overdue_privacy_ids),
+        "division_scope_note": "Current support and privacy records do not carry a division field. This view therefore reports the shared Customer Care workload only; division-level attribution is not yet available.",
+    })
+
+
+@login_required
+@require_POST
+def staff_supervisor_reassign_ticket(request, ticket_id):
+    """Reassign an active ticket to an active staff member with an admin audit."""
+    from django.contrib.auth import get_user_model
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from notifications.models import Notification
+
+    if not request.user.is_staff:
+        raise PermissionDenied
+    User = get_user_model()
+    assignee = get_object_or_404(User, pk=request.POST.get("assignee_id"), is_staff=True, is_active=True)
+    active = (SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS, SupportTicket.Status.WAITING_CUSTOMER)
+    with transaction.atomic():
+        ticket = get_object_or_404(SupportTicket.objects.select_for_update(), pk=ticket_id)
+        if ticket.status not in active:
+            messages.error(request, "Only active support tickets can be reassigned.")
+            return redirect("support:staff_supervisor_control_centre")
+        previous = ticket.assigned_to_id
+        if previous != assignee.pk:
+            ticket.assigned_to = assignee
+            ticket.save(update_fields=("assigned_to", "updated_at"))
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(SupportTicket).pk,
+                object_id=str(ticket.pk), object_repr=str(ticket)[:200],
+                action_flag=CHANGE,
+                change_message=f"Supervisor reassigned support ticket; previous assignee id: {previous or 'none'}, new assignee id: {assignee.pk}.",
+            )
+            Notification.objects.create(
+                user=assignee, title="Support ticket assigned",
+                message=f"{ticket.reference} has been assigned to you. Open the staff Customer Care dashboard.",
+                kind="support_assignment", notification_type="account",
+                related_id=ticket.pk, related_type="support_ticket",
+            )
+    messages.success(request, f"{ticket.reference} was assigned to {assignee.username}.")
+    return redirect("support:staff_supervisor_control_centre")
+
+
+@login_required
+@require_POST
+def staff_supervisor_reassign_privacy(request, request_id):
+    """Reassign an active privacy request with append-only and admin audit history."""
+    from django.contrib.auth import get_user_model
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from notifications.models import Notification
+    from users.models import CustomerDataRightsRequest, CustomerDataRightsEvent
+
+    if not request.user.is_staff:
+        raise PermissionDenied
+    User = get_user_model()
+    assignee = get_object_or_404(User, pk=request.POST.get("assignee_id"), is_staff=True, is_active=True)
+    active = {
+        CustomerDataRightsRequest.Status.RECEIVED,
+        CustomerDataRightsRequest.Status.REVIEWING,
+        CustomerDataRightsRequest.Status.NEEDS_INFORMATION,
+        CustomerDataRightsRequest.Status.APPROVED,
+    }
+    with transaction.atomic():
+        item = get_object_or_404(CustomerDataRightsRequest.objects.select_for_update(), pk=request_id)
+        if item.status not in active:
+            messages.error(request, "Only active privacy requests can be reassigned.")
+            return redirect("support:staff_supervisor_control_centre")
+        previous = item.assigned_to_id
+        if previous != assignee.pk:
+            item.assigned_to = assignee
+            item.save(update_fields=("assigned_to", "updated_at"))
+            CustomerDataRightsEvent.objects.create(
+                request=item, actor=request.user, previous_status=item.status,
+                new_status=item.status,
+                note=f"Supervisor reassignment; previous assignee id: {previous or 'none'}, new assignee id: {assignee.pk}.",
+            )
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(CustomerDataRightsRequest).pk,
+                object_id=str(item.pk), object_repr=str(item)[:200],
+                action_flag=CHANGE,
+                change_message=f"Supervisor reassigned privacy request; previous assignee id: {previous or 'none'}, new assignee id: {assignee.pk}.",
+            )
+            Notification.objects.create(
+                user=assignee, title="Privacy request assigned",
+                message=f"Privacy request #{item.pk} has been assigned to you. Open the staff Customer Care dashboard.",
+                kind="privacy_assignment", notification_type="account",
+                related_id=item.pk, related_type="privacy_request",
+            )
+    messages.success(request, f"Privacy request #{item.pk} was assigned to {assignee.username}.")
+    return redirect("support:staff_supervisor_control_centre")
