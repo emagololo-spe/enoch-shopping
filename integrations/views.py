@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .private_storage import verify_private_trade_storage, _build_s3_client
 from .trade_uploads import TradeUploadError, store_quarantined_trade_upload
-from .models import GeneralMediaAsset, GeneralMediaModerationEvent
+from .models import GeneralMediaAsset, GeneralMediaModerationEvent, GeneralMediaPublicAccessEvent
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
     PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord, TradeEvidenceAccessEvent,
@@ -644,11 +644,28 @@ def general_media_moderation_center(request):
     if status_filter in allowed_statuses:
         assets = assets.filter(processing_status=status_filter)
     assets = assets[:100]
+    # Operational counters expose aggregate workflow health only, never asset
+    # locations, identities, checksums, or individual customer activity.
+    status_counts = GeneralMediaAsset.objects.aggregate(
+        total=models.Count("id"),
+        queued=models.Count("id", filter=models.Q(processing_status=GeneralMediaAsset.ProcessingStatus.QUEUED)),
+        scanning=models.Count("id", filter=models.Q(processing_status=GeneralMediaAsset.ProcessingStatus.SCANNING)),
+        scan_errors=models.Count("id", filter=models.Q(processing_status=GeneralMediaAsset.ProcessingStatus.ERROR)),
+        infected=models.Count("id", filter=models.Q(processing_status=GeneralMediaAsset.ProcessingStatus.INFECTED)),
+        pending_moderation=models.Count("id", filter=models.Q(processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN, moderation_status=GeneralMediaAsset.ModerationStatus.PENDING)),
+        released=models.Count("id", filter=models.Q(processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED)),
+    )
+    day_ago = timezone.now() - timezone.timedelta(hours=24)
+    recent_public_deliveries = GeneralMediaPublicAccessEvent.objects.filter(
+        delivered_at__gte=day_ago,
+    ).count()
     return render(request, "integrations/general_media_moderation_center.html", {
         "assets": assets,
         "status_filter": status_filter if status_filter in allowed_statuses else "",
         "status_choices": GeneralMediaAsset.ProcessingStatus.choices,
         "moderation_actions": GeneralMediaModerationEvent.Action.choices,
+        "status_counts": status_counts,
+        "recent_public_deliveries": recent_public_deliveries,
     })
 
 
