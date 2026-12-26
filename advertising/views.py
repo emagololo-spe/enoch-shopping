@@ -3,7 +3,7 @@ from rest_framework import viewsets, permissions, status
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import get_object_or_404, redirect, render
-from django.http import HttpResponse
+from django.http import HttpResponse, StreamingHttpResponse
 from django.views.decorators.http import require_http_methods
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -845,3 +845,41 @@ def advertiser_campaign_center(request):
             "summary": summary,
         },
     )
+
+
+def public_advertising_media(request, creative_type, creative_id, slot):
+    """Stream only media attached to an active, paid and fully released creative."""
+    from .general_media_delivery import (
+        AdvertisingMediaDeliveryError, open_public_advertising_media,
+    )
+
+    try:
+        asset, body = open_public_advertising_media(
+            creative_type, creative_id, slot,
+        )
+    except AdvertisingMediaDeliveryError:
+        return HttpResponse("Media not found.", status=404, content_type="text/plain")
+
+    def chunks():
+        try:
+            while True:
+                chunk = body.read(64 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            close = getattr(body, "close", None)
+            if close:
+                close()
+
+    response = StreamingHttpResponse(
+        chunks(), content_type=asset.content_type,
+    )
+    response["Content-Length"] = str(asset.file_size_bytes)
+    response["Content-Disposition"] = "inline"
+    response["Cache-Control"] = "private, no-store, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Referrer-Policy"] = "no-referrer"
+    response["Content-Security-Policy"] = "sandbox"
+    return response
