@@ -101,7 +101,7 @@ def partner_network(request):
 @staff_member_required
 def partnership_enquiries(request):
     enquiries = PartnershipEnquiry.objects.select_related("reviewed_by")
-    return render(request, "integrations/partnership_enquiries.html", {"enquiries": enquiries})
+    return render(request, "integrations/partnership_enquiries.html", {"enquiries": enquiries, "status_choices": PartnershipEnquiry.Status.choices})
 
 
 @login_required
