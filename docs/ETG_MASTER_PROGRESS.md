@@ -2806,3 +2806,13 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Added statement controls and report tables to the staff ETG Financial Control Centre.
 - Draft journals are excluded; amounts are never converted or combined across currencies. No missing opening balances or transactions are fabricated.
 - Reports explicitly disclose that formal period close, tax, depreciation, retained-earnings transfer and audited statutory statements remain future work.
+
+
+## ETG accounting periods and controlled close — 2026-12-26
+- Added staff-only accounting period creation and listing with unique codes, date validation and non-overlapping date ranges.
+- Added a transactional close workflow. It blocks closure while draft journals remain in the period and requires an active equity account selected for retained earnings.
+- Closing journals reverse income and expense balances and transfer the net result into retained earnings, separately for each currency. The close action records the actor, timestamp, selected account and closing journal references in the append-only finance audit log.
+- Journal posting now checks the matching accounting period and rejects postings into a closed period. Legacy dates without a configured period retain the existing posting behavior.
+- Posted closing journals remain immutable. Corrections require a separately prepared reversal journal; period reopening is not exposed.
+- Added regression tests for profit transfer, balance, audit record, closed-period posting rejection, draft-journal close blocking, staff-only access and overlapping period rejection.
+- CI is pending for the period-close implementation. The financial statement and period-close features are operational development code only; production migration, independent finance approval and statutory audit controls have not been performed.
