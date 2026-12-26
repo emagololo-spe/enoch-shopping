@@ -155,7 +155,7 @@ def staff_customer_care_dashboard(request):
         "active_privacy": privacy.filter(status__in=active_privacy_statuses).count(),
         "unassigned_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to__isnull=True).count(),
         "ageing_privacy": privacy.filter(status__in=active_privacy_statuses, received_at__lt=cutoff).count(),
-        "overdue_privacy_review": privacy.filter(status__in=active_privacy_statuses, received_at__lt=now - timedelta(days=7)).count(),
+        "overdue_privacy_review": sum(1 for row in privacy.filter(status__in=active_privacy_statuses).only("received_at", "status") if privacy_review_overdue(row, now)["overdue"]),
         "my_active_tickets": tickets.filter(status__in=active_ticket_statuses, assigned_to=request.user).count(),
         "my_active_privacy": privacy.filter(status__in=active_privacy_statuses, assigned_to=request.user).count(),
     }
