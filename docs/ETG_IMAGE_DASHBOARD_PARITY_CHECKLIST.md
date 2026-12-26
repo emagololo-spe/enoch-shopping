@@ -619,3 +619,9 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] API Finance Viewer+ scope remains authoritative; ordinary staff cannot read global queues.
 - [ ] CI verification pending.
 - [ ] Sensitive approvals and provider settlement remain separate controlled workflows.
+
+
+## Finance operations workspace validation note (2026-12-26)
+- [x] Corrected the read-only queue test to expect the permission-layer 403 for a Finance Viewer write attempt.
+- [ ] Re-run full CI against the corrected branch head before marking the Finance workspace verified.
+- [x] Read-only UI and API design retained; no financial approval or settlement action added to the workspace.
