@@ -18,6 +18,14 @@ class AdvertisingMediaDeliveryError(Exception):
     """The requested creative is not eligible for public media delivery."""
 
 
+class AdvertisingMediaRangeNotSatisfiable(AdvertisingMediaDeliveryError):
+    """A single requested byte range cannot be served for this asset."""
+
+    def __init__(self, size):
+        self.size = size
+        super().__init__("Requested byte range is not satisfiable.")
+
+
 _TARGETS = {
     ("banner", "image"): (Banner, "media_asset", GeneralMediaAsset.AssetType.AD_BANNER, {"image/png", "image/jpeg", "image/webp"}),
     ("videoad", "video_file"): (VideoAd, "video_media_asset", GeneralMediaAsset.AssetType.AD_VIDEO, {"video/mp4", "video/webm"}),
@@ -47,7 +55,7 @@ def _parse_single_byte_range(range_header, size):
     if not range_header:
         return None
     if not range_header.startswith("bytes=") or "," in range_header:
-        raise AdvertisingMediaDeliveryError("Invalid byte range.")
+        raise AdvertisingMediaRangeNotSatisfiable(size)
     value = range_header[6:].strip()
     match = re.fullmatch(r"(\d*)-(\d*)", value)
     if not match or (not match.group(1) and not match.group(2)):
@@ -115,7 +123,7 @@ def open_public_advertising_media(
             raise AdvertisingMediaDeliveryError("Media not found.")
         byte_range = _parse_single_byte_range(range_header, asset.file_size_bytes)
         if range_header and slot != "video_file":
-            raise AdvertisingMediaDeliveryError("Byte ranges are supported for video only.")
+            raise AdvertisingMediaRangeNotSatisfiable(size)
         get_args = {"Bucket": bucket, "Key": asset.private_object_key, "IfMatch": etag}
         if byte_range:
             get_args["Range"] = f"bytes={byte_range[0]}-{byte_range[1]}"
