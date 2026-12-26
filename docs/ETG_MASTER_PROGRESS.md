@@ -2994,3 +2994,15 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [ ] CI for worker, protocol tests and migrations is pending.
 - [ ] No ClamAV daemon or private bucket has been provisioned; worker is not deployed and both feature switches remain false.
 - [ ] No upload, quarantine writer, clean-object promotion or retrieval path exists yet.
+
+
+### Quarantine upload service foundation
+- [x] Added a server-side quarantine writer with upload and malware-scan feature switches disabled by default.
+- [x] Requires verified private bucket controls and an enabled malware-scan pipeline before accepting bytes.
+- [x] Uses a generated UUID object key under the quarantine/ prefix; caller-supplied paths and filenames are never used as storage keys.
+- [x] Enforces a hard byte limit while streaming and validates PDF, JPEG, PNG or WebP file signatures rather than trusting browser MIME or filename extensions.
+- [x] Calculates SHA-256 and size while streaming; stores as application/octet-stream with attachment disposition and a server-side detected-type metadata value.
+- [x] Provider failures are sanitised; the helper exposes no public URL, presigned URL, download or clean-object promotion.
+- [ ] The upload helper is not yet exposed by a web form or route; no documents can be uploaded through ETG's UI.
+- [ ] Add database record/queue orchestration, cleanup recovery, authenticated staff upload UI, private retrieval, access auditing and retention before production use.
+- [ ] No storage bucket or ClamAV daemon is provisioned; feature switches remain false.
