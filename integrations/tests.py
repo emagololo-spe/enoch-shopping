@@ -1,5 +1,6 @@
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from unittest.mock import Mock, patch
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -647,7 +648,7 @@ class TradeEvidenceMalwareGateTests(TestCase):
         self.assertEqual(self.evidence.review_status, TradeEvidenceRecord.ReviewStatus.PENDING)
 
     def test_scan_result_requires_scanner_identity_and_reference(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValidationError):
             record_trusted_scan_result(
                 self.evidence,
                 outcome=TradeEvidenceRecord.ScanStatus.CLEAN,
