@@ -626,6 +626,8 @@ class AccountingPeriodListCreateView(StaffAPIView):
             return Response({"detail": "End date must not precede start date."}, status=400)
         if AccountingPeriod.objects.filter(start_date__lte=end_date, end_date__gte=start_date).exists():
             return Response({"detail": "Accounting periods cannot overlap; adjust the date range."}, status=400)
+        if AccountingPeriod.objects.filter(code=code).exists():
+            return Response({"detail": "An accounting period with this code already exists."}, status=400)
         try:
             period = AccountingPeriod.objects.create(
                 code=code, name=name, start_date=start_date, end_date=end_date,
@@ -643,8 +645,12 @@ class AccountingPeriodListCreateView(StaffAPIView):
 class AccountingPeriodCloseView(StaffAPIView):
     def post(self, request, pk):
         try:
+            retained_account_id = int(request.data.get("retained_earnings_account"))
+        except (TypeError, ValueError):
+            return Response({"detail": "A valid retained-earnings equity account ID is required."}, status=400)
+        try:
             period, closing_refs = close_accounting_period(
-                pk, request.user, request.data.get("retained_earnings_account"),
+                pk, request.user, retained_account_id,
             )
         except AccountingPeriod.DoesNotExist:
             return Response({"detail": "Accounting period not found."}, status=404)
