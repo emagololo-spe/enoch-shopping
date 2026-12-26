@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import AIProviderConfig, Conversation, Message
-from .services import AIProviderUnavailable, generate_reply, provider_readiness
+from .services import (\n    AIProviderUnavailable, build_public_marketplace_context, generate_reply, provider_readiness,\n)\nfrom catalog.models import Category, Product\nfrom sellers.models import SellerProfile
 
 
 class ETGAIAssistantTests(TestCase):
@@ -105,3 +105,96 @@ class ETGAIAssistantTests(TestCase):
         self.assertEqual(Message.objects.filter(conversation=self.conversation, role=Message.Role.ASSISTANT).count(), 1)
         self.assertIn("Hello from the test provider.", Message.objects.get(conversation=self.conversation, role=Message.Role.ASSISTANT).content)
         mock_urlopen.assert_called_once()
+
+
+
+class ETGAIPublicMarketplaceContextTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            username="catalog-ai-user",
+            email="catalog-ai-user@example.test",
+            password="Strong-test-password-123",
+        )
+        self.conversation = Conversation.objects.create(
+            owner=self.user,
+            division=Conversation.Division.MARKETPLACE,
+        )
+        self.category = Category.objects.create(name="Solar Equipment", slug="solar-equipment")
+        self.verified_user = User.objects.create_user(
+            username="verified-ai-seller",
+            email="verified-ai-seller@example.test",
+            password="Strong-test-password-123",
+        )
+        self.verified_seller = SellerProfile.objects.create(
+            user=self.verified_user,
+            store_name="Verified Solar Store",
+            store_slug="verified-solar-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        self.pending_user = User.objects.create_user(
+            username="pending-ai-seller",
+            email="pending-ai-seller@example.test",
+            password="Strong-test-password-123",
+        )
+        self.pending_seller = SellerProfile.objects.create(
+            user=self.pending_user,
+            store_name="Pending Solar Store",
+            store_slug="pending-solar-store",
+        )
+
+    def make_product(self, name, slug, sku, seller=None, status=Product.Status.ACTIVE):
+        return Product.objects.create(
+            name=name,
+            slug=slug,
+            description="Solar panel for home power",
+            category=self.category,
+            seller=seller,
+            sku=sku,
+            price="250000.00",
+            currency="UGX",
+            stock_quantity=3,
+            status=status,
+        )
+
+    def test_context_contains_only_active_platform_and_verified_seller_products(self):
+        self.make_product("Platform Solar Panel", "platform-solar-panel", "AI-SOLAR-001")
+        self.make_product("Verified Solar Panel", "verified-solar-panel", "AI-SOLAR-002", self.verified_seller)
+        self.make_product("Pending Seller Solar Panel", "pending-solar-panel", "AI-SOLAR-003", self.pending_seller)
+        self.make_product("Draft Solar Panel", "draft-solar-panel", "AI-SOLAR-004", status=Product.Status.DRAFT)
+
+        context = build_public_marketplace_context(
+            self.conversation,
+            "Find solar panel options",
+        )
+
+        self.assertIn("Platform Solar Panel", context)
+        self.assertIn("Verified Solar Panel", context)
+        self.assertNotIn("Pending Seller Solar Panel", context)
+        self.assertNotIn("Draft Solar Panel", context)
+        self.assertNotIn("AI-SOLAR-", context)
+        self.assertNotIn("exact stock counts", context.lower())
+
+    def test_inactive_category_and_unmatched_queries_return_no_context(self):
+        self.category.is_active = False
+        self.category.save(update_fields=["is_active"])
+        self.make_product("Inactive Category Solar", "inactive-category-solar", "AI-SOLAR-005")
+        self.assertEqual(
+            build_public_marketplace_context(self.conversation, "solar panel"),
+            "",
+        )
+        self.category.is_active = True
+        self.category.save(update_fields=["is_active"])
+        self.assertEqual(
+            build_public_marketplace_context(self.conversation, "rare unrelated telescope"),
+            "",
+        )
+
+    def test_other_divisions_never_receive_marketplace_context(self):
+        self.make_product("Platform Solar Panel", "platform-solar-panel-2", "AI-SOLAR-006")
+        self.conversation.division = Conversation.Division.FINANCE
+        self.conversation.save(update_fields=["division"])
+        self.assertEqual(
+            build_public_marketplace_context(self.conversation, "solar panel"),
+            "",
+        )
