@@ -1528,4 +1528,7 @@ class GeneralMediaOperationsHealthSummaryTests(TestCase):
         self.assertEqual(response.context["status_counts"]["released"], 1)
         self.assertEqual(response.context["recent_public_deliveries"], 1)
         self.assertContains(response, "Public deliveries · 24h")
+        self.assertContains(response, "Private media storage")
+        self.assertContains(response, "Disabled")
+        self.assertContains(response, "does not contact the storage provider")
         self.assertNotContains(response, "media-quarantine/health-summary")
