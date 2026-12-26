@@ -123,3 +123,10 @@ ETG Group identity and Enock Shopping marketplace profiles are separate records 
 - ETG group staff and administrator access is granted through the existing controlled access-management process; editing an ETG profile does not grant privileges.
 - The ETG dashboard account links now point to `/etg/account/`; the existing `/account/` route remains the Enock Shopping profile experience.
 - The new ETG profile page is sign-in protected and only edits the current user's ETG profile. It does not edit the marketplace role or customer/seller records.
+
+
+## Marketplace brand relationship
+Enock Shopping retains its own marketplace name, visual identity, customer and seller
+profiles, catalogue, orders and commerce workflows. Its shared site shell identifies
+it as an Elevate Technologies Group (ETG) company. ETG group identity and permissions
+remain separate from marketplace customer/seller identity.
