@@ -8,10 +8,11 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.db import models
+from django.db import models, transaction
 from django.views.decorators.http import require_POST
 
-from .private_storage import verify_private_trade_storage
+from .private_storage import verify_private_trade_storage, _build_s3_client
+from .trade_uploads import TradeUploadError, store_quarantined_trade_upload
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
     PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
@@ -363,6 +364,8 @@ def trade_evidence_register(request):
         "reviews": reviews,
         "evidence_types": evidence_types,
         "review_statuses": TradeEvidenceRecord.ReviewStatus.choices,
+        "uploads_enabled": bool(getattr(settings, "ETG_TRADE_UPLOAD_ENABLED", False)),
+        "upload_max_bytes": int(getattr(settings, "ETG_TRADE_UPLOAD_MAX_BYTES", 20 * 1024 * 1024)),
     })
 
 
@@ -402,6 +405,71 @@ def create_trade_evidence_record(request):
             change_message="Private trade evidence metadata record created.",
         )
         messages.success(request, "Private evidence metadata recorded. No file was uploaded or copied by this form.")
+    return redirect("integrations:trade_evidence_register")
+
+
+@login_required
+@staff_member_required
+@require_POST
+def upload_trade_evidence(request):
+    """Upload one staff-submitted document to quarantine and enqueue its scan."""
+    if not getattr(settings, "ETG_TRADE_UPLOAD_ENABLED", False):
+        messages.error(request, "Secure evidence uploads are currently disabled.")
+        return redirect("integrations:trade_evidence_register")
+    compliance_review = get_object_or_404(TradeComplianceReview, pk=request.POST.get("compliance_review"))
+    uploaded_file = request.FILES.get("evidence_file")
+    document_type = request.POST.get("document_type", "")
+    title = request.POST.get("title", "").strip()
+    issuing_country = request.POST.get("issuing_country", "").strip()[:80]
+    reference_number = request.POST.get("reference_number", "").strip()[:120]
+    if not uploaded_file:
+        messages.error(request, "Choose a document to upload.")
+        return redirect("integrations:trade_evidence_register")
+    if document_type not in {value for value, _label in TradeEvidenceRecord.DocumentType.choices}:
+        messages.error(request, "Choose a valid evidence document type.")
+        return redirect("integrations:trade_evidence_register")
+    if not title or len(title) > 180:
+        messages.error(request, "Enter a document title of 1 to 180 characters.")
+        return redirect("integrations:trade_evidence_register")
+
+    stored = None
+    try:
+        stored = store_quarantined_trade_upload(uploaded_file)
+        record = TradeEvidenceRecord(
+            compliance_review=compliance_review, document_type=document_type,
+            title=title, issuing_country=issuing_country,
+            reference_number=reference_number,
+            storage_backend=stored["storage_backend"],
+            private_object_key=stored["private_object_key"],
+            sha256_checksum=stored["sha256_checksum"],
+            content_type=stored["content_type"],
+            file_size_bytes=stored["file_size_bytes"],
+            scan_status=TradeEvidenceRecord.ScanStatus.QUEUED,
+            review_status=TradeEvidenceRecord.ReviewStatus.PENDING,
+            recorded_by=request.user,
+        )
+        with transaction.atomic():
+            record.full_clean()
+            record.save()
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(TradeEvidenceRecord).pk,
+                object_id=str(record.pk), object_repr=str(record)[:200],
+                action_flag=1,
+                change_message="Trade evidence uploaded to private quarantine and queued for malware scanning.",
+            )
+    except (TradeUploadError, ValidationError, ValueError, KeyError):
+        if stored:
+            try:
+                _build_s3_client().delete_object(
+                    Bucket=settings.ETG_TRADE_STORAGE_BUCKET,
+                    Key=stored["private_object_key"],
+                )
+            except Exception:
+                pass
+        messages.error(request, "The evidence upload could not be completed. Check the file and security configuration.")
+    else:
+        messages.success(request, "Evidence uploaded to private quarantine and queued for malware scanning. It is not yet approved.")
     return redirect("integrations:trade_evidence_register")
 
 
