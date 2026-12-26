@@ -16,3 +16,5 @@ paypalrestsdk>=1.13,<2
 qrcode[pil]>=8.2,<9
 # Required by ETG private S3-compatible trade evidence storage and quarantine worker
 boto3>=1.35,<2
+# Optional S3-compatible Django media storage (disabled until configured)
+django-storages[s3]>=1.14,<2
