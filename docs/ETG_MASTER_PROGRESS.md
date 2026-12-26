@@ -3608,3 +3608,14 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Defined the application quality workflow: detect via GitHub Actions and safe runtime checks; explain and prioritise issues; propose minimal fixes with regression tests; verify on the exact commit; release only through authorised review and controlled deployment.
 - Safety boundary: the running website must not execute arbitrary shell commands, modify source or production data, expose secrets, or deploy automatic fixes. Code repairs remain reviewable Git changes verified by CI.
 - Next implementation milestone: central ETG Application Health and Quality Centre, aggregating CI outcomes and safe runtime diagnostics. This is not yet implemented by the documentation change.
+
+
+## ETG dashboard image implementation — 2026-12-26
+
+- Resumed the visual-interface work from the master reference image rather than starting the Application Health & Quality Centre.
+- Updated the existing ETG dashboard template with the six pictured Quick Actions: Create Store, Post Content, Start Live, Join Meeting, Check Orders and View Reports.
+- Existing actions link to their current workspace destinations. Creator publishing, live streaming and meeting actions are visibly marked as unavailable until their services are built/connected; no fake active controls were added.
+- Fixed malformed escaped-newline markup and a duplicate logistics anchor ID.
+- Added dashboard regression assertions and updated the image-parity checklist.
+- Changes are on `solid-invention`; wait for CI before calling them verified. The ETG dashboard remains the group home, and Enock Shopping Center remains its Marketplace division.
+- No merge to `main`, production migration or deployment was performed.
