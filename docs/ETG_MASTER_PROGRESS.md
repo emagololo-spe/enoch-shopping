@@ -2815,4 +2815,5 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - Journal posting now checks the matching accounting period and rejects postings into a closed period. Legacy dates without a configured period retain the existing posting behavior.
 - Posted closing journals remain immutable. Corrections require a separately prepared reversal journal; period reopening is not exposed.
 - Added regression tests for profit transfer, balance, audit record, closed-period posting rejection, draft-journal close blocking, staff-only access and overlapping period rejection.
-- CI is pending for the period-close implementation. The financial statement and period-close features are operational development code only; production migration, independent finance approval and statutory audit controls have not been performed.
+- Profit & Loss excludes flagged closing journals so historical period performance remains visible; the Balance Sheet includes closing journals so the retained-earnings transfer is reflected.
+- Added tests for zero-net periods, multi-currency closing, net-loss transfer and financial statements after close. CI is pending for the latest commits. These are operational development controls only; production migration, independent finance approval and statutory audit controls have not been performed.
