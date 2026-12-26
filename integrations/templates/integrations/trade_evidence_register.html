@@ -23,16 +23,16 @@
   <section class="card border-0 shadow-sm mb-4"><div class="card-body">
     <h2 class="h5">{{ review.opportunity.title }}</h2>
     <p class="small text-muted">{{ review.opportunity.origin_country }} → {{ review.opportunity.destination_country }} · Compliance review: {{ review.get_status_display }}</p>
-    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Evidence</th><th>Reference</th><th>Storage alias</th><th>Review</th><th>Action</th></tr></thead><tbody>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Evidence</th><th>Reference</th><th>Storage alias</th><th>Malware scan</th><th>Review</th><th>Action</th></tr></thead><tbody>
     {% for item in review.evidence_records.all %}
-    <tr><td>{{ item.get_document_type_display }}<br><strong>{{ item.title }}</strong><br><small>{{ item.issuing_country }}</small></td><td>{{ item.reference_number|default:"—" }}</td><td>{{ item.storage_backend|default:"Not linked" }}</td><td>{{ item.get_review_status_display }}</td><td>
+    <tr><td>{{ item.get_document_type_display }}<br><strong>{{ item.title }}</strong><br><small>{{ item.issuing_country }}</small></td><td>{{ item.reference_number|default:"—" }}</td><td>{{ item.storage_backend|default:"Not linked" }}</td><td>{{ item.get_scan_status_display }}{% if item.scanned_at %}<br><small>{{ item.scanner_name }} · {{ item.scanned_at }}</small>{% endif %}</td><td>{{ item.get_review_status_display }}</td><td>
       <form method="post" action="{% url 'integrations:update_trade_evidence_record' item.pk %}" class="d-flex flex-column gap-2">{% csrf_token %}
         <select class="form-select form-select-sm" name="review_status" aria-label="Evidence review status">{% for value,label in review_statuses %}<option value="{{ value }}" {% if item.review_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         <input class="form-control form-control-sm" name="private_review_note" maxlength="2000" placeholder="Private review note" value="{{ item.private_review_note }}">
         <button class="btn btn-outline-primary btn-sm" type="submit">Save</button>
       </form>
     </td></tr>
-    {% empty %}<tr><td colspan="5" class="text-muted">No evidence metadata records for this review.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="6" class="text-muted">No evidence metadata records for this review.</td></tr>{% endfor %}
     </tbody></table></div>
     <details class="mt-3"><summary class="fw-semibold">Register evidence metadata</summary>
       <form method="post" action="{% url 'integrations:create_trade_evidence_record' %}" class="row g-2 mt-2">{% csrf_token %}
