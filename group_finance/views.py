@@ -11,13 +11,13 @@ from rest_framework.views import APIView
 
 from commissions.models import CommissionEntry, RefundAdjustment
 
-from .models import JournalLine, BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent, LedgerAccount, JournalEntry
+from .models import AccountingPeriod, JournalLine, BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent, LedgerAccount, JournalEntry
 from .serializers import (
     BusinessDivisionSerializer, ExpenseCategorySerializer,
     BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer, IncomeRecordSerializer, AssetRecordSerializer, AssetEventSerializer,
     LedgerAccountSerializer, JournalEntryWriteSerializer, JournalEntryReadSerializer,
 )
-from .services import approve_budget, review_expense, settle_expense, review_income_record, review_asset_event, post_journal_entry
+from .services import approve_budget, review_expense, settle_expense, review_income_record, review_asset_event, post_journal_entry, close_accounting_period
 
 
 ZERO = Decimal("0.00")
@@ -598,4 +598,61 @@ class LedgerReconciliationView(StaffAPIView):
                 "It does not create, repair, backfill or post journals. Review every discrepancy before any separately approved correction.",
                 "Historical source records without deterministic journals are reported; no opening balances or missing entries are invented.",
             ],
+        })
+
+
+class AccountingPeriodListCreateView(StaffAPIView):
+    def get(self, request):
+        periods = AccountingPeriod.objects.select_related(
+            "created_by", "closed_by", "retained_earnings_account",
+        ).all()
+        return Response([{
+            "id": period.pk, "code": period.code, "name": period.name,
+            "start_date": period.start_date.isoformat(),
+            "end_date": period.end_date.isoformat(), "status": period.status,
+            "closed_by": period.closed_by.username if period.closed_by_id else None,
+            "closed_at": period.closed_at.isoformat() if period.closed_at else None,
+            "retained_earnings_account": period.retained_earnings_account.code if period.retained_earnings_account_id else None,
+        } for period in periods])
+
+    def post(self, request):
+        code = str(request.data.get("code", "")).strip().upper()
+        name = str(request.data.get("name", "")).strip()
+        start_date = parse_date(str(request.data.get("start_date", "")))
+        end_date = parse_date(str(request.data.get("end_date", "")))
+        if not code or not name or not start_date or not end_date:
+            return Response({"detail": "Code, name, start date and end date are required (dates use YYYY-MM-DD)."}, status=400)
+        if end_date < start_date:
+            return Response({"detail": "End date must not precede start date."}, status=400)
+        if AccountingPeriod.objects.filter(start_date__lte=end_date, end_date__gte=start_date).exists():
+            return Response({"detail": "Accounting periods cannot overlap; adjust the date range."}, status=400)
+        try:
+            period = AccountingPeriod.objects.create(
+                code=code, name=name, start_date=start_date, end_date=end_date,
+                created_by=request.user,
+            )
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response({
+            "id": period.pk, "code": period.code, "name": period.name,
+            "start_date": period.start_date.isoformat(), "end_date": period.end_date.isoformat(),
+            "status": period.status,
+        }, status=201)
+
+
+class AccountingPeriodCloseView(StaffAPIView):
+    def post(self, request, pk):
+        try:
+            period, closing_refs = close_accounting_period(
+                pk, request.user, request.data.get("retained_earnings_account"),
+            )
+        except AccountingPeriod.DoesNotExist:
+            return Response({"detail": "Accounting period not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response({
+            "id": period.pk, "code": period.code, "status": period.status,
+            "closed_at": period.closed_at.isoformat(),
+            "closing_journals": closing_refs,
+            "message": "Period closed. Posted closing journals are immutable; corrections require reversal journals.",
         })
