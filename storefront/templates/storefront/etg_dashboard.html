@@ -45,7 +45,7 @@
       <a class="top-icon mobile-menu" href="#mobile-modules" aria-label="Open modules"><i class="fa-solid fa-bars"></i></a>
       <a class="top-icon" href="/notifications/" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}"><i class="fa-regular fa-bell"></i>{% if unread_notification_count %}<span class="count-badge" aria-hidden="true">{{ unread_notification_count }}</span>{% endif %}</a>
       <a class="top-icon" href="{% if request.user.is_authenticated %}/messages/{% else %}/login/{% endif %}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}"><i class="fa-regular fa-envelope"></i>{% if unread_message_count %}<span class="count-badge" aria-hidden="true">{{ unread_message_count }}</span>{% endif %}</a>
-      <a class="profile" href="/account/"><span class="avatar"><i class="fa-regular fa-user"></i></span><span>My Workspace</span></a>
+      <a class="profile" href="/etg/account/"><span class="avatar"><i class="fa-regular fa-user"></i></span><span>My Workspace</span></a>
     </div>
   </header>
   <div class="layout">
