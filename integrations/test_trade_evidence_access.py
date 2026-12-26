@@ -69,6 +69,7 @@ class StaffTradeEvidenceRetrievalTests(TestCase):
         client = Mock()
         client.head_object.return_value = {
             "ContentLength": 11,
+            "ETag": "\"test-etag\"",
             "Metadata": {"sha256": self.checksum},
         }
         client.get_object.return_value = {"Body": body}
@@ -89,7 +90,7 @@ class StaffTradeEvidenceRetrievalTests(TestCase):
         self.assertEqual(event.accessed_by, self.staff)
         self.assertEqual(event.storage_key, "approved/test-object")
         client.get_object.assert_called_once_with(
-            Bucket="etg-private-test", Key="approved/test-object"
+            Bucket="etg-private-test", Key="approved/test-object", IfMatch="\"test-etag\""
         )
 
     @patch("integrations.views._build_s3_client")
@@ -117,6 +118,7 @@ class StaffTradeEvidenceRetrievalTests(TestCase):
         client = Mock()
         client.head_object.return_value = {
             "ContentLength": 11,
+            "ETag": "\"test-etag\"",
             "Metadata": {"sha256": "d" * 64},
         }
         build_client.return_value = client
