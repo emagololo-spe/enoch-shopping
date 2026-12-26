@@ -3260,3 +3260,15 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Updated the two assertions to inspect `results` rather than counting pagination metadata keys.
 - Production refund filtering and permission behaviour were not changed by this correction.
 - Correction committed as `6681af7f9e9cc5cd134c63032d4d81020cb9fe95`; fresh CI verification pending.
+
+
+
+## Finance operational control centre — unified queues (2026-12-26)
+
+- Added the read-only Finance endpoint `/api/admin/group-finance/operations/queues/` to present customer refund requests and seller payout records in one staff workspace.
+- Queue rows include their existing approval/settlement history and operational evidence references; payout destination references are intentionally excluded.
+- Added currency-and-status totals independently for refunds and payouts. Different currencies are never combined.
+- Finance division Viewer+ access is inherited from the existing Finance API permission; the endpoint has no write methods. Review and settlement remain separate, controlled workflows.
+- Automated tests cover unscoped-staff denial, viewer read access, read-only behaviour, amount grouping and destination-reference exclusion.
+- No new dependency or database migration. Provider transfers and bank/mobile-money statement reconciliation remain external integrations; this queue does not initiate payments.
+- Latest baseline CI for the preceding refund pagination correction passed. CI for this new queue change is pending; no production deployment or live financial-record changes.
