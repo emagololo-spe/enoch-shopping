@@ -3401,3 +3401,13 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Rejected assets become terminal. Release only changes internal workflow state: it does not create public or signed URLs, expose download routes or publish objects.
 - Added migration 0014 and tests for staff-only decisions, approval-before-scan denial, rejection reasons, release gates and immutable audit events.
 - No staff API/UI, authorised retrieval endpoint or advertising linkage is implemented yet. Keep media delivery disconnected until those controls are completed. CI for the newest commits is pending.
+
+
+### General media moderation centre — staff screen and API (2026-12-26)
+- Added a staff-only Business OS moderation screen at `/business-os/media-moderation/`, linked from Business OS.
+- Screen supports status filtering, approve/reject/release actions, review notes and moderation audit history. It shows bounded safe metadata only; private object keys, storage paths, filenames, URLs, previews and customer contact details are not rendered.
+- Added staff queue API at `/api/admin/general-media/` with validated status filters and a hard maximum of 100 records.
+- Added staff action API at `/api/admin/general-media/<id>/action/` for approve, reject and release. Both APIs return minimised fields and enforce staff access; the action API uses normal Django CSRF protection.
+- Added view and API tests for staff/customer separation, clean-scan approval, release gating, rejection audit, bounded limits and private-key non-disclosure.
+- The moderation screen/API do not create download links or public media delivery. General media remains disconnected from advertising and marketplace publication.
+- Verification status: Django system/migration checks passed on the moderation foundation; the earlier test run failed because new test users lacked unique email addresses. Distinct test emails were added. A fresh CI run for that correction is in progress; UI/API changes were committed after that run started and require their own current-head CI verification.
