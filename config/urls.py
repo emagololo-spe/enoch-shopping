@@ -7,7 +7,7 @@ from admin_api import dashboard, finance_dashboard
 from users.views import (customer_security_center, customer_privacy_centre, withdraw_customer_privacy_request, customer_privacy_request_queue, etg_access_control_centre)
 from shipping.views import shipment_verification_console, driver_operations_portal
 from advertising.views import (staff_campaign_moderation, staff_campaign_billing, advertiser_campaign_center, advertiser_campaign_invoice)
-from integrations.views import general_media_moderation_center
+from integrations.views import (general_media_moderation_center, general_media_moderation_api, general_media_moderation_action_api)
 
 urlpatterns = [
     path("account/security/", customer_security_center, name="customer_security_center"),
@@ -32,6 +32,8 @@ urlpatterns = [
     path("health/", health),
     path("api/admin/dashboard/", dashboard),
     path("api/admin/finance/", finance_dashboard),
+    path("api/admin/general-media/", general_media_moderation_api, name="general_media_moderation_api"),
+    path("api/admin/general-media/<int:asset_id>/action/", general_media_moderation_action_api, name="general_media_moderation_action_api"),
     path("api/admin/group-finance/", include("group_finance.urls")),
     path("api/users/", include("users.urls")),
     path("api/sellers/", include("sellers.urls")),
