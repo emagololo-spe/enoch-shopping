@@ -2925,3 +2925,14 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Dashboard Global Trade tile and panel now link to the public workspace; staff receive a review link.
 - [ ] Supplier/buyer verification, document and compliance checks, customs/tariff data, shipping quotations, trade finance, contract/e-signature, escrow, dispute resolution, external trade data and payment/settlement integrations.
 - [ ] Run migration and automated tests in CI before treating this module as validated. No live trade listings are seeded; no real suppliers, buyers, deals or transactions are represented.
+
+
+## ETG Global Trade — supplier/buyer applications and internal compliance register
+- [x] Added supplier, buyer and combined business-profile applications with contact, country, sector, website and short public description.
+- [x] New profiles default to pending and private. Only profiles explicitly reviewed as verified and marked public appear in the directory.
+- [x] Staff-only review queue captures reviewer, timestamp and private internal notes; status changes are recorded in the admin audit log.
+- [x] Added public supplier/buyer directory and application form; public pages do not expose contact email or private review notes.
+- [x] Added an internal compliance-review register linked to trade opportunities, with origin/destination checks, document-reference checklist, private notes, reviewer and timestamp.
+- [x] Dashboard Global Trade panel now links to the directory, application form and staff review workspaces.
+- [ ] This is an internal business-review workflow only. No identity/business-document upload, external company registry validation, sanctions screening, legal advice, customs clearance, government approval, certification or secure evidence vault is implemented.
+- [ ] Run Django checks, migration consistency and automated tests in CI before treating this addition as validated. No production migration or deployment has been performed.
