@@ -879,5 +879,6 @@ def operational_incident_center(request):
         "can_manage": has_division_access(request.user, "infrastructure", "staff"),
         "can_resolve": has_division_access(request.user, "infrastructure", "supervisor"),
         "severity_choices": ETGOperationalIncident.Severity.choices,
+        "status_choices": ETGOperationalIncident.Status.choices,
         "infrastructure_assignees": infrastructure_assignees,
     })
