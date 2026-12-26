@@ -2878,3 +2878,11 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - The ETG dashboard now displays up to three published announcements and links to /news/; the public news feed lists only explicitly published items whose publication timestamp has arrived.
 - Regression tests cover dashboard/feed visibility, draft exclusion, future-dated exclusion and the empty state.
 - This is an editorial publishing foundation, not an automated news feed or proof of external company partnerships. Staff must verify facts and approve publication. CI validation is pending; no production migration or deployment has been performed.
+
+
+## ETG dashboard — vision, conversion and trust panels (2026-12-26)
+- Added the ETG Worldwide Vision panel with the stated ambition: “A smarter, connected and prosperous world,” and a Uganda-to-global technology mission.
+- Added Grow Your Business panel linked to Seller Centre and Join ETG Today panel linked to the existing registration route. These are navigation/conversion panels; full guided partner and customer onboarding remains future work.
+- Added a trust-information strip covering account controls/privacy, Uganda-first global reach, support ticket access and verified-provider status.
+- Copy deliberately avoids unsupported claims: no absolute security guarantee, no 24/7 staffed support promise and no claim that unverified providers are connected.
+- Added dashboard regression assertions and updated the image-to-repository parity checklist. CI for these latest changes is pending; no production deployment or database migration was performed.
