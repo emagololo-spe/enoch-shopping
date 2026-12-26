@@ -6,7 +6,7 @@ from config.health import health
 from admin_api import dashboard, finance_dashboard
 from users.views import (customer_security_center, customer_privacy_centre, withdraw_customer_privacy_request, customer_privacy_request_queue, etg_access_control_centre)
 from shipping.views import shipment_verification_console, driver_operations_portal
-from advertising.views import (staff_campaign_moderation, staff_campaign_billing, advertiser_campaign_center, advertiser_campaign_invoice)
+from advertising.views import (staff_campaign_moderation, staff_campaign_billing, advertiser_campaign_center, advertiser_campaign_invoice, public_advertising_media)
 from integrations.views import (general_media_moderation_center, general_media_moderation_api, general_media_moderation_action_api)
 
 urlpatterns = [
@@ -19,6 +19,7 @@ urlpatterns = [
     path("driver/operations/", driver_operations_portal, name="driver_operations_portal"),
     path("advertising/campaigns/", advertiser_campaign_center, name="advertiser_campaign_center"),
     path("advertising/invoices/<int:invoice_id>/", advertiser_campaign_invoice, name="advertiser_campaign_invoice"),
+    path("advertising/media/<str:creative_type>/<int:creative_id>/<str:slot>/", public_advertising_media, name="public_advertising_media"),
     path("business-os/advertising/moderation/", staff_campaign_moderation, name="advertising_staff_moderation"),
     path("business-os/media-moderation/", general_media_moderation_center, name="general_media_moderation_center"),
     path("business-os/advertising/billing/", staff_campaign_billing, name="advertising_staff_billing"),
