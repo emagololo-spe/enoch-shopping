@@ -13,6 +13,8 @@
 <div class="metric"><span class="muted">Active privacy requests</span><strong>{{ metrics.active_privacy }}</strong></div>
 <div class="metric"><span class="muted">Unassigned privacy</span><strong>{{ metrics.unassigned_privacy }}</strong></div>
 <div class="metric"><span class="muted">Ageing privacy · 7+ days</span><strong>{{ metrics.ageing_privacy }}</strong></div>
+<div class="metric"><span class="muted">My active tickets</span><strong>{{ metrics.my_active_tickets }}</strong></div>
+<div class="metric"><span class="muted">My active privacy requests</span><strong>{{ metrics.my_active_privacy }}</strong></div>
 </div>
 <div class="panel mb-3"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-1">Queue controls</h2><p class="muted mb-0">Filter by work type, status, assignment and age.</p></div><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary btn-sm" href="{% url 'support:ticket_list' %}">All support tickets</a><a class="btn btn-outline-primary btn-sm" href="/business-os/privacy-requests/">Privacy review queue</a><a class="btn btn-outline-secondary btn-sm" href="{{ privacy_admin_url }}">Privacy admin review</a></div></div>
 <form method="get" class="row g-2 mt-2">
@@ -31,7 +33,7 @@
 <td>{% if item.queue_kind == "ticket" %}{{ item.get_status_display }}{% else %}{{ item.get_status_display }}{% endif %}</td>
 <td>{% if item.assigned_to %}{{ item.assigned_to.username }}{% else %}<span class="text-warning fw-semibold">Unassigned</span>{% endif %}</td>
 <td>{{ item.queue_date|date:"d M Y, H:i" }}</td><td class="{% if item.age_days >= 7 %}age{% endif %}">{{ item.age_days }} days</td>
-<td>{% if item.queue_kind == "ticket" %}{% if item.assigned_to_id != request.user.id %}<form method="post" action="{% url 'support:staff_assign_ticket_to_me' item.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Assign to me</button></form>{% else %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'support:ticket_detail' item.pk %}">Open</a>{% endif %}{% else %}<a class="btn btn-sm btn-outline-secondary" href="{{ privacy_admin_url }}{{ item.pk }}/change/">Review</a>{% endif %}</td>
+<td>{% if item.queue_kind == "ticket" %}{% if item.assigned_to_id != request.user.id %}<form method="post" action="{% url 'support:staff_assign_ticket_to_me' item.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Assign to me</button></form>{% else %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'support:ticket_detail' item.pk %}">Open</a>{% endif %}{% else %}{% if item.assigned_to_id != request.user.id %}<form method="post" action="{% url "support:staff_assign_privacy_request_to_me" item.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Assign to me</button></form>{% else %}<a class="btn btn-sm btn-outline-secondary" href="{{ privacy_admin_url }}{{ item.pk }}/change/">Review</a>{% endif %}{% endif %}</td>
 </tr>{% empty %}<tr><td colspan="8" class="text-center text-muted py-5">No items match these filters.</td></tr>{% endfor %}
 </tbody></table></div></div>
 </section>
