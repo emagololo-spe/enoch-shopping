@@ -66,23 +66,30 @@ class Command(BaseCommand):
         signal.signal(signal.SIGINT, request_stop)
         self.stdout.write(self.style.SUCCESS("ETG general-media scanner worker started."))
 
-        while not stopping["requested"]:
+        try:
+            while not stopping["requested"]:
+                record_worker_heartbeat(
+                    worker_name="general-media-scan", instance_id=worker_instance_id,
+                    started_at=worker_started_at, status="running",
+                )
+                self._recover_stale_scans()
+                asset_id = self._claim_next()
+                if asset_id is None:
+                    time.sleep(max(1, settings.ETG_MEDIA_SCAN_POLL_SECONDS))
+                    continue
+                self._scan_one(asset_id, scanner, storage)
+    
             record_worker_heartbeat(
                 worker_name="general-media-scan", instance_id=worker_instance_id,
-                started_at=worker_started_at, status="running",
+                started_at=worker_started_at, status="stopped",
             )
-            self._recover_stale_scans()
-            asset_id = self._claim_next()
-            if asset_id is None:
-                time.sleep(max(1, settings.ETG_MEDIA_SCAN_POLL_SECONDS))
-                continue
-            self._scan_one(asset_id, scanner, storage)
-
-        record_worker_heartbeat(
-            worker_name="general-media-scan", instance_id=worker_instance_id,
-            started_at=worker_started_at, status="stopped",
-        )
-        self.stdout.write("ETG general-media scanner worker stopped cleanly.")
+            self.stdout.write("ETG general-media scanner worker stopped cleanly.")
+        except Exception:
+            record_worker_heartbeat(
+                worker_name="general-media-scan", instance_id=worker_instance_id,
+                started_at=worker_started_at, status="error",
+            )
+            raise
 
     @transaction.atomic
     def _recover_stale_scans(self):
