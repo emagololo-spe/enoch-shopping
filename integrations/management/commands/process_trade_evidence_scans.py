@@ -68,7 +68,7 @@ class Command(BaseCommand):
         TradeEvidenceRecord.objects.filter(
             scan_status=TradeEvidenceRecord.ScanStatus.SCANNING,
             scan_started_at__lt=cutoff,
-        ).update(scan_status=TradeEvidenceRecord.ScanStatus.QUEUED, scan_started_at=None)
+        ).update(scan_status=TradeEvidenceRecord.ScanStatus.QUEUED, scan_started_at=None, scanner_name="", scan_reference="", scanned_at=None)
 
     @transaction.atomic
     def _claim_next(self):
