@@ -13,6 +13,8 @@ import uuid
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
+from datetime import timedelta
 
 from integrations.clamav_scanner import ClamAVScanner, MalwareScanError
 from integrations.models import TradeEvidenceRecord
@@ -52,6 +54,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("ETG trade evidence scanner worker started."))
 
         while not stopping["requested"]:
+            self._requeue_stale_scans()
             evidence_id = self._claim_next()
             if evidence_id is None:
                 time.sleep(max(1, settings.ETG_TRADE_SCAN_POLL_SECONDS))
@@ -59,6 +62,13 @@ class Command(BaseCommand):
             self._scan_one(evidence_id, scanner, storage)
 
         self.stdout.write("ETG trade evidence scanner worker stopped cleanly.")
+
+    def _requeue_stale_scans(self):
+        cutoff = timezone.now() - timedelta(minutes=10)
+        TradeEvidenceRecord.objects.filter(
+            scan_status=TradeEvidenceRecord.ScanStatus.SCANNING,
+            scan_started_at__lt=cutoff,
+        ).update(scan_status=TradeEvidenceRecord.ScanStatus.QUEUED, scan_started_at=None)
 
     @transaction.atomic
     def _claim_next(self):
