@@ -3282,3 +3282,11 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Workspace supports search, independent status filters, currency/status totals, review/settlement metadata and expandable event history.
 - No approval, settlement, transfer or mutation controls are exposed. No new dependency or migration.
 - Added staff-route access tests. CI verification pending; no production deployment.
+
+
+## Finance operations queue CI assertion correction (2026-12-26)
+
+- The full CI run on the Finance workspace commit reached 561 tests; 560 passed and one assertion expected HTTP 405 for a Finance Viewer POST.
+- The endpoint's Finance permission class correctly denies viewer write access with HTTP 403 before method dispatch. The test now asserts 403 and documents why; no endpoint permission was weakened.
+- Django system check, dependency installation and migration-file check passed in the failed run. The corrected test still requires a fresh CI run on the new branch head.
+- No schema migration, new dependency, production deployment or production data change.
