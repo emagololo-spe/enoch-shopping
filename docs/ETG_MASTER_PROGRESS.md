@@ -3231,3 +3231,13 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Existing product-moderation workflow tests predated division-scoped permissions and used an unscoped staff account. Their moderator fixture now receives the Shopping supervisor role, while dedicated governance tests continue to verify unscoped denial and viewer read-only behaviour.
 - The non-pending moderation test therefore reaches the intended pending-only object lookup and continues to expect 404 after authorisation.
 - These are test-fixture corrections; production access rules are unchanged. **Correction committed; fresh CI verification pending.**
+
+
+## Finance governance integration — marketplace refund review (2026-12-26)
+
+- Refund request submission and customer request tracking remain available to authenticated customers under existing order ownership checks.
+- ETG Finance viewers (and higher roles) can inspect the refund review queue; ordinary staff without Finance scope no longer receive global refund visibility.
+- Refund approval/rejection is a Finance supervisor action. The shared Finance permission policy retains superuser owner override.
+- Added regression tests for unscoped staff denial, Finance viewer read-only access, and supervisor review access through the existing superuser owner test.
+- Approval still does not mark a refund as paid or trigger a payment-provider transfer; actual settlement remains a separately controlled Finance workflow.
+- No schema migration, new dependency, production data change or deployment. CI verification pending.
