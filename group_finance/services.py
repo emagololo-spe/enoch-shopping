@@ -261,6 +261,7 @@ def close_accounting_period(period_id, actor, retained_earnings_account_id):
         closing_refs.append(journal.reference)
 
     period.status = AccountingPeriod.Status.CLOSED
+    period._closing_via_service = True
     period.closed_by = actor
     period.closed_at = timezone.now()
     period.retained_earnings_account = retained
