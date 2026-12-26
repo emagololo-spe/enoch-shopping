@@ -1,0 +1,3 @@
+{% extends "storefront/base.html" %}
+{% block title %}Create support request | ETG{% endblock %}
+{% block content %}<div class="container py-4" style="max-width:760px"><a href="{% url 'support:ticket_list' %}">← Back to support</a><div class="card border-0 shadow-sm mt-3"><div class="card-body p-4"><h1 class="h3">Create a support request</h1><p class="text-muted">Choose a category and explain your issue in the first message after creating the ticket.</p><form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary" type="submit">Create request</button></form></div></div></div>{% endblock %}

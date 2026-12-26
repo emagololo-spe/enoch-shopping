@@ -1,0 +1,58 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>ETG Storage Management Centre</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f5f7fc}*{box-sizing:border-box}body{margin:0;font-size:14px}a{color:#2563eb;text-decoration:none}
+    header{background:#fff;border-bottom:1px solid #e8edf5;padding:15px 5%;display:flex;justify-content:space-between;align-items:center;gap:14px}.brand{display:flex;align-items:center;gap:11px;font-weight:800}.mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:grid;place-items:center}
+    main{max-width:1200px;margin:auto;padding:28px 20px 48px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:1.4px;color:#2563eb;text-transform:uppercase}h1{font-size:clamp(25px,4vw,34px);margin:8px 0}.intro{max-width:850px;color:#667085;line-height:1.7}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}.card,.panel{background:#fff;border:1px solid #e8edf5;border-radius:15px;padding:17px}.card small{color:#667085}.card strong{display:block;font-size:25px;margin-top:8px;overflow-wrap:anywhere}.panel{margin-top:15px}.panel h2{font-size:16px;margin:0 0 7px}.sub{color:#667085;font-size:11px;line-height:1.6}.status{display:inline-block;padding:5px 9px;border-radius:18px;background:#eef3ff;color:#2454bd;font-size:10px;font-weight:800}.status.off{background:#fff4e5;color:#925b12}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:720px;margin-top:12px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #edf0f5;font-size:11px;vertical-align:top}th{color:#667085;font-weight:700;background:#fafbfe}td strong{font-size:12px}.notice{background:#f8f9fc;border:1px solid #e5e9f1;border-radius:12px;padding:14px;color:#596579;font-size:11px;line-height:1.8;margin-top:14px}.empty{padding:14px;border:1px dashed #d7deea;border-radius:11px;color:#667085;font-size:12px}.footer{color:#98a2b3;font-size:10px;margin-top:24px}
+    @media(max-width:850px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){header{padding:12px 14px}main{padding:22px 14px 38px}.stats{gap:8px}.card{padding:13px}.card strong{font-size:21px}}
+  </style>
+</head>
+<body>
+<header><div class="brand"><span class="mark">ETG</span><span>ENOCK TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">STORAGE MANAGEMENT</small></span></div><a href="/business-os/">← Business OS</a></header>
+<main>
+  <div class="eyebrow">Infrastructure · Governance</div>
+  <h1>ETG Storage Management Centre</h1>
+  <p class="intro">Read-only visibility of files referenced by ETG application records. This centre helps staff understand where uploaded files are configured and what can safely be measured without exposing private files or triggering expensive provider scans.</p>
+  <section class="stats" aria-label="Storage summary">
+    <div class="card"><small>Configured file fields</small><strong>{{ summary.file_field_count }}</strong></div>
+    <div class="card"><small>Database file references</small><strong>{{ summary.file_reference_count }}</strong></div>
+    <div class="card"><small>Measured local file size</small><strong>{{ summary.measured_local_size_bytes|filesizeformat }}</strong></div>
+    <div class="card"><small>Remote fields without metrics</small><strong>{{ summary.remote_fields_without_size_metrics }}</strong></div>
+  </section>
+  <section class="panel">
+    <h2>Storage configuration</h2>
+    <p class="sub">General media storage setting: {% if media_storage_enabled %}<span class="status">Enabled in configuration</span>{% else %}<span class="status off">Disabled — local default</span>{% endif %}</p>
+    <p class="sub">Bucket setting: {% if media_bucket_configured %}Configured (name intentionally hidden){% else %}Not configured{% endif %}. Provider capacity and billing metrics are not connected.</p>
+    <p class="sub">This status reports application configuration only; it does not prove that a bucket is reachable or that provider billing is active.</p>
+  </section>
+  <section class="panel">
+    <h2>File reference inventory</h2>
+    <p class="sub">Database reference counts are exact at request time. Local sizes are measured only for files referenced by records. Scan limit: {{ summary.scan_limit }} references per request; scanned {{ summary.scanned_file_count }}. Missing local files: {{ summary.missing_local_file_count }}.</p>
+    {% if summary.scan_limit_reached %}<p class="sub">The scan limit was reached. Local size is a partial measurement, not a full total.</p>{% endif %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Application</th><th>Record type</th><th>File field</th><th>References</th><th>Storage backend</th><th>Measured size</th><th>Measurement</th></tr></thead>
+      <tbody>
+      {% for row in inventory %}
+        <tr><td>{{ row.app_label }}</td><td>{{ row.model_label }}</td><td>{{ row.field_label }}</td><td>{{ row.reference_count }}</td><td>{{ row.backend_label }}</td><td>{% if row.size_bytes != None %}{{ row.size_bytes|filesizeformat }}{% else %}Not measured{% endif %}</td><td>{% if row.size_status == "measured" %}Measured{% elif row.size_status == "bounded_sample" %}Bounded sample{% else %}Provider metrics unavailable{% endif %}</td></tr>
+      {% empty %}
+        <tr><td colspan="7"><div class="empty">No FileField or ImageField fields were found in installed applications.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <section class="panel">
+    <h2>Coverage and safeguards</h2>
+    <div class="notice"><strong>What this report includes:</strong> database records that currently reference configured FileField/ImageField fields in installed Django apps. It does not inventory unreferenced/orphan objects, static assets, Git-tracked media, database backups or provider-side deleted versions.<br><strong>Remote storage:</strong> no per-object HEAD/list calls are made. Remote size, bucket capacity, bandwidth and cost require provider-level metrics integration.<br><strong>Privacy:</strong> stored names, paths, signed URLs, file contents, customer identities and credentials are never displayed.<br><strong>Operations:</strong> this release cannot upload, delete, migrate or change storage settings. Review records and backups before any future cleanup.</div>
+  </section>
+  <div class="footer">ENOCK TECHNOLOGIES GROUP · Read-only infrastructure workspace</div>
+</main>
+</body>
+</html>

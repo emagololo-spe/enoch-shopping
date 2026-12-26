@@ -1,0 +1,802 @@
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from rest_framework.test import APITestCase
+
+from catalog.models import Category, Product
+from orders.models import Order
+
+
+User = get_user_model()
+
+
+class MarketplaceCheckoutTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="buyer",
+            email="buyer@example.com",
+            password="Strong-test-password-123",
+        )
+        self.client.force_authenticate(user=self.user)
+        category = Category.objects.create(name="Electronics", slug="electronics")
+        self.product = Product.objects.create(
+            name="Test phone",
+            slug="test-phone",
+            category=category,
+            sku="TEST-PHONE-001",
+            price="100000.00",
+            currency="UGX",
+            stock_quantity=5,
+            status=Product.Status.ACTIVE,
+        )
+
+    def test_checkout_ignores_client_supplied_shipping_and_tax(self):
+        response = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 2}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+                "shipping_fee": "-500000",
+                "tax": "-200000",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        order = Order.objects.get(pk=response.data["id"])
+        self.assertEqual(str(order.subtotal), "200000.00")
+        self.assertEqual(str(order.shipping_fee), "0.00")
+        self.assertEqual(str(order.tax), "0.00")
+        self.assertEqual(str(order.total), "200000.00")
+
+    def test_platform_owned_product_can_be_checked_out(self):
+        response = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 1}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        order = Order.objects.get(pk=response.data["id"])
+        self.assertEqual(order.items.get().seller_name, "Enock Shopping Center")
+
+    def test_checkout_notifies_seller_and_gates_online_preparation(self):
+        from notifications.models import Notification
+        from sellers.models import SellerProfile
+        seller_user = User.objects.create_user(
+            username="checkout-seller-notify", email="checkout-seller-notify@example.test"
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user, store_name="Checkout Seller Notify",
+            store_slug="checkout-seller-notify", status=SellerProfile.Status.VERIFIED,
+        )
+        self.product.seller = seller
+        self.product.save(update_fields=["seller"])
+        response = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 2}],
+                "shipping_address": "Nabiganda", "shipping_country": "Uganda",
+                "payment_method": "mtn_momo",
+            }, format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        notice = Notification.objects.get(user=seller_user, related_type="seller_item_fulfilment")
+        self.assertEqual(notice.notification_type, "order")
+        self.assertIn("Preparation unlocks after verified payment", notice.message)
+
+    def test_checkout_rejects_unsupported_payment_method(self):
+        response = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 1}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+                "payment_method": "unapproved-provider",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+
+
+    def test_customer_cannot_edit_order_after_checkout(self):
+        checkout = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 1}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+            },
+            format="json",
+        )
+        self.assertEqual(checkout.status_code, 201)
+        order_id = checkout.data["id"]
+
+        response = self.client.patch(
+            reverse("orders-detail", kwargs={"pk": order_id}),
+            {"shipping_address": "Changed address", "status": Order.Status.PAID},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 405)
+
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(order.shipping_address, "Nabiganda")
+        self.assertEqual(order.status, Order.Status.PENDING)
+
+
+class MarketplaceCartTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="cartbuyer",
+            email="cartbuyer@example.com",
+            password="Strong-test-password-123",
+        )
+        self.client.force_authenticate(user=self.user)
+        category = Category.objects.create(name="Home", slug="home")
+        self.product = Product.objects.create(
+            name="Test lamp",
+            slug="test-lamp",
+            category=category,
+            sku="TEST-LAMP-001",
+            price="25000.00",
+            currency="UGX",
+            stock_quantity=3,
+            status=Product.Status.ACTIVE,
+        )
+
+    def test_active_product_can_be_added_to_cart(self):
+        response = self.client.post(
+            reverse("cart-add"),
+            {"product_id": self.product.pk, "quantity": 2},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["items"][0]["quantity"], 2)
+
+    def test_non_numeric_quantity_returns_validation_error(self):
+        response = self.client.post(
+            reverse("cart-add"),
+            {"product_id": self.product.pk, "quantity": "two"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+
+class CustomerRefundRequestTests(APITestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from orders.models import OrderItem
+        self.customer = User.objects.create_user(
+            username="refund-customer", email="refund-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.other = User.objects.create_user(
+            username="other-refund-customer", email="other-refund@example.test",
+        )
+        self.staff = User.objects.create_superuser(
+            username="refund-reviewer", email="refund-reviewer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.unscoped_staff = User.objects.create_user(
+            username="refund-unscoped-staff", email="refund-unscoped@example.test",
+            is_staff=True,
+        )
+        self.finance_viewer = User.objects.create_user(
+            username="refund-finance-viewer", email="refund-finance-viewer@example.test",
+            is_staff=True,
+        )
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        viewer_group, _ = Group.objects.get_or_create(
+            name=division_group_name("finance", "viewer")
+        )
+        self.finance_viewer.groups.add(viewer_group)
+        category = Category.objects.create(name="Refund Items", slug="refund-items")
+        product = Product.objects.create(
+            name="Refund test item", slug="refund-test-item", category=category,
+            sku="REFUND-ITEM-001", price=Decimal("10000.00"), currency="UGX",
+            stock_quantity=2, status=Product.Status.ACTIVE,
+        )
+        self.order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            currency="UGX", subtotal=Decimal("20000.00"),
+            total=Decimal("20000.00"), payment_method="cash_on_delivery",
+        )
+        self.item = OrderItem.objects.create(
+            order=self.order, product=product, product_name=product.name,
+            unit_price=Decimal("10000.00"), quantity=2,
+        )
+        self.client.force_authenticate(self.customer)
+
+    def test_customer_can_request_partial_refund_for_own_delivered_cod_item(self):
+        response = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "5000.00", "reason": "Item arrived damaged"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["status"], "pending")
+        self.assertEqual(response.data["order_id"], self.order.pk)
+        self.assertEqual(response.data["events"][0]["action"], "customer_submitted")
+
+    def test_customer_cannot_request_refund_for_another_customers_item(self):
+        from orders.models import OrderItem
+        from decimal import Decimal
+        other_order = Order.objects.create(
+            user=self.other, status=Order.Status.DELIVERED,
+            currency="UGX", total=Decimal("10000.00"),
+            payment_method="cash_on_delivery",
+        )
+        other_item = OrderItem.objects.create(
+            order=other_order, product=self.item.product,
+            product_name=self.item.product_name,
+            unit_price=self.item.unit_price, quantity=1,
+        )
+        response = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": other_item.pk, "requested_amount": "1000.00", "reason": "Wrong item"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_cannot_request_more_than_remaining_item_value(self):
+        response = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "20000.01", "reason": "Full item refund requested"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_pending_request_reserves_amount_against_duplicate_requests(self):
+        first = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "15000.00", "reason": "First refund request"},
+            format="json",
+        )
+        second = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "6000.00", "reason": "Second refund request"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 400)
+
+    def test_customer_cannot_approve_own_request(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        response = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_approval_does_not_mark_refund_as_paid(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve", "review_note": "Evidence checked; awaiting provider refund."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "approved")
+        self.assertEqual(response.data["reviewed_by"], self.staff.pk)
+        self.assertIsNotNone(response.data["reviewed_at"])
+        self.assertEqual(response.data["events"][-1]["action"], "staff_review")
+        self.assertEqual(response.data["events"][-1]["actor_username"], self.staff.username)
+
+    def test_unscoped_staff_cannot_view_all_refunds_or_review_one(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.unscoped_staff)
+        listing = self.client.get(reverse("refund-requests-list"))
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(len(listing.data["results"]), 0)
+        review = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve", "review_note": "Reviewed"},
+            format="json",
+        )
+        self.assertEqual(review.status_code, 403)
+
+    def test_finance_viewer_can_read_refunds_but_cannot_review(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.finance_viewer)
+        listing = self.client.get(reverse("refund-requests-list"))
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(len(listing.data["results"]), 1)
+        review = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve", "review_note": "Reviewed"},
+            format="json",
+        )
+        self.assertEqual(review.status_code, 403)
+
+
+
+class StockReservationLifecycleTests(APITestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        self.now = timezone.now()
+        self.user = User.objects.create_user(
+            username="reservation-buyer",
+            email="reservation-buyer@example.test",
+            password="Strong-test-password-123",
+        )
+        category = Category.objects.create(name="Reservation Goods", slug="reservation-goods")
+        self.product = Product.objects.create(
+            name="Reserved device", slug="reserved-device", category=category,
+            sku="RESERVED-DEVICE-001", price="100000.00", currency="UGX",
+            stock_quantity=5, status=Product.Status.ACTIVE,
+        )
+        self.client.force_authenticate(self.user)
+
+    def checkout(self, payment_method):
+        return self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 1}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+                "payment_method": payment_method,
+            },
+            format="json",
+        )
+
+    def test_online_checkout_creates_expiring_active_reservation(self):
+        from datetime import timedelta
+        from orders.models import StockReservation
+        response = self.checkout("mtn_momo")
+        self.assertEqual(response.status_code, 201)
+        reservation = StockReservation.objects.get(order_item__order_id=response.data["id"])
+        self.assertEqual(reservation.state, StockReservation.State.ACTIVE)
+        self.assertIsNotNone(reservation.expires_at)
+        self.assertGreater(reservation.expires_at, self.now)
+        self.assertLessEqual(reservation.expires_at, self.now + timedelta(minutes=31))
+
+    def test_cod_checkout_reservation_does_not_expire(self):
+        from orders.models import StockReservation
+        response = self.checkout("cash_on_delivery")
+        self.assertEqual(response.status_code, 201)
+        reservation = StockReservation.objects.get(order_item__order_id=response.data["id"])
+        self.assertIsNone(reservation.expires_at)
+
+    def test_expired_online_order_without_payment_releases_stock_once(self):
+        from datetime import timedelta
+        from orders.models import StockReservation, StockReservationEvent
+        from orders.stock import expire_stock_reservations
+        response = self.checkout("card")
+        order_id = response.data["id"]
+        reservation = StockReservation.objects.get(order_item__order_id=order_id)
+        reservation.expires_at = self.now - timedelta(minutes=1)
+        reservation.save(update_fields=["expires_at", "updated_at"])
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+        first = expire_stock_reservations(now=self.now)
+        second = expire_stock_reservations(now=self.now)
+        self.product.refresh_from_db()
+        reservation.refresh_from_db()
+        order = Order.objects.get(pk=order_id)
+        self.assertEqual(first, 1)
+        self.assertEqual(second, 0)
+        self.assertEqual(self.product.stock_quantity, 5)
+        self.assertEqual(reservation.state, StockReservation.State.RELEASED)
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(StockReservationEvent.objects.filter(
+            reservation=reservation, event_type=StockReservationEvent.EventType.RELEASED
+        ).count(), 1)
+
+    def test_created_or_pending_payment_is_never_auto_released(self):
+        from datetime import timedelta
+        from orders.models import StockReservation
+        from payments.models import Payment
+        from orders.stock import expire_stock_reservations
+        for status_value in (Payment.Status.CREATED, Payment.Status.PENDING):
+            with self.subTest(payment_status=status_value):
+                response = self.checkout("mtn_momo")
+                order = Order.objects.get(pk=response.data["id"])
+                reservation = StockReservation.objects.get(order_item__order=order)
+                reservation.expires_at = self.now - timedelta(minutes=1)
+                reservation.save(update_fields=["expires_at", "updated_at"])
+                Payment.objects.create(
+                    order=order, user=self.user, provider="mtn_momo",
+                    amount=order.total, currency=order.currency, status=status_value,
+                )
+                self.assertEqual(expire_stock_reservations(now=self.now), 0)
+                reservation.refresh_from_db()
+                self.assertEqual(reservation.state, StockReservation.State.ACTIVE)
+                self.assertEqual(order.status, Order.Status.PENDING)
+
+    def test_provider_confirmed_failed_payment_can_release_expired_stock(self):
+        from datetime import timedelta
+        from orders.models import StockReservation
+        from payments.models import Payment
+        from orders.stock import expire_stock_reservations
+        response = self.checkout("mtn_momo")
+        order = Order.objects.get(pk=response.data["id"])
+        reservation = StockReservation.objects.get(order_item__order=order)
+        reservation.expires_at = self.now - timedelta(minutes=1)
+        reservation.save(update_fields=["expires_at", "updated_at"])
+        Payment.objects.create(
+            order=order, user=self.user, provider="mtn_momo",
+            amount=order.total, currency=order.currency, status=Payment.Status.FAILED,
+        )
+        self.assertEqual(expire_stock_reservations(now=self.now), 1)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.state, StockReservation.State.RELEASED)
+
+    def test_cod_is_never_auto_expired(self):
+        from orders.models import StockReservation
+        from orders.stock import expire_stock_reservations
+        response = self.checkout("cash_on_delivery")
+        order = Order.objects.get(pk=response.data["id"])
+        reservation = StockReservation.objects.get(order_item__order=order)
+        self.assertIsNone(reservation.expires_at)
+        self.assertEqual(expire_stock_reservations(now=self.now), 0)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.state, StockReservation.State.ACTIVE)
+
+
+
+class CashOnDeliveryReservationCompletionTests(APITestCase):
+    def test_admin_delivery_confirmation_consumes_cod_reservation(self):
+        from decimal import Decimal
+        from django.contrib import admin
+        from django.test import RequestFactory
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from orders.admin import OrderAdmin
+        from orders.models import OrderItem, StockReservation, StockReservationEvent
+
+        staff = User.objects.create_superuser(
+            username="cod-reservation-admin",
+            email="cod-reservation-admin@example.test",
+            password="Strong-test-password-123",
+        )
+        buyer = User.objects.create_user(username="cod-reservation-buyer")
+        category = Category.objects.create(name="COD Reserve", slug="cod-reserve")
+        product = Product.objects.create(
+            name="COD reserved item", slug="cod-reserved-item",
+            category=category, sku="COD-RESERVED-001",
+            price=Decimal("20000.00"), currency="UGX",
+            stock_quantity=2, status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=buyer, status=Order.Status.PENDING, currency="UGX",
+            subtotal=Decimal("20000.00"), total=Decimal("20000.00"),
+            payment_method="cash_on_delivery",
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            unit_price=product.price, quantity=1,
+        )
+        reservation = StockReservation.objects.create(
+            order_item=item, quantity=1, expires_at=None,
+        )
+        from shipping.models import (
+            Shipment, ShipmentVerificationChallenge, ShipmentVerificationEvent,
+        )
+        from django.utils import timezone
+        shipment = Shipment.objects.create(order=order)
+        shipment.status = Shipment.Status.OUT_FOR_DELIVERY
+        shipment.save(update_fields=["status", "updated_at"])
+        request = RequestFactory().post("/admin/orders/order/")
+        request.user = staff
+        request.session = {}
+        request._messages = FallbackStorage(request)
+        model_admin = OrderAdmin(Order, admin.site)
+
+        # The legacy admin action must not bypass the customer identity checkpoint.
+        model_admin.confirm_cod_delivery(request, Order.objects.filter(pk=order.pk))
+        order.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING)
+        shipment.refresh_from_db()
+        self.assertEqual(shipment.status, Shipment.Status.OUT_FOR_DELIVERY)
+
+        now = timezone.now()
+        challenge = ShipmentVerificationChallenge.objects.create(
+            shipment=shipment,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            code_hash="b" * 64,
+            issued_by=staff,
+            expires_at=now,
+            consumed_at=now,
+        )
+        ShipmentVerificationEvent.objects.create(
+            challenge=challenge, actor=staff,
+            purpose=ShipmentVerificationChallenge.Purpose.DELIVERY,
+            result="verified", detail="Customer QR and shipment OTP both verified.",
+        )
+        model_admin.confirm_cod_delivery(request, Order.objects.filter(pk=order.pk))
+
+        order.refresh_from_db()
+        reservation.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.DELIVERED)
+        self.assertEqual(reservation.state, StockReservation.State.CONSUMED)
+        self.assertTrue(StockReservationEvent.objects.filter(
+            reservation=reservation,
+            event_type=StockReservationEvent.EventType.CONSUMED,
+        ).exists())
+
+
+
+class CustomerOrderCancellationTests(APITestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        self.user = User.objects.create_user(username="order-cancel-customer", email="order-cancel-customer@example.test")
+        self.other = User.objects.create_user(username="other-order-cancel-customer", email="other-order-cancel-customer@example.test")
+        self.category = Category.objects.create(name="Cancel Goods", slug="cancel-goods")
+        self.product = Product.objects.create(
+            name="Cancel phone", slug="cancel-phone", category=self.category,
+            sku="CANCEL-PHONE-001", price=Decimal("80000.00"),
+            currency="UGX", stock_quantity=4, status=Product.Status.ACTIVE,
+        )
+        self.client.force_authenticate(self.user)
+
+    def checkout(self, method="cash_on_delivery"):
+        return self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 2}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+                "payment_method": method,
+            },
+            format="json",
+        )
+
+    def cancel(self, order_id):
+        return self.client.post(reverse("orders-cancel", kwargs={"pk": order_id}), {}, format="json")
+
+    def test_customer_can_cancel_pending_cod_order_and_restore_stock_once(self):
+        from orders.models import StockReservation, StockReservationEvent
+        from shipping.models import Shipment, ShipmentEvent
+        checkout = self.checkout()
+        order_id = checkout.data["id"]
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 2)
+
+        response = self.cancel(order_id)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], Order.Status.CANCELLED)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+        reservation = StockReservation.objects.get(order_item__order_id=order_id)
+        self.assertEqual(reservation.state, StockReservation.State.RELEASED)
+        self.assertTrue(StockReservationEvent.objects.filter(
+            reservation=reservation,
+            event_type=StockReservationEvent.EventType.RELEASED,
+        ).exists())
+        shipment = Shipment.objects.get(order_id=order_id)
+        self.assertEqual(shipment.status, Shipment.Status.CANCELLED)
+        self.assertTrue(ShipmentEvent.objects.filter(
+            shipment=shipment, event_type=ShipmentEvent.EventType.CANCELLED
+        ).exists())
+
+        repeated = self.cancel(order_id)
+        self.assertEqual(repeated.status_code, 409)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+    def test_customer_can_cancel_online_order_only_before_payment_attempt(self):
+        checkout = self.checkout("card")
+        response = self.cancel(checkout.data["id"])
+        self.assertEqual(response.status_code, 200)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+    def test_customer_cannot_cancel_when_payment_outcome_is_uncertain(self):
+        from payments.models import Payment
+        checkout = self.checkout("mtn_momo")
+        order = Order.objects.get(pk=checkout.data["id"])
+        Payment.objects.create(
+            order=order, user=self.user, provider="mtn_momo",
+            amount=order.total, currency=order.currency,
+            status=Payment.Status.CREATED,
+        )
+        response = self.cancel(order.pk)
+        self.assertEqual(response.status_code, 409)
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING)
+        self.assertEqual(self.product.stock_quantity, 2)
+
+    def test_customer_cannot_cancel_another_customers_order(self):
+        checkout = self.checkout()
+        self.client.force_authenticate(self.other)
+        response = self.cancel(checkout.data["id"])
+        self.assertIn(response.status_code, (404, 403))
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 2)
+
+    def test_customer_cannot_cancel_after_shipment_pickup(self):
+        from shipping.models import Shipment
+        checkout = self.checkout()
+        shipment = Shipment.objects.get(order_id=checkout.data["id"])
+        shipment.status = Shipment.Status.PICKED_UP
+        shipment.save(update_fields=["status", "updated_at"])
+        response = self.cancel(checkout.data["id"])
+        self.assertEqual(response.status_code, 409)
+        order = Order.objects.get(pk=checkout.data["id"])
+        self.product.refresh_from_db()
+        self.assertEqual(order.status, Order.Status.PENDING)
+        self.assertEqual(self.product.stock_quantity, 2)
+
+    def test_customer_can_cancel_after_provider_confirms_payment_failure(self):
+        from payments.models import Payment
+        checkout = self.checkout("mtn_momo")
+        order = Order.objects.get(pk=checkout.data["id"])
+        Payment.objects.create(
+            order=order, user=self.user, provider="mtn_momo",
+            amount=order.total, currency=order.currency,
+            status=Payment.Status.FAILED,
+        )
+        response = self.cancel(order.pk)
+        self.assertEqual(response.status_code, 200)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+    def test_customer_cannot_cancel_a_succeeded_payment(self):
+        from payments.models import Payment
+        checkout = self.checkout("mtn_momo")
+        order = Order.objects.get(pk=checkout.data["id"])
+        Payment.objects.create(
+            order=order, user=self.user, provider="mtn_momo",
+            amount=order.total, currency=order.currency,
+            status=Payment.Status.SUCCEEDED,
+        )
+        response = self.cancel(order.pk)
+        self.assertEqual(response.status_code, 409)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 2)
+
+
+class ReturnLinkedRefundRequestTests(APITestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from orders.models import OrderItem
+        from shipping.models import ReturnRequest
+        self.customer = User.objects.create_user(username="return-linked-refund-customer")
+        self.category = Category.objects.create(name="Linked Refund", slug="linked-refund")
+        self.product = Product.objects.create(
+            name="Linked refund item", slug="linked-refund-item", category=self.category,
+            sku="LINKED-REFUND-001", price=Decimal("100.00"), currency="UGX",
+            stock_quantity=3, status=Product.Status.ACTIVE,
+        )
+        self.order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            currency="UGX", subtotal=Decimal("100.00"), total=Decimal("100.00"),
+            payment_method="cash_on_delivery",
+        )
+        self.item = OrderItem.objects.create(
+            order=self.order, product=self.product, product_name=self.product.name,
+            unit_price=Decimal("100.00"), quantity=1,
+        )
+        self.return_request = ReturnRequest.objects.create(
+            order=self.order, order_item=self.item, user=self.customer,
+            reason="Item arrived damaged and unusable.",
+            status=ReturnRequest.Status.RECEIVED,
+        )
+        self.client.force_authenticate(self.customer)
+
+    def request_refund(self, item=None, return_request=None):
+        payload = {
+            "order_item": (item or self.item).pk,
+            "requested_amount": "50.00",
+            "reason": "The returned item was damaged.",
+        }
+        if return_request is not None:
+            payload["return_request"] = return_request.pk
+        return self.client.post(reverse("refund-requests-list"), payload, format="json")
+
+    def test_refund_can_link_to_received_return_for_exact_item(self):
+        response = self.request_refund(return_request=self.return_request)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["return_request"], self.return_request.pk)
+
+    def test_refund_cannot_link_to_return_before_inspection(self):
+        from shipping.models import ReturnRequest
+        self.return_request.status = ReturnRequest.Status.APPROVED
+        self.return_request.save(update_fields=["status"])
+        response = self.request_refund(return_request=self.return_request)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("return_request", response.data)
+
+    def test_refund_cannot_link_to_another_order_item_return(self):
+        from decimal import Decimal
+        from orders.models import OrderItem
+        other_item = OrderItem.objects.create(
+            order=self.order, product=self.product, product_name="Different item",
+            unit_price=Decimal("50.00"), quantity=1,
+        )
+        response = self.request_refund(item=other_item, return_request=self.return_request)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("return_request", response.data)
+
+    def test_return_request_can_be_linked_to_only_one_refund(self):
+        first = self.request_refund(return_request=self.return_request)
+        second = self.request_refund(return_request=self.return_request)
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(second.status_code, 400)
+
+    def test_refund_without_return_link_remains_supported(self):
+        response = self.request_refund()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIsNone(response.data["return_request"])
+
+
+class CustomerOrderShipmentSummaryTests(APITestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username="shipment-summary-customer",
+            email="shipment-summary-customer@example.com",
+            password="Strong-test-password-123",
+        )
+        self.other_customer = User.objects.create_user(
+            username="shipment-summary-other",
+            email="shipment-summary-other@example.com",
+            password="Strong-test-password-123",
+        )
+        self.order = Order.objects.create(
+            user=self.customer,
+            status=Order.Status.SHIPPED,
+            shipping_address="Private delivery address",
+            shipping_country="Uganda",
+            currency="UGX",
+            total="120000.00",
+        )
+        from shipping.models import Shipment, ShipmentEvent
+        self.shipment = Shipment.objects.create(
+            order=self.order,
+            status=Shipment.Status.IN_TRANSIT,
+            destination_address="Private destination",
+            destination_latitude=0.5,
+            destination_longitude=32.5,
+        )
+        ShipmentEvent.objects.create(
+            shipment=self.shipment,
+            event_type=ShipmentEvent.EventType.DEPARTURE,
+            title="Package departed sorting centre",
+            description="Internal courier note must not be exposed.",
+            location="Private warehouse location",
+        )
+
+    def test_customer_order_detail_includes_safe_shipment_progress(self):
+        self.client.force_authenticate(self.customer)
+        response = self.client.get(reverse("orders-detail", args=[self.order.pk]))
+        self.assertEqual(response.status_code, 200)
+        summary = response.data["shipment_summary"]
+        self.assertEqual(summary["tracking_number"], self.shipment.tracking_number)
+        self.assertEqual(summary["status"], "in_transit")
+        self.assertEqual(summary["last_event_title"], "Package departed sorting centre")
+        self.assertFalse(summary["delivery_confirmed"])
+        self.assertNotIn("destination_address", summary)
+        self.assertNotIn("destination_latitude", summary)
+        self.assertNotIn("description", summary)
+
+    def test_customer_cannot_view_another_customers_order_shipment(self):
+        self.client.force_authenticate(self.other_customer)
+        response = self.client.get(reverse("orders-detail", args=[self.order.pk]))
+        self.assertEqual(response.status_code, 404)

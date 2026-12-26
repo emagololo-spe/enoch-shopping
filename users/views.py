@@ -9,17 +9,20 @@ from .serializers import UserSerializer
 
 User = get_user_model()
 
+
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all().order_by("-date_joined")
     serializer_class = UserSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated]
+    # Account creation is handled by the dedicated registration endpoint.
+    # Users may only view/update their own profile; staff may list users.
+    http_method_names = ["get", "put", "patch", "head", "options"]
 
     def get_queryset(self):
-        if self.request.user.is_authenticated and self.request.user.is_staff:
+        if self.request.user.is_staff:
             return User.objects.all().order_by("-date_joined")
-        if self.request.user.is_authenticated:
-            return User.objects.filter(pk=self.request.user.pk)
-        return User.objects.none()
+        return User.objects.filter(pk=self.request.user.pk)
+
 
 def _username_for(email, name=""):
     base = "".join(c for c in (name or email.split("@")[0]).lower() if c.isalnum() or c in "._-")[:100] or "user"
@@ -30,11 +33,13 @@ def _username_for(email, name=""):
         username = f"{base}{i}"
     return username
 
+
 @ensure_csrf_cookie
 @api_view(["GET"])
 @permission_classes([permissions.AllowAny])
 def csrf(request):
     return JsonResponse({"ok": True})
+
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
@@ -58,6 +63,7 @@ def register(request):
     login(request, user)
     return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
+
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 def login_view(request):
@@ -71,13 +77,336 @@ def login_view(request):
     login(request, authenticated)
     return Response(UserSerializer(authenticated).data)
 
+
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
 def logout_view(request):
     logout(request)
     return Response({"ok": True})
 
+
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 def me(request):
     return Response(UserSerializer(request.user).data)
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def request_verification_code(request):
+    from .models import OneTimeCode
+    from .verification import issue_code
+
+    channel = str(request.data.get("channel", "email")).lower()
+    if channel not in {OneTimeCode.Channel.EMAIL, OneTimeCode.Channel.SMS}:
+        return Response({"detail": "Choose email or sms."}, status=400)
+    if channel == OneTimeCode.Channel.EMAIL:
+        destination = request.user.email
+        purpose = OneTimeCode.Purpose.VERIFY_EMAIL
+    else:
+        destination = request.user.phone
+        purpose = OneTimeCode.Purpose.VERIFY_PHONE
+        if not destination:
+            return Response({"detail": "Add a phone number to your profile before requesting SMS verification."}, status=400)
+    try:
+        issue_code(user=request.user, channel=channel, purpose=purpose, destination=destination)
+    except ValueError as exc:
+        return Response({"detail": str(exc)}, status=429)
+    except Exception:
+        return Response({"detail": "This delivery channel is not available yet. Try the other channel or contact ETG support."}, status=503)
+    return Response({
+        "ok": True,
+        "channel": channel,
+        "destination_hint": destination[:2] + "***" + destination[-4:],
+        "expires_in_seconds": 300,
+        "detail": "Verification code sent. Never share this code.",
+    }, status=202)
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def confirm_verification_code(request):
+    from .models import OneTimeCode
+    from .verification import consume_code, create_qr_credential
+
+    purpose = str(request.data.get("purpose", "")).lower()
+    if purpose not in {OneTimeCode.Purpose.VERIFY_EMAIL, OneTimeCode.Purpose.VERIFY_PHONE}:
+        return Response({"detail": "Unsupported verification purpose."}, status=400)
+    record = consume_code(user=request.user, code=request.data.get("code"), purpose=purpose)
+    if not record:
+        return Response({"detail": "Invalid, expired or already-used code."}, status=400)
+    expected_destination = request.user.email if purpose == OneTimeCode.Purpose.VERIFY_EMAIL else request.user.phone
+    if record.destination != expected_destination:
+        return Response({"detail": "The verified contact no longer matches this account. Request a new code."}, status=400)
+    if purpose == OneTimeCode.Purpose.VERIFY_EMAIL:
+        request.user.email_verified = True
+        request.user.save(update_fields=["email_verified"])
+    else:
+        request.user.phone_verified = True
+        request.user.save(update_fields=["phone_verified"])
+    credential, qr_image = create_qr_credential(request.user)
+    return Response({
+        "ok": True,
+        "email_verified": request.user.email_verified,
+        "phone_verified": request.user.phone_verified,
+        "customer_qr": {
+            "image": qr_image,
+            "expires_at": credential.expires_at,
+            "hint": credential.token_hint,
+        },
+        "detail": "Contact verified. Your ETG customer QR credential has been created.",
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def refresh_customer_qr(request):
+    from .verification import create_qr_credential
+    if not (request.user.email_verified or request.user.phone_verified):
+        return Response({"detail": "Verify your email or phone before creating a customer QR."}, status=403)
+    credential, qr_image = create_qr_credential(request.user)
+    return Response({
+        "customer_qr": {
+            "image": qr_image,
+            "expires_at": credential.expires_at,
+            "hint": credential.token_hint,
+        },
+        "detail": "A new QR credential was created. The previous QR is now revoked.",
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def verify_customer_qr(request):
+    if not (request.user.is_staff or request.user.role == User.Role.SELLER):
+        return Response({"detail": "Only authorised staff and seller accounts can scan customer QR credentials."}, status=403)
+    from .verification import verify_qr_token
+    payload = str(request.data.get("payload", ""))
+    prefix = "ETG-CUSTOMER-V1:"
+    if not payload.startswith(prefix):
+        return Response({"valid": False, "detail": "Unrecognised ETG QR format."}, status=400)
+    credential = verify_qr_token(payload[len(prefix):])
+    if not credential:
+        return Response({"valid": False, "detail": "QR credential is invalid, expired or revoked."}, status=404)
+    return Response({
+        "valid": True,
+        "customer_reference": f"ETG-C-{credential.user_id:06d}",
+        "verified_at": credential.last_used_at,
+        "detail": "Valid ETG customer account credential. This does not by itself authorise payment, collection or delivery.",
+    })
+
+
+@api_view(["POST"])
+@permission_classes([permissions.IsAuthenticated])
+def revoke_customer_qr(request):
+    from django.utils import timezone
+    from .models import CustomerVerificationCredential
+    updated = CustomerVerificationCredential.objects.filter(
+        user=request.user, revoked_at__isnull=True
+    ).update(revoked_at=timezone.now())
+    return Response({"ok": True, "revoked_credentials": updated})
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from django.utils import timezone
+
+
+@login_required
+def customer_security_center(request):
+    from .models import CustomerVerificationCredential
+    active_credential = CustomerVerificationCredential.objects.filter(
+        user=request.user, revoked_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    ).first()
+    return render(request, "users/security_center.html", {
+        "active_credential": active_credential,
+        "email_verified": request.user.email_verified,
+        "phone_verified": request.user.phone_verified,
+    })
+
+
+from django.contrib import messages as django_messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+from .models import CustomerDataRightsRequest, CustomerDataRightsEvent
+
+
+@login_required
+def customer_privacy_centre(request):
+    """Self-service privacy request intake; fulfilment remains a controlled staff process."""
+    if request.method == "POST":
+        request_type = str(request.POST.get("request_type", "")).strip()
+        description = str(request.POST.get("description", "")).strip()
+        affected_data = str(request.POST.get("affected_data", "")).strip()
+        valid_types = {choice[0] for choice in CustomerDataRightsRequest.RequestType.choices}
+        if request_type not in valid_types or not description or len(description) > 3000 or len(affected_data) > 500:
+            django_messages.error(request, "Choose a request type and provide a description of no more than 3,000 characters.")
+            return redirect("customer_privacy_centre")
+        active_statuses = (
+            CustomerDataRightsRequest.Status.RECEIVED,
+            CustomerDataRightsRequest.Status.REVIEWING,
+            CustomerDataRightsRequest.Status.NEEDS_INFORMATION,
+            CustomerDataRightsRequest.Status.APPROVED,
+        )
+        if CustomerDataRightsRequest.objects.filter(
+            requester=request.user, status__in=active_statuses
+        ).count() >= 5:
+            django_messages.error(request, "You already have five open privacy requests. Please wait for ETG to review them.")
+            return redirect("customer_privacy_centre")
+        with transaction.atomic():
+            item = CustomerDataRightsRequest.objects.create(
+                requester=request.user,
+                request_type=request_type,
+                description=description,
+                affected_data=affected_data,
+            )
+            CustomerDataRightsEvent.objects.create(
+                request=item, actor=request.user, previous_status="",
+                new_status=item.status, note="Customer submitted a privacy-rights request.",
+            )
+            from .privacy_notifications import notify_privacy_request_customer
+            notify_privacy_request_customer(item, received=True)
+        django_messages.success(request, f"Your privacy request #{item.pk} has been received. ETG staff will review it.")
+        return redirect("customer_privacy_centre")
+
+    requests = CustomerDataRightsRequest.objects.filter(
+        requester=request.user
+    ).prefetch_related("events")
+    return render(request, "users/privacy_centre.html", {
+        "privacy_requests": requests,
+        "request_types": CustomerDataRightsRequest.RequestType.choices,
+    })
+
+
+@login_required
+@require_POST
+def withdraw_customer_privacy_request(request, request_id):
+    with transaction.atomic():
+        item = get_object_or_404(
+            CustomerDataRightsRequest.objects.select_for_update(),
+            pk=request_id, requester=request.user,
+        )
+        if item.status != CustomerDataRightsRequest.Status.RECEIVED:
+            django_messages.error(request, "Only a newly received request can be withdrawn here. Contact ETG support for help with a request already under review.")
+            return redirect("customer_privacy_centre")
+        previous = item.status
+        item.status = CustomerDataRightsRequest.Status.WITHDRAWN
+        item.closed_at = timezone.now()
+        item.save(update_fields=("status", "closed_at", "updated_at"))
+        CustomerDataRightsEvent.objects.create(
+            request=item, actor=request.user, previous_status=previous,
+            new_status=item.status, note="Customer withdrew the request before staff review.",
+        )
+    django_messages.success(request, f"Privacy request #{item.pk} was withdrawn.")
+    return redirect("customer_privacy_centre")
+
+
+@login_required
+def customer_privacy_request_queue(request):
+    """Staff-only operational queue; not a statutory deadline determination."""
+    from datetime import timedelta
+    from django.core.exceptions import PermissionDenied
+    from .models import CustomerDataRightsRequest
+
+    if not request.user.is_staff:
+        raise PermissionDenied
+    now = timezone.now()
+    active = (
+        CustomerDataRightsRequest.Status.RECEIVED,
+        CustomerDataRightsRequest.Status.REVIEWING,
+        CustomerDataRightsRequest.Status.NEEDS_INFORMATION,
+        CustomerDataRightsRequest.Status.APPROVED,
+    )
+    base = CustomerDataRightsRequest.objects.select_related("requester", "assigned_to")
+    selected_status = request.GET.get("status", "")
+    selected_assignment = request.GET.get("assignment", "")
+    filtered = base
+    valid_statuses = {value for value, label in CustomerDataRightsRequest.Status.choices}
+    if selected_status in valid_statuses:
+        filtered = filtered.filter(status=selected_status)
+    else:
+        selected_status = ""
+    if selected_assignment == "unassigned":
+        filtered = filtered.filter(assigned_to__isnull=True)
+    elif selected_assignment == "assigned":
+        filtered = filtered.filter(assigned_to__isnull=False)
+    else:
+        selected_assignment = ""
+    items = list(filtered.order_by("received_at")[:200])
+    for item in items:
+        item.age_days = max(0, (now - item.received_at).days)
+    context = {
+        "privacy_requests": items,
+        "status_choices": CustomerDataRightsRequest.Status.choices,
+        "selected_status": selected_status,
+        "selected_assignment": selected_assignment,
+        "metrics": {
+            "open": base.filter(status__in=active).count(),
+            "unassigned": base.filter(status__in=active, assigned_to__isnull=True).count(),
+            "overdue": base.filter(status__in=active, received_at__lt=now - timedelta(days=7)).count(),
+            "completed": base.filter(status=CustomerDataRightsRequest.Status.COMPLETED).count(),
+        },
+    }
+    return render(request, "users/privacy_request_queue.html", context)
+
+
+@login_required
+def etg_access_control_centre(request):
+    """Owner-only UI for granting and revoking scoped ETG division groups."""
+    from django.contrib.admin.models import CHANGE, LogEntry
+    from django.contrib.auth.models import Group
+    from django.contrib.contenttypes.models import ContentType
+    from django.core.exceptions import PermissionDenied
+    from .access_control import DIVISIONS, DIVISION_ROLES, division_group_name
+    if not request.user.is_superuser:
+        raise PermissionDenied
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        target = get_object_or_404(User, pk=request.POST.get("user_id"), is_staff=True, is_active=True)
+        division = request.POST.get("division", "")
+        role = request.POST.get("role", "")
+        try:
+            group_name = division_group_name(division, role)
+        except ValueError:
+            django_messages.error(request, "Choose a valid ETG division and access role.")
+            return redirect("etg_access_control_centre")
+        group, _created = Group.objects.get_or_create(name=group_name)
+        if action == "grant":
+            target.groups.add(group)
+            outcome = "granted"
+        elif action == "revoke":
+            target.groups.remove(group)
+            outcome = "revoked"
+        else:
+            django_messages.error(request, "Choose a valid access-control action.")
+            return redirect("etg_access_control_centre")
+        LogEntry.objects.log_action(
+            user_id=request.user.pk,
+            content_type_id=ContentType.objects.get_for_model(User).pk,
+            object_id=str(target.pk), object_repr=str(target)[:200],
+            action_flag=CHANGE,
+            change_message=f"ETG division access {outcome}: division={division}; role={role}; target_user_id={target.pk}.",
+        )
+        django_messages.success(request, f"{role.title()} access {outcome} for {target.username} in {dict(DIVISIONS)[division]}.")
+        return redirect("etg_access_control_centre")
+
+    staff = User.objects.filter(is_staff=True, is_active=True).prefetch_related("groups").order_by("username")
+    assignments = []
+    for member in staff:
+        for group in member.groups.filter(name__startswith="ETG:DIVISION:").order_by("name"):
+            parts = group.name.split(":")
+            if len(parts) == 4 and parts[2] in dict(DIVISIONS) and parts[3] in DIVISION_ROLES:
+                assignments.append({
+                    "user": member,
+                    "division": parts[2],
+                    "division_label": dict(DIVISIONS)[parts[2]],
+                    "role": parts[3],
+                })
+    return render(request, "users/etg_access_control_centre.html", {
+        "staff_members": staff,
+        "divisions": DIVISIONS,
+        "division_roles": DIVISION_ROLES,
+        "assignments": assignments,
+    })

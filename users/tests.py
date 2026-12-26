@@ -1,0 +1,258 @@
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from rest_framework.test import APITestCase
+
+
+User = get_user_model()
+
+
+class UserRoleEscalationTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="customer",
+            email="customer@example.com",
+            password="Strong-test-password-123",
+            role=User.Role.CUSTOMER,
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_profile_update_cannot_change_role(self):
+        response = self.client.patch(
+            reverse("user-detail", kwargs={"pk": self.user.pk}),
+            {"role": User.Role.ADMIN},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.role, User.Role.CUSTOMER)
+
+    def test_authenticated_user_cannot_create_accounts_through_viewset(self):
+        response = self.client.post(
+            reverse("user-list"),
+            {
+                "username": "attacker",
+                "email": "attacker@example.com",
+                "role": User.Role.ADMIN,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 405)
+
+    def test_authenticated_user_cannot_delete_accounts_through_viewset(self):
+        response = self.client.delete(
+            reverse("user-detail", kwargs={"pk": self.user.pk}),
+        )
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+from django.core import mail
+from django.test import override_settings
+from django.utils import timezone
+from datetime import timedelta
+from rest_framework.test import APITestCase
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", DEBUG=True)
+class CustomerOtpAndQrVerificationTests(APITestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username="qr-customer", email="qr-customer@example.test",
+            password="Strong-test-password-123", phone="+256700000001",
+        )
+        self.client.force_authenticate(user=self.customer)
+
+    def test_email_otp_verification_automatically_issues_customer_qr(self):
+        requested = self.client.post(
+            "/api/users/verification/request-otp/",
+            {"channel": "email"}, format="json",
+        )
+        self.assertEqual(requested.status_code, 202, requested.data)
+        self.assertEqual(len(mail.outbox), 1)
+        import re
+        code = re.search(r"\b(\d{6})\b", mail.outbox[0].body).group(1)
+
+        confirmed = self.client.post(
+            "/api/users/verification/confirm-otp/",
+            {"purpose": "verify_email", "code": code}, format="json",
+        )
+        self.assertEqual(confirmed.status_code, 200, confirmed.data)
+        self.assertTrue(confirmed.data["email_verified"])
+        self.assertIn("data:image/png;base64,", confirmed.data["customer_qr"]["image"])
+        self.assertEqual(self.customer.verification_credentials.count(), 1)
+        self.assertIsNotNone(self.customer.verification_credentials.first().token_hash)
+
+    def test_wrong_otp_is_rejected_and_attempts_are_limited(self):
+        self.client.post("/api/users/verification/request-otp/", {"channel": "email"}, format="json")
+        for _ in range(5):
+            response = self.client.post(
+                "/api/users/verification/confirm-otp/",
+                {"purpose": "verify_email", "code": "000000"}, format="json",
+            )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.customer.verification_credentials.count(), 0)
+
+    def test_sms_channel_fails_closed_until_provider_is_configured(self):
+        response = self.client.post(
+            "/api/users/verification/request-otp/", {"channel": "sms"}, format="json",
+        )
+        self.assertEqual(response.status_code, 503)
+
+    def test_only_staff_or_seller_can_scan_qr_and_revocation_is_enforced(self):
+        from .models import CustomerVerificationCredential
+        from .verification import _digest
+
+        raw_token = "secure-random-customer-qr-token"
+        credential = CustomerVerificationCredential.objects.create(
+            user=self.customer, token_hash=_digest(raw_token),
+            token_hint=raw_token[-8:], expires_at=timezone.now() + timedelta(days=1),
+        )
+        denied = self.client.post(
+            "/api/users/verification/qr/verify/",
+            {"payload": "ETG-CUSTOMER-V1:" + raw_token}, format="json",
+        )
+        self.assertEqual(denied.status_code, 403)
+
+        seller = User.objects.create_user(
+            username="qr-seller", email="qr-seller@example.test",
+            password="Strong-test-password-123", role=User.Role.SELLER,
+        )
+        self.client.force_authenticate(user=seller)
+        valid = self.client.post(
+            "/api/users/verification/qr/verify/",
+            {"payload": "ETG-CUSTOMER-V1:" + raw_token}, format="json",
+        )
+        self.assertEqual(valid.status_code, 200, valid.data)
+        self.assertTrue(valid.data["valid"])
+        self.assertNotIn(self.customer.email, str(valid.data))
+
+        self.client.force_authenticate(user=self.customer)
+        self.client.post("/api/users/verification/qr/revoke/", {}, format="json")
+        self.client.force_authenticate(user=seller)
+        revoked = self.client.post(
+            "/api/users/verification/qr/verify/",
+            {"payload": "ETG-CUSTOMER-V1:" + raw_token}, format="json",
+        )
+        self.assertEqual(revoked.status_code, 404)
+        credential.refresh_from_db()
+        self.assertIsNotNone(credential.revoked_at)
+
+    def test_contact_change_resets_verification_and_revokes_existing_qr(self):
+        from .models import CustomerVerificationCredential
+        credential = CustomerVerificationCredential.objects.create(
+            user=self.customer, token_hash="a" * 64, token_hint="12345678",
+            expires_at=timezone.now() + timedelta(days=30),
+        )
+        self.customer.email_verified = True
+        self.customer.phone_verified = True
+        self.customer.save(update_fields=["email_verified", "phone_verified"])
+        response = self.client.patch(
+            f"/api/users/{self.customer.pk}/",
+            {"email": "new-qr-customer@example.test"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.customer.refresh_from_db()
+        credential.refresh_from_db()
+        self.assertFalse(self.customer.email_verified)
+        self.assertTrue(self.customer.phone_verified)
+        self.assertIsNotNone(credential.revoked_at)
+
+class CustomerSecurityCentrePageTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="security-centre-user",
+            email="security-centre@example.test",
+            password="Strong-test-password-123",
+        )
+
+    def test_security_centre_requires_login(self):
+        response = self.client.get("/account/security/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+
+    def test_authenticated_customer_can_open_security_centre(self):
+        self.client.force_login(self.user)
+        response = self.client.get("/account/security/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Customer Security Centre")
+        self.assertContains(response, "Verify email or phone")
+        self.assertContains(response, "Generate / refresh QR")
+
+
+class EtgDivisionAccessControlTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        self.owner = User.objects.create_superuser(
+            username="etg-owner", email="etg-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="division-staff", email="division-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = User.objects.create_user(
+            username="division-customer", email="division-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.group = Group.objects.create(name="ETG:DIVISION:finance:staff")
+
+    def test_scoped_roles_respect_hierarchy_and_division_boundaries(self):
+        from .access_control import has_division_access
+        self.staff.groups.add(self.group)
+        self.assertTrue(has_division_access(self.staff, "finance", "viewer"))
+        self.assertTrue(has_division_access(self.staff, "finance", "staff"))
+        self.assertFalse(has_division_access(self.staff, "finance", "supervisor"))
+        self.assertFalse(has_division_access(self.staff, "shopping", "viewer"))
+        self.assertFalse(has_division_access(self.customer, "finance", "viewer"))
+        self.assertTrue(has_division_access(self.owner, "finance", "owner"))
+        self.assertFalse(has_division_access(self.staff, "unknown-division", "viewer"))
+
+    def test_owner_only_access_centre_and_audited_grant_revoke(self):
+        from django.contrib.admin.models import LogEntry
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get("/business-os/access-control/").status_code, 403)
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.get("/business-os/access-control/").status_code, 403)
+        self.client.force_login(self.owner)
+        response = self.client.get("/business-os/access-control/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Division Access Control")
+        granted = self.client.post("/business-os/access-control/", {
+            "action": "grant", "user_id": self.staff.pk,
+            "division": "finance", "role": "supervisor",
+        })
+        self.assertRedirects(granted, "/business-os/access-control/")
+        self.assertTrue(self.staff.groups.filter(name="ETG:DIVISION:finance:supervisor").exists())
+        revoked = self.client.post("/business-os/access-control/", {
+            "action": "revoke", "user_id": self.staff.pk,
+            "division": "finance", "role": "supervisor",
+        })
+        self.assertRedirects(revoked, "/business-os/access-control/")
+        self.assertFalse(self.staff.groups.filter(name="ETG:DIVISION:finance:supervisor").exists())
+        self.assertEqual(LogEntry.objects.filter(
+            user=self.owner, change_message__contains="ETG division access",
+        ).count(), 2)
+
+    def test_owner_cannot_assign_access_to_customer_or_invalid_division(self):
+        self.client.force_login(self.owner)
+        denied = self.client.post("/business-os/access-control/", {
+            "action": "grant", "user_id": self.customer.pk,
+            "division": "finance", "role": "owner",
+        })
+        self.assertEqual(denied.status_code, 404)
+        invalid = self.client.post("/business-os/access-control/", {
+            "action": "grant", "user_id": self.staff.pk,
+            "division": "not-a-division", "role": "owner",
+        })
+        self.assertRedirects(invalid, "/business-os/access-control/")
+        self.assertFalse(self.staff.groups.exists())
+
+    def test_global_admin_group_is_scoped_to_active_staff(self):
+        from django.contrib.auth.models import Group
+        from .access_control import GLOBAL_ADMIN_GROUP, has_division_access
+        global_group = Group.objects.create(name=GLOBAL_ADMIN_GROUP)
+        self.staff.groups.add(global_group)
+        self.assertTrue(has_division_access(self.staff, "research", "supervisor"))
+        self.customer.groups.add(global_group)
+        self.assertFalse(has_division_access(self.customer, "research", "viewer"))

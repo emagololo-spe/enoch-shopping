@@ -1,0 +1,188 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>ETG Business OS | ENOCK TECHNOLOGIES GROUP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f5f7fc}
+    *{box-sizing:border-box}body{margin:0;font-size:14px}a{color:#2563eb;text-decoration:none}
+    header{background:#fff;border-bottom:1px solid #e8edf5;padding:16px 5%;display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:800}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:grid;place-items:center}
+    main{max-width:1200px;margin:auto;padding:30px 22px 50px}.eyebrow{color:#2563eb;font-weight:800;letter-spacing:1.4px;font-size:10px;text-transform:uppercase}
+    h1{font-size:clamp(25px,4vw,34px);margin:8px 0}.intro{color:#667085;line-height:1.7;max-width:760px}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.btn{display:inline-block;padding:10px 14px;border-radius:10px;background:#2563eb;color:white;font-weight:700;font-size:12px}.btn.alt{background:#fff;color:#344054;border:1px solid #e1e7f0}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}.stat,.panel{background:#fff;border:1px solid #e8edf5;border-radius:16px;padding:18px}.stat small{color:#667085}.stat strong{display:block;font-size:27px;margin-top:8px}
+    .columns{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}.panel h2{font-size:17px;margin:0 0 5px}.sub{color:#667085;font-size:11px;margin:0 0 16px}
+    .item{padding:13px 0;border-top:1px solid #edf0f5;display:flex;justify-content:space-between;gap:14px;align-items:center}.item:first-of-type{border-top:0}
+    .item strong{display:block;font-size:13px}.item small{display:block;color:#667085;margin-top:4px;line-height:1.5}
+    .pill{font-size:10px;padding:5px 8px;border-radius:20px;background:#eef3ff;color:#2454bd;white-space:nowrap;font-weight:700}
+    .empty{border:1px dashed #d7deea;background:#fafbfe;border-radius:11px;padding:14px;color:#667085;font-size:12px;line-height:1.7}
+    .notice{margin-top:16px;background:#f4f0ff;border:1px solid #e7ddff;border-radius:12px;padding:14px;color:#57418b;font-size:12px;line-height:1.7}
+    footer{color:#98a2b3;font-size:11px;margin-top:28px}
+    @media(max-width:760px){.stats{grid-template-columns:1fr 1fr}.columns{grid-template-columns:1fr}header{padding:13px 16px}main{padding:24px 15px 38px}.stats .stat:last-child{grid-column:1/-1}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark">ETG</span><span>ENOCK TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">BUSINESS OS</small></span></div>
+  <a href="/">← Global dashboard</a>
+</header>
+<main>
+  <div class="eyebrow">Group administration workspace</div>
+  <h1>ETG Business OS</h1>
+  <p class="intro">A central workspace for company divisions and staff access governance. This first release is read-only: it displays existing registered divisions and Django access groups without changing financial records or granting permissions.</p>
+  <div class="actions">
+    <a class="btn" href="{% url 'storefront:staff_fulfilment_center' %}">Open fulfilment control centre</a>
+    <a class="btn" href="/business-os/returns-refunds/">Open returns &amp; refunds centre</a>
+    <a class="btn" href="/business-os/finance-reconciliation/">Open finance reconciliation centre</a>
+    <a class="btn" href="/business-os/financial-control/">Open group financial control centre</a>
+    <a class="btn" href="/business-os/finance-operations/">Open refund &amp; payout operations queues</a>
+    {% if can_view_storage %}
+      <a class="btn" href="{% url 'storefront:staff_storage_management_center' %}">Open storage management centre</a>
+      <a class="btn" href="{% url 'storefront:staff_infrastructure_operations_center' %}">Open infrastructure operations centre</a>
+      <a class="btn" href="{% url 'integrations:operational_incident_center' %}">Open operational incident centre</a>
+    {% endif %}
+    <a class="btn" href="{% url 'general_media_moderation_center' %}">Open general media moderation centre</a>
+    <a class="btn" href="{% url 'advertising_media_access_audit' %}">Open advertising media access audit</a>
+    <a class="btn" href="{% url 'storefront:staff_ledger_reconciliation_center' %}">Open ledger reconciliation &amp; audit centre</a>
+    <a class="btn" href="{% url 'storefront:staff_product_moderation' %}">Open product moderation queue</a>
+    {% if perms.group_finance.add_businessdivision or perms.group_finance.change_businessdivision %}
+      <a class="btn" href="/admin/group_finance/businessdivision/">Manage division records</a>
+    {% endif %}
+    {% if user.is_superuser %}
+      <a class="btn alt" href="/business-os/access-control/">Manage ETG division access</a>
+    {% endif %}
+    {% if perms.auth.change_group %}
+      <a class="btn alt" href="/admin/auth/group/">Manage access groups</a>
+    {% endif %}
+    {% if perms.auth.view_user or perms.auth.change_user %}
+      <a class="btn alt" href="/admin/auth/user/">Manage user accounts</a>
+    {% endif %}
+  </div>
+  <section class="stats">
+    <div class="stat"><small>Registered divisions</small><strong>{{ divisions|length }}</strong></div>
+    <div class="stat"><small>Active divisions</small><strong>{{ active_division_count }}</strong></div>
+    <div class="stat"><small>Access groups</small><strong>{{ staff_group_count }}</strong></div>
+  </section>
+  <div class="columns">
+    <section class="panel">
+      <h2>Company and divisions</h2><p class="sub">Existing operational division registry</p>
+      {% for division in divisions %}
+        <div class="item">
+          <div><strong>{{ division.name }}</strong><small>{{ division.description|default:"No description recorded." }}</small><small>{{ division.budget_count }} budgets · {{ division.expense_count }} expenses</small></div>
+          <span class="pill">{% if division.is_active %}Active{% else %}Inactive{% endif %}</span>
+        </div>
+      {% empty %}
+        <div class="empty">No divisions have been registered yet. An authorised administrator can register verified operating divisions.</div>
+      {% endfor %}
+    </section>
+    <section class="panel">
+      <h2>Access groups</h2><p class="sub">Permission groups currently configured in the system</p>
+      {% for group in access_groups %}
+        <div class="item">
+          <div><strong>{{ group.name }}</strong><small>{{ group.member_count }} assigned users · {{ group.permission_count }} permissions</small></div>
+          <span class="pill">Configured</span>
+        </div>
+      {% empty %}
+        <div class="empty">No staff access groups are configured yet. Create groups and assign only the minimum permissions required for each responsibility.</div>
+      {% endfor %}
+    </section>
+  </div>
+  <section class="panel" id="work-queues" style="margin-top:16px">
+    <h2>Operational review queues</h2>
+    <p class="sub">Live counts of records awaiting an authorised staff review. Open the staff API register to inspect records and use its dedicated review action; this overview does not approve or settle anything.</p>
+    <div class="columns">
+      <div>
+        <div class="item">
+          <div><strong>Income awaiting verification</strong><small>Recorded income not yet verified or rejected</small></div>
+          <span class="pill">{{ pending_income_count }}</span>
+        </div>
+        <div class="item">
+          <div><strong>Expenses awaiting review</strong><small>Submitted expenses awaiting an approval decision</small></div>
+          <span class="pill">{{ submitted_expense_count }}</span>
+        </div>
+        <div class="item">
+          <div><strong>Asset events awaiting review</strong><small>Custody, maintenance and condition lifecycle requests</small></div>
+          <span class="pill">{{ pending_asset_event_count }}</span>
+        </div>
+        <div class="item">
+          <div><strong>Draft budgets</strong><small>Budgets not yet independently approved</small></div>
+          <span class="pill">{{ draft_budget_count }}</span>
+        </div>
+      </div>
+      <div>
+        <div class="item"><div><strong>Income review register</strong><small>Verify with evidence and independent reviewer.</small></div><a class="pill" href="/api/admin/group-finance/income/">Open API</a></div>
+        <div class="item"><div><strong>Expense review register</strong><small>Review submitted expenses and settlement evidence.</small></div><a class="pill" href="/api/admin/group-finance/expenses/">Open API</a></div>
+        <div class="item"><div><strong>Asset lifecycle register</strong><small>Review proposed asset events.</small></div><a class="pill" href="/api/admin/group-finance/asset-events/">Open API</a></div>
+        <div class="item"><div><strong>Budget register</strong><small>Inspect budgets and approval status.</small></div><a class="pill" href="/api/admin/group-finance/budgets/">Open API</a></div>
+      </div>
+    </div>
+  </section>
+  <section class="panel" id="finance-register" style="margin-top:16px">
+    <h2>Verified finance registers</h2>
+    <p class="sub">Evidence-backed verified income and recorded paid expenses. Amounts remain separated by currency; this is not a profit statement or double-entry ledger.</p>
+    <div class="columns">
+      <div>
+        <h2 style="font-size:14px">Verified income</h2>
+        {% for row in verified_income_rows %}
+          <div class="item">
+            <div><strong>{{ row.division__name }}</strong><small>Verified income register</small></div>
+            <span class="pill">{{ row.total|floatformat:2 }} {{ row.currency }}</span>
+          </div>
+        {% empty %}
+          <div class="empty">No verified income records are available yet. Unverified submissions are excluded.</div>
+        {% endfor %}
+      </div>
+      <div>
+        <h2 style="font-size:14px">Paid expenses</h2>
+        {% for row in paid_expense_rows %}
+          <div class="item">
+            <div><strong>{{ row.division__name }}</strong><small>Evidence-recorded paid expenses</small></div>
+            <span class="pill">{{ row.total|floatformat:2 }} {{ row.currency }}</span>
+          </div>
+        {% empty %}
+          <div class="empty">No paid expense records are available yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+    <p class="sub" style="margin-top:14px">For full finance controls, use the <a href="/admin/group_finance/incomerecord/">income register</a> and <a href="/api/admin/group-finance/dashboard/">staff finance report API</a>.</p>
+  </section>
+  <section class="panel" id="marketplace-commission-ledger" style="margin-top:16px">
+    <h2>Marketplace commission oversight</h2>
+    <p class="sub">Immutable order-item commission snapshots and provider-confirmed refund reversals. These figures are ledger records, not proof of seller cash payout or a bank balance. Currency totals are kept separate.</p>
+    <div class="columns">
+      <div>
+        <h2 style="font-size:14px">Commission snapshots by status</h2>
+        {% for row in commission_ledger_rows %}
+          <div class="item">
+            <div><strong>{{ row.currency }} · {{ row.status|title }}</strong><small>{{ row.entry_count }} order-item entries · gross {{ row.gross_total|floatformat:2 }}</small></div>
+            <span class="pill">Commission {{ row.commission_total|floatformat:2 }}</span>
+          </div>
+        {% empty %}
+          <div class="empty">No seller commission snapshots have been recorded yet.</div>
+        {% endfor %}
+      </div>
+      <div>
+        <h2 style="font-size:14px">Confirmed refund reversals</h2>
+        {% for row in refund_adjustment_rows %}
+          <div class="item">
+            <div><strong>{{ row.currency }}</strong><small>{{ row.refund_count }} provider-confirmed refund adjustments · refunded gross {{ row.refunded_gross_total|floatformat:2 }}</small></div>
+            <span class="pill">Commission reversal {{ row.commission_reversal_total|floatformat:2 }}</span>
+          </div>
+        {% empty %}
+          <div class="empty">No provider-confirmed commission refund adjustments are recorded yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+    <p class="sub" style="margin-top:14px">Seller net values are preserved in the underlying commission and refund ledgers. Payout requests and settlement evidence are tracked separately.</p>
+  </section>
+  <div class="notice"><strong>Security boundary:</strong> only authenticated staff can open this workspace. Group and account changes are delegated to Django's permission-controlled admin. This page does not elevate accounts, create memberships, approve finance activity or expose customer records.</div>
+  <footer>ENOCK TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
+</main>
+</body>
+</html>

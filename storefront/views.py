@@ -1,6 +1,29 @@
-from django.http import HttpResponse
-from django.shortcuts import render
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.contrib import messages
+from django.utils.text import slugify
+from django.utils import timezone
+from datetime import timedelta
+import uuid
+from django.contrib.auth.models import Group
+from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
+from django.db.models import Count, Sum, Q, Prefetch
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import ensure_csrf_cookie
+
+from group_finance.models import BusinessDivision, IncomeRecord, Expense, AssetEvent, Budget
+from orders.models import Order
+from catalog.models import Category, Product
+from sellers.models import SellerProfile
+from commissions.models import CommissionEntry, RefundAdjustment
+from notifications.models import NewsAnnouncement, Notification
+from messaging.models import Message
+from shipping.models import DeliveryPartner
+from commissions.finance import seller_wallet_balances
+from .forms import SellerProductForm
 
 
 # ============================================================
@@ -97,12 +120,284 @@ def home(request):
         ],
     }
 
+    products = Product.objects.filter(
+        status=Product.Status.ACTIVE
+    ).select_related("category", "seller").order_by(
+        "-is_featured", "-created_at", "-pk"
+    )
+    search_query = request.GET.get("q", "").strip()
+    category_slug = request.GET.get("category", "").strip()
+    if search_query:
+        products = products.filter(
+            Q(name__icontains=search_query)
+            | Q(description__icontains=search_query)
+            | Q(category__name__icontains=search_query)
+            | Q(seller__store_name__icontains=search_query)
+        )
+    if category_slug:
+        products = products.filter(category__slug=category_slug)
+    context.update({
+        "featured_products": products[:24],
+        "search_query": search_query,
+        "selected_category": category_slug,
+        "active_categories": Category.objects.filter(
+            is_active=True
+        ).order_by("name"),
+    })
+
     return render(
         request,
         "storefront/home.html",
         context,
     )
 
+
+
+@ensure_csrf_cookie
+def seller_directory(request):
+    """Public directory of verified seller storefronts."""
+    sellers = SellerProfile.objects.filter(
+        status=SellerProfile.Status.VERIFIED
+    ).order_by("store_name")
+    query = request.GET.get("q", "").strip()
+    if query:
+        sellers = sellers.filter(
+            Q(store_name__icontains=query) | Q(description__icontains=query)
+        )
+    return render(request, "storefront/seller_directory.html", {
+        "site_name": "Discover ETG Sellers",
+        "sellers": sellers,
+        "search_query": query,
+    })
+
+
+@ensure_csrf_cookie
+def seller_storefront(request, store_slug):
+    """Public storefront for a verified seller; only active products appear."""
+    seller = get_object_or_404(
+        SellerProfile.objects.filter(status=SellerProfile.Status.VERIFIED),
+        store_slug=store_slug,
+    )
+    products = Product.objects.filter(
+        seller=seller, status=Product.Status.ACTIVE
+    ).select_related("category").order_by("-is_featured", "-created_at", "-pk")
+    return render(request, "storefront/seller_storefront.html", {
+        "site_name": seller.store_name,
+        "seller": seller,
+        "products": products,
+    })
+
+
+
+@login_required
+@ensure_csrf_cookie
+def seller_product_management(request):
+    """Private product inventory and listing workflow for a verified seller."""
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to manage products.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can manage marketplace listings.")
+
+    products = Product.objects.filter(seller=seller).select_related(
+        "category"
+    ).order_by("-updated_at", "-pk")
+    return render(request, "storefront/seller_products.html", {
+        "site_name": "Manage seller products",
+        "seller": seller,
+        "products": products,
+        "active_product_count": products.filter(status=Product.Status.ACTIVE).count(),
+        "pending_product_count": products.filter(status=Product.Status.PENDING).count(),
+        "rejected_product_count": products.filter(status=Product.Status.REJECTED).count(),
+    })
+
+
+@login_required
+@ensure_csrf_cookie
+def seller_product_create(request):
+    """Create a seller-owned listing, initially held for staff review."""
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to list products.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can list products.")
+
+    form = SellerProductForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        product = form.save(commit=False)
+        product.seller = seller
+        product.currency = seller.default_currency
+        product.sku = f"ETG-{uuid.uuid4().hex[:16].upper()}"
+        product.slug = f"{slugify(product.name)[:200]}-{uuid.uuid4().hex[:8]}"
+        product.commission_rate = seller.commission_rate
+        product.status = Product.Status.PENDING
+        product.save()
+        messages.success(request, "Product submitted for review. It will appear after approval.")
+        return redirect("storefront:seller_products")
+    return render(request, "storefront/seller_product_form.html", {
+        "site_name": "Add product",
+        "form": form,
+        "form_title": "Add a product",
+    })
+
+
+@login_required
+@ensure_csrf_cookie
+def seller_product_edit(request, product_id):
+    """Edit only the signed-in seller's product; changes require re-review."""
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to edit products.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can edit listings.")
+
+    product = get_object_or_404(Product, pk=product_id, seller=seller)
+    form = SellerProductForm(request.POST or None, instance=product)
+    if request.method == "POST" and form.is_valid():
+        product = form.save(commit=False)
+        product.currency = seller.default_currency
+        product.commission_rate = seller.commission_rate
+        product.status = Product.Status.PENDING
+        product.save()
+        messages.success(request, "Changes saved and submitted for review.")
+        return redirect("storefront:seller_products")
+    return render(request, "storefront/seller_product_form.html", {
+        "site_name": "Edit product",
+        "form": form,
+        "form_title": "Edit product",
+        "product": product,
+    })
+
+
+@login_required
+@ensure_csrf_cookie
+def seller_order_management(request):
+    """Show only the signed-in verified seller's own order lines."""
+    from orders.models import OrderItem
+    from shipping.models import SellerItemFulfilment
+
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to view orders.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can view seller orders.")
+
+    seller_items = OrderItem.objects.filter(
+        product__seller=seller
+    ).select_related("product", "order")
+    orders = Order.objects.filter(
+        items__product__seller=seller
+    ).distinct().prefetch_related(
+        Prefetch("items", queryset=seller_items)
+    ).order_by("-created_at", "-pk")
+
+    order_ids = [order.pk for order in orders]
+    fulfilments = SellerItemFulfilment.objects.filter(
+        seller=seller, order_item__order_id__in=order_ids
+    ).values("order_item_id", "status")
+    fulfilment_by_item = {row["order_item_id"]: row["status"] for row in fulfilments}
+
+    order_rows = []
+    for order in orders:
+        own_items = list(order.items.all())
+        item_rows = []
+        seller_subtotal = 0
+        for item in own_items:
+            line_total = item.unit_price * item.quantity
+            seller_subtotal += line_total
+            item_rows.append({
+                "name": item.product_name,
+                "quantity": item.quantity,
+                "line_total": line_total,
+                "fulfilment_status": fulfilment_by_item.get(item.pk, "pending"),
+            })
+        order_rows.append({
+            "id": order.pk,
+            "created_at": order.created_at,
+            "status": order.get_status_display(),
+            "status_code": order.status,
+            "payment_method": order.get_payment_method_display() if hasattr(order, "get_payment_method_display") else order.payment_method,
+            "currency": order.currency,
+            "seller_subtotal": seller_subtotal,
+            "items": item_rows,
+        })
+
+    return render(request, "storefront/seller_orders.html", {
+        "site_name": "Seller orders",
+        "seller": seller,
+        "orders": order_rows,
+        "total_order_count": len(order_rows),
+        "pending_order_count": sum(row["status_code"] == Order.Status.PENDING for row in order_rows),
+        "processing_order_count": sum(row["status_code"] == Order.Status.PROCESSING for row in order_rows),
+        "completed_order_count": sum(row["status_code"] == Order.Status.DELIVERED for row in order_rows),
+    })
+
+
+
+@login_required
+@ensure_csrf_cookie
+def seller_dashboard(request):
+    """Seller-only overview backed by this seller's verified commerce ledgers."""
+    from django.db.models import Count, Sum
+    from sellers.models import SellerPayout
+
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to access the seller centre.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can access the seller centre.")
+
+    products = Product.objects.filter(seller=seller)
+    seller_orders = Order.objects.filter(items__product__seller=seller).distinct()
+    entries = CommissionEntry.objects.filter(seller=seller)
+    entry_rows = entries.values("currency").annotate(
+        order_count=Count("order_item", distinct=True),
+        gross=Sum("gross_amount"),
+        commission=Sum("commission_amount"),
+        seller_net=Sum("seller_net_amount"),
+    ).order_by("currency")
+    refund_rows = RefundAdjustment.objects.filter(
+        commission_entry__seller=seller
+    ).values("currency").annotate(
+        refunded_gross=Sum("refunded_gross_amount"),
+        seller_net_reversed=Sum("seller_net_reversal_amount"),
+    )
+    payout_rows = SellerPayout.objects.filter(seller=seller).values(
+        "currency", "status"
+    ).annotate(total=Sum("amount"), count=Count("id")).order_by("currency", "status")
+
+    refunds_by_currency = {row["currency"]: row for row in refund_rows}
+    performance_rows = []
+    for row in entry_rows:
+        refund = refunds_by_currency.get(row["currency"], {})
+        performance_rows.append({
+            "currency": row["currency"],
+            "order_count": row["order_count"],
+            "gross": row["gross"] or 0,
+            "commission": row["commission"] or 0,
+            "seller_net": (row["seller_net"] or 0) - (refund.get("seller_net_reversed") or 0),
+            "refunded_gross": refund.get("refunded_gross") or 0,
+        })
+
+    return render(request, "storefront/seller_dashboard.html", {
+        "site_name": "Seller centre",
+        "seller": seller,
+        "product_count": products.count(),
+        "active_product_count": products.filter(status=Product.Status.ACTIVE).count(),
+        "pending_product_count": products.filter(status=Product.Status.PENDING).count(),
+        "order_count": seller_orders.count(),
+        "pending_order_count": seller_orders.filter(status=Order.Status.PENDING).count(),
+        "performance_rows": performance_rows,
+        "payout_rows": payout_rows,
+        "wallet_balances": seller_wallet_balances(seller),
+        "commission_pending_count": entries.filter(status=CommissionEntry.Status.PENDING).count(),
+        "commission_approved_count": entries.filter(status=CommissionEntry.Status.APPROVED).count(),
+    })
 
 def page(request, template):
     """
@@ -122,3 +417,557 @@ def page(request, template):
         template,
         context,
     )
+
+
+
+@ensure_csrf_cookie
+def etg_dashboard(request):
+    """
+    ETG group landing dashboard with real, permission-scoped marketplace metrics.
+    """
+    from ai_assistant.models import AIProviderConfig
+    from ai_assistant.services import has_current_ai_data_consent, provider_readiness
+
+    ai_provider_ready, ai_provider_status = provider_readiness(
+        AIProviderConfig.objects.order_by("-updated_at").first()
+    )
+    ai_consent_granted = (
+        has_current_ai_data_consent(request.user) if request.user.is_authenticated else False
+    )
+    from integrations.models import IntegrationProvider
+    integration_counts = IntegrationProvider.objects.filter(is_listed=True).values(
+        "category"
+    ).annotate(
+        total=Count("pk"),
+        connected=Count("connection", filter=Q(connection__status="connected")),
+        needs_attention=Count("connection", filter=Q(connection__status="error")),
+        pending=Count("connection", filter=Q(connection__status__in=("planned", "available", "credentials_pending"))),
+        disconnected=Count("connection", filter=Q(connection__status="disconnected")),
+    )
+    integration_counts_by_category = {row["category"]: row for row in integration_counts}
+    integration_category_summaries = [
+        {
+            "category": value,
+            "label": label,
+            "total": integration_counts_by_category.get(value, {}).get("total", 0),
+            "connected": integration_counts_by_category.get(value, {}).get("connected", 0),
+            "needs_attention": integration_counts_by_category.get(value, {}).get("needs_attention", 0),
+            "pending": integration_counts_by_category.get(value, {}).get("pending", 0),
+            "disconnected": integration_counts_by_category.get(value, {}).get("disconnected", 0),
+        }
+        for value, label in IntegrationProvider.Category.choices
+    ]
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    previous_month_end = month_start - timedelta(days=1)
+    previous_month_start = previous_month_end.replace(day=1)
+    paid_orders = Order.objects.filter(status=Order.Status.PAID)
+    paid_sales_rows = list(
+        paid_orders.values("currency")
+        .annotate(total=Sum("total"))
+        .order_by("currency")
+    )
+    current_month_sales = {
+        row["currency"]: row["total"] or 0
+        for row in paid_orders.filter(
+            created_at__date__gte=month_start, created_at__date__lte=today
+        ).values("currency").annotate(total=Sum("total"))
+    }
+    previous_month_sales = {
+        row["currency"]: row["total"] or 0
+        for row in paid_orders.filter(
+            created_at__date__gte=previous_month_start,
+            created_at__date__lte=previous_month_end,
+        ).values("currency").annotate(total=Sum("total"))
+    }
+    for row in paid_sales_rows:
+        current_total = current_month_sales.get(row["currency"], 0)
+        previous_total = previous_month_sales.get(row["currency"], 0)
+        row["month_growth_percent"] = (
+            round(float((current_total - previous_total) / previous_total * 100), 1)
+            if previous_total else None
+        )
+    paid_order_customers = paid_orders.values("user_id").distinct().count()
+    current_month_customers = paid_orders.filter(
+        created_at__date__gte=month_start, created_at__date__lte=today
+    ).values("user_id").distinct().count()
+    previous_month_customers = paid_orders.filter(
+        created_at__date__gte=previous_month_start,
+        created_at__date__lte=previous_month_end,
+    ).values("user_id").distinct().count()
+    customer_growth_percent = (
+        round((current_month_customers - previous_month_customers) / previous_month_customers * 100, 1)
+        if previous_month_customers else None
+    )
+
+    user_notifications = (
+        Notification.objects.filter(user=request.user)
+        if request.user.is_authenticated else Notification.objects.none()
+    )
+    unread_notification_count = user_notifications.filter(is_read=False).count()
+    unread_message_count = (
+        Message.objects.filter(
+            Q(conversation__buyer=request.user) | Q(conversation__seller__user=request.user),
+            read_at__isnull=True,
+        ).exclude(sender=request.user).count()
+        if request.user.is_authenticated else 0
+    )
+    latest_notifications = user_notifications.order_by("-created_at")[:5]
+    latest_news = NewsAnnouncement.objects.filter(
+        is_published=True, published_at__isnull=False, published_at__lte=timezone.now()
+    ).order_by("-published_at", "-pk")[:3]
+
+    # Seller commission snapshots are shown only to their owning verified seller.
+    # Refund reversals remain separate and payout is never inferred from eligibility.
+    commission_rows = []
+    refund_rows = []
+    seller_profile = None
+    if request.user.is_authenticated:
+        seller_profile = SellerProfile.objects.filter(
+            user=request.user, status=SellerProfile.Status.VERIFIED
+        ).first()
+    if seller_profile:
+        commission_rows = list(
+            CommissionEntry.objects.filter(seller=seller_profile)
+            .values("currency", "status")
+            .annotate(
+                entry_count=Count("id"),
+                gross_total=Sum("gross_amount"),
+                commission_total=Sum("commission_amount"),
+                seller_net_total=Sum("seller_net_amount"),
+            ).order_by("currency", "status")
+        )
+        refund_rows = list(
+            RefundAdjustment.objects.filter(commission_entry__seller=seller_profile)
+            .values("currency")
+            .annotate(
+                refund_count=Count("id"),
+                commission_reversal_total=Sum("commission_reversal_amount"),
+                seller_net_reversal_total=Sum("seller_net_reversal_amount"),
+            ).order_by("currency")
+        )
+
+    return render(
+        request,
+        "storefront/etg_dashboard.html",
+        {
+            "site_name": "ENOCK TECHNOLOGIES GROUP",
+            "currency": "UGX",
+            "paid_sales_rows": paid_sales_rows,
+            "paid_order_customers": paid_order_customers,
+            "current_month_customers": current_month_customers,
+            "customer_growth_percent": customer_growth_percent,
+            "active_partner_count": DeliveryPartner.objects.filter(active=True).count(),
+            "dashboard_local_time": timezone.localtime(),
+            "verified_seller_count": SellerProfile.objects.filter(
+                status=SellerProfile.Status.VERIFIED
+            ).count(),
+            "active_product_count": Product.objects.filter(
+                status=Product.Status.ACTIVE
+            ).count(),
+            "unread_notification_count": unread_notification_count,
+            "unread_message_count": unread_message_count,
+            "latest_notifications": latest_notifications,
+            "latest_news": latest_news,
+            "commission_rows": commission_rows,
+            "refund_rows": refund_rows,
+            "commission_seller_profile": seller_profile,
+            "seller_wallet_balances": seller_wallet_balances(seller_profile) if seller_profile else [],
+            "ai_provider_ready": ai_provider_ready,
+            "ai_provider_status": ai_provider_status,
+            "ai_consent_granted": ai_consent_granted,
+            "integration_category_summaries": integration_category_summaries,
+        },
+    )
+
+
+@ensure_csrf_cookie
+def news_feed(request):
+    """Public ETG editorial feed; unpublished or future-dated items stay private."""
+    announcements = NewsAnnouncement.objects.filter(
+        is_published=True, published_at__isnull=False, published_at__lte=timezone.now()
+    ).order_by("-published_at", "-pk")
+    return render(request, "storefront/news_feed.html", {
+        "site_name": "ETG News & Updates",
+        "announcements": announcements,
+    })
+
+
+@ensure_csrf_cookie
+def global_search(request):
+    """Search public ETG marketplace, verified sellers and active division directory."""
+    query = request.GET.get("q", "").strip()[:100]
+    products = Product.objects.none()
+    sellers = SellerProfile.objects.none()
+    divisions = BusinessDivision.objects.none()
+    if len(query) >= 2:
+        products = Product.objects.filter(
+            status=Product.Status.ACTIVE
+        ).filter(
+            Q(name__icontains=query)
+            | Q(description__icontains=query)
+            | Q(category__name__icontains=query)
+            | Q(seller__store_name__icontains=query)
+        ).select_related("category", "seller")[:12]
+        sellers = SellerProfile.objects.filter(
+            status=SellerProfile.Status.VERIFIED
+        ).filter(
+            Q(store_name__icontains=query) | Q(description__icontains=query)
+        )[:8]
+        divisions = BusinessDivision.objects.filter(
+            is_active=True
+        ).filter(
+            Q(name__icontains=query) | Q(description__icontains=query) | Q(code__icontains=query)
+        )[:8]
+    return render(request, "storefront/global_search.html", {
+        "site_name": "ETG Global Search",
+        "search_query": query,
+        "products": products,
+        "sellers": sellers,
+        "divisions": divisions,
+        "has_searched": len(query) >= 2,
+    })
+
+
+@staff_member_required
+def business_os(request):
+    """
+    Read-only ETG Business OS overview.
+
+    Access is limited to authenticated staff. Role and group changes remain
+    in Django's permission-managed admin until the dedicated workflow is built.
+    """
+    divisions = BusinessDivision.objects.annotate(
+        budget_count=Count("budgets", distinct=True),
+        expense_count=Count("expenses", distinct=True),
+    ).order_by("name")
+    access_groups = Group.objects.annotate(
+        member_count=Count("user", distinct=True),
+        permission_count=Count("permissions", distinct=True),
+    ).order_by("name")
+    # Keep currencies separate: unlike-currency figures must never be added
+    # together or displayed as a single group total.
+    verified_income_rows = IncomeRecord.objects.filter(
+        status=IncomeRecord.Status.VERIFIED
+    ).values("division__name", "currency").annotate(
+        total=Sum("amount")
+    ).order_by("division__name", "currency")
+    paid_expense_rows = Expense.objects.filter(
+        status=Expense.Status.PAID
+    ).values("division__name", "currency").annotate(
+        total=Sum("amount")
+    ).order_by("division__name", "currency")
+    # Commission snapshots and provider-confirmed refund adjustments are
+    # operational marketplace liabilities/reversals, not proof of cash paid.
+    commission_ledger_rows = CommissionEntry.objects.values(
+        "currency", "status"
+    ).annotate(
+        entry_count=Count("id"),
+        gross_total=Sum("gross_amount"),
+        commission_total=Sum("commission_amount"),
+        seller_net_total=Sum("seller_net_amount"),
+    ).order_by("currency", "status")
+    refund_adjustment_rows = RefundAdjustment.objects.values(
+        "currency"
+    ).annotate(
+        refund_count=Count("id"),
+        refunded_gross_total=Sum("refunded_gross_amount"),
+        commission_reversal_total=Sum("commission_reversal_amount"),
+        seller_net_reversal_total=Sum("seller_net_reversal_amount"),
+    ).order_by("currency")
+
+    from users.access_control import has_division_access
+
+    return render(
+        request,
+        "storefront/business_os.html",
+        {
+            "site_name": "ETG Business OS",
+            "divisions": divisions,
+            "access_groups": access_groups,
+            "active_division_count": divisions.filter(is_active=True).count(),
+            "staff_group_count": access_groups.count(),
+            "verified_income_rows": verified_income_rows,
+            "paid_expense_rows": paid_expense_rows,
+            "commission_ledger_rows": commission_ledger_rows,
+            "refund_adjustment_rows": refund_adjustment_rows,
+            "pending_income_count": IncomeRecord.objects.filter(status=IncomeRecord.Status.RECORDED).count(),
+            "submitted_expense_count": Expense.objects.filter(status=Expense.Status.SUBMITTED).count(),
+            "pending_asset_event_count": AssetEvent.objects.filter(status=AssetEvent.Status.PENDING).count(),
+            "can_view_storage": has_division_access(request.user, "infrastructure", "viewer"),
+            "draft_budget_count": Budget.objects.filter(status=Budget.Status.DRAFT).count(),
+        },
+    )
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_fulfilment_center(request):
+    """Staff-only shipment and seller-handover operations workspace."""
+    return render(
+        request,
+        "storefront/staff_fulfilment.html",
+        {"site_name": "ETG Staff Fulfilment Control", "currency": "UGX"},
+    )
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_returns_refunds_center(request):
+    """Staff-only operational console for return inspection and refund review."""
+    return render(
+        request,
+        "storefront/staff_returns_refunds.html",
+        {"site_name": "ETG Returns and Refunds Control"},
+    )
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_finance_reconciliation_center(request):
+    """Staff-only view for reconciling externally confirmed customer refunds."""
+    return render(
+        request,
+        "storefront/staff_finance_reconciliation.html",
+        {"site_name": "ETG Finance Refund Reconciliation"},
+    )
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_financial_control_center(request):
+    """Staff-only ETG group financial reporting and workflow workspace."""
+    return render(
+        request,
+        "storefront/staff_financial_control.html",
+        {"site_name": "ETG Financial Control Centre"},
+    )
+
+
+
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_finance_operations_center(request):
+    """Staff Finance workspace; supervisor controls are additionally role-gated."""
+    from users.access_control import has_division_access
+
+    return render(
+        request,
+        "storefront/staff_finance_operations.html",
+        {
+            "site_name": "ETG Finance Operations Control Centre",
+            "can_manage_payouts": has_division_access(
+                request.user, "finance", "supervisor"
+            ),
+        },
+    )
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_ledger_reconciliation_center(request):
+    """Staff-only read-only ledger and marketplace source reconciliation."""
+    return render(
+        request,
+        "storefront/staff_ledger_reconciliation.html",
+        {"site_name": "ETG Ledger Reconciliation and Audit Centre"},
+    )
+
+
+@login_required
+@ensure_csrf_cookie
+def messaging_workspace(request):
+    """Authenticated inbox for the user's buyer and seller conversations."""
+    return render(
+        request,
+        "storefront/messaging_workspace.html",
+        {"site_name": "ETG Messages"},
+    )
+
+
+
+@ensure_csrf_cookie
+def product_detail(request, slug):
+    """Public detail page for an active marketplace product."""
+    product = get_object_or_404(
+        Product.objects.select_related("category", "seller", "seller__user"),
+        slug=slug,
+        status=Product.Status.ACTIVE,
+    )
+    return render(
+        request,
+        "storefront/product_detail.html",
+        {"site_name": "Enock Shopping Center", "product": product},
+    )
+
+
+@login_required
+@staff_member_required
+def staff_product_moderation(request):
+    """Review pending listings; Shopping viewers read and supervisors decide."""
+    from users.access_control import has_division_access
+
+    minimum_role = "supervisor" if request.method == "POST" else "viewer"
+    if not has_division_access(request.user, "shopping", minimum_role):
+        raise PermissionDenied
+    if request.method == "POST":
+        product_id = request.POST.get("product_id")
+        decision = request.POST.get("decision")
+        with transaction.atomic():
+            product = get_object_or_404(
+                Product.objects.select_for_update(),
+                pk=product_id,
+                status=Product.Status.PENDING,
+            )
+            if decision == "approve":
+                product.status = Product.Status.ACTIVE
+                message = f'"{product.name}" was approved and published.'
+            elif decision == "reject":
+                product.status = Product.Status.REJECTED
+                message = f'"{product.name}" was rejected.'
+            else:
+                messages.error(request, "Choose a valid moderation decision.")
+                return redirect("storefront:staff_product_moderation")
+            product.save(update_fields=["status", "updated_at"])
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(Product).pk,
+                object_id=str(product.pk),
+                object_repr=str(product)[:200],
+                action_flag=CHANGE,
+                change_message=f"Product moderation: {decision} by {request.user.get_username()}",
+            )
+            if product.seller_id:
+                from notifications.services import create_notification
+
+                notification_message = (
+                    f'Your listing "{product.name}" has been approved and is now visible in the marketplace.'
+                    if decision == "approve"
+                    else f'Your listing "{product.name}" was not approved and is not visible in the marketplace. Please review the listing details and contact support if you need help.'
+                )
+                create_notification(
+                    product.seller.user,
+                    "Product listing approved" if decision == "approve" else "Product listing not approved",
+                    notification_message,
+                    notification_type="system",
+                    related_id=product.pk,
+                    related_type="product",
+                )
+        messages.success(request, message)
+        return redirect("storefront:staff_product_moderation")
+
+    pending_products = Product.objects.filter(
+        status=Product.Status.PENDING
+    ).select_related("category", "seller", "seller__user").order_by("created_at", "pk")
+    return render(request, "storefront/staff_product_moderation.html", {
+        "site_name": "Product moderation",
+        "pending_products": pending_products,
+    })
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_storage_management_center(request):
+    """Read-only file-reference inventory for authorised Infrastructure staff."""
+    from django.conf import settings
+    from users.access_control import has_division_access
+    from .storage_inventory import build_storage_inventory
+
+    if not has_division_access(request.user, "infrastructure", "viewer"):
+        raise PermissionDenied("Infrastructure division viewer access is required.")
+
+    inventory = build_storage_inventory()
+    return render(request, "storefront/staff_storage_management.html", {
+        "site_name": "ETG Storage Management Centre",
+        "inventory": inventory["rows"],
+        "summary": inventory["summary"],
+        "media_storage_enabled": getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False),
+        "media_bucket_configured": bool(getattr(settings, "ETG_MEDIA_STORAGE_BUCKET", "")),
+    })
+
+
+@staff_member_required
+@ensure_csrf_cookie
+def staff_infrastructure_operations_center(request):
+    """Read-only application infrastructure status for Infrastructure viewers."""
+    from django.conf import settings
+    from django.db import connection
+    from users.access_control import has_division_access
+
+    if not has_division_access(request.user, "infrastructure", "viewer"):
+        raise PermissionDenied("Infrastructure division viewer access is required.")
+
+    database_status = "Unavailable"
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            database_status = "Connected" if cursor.fetchone() == (1,) else "Check failed"
+    except Exception:
+        # Never disclose database hostnames, credentials, SQL or provider errors.
+        database_status = "Unavailable"
+
+    storage_enabled = bool(getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False))
+    scanner_enabled = bool(getattr(settings, "ETG_MEDIA_SCAN_ENABLED", False))
+    worker_rows = []
+    worker_monitoring_available = database_status == "Connected"
+    if database_status == "Connected":
+        try:
+            from integrations.models import ETGWorkerHeartbeat
+
+            stale_after = timedelta(seconds=max(
+                30, int(getattr(settings, "ETG_WORKER_HEARTBEAT_STALE_SECONDS", 180))
+            ))
+            cutoff = timezone.now() - stale_after
+            latest_by_name = {}
+            for heartbeat in ETGWorkerHeartbeat.objects.order_by("worker_name", "-last_seen_at")[:100]:
+                if heartbeat.worker_name in latest_by_name:
+                    continue
+                reported_status = heartbeat.status
+                if reported_status == ETGWorkerHeartbeat.Status.RUNNING and heartbeat.last_seen_at < cutoff:
+                    reported_status = "stale"
+                latest_by_name[heartbeat.worker_name] = {
+                    "name": heartbeat.worker_name,
+                    "status": reported_status,
+                    "last_seen_at": heartbeat.last_seen_at,
+                }
+            worker_rows = list(latest_by_name.values())
+        except Exception:
+            # Missing/unapplied heartbeat schema is unavailable, not an empty worker fleet.
+            worker_rows = []
+            worker_monitoring_available = False
+    return render(request, "storefront/staff_infrastructure_operations.html", {
+        "site_name": "ETG Infrastructure Operations Centre",
+        "database_status": database_status,
+        "storage_enabled": storage_enabled,
+        "scanner_enabled": scanner_enabled,
+        "debug_enabled": bool(settings.DEBUG),
+        "database_engine": "PostgreSQL" if "postgresql" in connection.settings_dict.get("ENGINE", "") else "Configured database",
+        "worker_rows": worker_rows,
+        "worker_monitoring_available": worker_monitoring_available,
+        "worker_alerts": [row for row in worker_rows if row["status"] in ("error", "stale")],
+    })
+
+
+@login_required
+def etg_account_profile(request):
+    """Group-level profile; deliberately independent of marketplace customer/seller profiles."""
+    from users.models import ETGAccountProfile
+
+    profile, _ = ETGAccountProfile.objects.get_or_create(user=request.user)
+    if request.method == "POST":
+        profile.display_name = request.POST.get("display_name", "").strip()[:120]
+        profile.job_title = request.POST.get("job_title", "").strip()[:120]
+        profile.division = request.POST.get("division", "").strip()[:80]
+        profile.bio = request.POST.get("bio", "").strip()[:500]
+        language = request.POST.get("preferred_language", "en").strip()
+        profile.preferred_language = language if language in {"en", "lg", "sw"} else "en"
+        zone = request.POST.get("timezone", "Africa/Kampala").strip()
+        profile.timezone = zone if zone in {"Africa/Kampala", "UTC", "Africa/Nairobi"} else "Africa/Kampala"
+        profile.save()
+        messages.success(request, "Your ETG group profile has been updated.")
+        return redirect("storefront:etg_account_profile")
+    return render(request, "storefront/etg_account_profile.html", {
+        "etg_profile": profile,
+    })

@@ -1,0 +1,588 @@
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
+from django.db import models
+from django.utils import timezone
+
+
+class BusinessDivision(models.Model):
+    code = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=160, unique=True)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class ExpenseCategory(models.Model):
+    code = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=120, unique=True)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "expense categories"
+
+    def __str__(self):
+        return self.name
+
+
+class Budget(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        APPROVED = "approved", "Approved"
+        CLOSED = "closed", "Closed"
+
+    division = models.ForeignKey(BusinessDivision, on_delete=models.PROTECT, related_name="budgets")
+    category = models.ForeignKey(ExpenseCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="budgets")
+    period_start = models.DateField()
+    period_end = models.DateField()
+    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    currency = models.CharField(max_length=3, default="UGX")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_etg_budgets")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="approved_etg_budgets")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-period_start", "division__name"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(period_end__gte=models.F("period_start")), name="etg_budget_valid_period"),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="etg_budget_positive_amount"),
+        ]
+        indexes = [models.Index(fields=["division", "status", "currency"], name="etg_budget_div_status_idx")]
+
+    def __str__(self):
+        return f"{self.division} — {self.amount} {self.currency}"
+
+
+class Expense(models.Model):
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted for review"
+        APPROVED = "approved", "Approved for payment"
+        REJECTED = "rejected", "Rejected"
+        PAID = "paid", "Paid"
+
+    division = models.ForeignKey(BusinessDivision, on_delete=models.PROTECT, related_name="expenses")
+    category = models.ForeignKey(ExpenseCategory, on_delete=models.PROTECT, related_name="expenses")
+    description = models.TextField()
+    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    currency = models.CharField(max_length=3, default="UGX")
+    expense_date = models.DateField()
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.SUBMITTED)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="submitted_etg_expenses")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="reviewed_etg_expenses")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True)
+    paid_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="paid_etg_expenses")
+    paid_at = models.DateTimeField(null=True, blank=True)
+    payment_reference = models.CharField(max_length=180, blank=True)
+    evidence_reference = models.CharField(max_length=180, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-expense_date", "-created_at"]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="etg_expense_positive_amount")]
+        indexes = [
+            models.Index(fields=["division", "status", "expense_date"], name="etg_exp_div_status_date_idx"),
+            models.Index(fields=["currency", "status"], name="etg_exp_currency_status_idx"),
+        ]
+
+    def clean(self):
+        if self.status == self.Status.PAID:
+            if not self.payment_reference.strip() or not self.evidence_reference.strip():
+                raise ValidationError("A paid expense requires payment and evidence references.")
+            if not self.paid_by_id or not self.paid_at:
+                raise ValidationError("A paid expense requires settlement audit details.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.division} — {self.amount} {self.currency}"
+
+
+class FinanceAuditEvent(models.Model):
+    entity_type = models.CharField(max_length=40)
+    object_id = models.PositiveBigIntegerField()
+    action = models.CharField(max_length=40)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="etg_finance_audit_events")
+    note = models.TextField(blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["entity_type", "object_id", "created_at"], name="etg_fin_audit_entity_idx")]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Finance audit events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Finance audit events cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.entity_type}:{self.object_id} {self.action}"
+
+
+class IncomeRecord(models.Model):
+    class Status(models.TextChoices):
+        RECORDED = "recorded", "Recorded — awaiting verification"
+        VERIFIED = "verified", "Verified"
+        REJECTED = "rejected", "Rejected"
+
+    division = models.ForeignKey(BusinessDivision, on_delete=models.PROTECT, related_name="income_records")
+    description = models.CharField(max_length=240)
+    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    currency = models.CharField(max_length=3, default="UGX")
+    income_date = models.DateField()
+    source_reference = models.CharField(max_length=180)
+    evidence_reference = models.CharField(max_length=180, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.RECORDED)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recorded_etg_income")
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="verified_etg_income")
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verification_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-income_date", "-created_at"]
+        indexes = [models.Index(fields=["division", "status", "currency", "income_date"], name="etg_income_div_status_idx")]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gt=0), name="etg_income_positive_amount")]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Income records are immutable; use the verification workflow.")
+        if self.status != self.Status.RECORDED:
+            raise ValidationError("New income records must begin in recorded status.")
+        if not self.division.is_active:
+            raise ValidationError("Income must be recorded against an active division.")
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isalpha():
+            raise ValidationError("Use a three-letter currency code.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Income records cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.division} — {self.amount} {self.currency}"
+
+
+class AssetRecord(models.Model):
+    """Immutable acquisition record for an ETG-owned physical or digital asset."""
+    class Condition(models.TextChoices):
+        NEW = "new", "New"
+        GOOD = "good", "Good"
+        FAIR = "fair", "Fair"
+        POOR = "poor", "Poor"
+        DAMAGED = "damaged", "Damaged"
+
+    division = models.ForeignKey(BusinessDivision, on_delete=models.PROTECT, related_name="assets")
+    asset_tag = models.CharField(max_length=64, unique=True)
+    asset_type = models.CharField(max_length=100)
+    name = models.CharField(max_length=180)
+    description = models.TextField(blank=True)
+    manufacturer = models.CharField(max_length=120, blank=True)
+    model_number = models.CharField(max_length=120, blank=True)
+    serial_number = models.CharField(max_length=160, blank=True)
+    acquired_on = models.DateField()
+    acquisition_cost = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.00"))])
+    currency = models.CharField(max_length=3, default="UGX")
+    condition = models.CharField(max_length=12, choices=Condition.choices, default=Condition.GOOD)
+    location = models.CharField(max_length=180, blank=True)
+    custodian_name = models.CharField(max_length=160, blank=True)
+    source_reference = models.CharField(max_length=180)
+    evidence_reference = models.CharField(max_length=180)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recorded_etg_assets")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["division__name", "asset_tag"]
+        indexes = [
+            models.Index(fields=["division", "condition"], name="etg_asset_div_cond_idx"),
+            models.Index(fields=["asset_type", "acquired_on"], name="etg_asset_type_date_idx"),
+        ]
+        constraints = [models.CheckConstraint(condition=models.Q(acquisition_cost__gte=0), name="etg_asset_nonnegative_cost")]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Asset acquisition records are immutable.")
+        if not self.division.is_active:
+            raise ValidationError("Assets must be assigned to an active division.")
+        self.asset_tag = (self.asset_tag or "").strip().upper()
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isalpha():
+            raise ValidationError("Use a three-letter currency code.")
+        if not self.source_reference.strip() or not self.evidence_reference.strip():
+            raise ValidationError("Source and evidence references are required.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Asset acquisition records cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.asset_tag} — {self.name}"
+
+class AssetEvent(models.Model):
+    """Append-only proposed lifecycle event for a registered ETG asset."""
+    class EventType(models.TextChoices):
+        CUSTODY_TRANSFER = "custody_transfer", "Custody transfer"
+        MAINTENANCE = "maintenance", "Maintenance"
+        CONDITION_REVIEW = "condition_review", "Condition review"
+        DISPOSAL_REQUEST = "disposal_request", "Disposal request"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending independent review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    asset = models.ForeignKey(AssetRecord, on_delete=models.PROTECT, related_name="events")
+    event_type = models.CharField(max_length=24, choices=EventType.choices)
+    event_date = models.DateField()
+    description = models.TextField()
+    previous_custodian = models.CharField(max_length=160, blank=True)
+    new_custodian = models.CharField(max_length=160, blank=True)
+    previous_location = models.CharField(max_length=180, blank=True)
+    new_location = models.CharField(max_length=180, blank=True)
+    condition = models.CharField(max_length=12, choices=AssetRecord.Condition.choices, blank=True)
+    service_provider = models.CharField(max_length=180, blank=True)
+    cost = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True,
+                               validators=[MinValueValidator(Decimal("0.00"))])
+    currency = models.CharField(max_length=3, default="UGX")
+    source_reference = models.CharField(max_length=180)
+    evidence_reference = models.CharField(max_length=180)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                     related_name="submitted_etg_asset_events")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                    null=True, blank=True, related_name="reviewed_etg_asset_events")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-event_date", "-created_at"]
+        indexes = [
+            models.Index(fields=["asset", "event_type", "event_date"], name="etg_asset_event_type_idx"),
+            models.Index(fields=["status", "event_date"], name="etg_asset_event_status_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(cost__isnull=True) | models.Q(cost__gte=0),
+                                   name="etg_asset_event_nonnegative_cost"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Asset lifecycle events are immutable; use the review workflow.")
+        if self.status != self.Status.PENDING:
+            raise ValidationError("New asset events must begin pending review.")
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isalpha():
+            raise ValidationError("Use a three-letter currency code.")
+        if not self.source_reference.strip() or not self.evidence_reference.strip():
+            raise ValidationError("Source and evidence references are required.")
+        if self.event_type == self.EventType.CUSTODY_TRANSFER and not (self.new_custodian.strip() and self.new_location.strip()):
+            raise ValidationError("A custody transfer requires the new custodian and location.")
+        if self.event_type == self.EventType.MAINTENANCE and not self.service_provider.strip():
+            raise ValidationError("A maintenance event requires a service provider.")
+        if self.event_type == self.EventType.CONDITION_REVIEW and not self.condition:
+            raise ValidationError("A condition review requires the assessed condition.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Asset lifecycle events cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.asset.asset_tag} — {self.get_event_type_display()} ({self.status})"
+
+
+class LedgerAccount(models.Model):
+    class AccountType(models.TextChoices):
+        ASSET = "asset", "Asset"
+        LIABILITY = "liability", "Liability"
+        EQUITY = "equity", "Equity"
+        INCOME = "income", "Income"
+        EXPENSE = "expense", "Expense"
+
+    class NormalBalance(models.TextChoices):
+        DEBIT = "debit", "Debit"
+        CREDIT = "credit", "Credit"
+
+    code = models.CharField(max_length=24, unique=True)
+    name = models.CharField(max_length=140)
+    account_type = models.CharField(max_length=12, choices=AccountType.choices)
+    normal_balance = models.CharField(max_length=6, choices=NormalBalance.choices)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    is_system = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["code"]
+    def clean(self):
+        if not self.code or not self.code[0].isalnum() or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for ch in self.code):
+            raise ValidationError("Account code must use uppercase letters, numbers, dots, underscores or hyphens.")
+        expected = (
+            self.NormalBalance.DEBIT
+            if self.account_type in {self.AccountType.ASSET, self.AccountType.EXPENSE}
+            else self.NormalBalance.CREDIT
+        )
+        if self.normal_balance != expected:
+            raise ValidationError("Normal balance must match the account type.")
+
+    def save(self, *args, **kwargs):
+        self.code = (self.code or "").strip().upper()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.is_system or self.journal_lines.exists():
+            raise ValidationError("System or used ledger accounts cannot be deleted.")
+        super().delete(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.code} — {self.name}"
+
+
+class JournalEntry(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        POSTED = "posted", "Posted"
+
+    reference = models.CharField(max_length=64, unique=True)
+    entry_date = models.DateField()
+    description = models.CharField(max_length=240)
+    currency = models.CharField(max_length=3, default="UGX")
+    is_closing_entry = models.BooleanField(default=False)
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.DRAFT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_etg_journals")
+    posted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="posted_etg_journals")
+    posted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-entry_date", "-created_at"]
+        indexes = [models.Index(fields=["status", "entry_date"], name="etg_journal_status_date_idx")]
+
+    def clean(self):
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isalpha():
+            raise ValidationError("Use a three-letter currency code.")
+        period = AccountingPeriod.objects.filter(
+            start_date__lte=self.entry_date, end_date__gte=self.entry_date,
+        ).first()
+        if period and period.status == AccountingPeriod.Status.CLOSED:
+            raise ValidationError(f"Accounting period {period.code} is closed; new draft journals are not allowed.")
+        if self.status == self.Status.POSTED and (not self.posted_by_id or not self.posted_at):
+            raise ValidationError("Posted journals require posting actor and timestamp.")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous = JournalEntry.objects.get(pk=self.pk)
+            if previous.status == self.Status.POSTED:
+                raise ValidationError("Posted journal entries are immutable.")
+        self.reference = (self.reference or "").strip().upper()
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.status == self.Status.POSTED:
+            raise ValidationError("Posted journal entries cannot be deleted.")
+        super().delete(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.reference} — {self.currency}"
+
+
+class JournalLine(models.Model):
+    journal = models.ForeignKey(JournalEntry, on_delete=models.PROTECT, related_name="lines")
+    account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="journal_lines")
+    debit = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    credit = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    memo = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(debit__gte=0), name="etg_journal_line_debit_nonnegative"),
+            models.CheckConstraint(condition=models.Q(credit__gte=0), name="etg_journal_line_credit_nonnegative"),
+            models.CheckConstraint(
+                condition=(models.Q(debit__gt=0, credit=0) | models.Q(credit__gt=0, debit=0)),
+                name="etg_journal_line_one_sided_positive",
+            ),
+        ]
+
+    def clean(self):
+        if self.journal_id and self.journal.status == JournalEntry.Status.POSTED:
+            raise ValidationError("Lines cannot be changed after a journal is posted.")
+        if self.account_id and not self.account.is_active:
+            raise ValidationError("Select an active ledger account.")
+
+    def save(self, *args, **kwargs):
+        if self.pk and JournalLine.objects.filter(pk=self.pk, journal__status=JournalEntry.Status.POSTED).exists():
+            raise ValidationError("Posted journal lines are immutable.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.journal.status == JournalEntry.Status.POSTED:
+            raise ValidationError("Posted journal lines cannot be deleted.")
+        super().delete(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.journal.reference} — {self.account.code}"
+
+
+class LedgerPostingMap(models.Model):
+    class SourceType(models.TextChoices):
+        VERIFIED_INCOME = "verified_income", "Verified income"
+        PAID_EXPENSE = "paid_expense", "Paid expense"
+
+    source_type = models.CharField(max_length=24, choices=SourceType.choices, unique=True)
+    debit_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="debit_posting_maps")
+    credit_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="credit_posting_maps")
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["source_type"]
+
+    def clean(self):
+        if not self.debit_account_id or not self.credit_account_id:
+            return
+        if self.debit_account_id == self.credit_account_id:
+            raise ValidationError("Debit and credit accounts must be different.")
+        if not self.debit_account.is_active or not self.credit_account.is_active:
+            raise ValidationError("Posting maps require active ledger accounts.")
+        expected = {
+            self.SourceType.VERIFIED_INCOME: ("asset", "income"),
+            self.SourceType.PAID_EXPENSE: ("expense", "asset"),
+        }.get(self.source_type)
+        if expected and (self.debit_account.account_type, self.credit_account.account_type) != expected:
+            raise ValidationError("The selected account types do not match this source posting rule.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.get_source_type_display()}: {self.debit_account.code} / {self.credit_account.code}"
+
+
+class MarketplaceCommissionPostingMap(models.Model):
+    """Account mapping for gross marketplace proceeds and seller liabilities."""
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["is_active"], condition=models.Q(is_active=True), name="etg_one_active_marketplace_map"),
+        ]
+
+    clearing_asset_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="marketplace_clearing_maps")
+    commission_income_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="marketplace_income_maps")
+    seller_payable_account = models.ForeignKey(LedgerAccount, on_delete=models.PROTECT, related_name="marketplace_seller_payable_maps")
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        accounts = [self.clearing_asset_account, self.commission_income_account, self.seller_payable_account]
+        if any(account is None for account in accounts):
+            return
+        if len({account.pk for account in accounts}) != 3:
+            raise ValidationError("Marketplace clearing, commission income and seller payable accounts must be different.")
+        if any(not account.is_active for account in accounts):
+            raise ValidationError("Marketplace posting maps require active accounts.")
+        if [account.account_type for account in accounts] != ["asset", "income", "liability"]:
+            raise ValidationError("Marketplace posting accounts must be asset, income and liability respectively.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return "Marketplace commission and seller liability posting map"
+
+
+class AccountingPeriod(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        CLOSED = "closed", "Closed"
+
+    code = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=120)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.OPEN)
+    retained_earnings_account = models.ForeignKey(
+        LedgerAccount, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="accounting_period_closures",
+    )
+    closed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="closed_etg_accounting_periods",
+    )
+    closed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="created_etg_accounting_periods",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start_date", "code"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(end_date__gte=models.F("start_date")), name="etg_period_valid_dates"),
+        ]
+        indexes = [models.Index(fields=["status", "start_date", "end_date"], name="etg_period_status_dates_idx")]
+
+    def clean(self):
+        if not self.code or any(ch not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for ch in self.code):
+            raise ValidationError("Period code must use uppercase letters, numbers, underscores or hyphens.")
+        if self.end_date and self.start_date and self.end_date < self.start_date:
+            raise ValidationError("Accounting period end date must not precede its start date.")
+        if self.start_date and self.end_date:
+            overlaps = AccountingPeriod.objects.filter(
+                start_date__lte=self.end_date, end_date__gte=self.start_date,
+            ).exclude(pk=self.pk)
+            if overlaps.exists():
+                raise ValidationError("Accounting periods cannot overlap.")
+        if self.status == self.Status.CLOSED and (not self.closed_by_id or not self.closed_at):
+            raise ValidationError("Closed periods require a closing actor and timestamp.")
+        if self.retained_earnings_account_id and self.retained_earnings_account.account_type != LedgerAccount.AccountType.EQUITY:
+            raise ValidationError("Retained earnings must map to an equity account.")
+
+    def save(self, *args, **kwargs):
+        self.code = (self.code or "").strip().upper()
+        if self.pk:
+            previous = AccountingPeriod.objects.get(pk=self.pk)
+            if previous.status == self.Status.CLOSED:
+                raise ValidationError("Closed accounting periods are immutable.")
+            if any(getattr(previous, field) != getattr(self, field) for field in ("code", "name", "start_date", "end_date", "created_by_id")):
+                raise ValidationError("Accounting period definitions cannot be edited after creation.")
+            if self.status == self.Status.CLOSED and not getattr(self, "_closing_via_service", False):
+                raise ValidationError("Use the controlled accounting period close service.")
+        self.__dict__.pop("_closing_via_service", None)
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.status == self.Status.CLOSED or self.closed_at:
+            raise ValidationError("Closed accounting periods cannot be deleted.")
+        if JournalEntry.objects.filter(entry_date__gte=self.start_date, entry_date__lte=self.end_date).exists():
+            raise ValidationError("Accounting periods containing journal activity cannot be deleted.")
+        super().delete(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.code} — {self.name}"

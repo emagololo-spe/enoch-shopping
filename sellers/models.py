@@ -1,5 +1,6 @@
 
 from decimal import Decimal
+import uuid
 
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
@@ -40,6 +41,16 @@ class SellerProfile(models.Model):
         help_text="Commission percentage for this seller.",
     )
 
+    commission_agreement_reference = models.CharField(
+        max_length=180, blank=True,
+        help_text="Reference to the seller-accepted commission agreement or signed document.",
+    )
+
+    commission_agreement_approved = models.BooleanField(
+        default=False,
+        help_text="Only enable after the seller has accepted the recorded commission rate.",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -72,8 +83,58 @@ class SellerPayout(models.Model):
         default=Status.PENDING,
     )
     provider_reference = models.CharField(max_length=180, blank=True)
+    payout_method = models.CharField(max_length=32, default="manual")
+    destination_reference = models.CharField(
+        max_length=180, blank=True,
+        help_text="Masked account/mobile-money reference only; never store PINs or full credentials.",
+    )
+    idempotency_key = models.CharField(max_length=100, unique=True, default=uuid.uuid4, editable=False)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="reviewed_seller_payouts",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
+    settlement_evidence_reference = models.CharField(max_length=180, blank=True)
+    refund_reconciliation_reference = models.CharField(max_length=180, blank=True)
+    settled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="settled_seller_payouts",
+    )
+    settled_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        # Enforce core payout invariants for API, admin and internal callers.
+        # API validation alone is insufficient because staff tools can write
+        # model instances directly.
+        try:
+            payout_amount = Decimal(str(self.amount))
+        except Exception as exc:
+            raise ValueError("A seller payout amount must be a valid monetary value.") from exc
+        if not payout_amount.is_finite() or payout_amount <= 0:
+            raise ValueError("A seller payout amount must be a finite positive value.")
+        self.amount = payout_amount
+        if (
+            len(self.currency) != 3
+            or not self.currency.isascii()
+            or not self.currency.isalpha()
+            or self.currency != self.currency.upper()
+        ):
+            raise ValueError("Payout currency must be an uppercase three-letter code.")
+
+        if self.status == self.Status.PAID:
+            if not self.provider_reference.strip() or not self.settlement_evidence_reference.strip():
+                raise ValueError("A payout cannot be marked paid without settlement and evidence references.")
+            if not self.refund_reconciliation_reference.strip():
+                raise ValueError("A payout cannot be marked paid before refund reconciliation is documented.")
+            if not self.settled_by_id or not self.settled_at:
+                raise ValueError("A payout cannot be marked paid without settlement audit details.")
+            self.paid_at = self.settled_at
+        elif self.status != self.Status.PAID:
+            self.paid_at = None
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ["-created_at"]
@@ -83,3 +144,54 @@ class SellerPayout(models.Model):
             f"{self.seller.store_name} — "
             f"{self.amount} {self.currency}"
         )
+
+
+
+class SellerPayoutEvent(models.Model):
+    """Append-only application audit record for a seller payout lifecycle event."""
+
+    class EventType(models.TextChoices):
+        REQUESTED = "requested", "Requested"
+        STATUS_CHANGED = "status_changed", "Status changed"
+
+    payout = models.ForeignKey(
+        SellerPayout,
+        on_delete=models.PROTECT,
+        related_name="events",
+    )
+    event_type = models.CharField(max_length=20, choices=EventType.choices)
+    previous_status = models.CharField(max_length=12, blank=True)
+    new_status = models.CharField(max_length=12)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="seller_payout_events",
+    )
+    note = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="Operational note only. Do not include account credentials or full payment details.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller payout audit events are immutable.")
+        if self.event_type == self.EventType.REQUESTED:
+            if self.previous_status or self.new_status != SellerPayout.Status.PENDING:
+                raise ValueError("A payout request event must record the initial pending status.")
+        elif self.event_type == self.EventType.STATUS_CHANGED:
+            if not self.previous_status or self.previous_status == self.new_status:
+                raise ValueError("A status-change event must record two different statuses.")
+        else:
+            raise ValueError("Unsupported seller payout event type.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller payout audit events cannot be deleted.")
+
+    def __str__(self):
+        return f"Payout {self.payout_id}: {self.event_type} ({self.new_status})"

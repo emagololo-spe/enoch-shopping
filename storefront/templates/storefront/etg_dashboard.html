@@ -1,0 +1,289 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>ETG Global Dashboard | ELEVATE TECHNOLOGIES GROUP</title>
+  <meta name="description" content="ELEVATE TECHNOLOGIES GROUP — Elevating the World Through Technology.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+  <style>
+    :root{--blue:#2563eb;--purple:#7c3aed;--ink:#172033;--muted:#667085;--line:#e8edf5;--bg:#f5f7fc;--white:#fff;--green:#16834a;--radius:17px}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:14px Inter,system-ui,sans-serif}
+    a{color:inherit;text-decoration:none}button,input{font:inherit}.app{min-height:100vh}.topbar{height:76px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:22px;padding:0 26px;position:sticky;top:0;z-index:20}
+    .brand{display:flex;align-items:center;gap:11px;min-width:245px}.brand-mark{height:43px;width:43px;border-radius:14px;background:linear-gradient(135deg,var(--blue),var(--purple));display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px;box-shadow:0 7px 18px #2563eb30}.brand strong{display:block;font-size:16px;letter-spacing:-.5px}.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:1.2px;margin-top:3px}
+    .search{display:flex;align-items:center;gap:10px;background:#f6f8fc;border:1px solid var(--line);border-radius:12px;padding:0 13px;max-width:590px;flex:1}.search input{border:0;outline:0;background:transparent;padding:12px 0;width:100%;min-width:0}.search button{border:0;background:transparent;color:var(--muted);cursor:pointer}.top-actions{margin-left:auto;display:flex;align-items:center;gap:17px}.top-icon{height:38px;width:38px;border:1px solid var(--line);border-radius:11px;background:#fff;color:#475467;display:grid;place-items:center;position:relative}.top-icon .dot{position:absolute;width:7px;height:7px;border-radius:50%;background:#ef4444;right:7px;top:7px}.top-icon .count-badge{position:absolute;top:-7px;right:-7px;min-width:17px;height:17px;padding:0 4px;border-radius:10px;background:#dc2626;color:#fff;font-size:9px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}.profile{display:flex;align-items:center;gap:9px;font-weight:700}.avatar{height:36px;width:36px;border-radius:50%;background:#e9eafe;color:#4338ca;display:grid;place-items:center;font-weight:800}
+    .layout{display:grid;grid-template-columns:252px minmax(0,1fr);max-width:1600px;margin:auto;min-height:calc(100vh - 76px)}.sidebar{background:#fff;border-right:1px solid var(--line);padding:23px 15px;display:flex;flex-direction:column;gap:7px}.side-label{font-size:10px;letter-spacing:1.2px;color:#98a2b3;font-weight:800;padding:13px 12px 7px}.side-link{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:11px;color:#536078;font-weight:600;font-size:12px}.side-link i{width:17px;text-align:center;color:#7c89a0}.side-link:hover,.side-link.active{background:#eef3ff;color:var(--blue)}.side-link.active i{color:var(--blue)}.side-foot{margin-top:auto;padding:15px 12px;border-radius:13px;background:linear-gradient(135deg,#eff5ff,#f5f0ff);font-size:11px;color:#596579;line-height:1.7}.side-foot strong{display:block;color:#253047;font-size:12px}
+    main{padding:27px 30px 40px;min-width:0}.welcome{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:20px}.eyebrow{color:var(--blue);font-weight:800;font-size:10px;letter-spacing:1.5px;text-transform:uppercase}.welcome h1{font-size:clamp(23px,3vw,30px);letter-spacing:-1px;margin:7px 0 7px}.welcome p{margin:0;color:var(--muted);line-height:1.6}.date-chip{white-space:nowrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 13px;color:#667085;font-size:11px}
+    .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:19px 0}.stat,.panel,.product,.connect-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 3px 14px #16213a08}.stat{padding:17px}.stat-head{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:650}.stat-icon{width:35px;height:35px;border-radius:10px;background:#edf3ff;color:var(--blue);display:grid;place-items:center}.stat-value{font-size:23px;font-weight:800;letter-spacing:-.7px;margin:12px 0 4px}.stat-note{font-size:10px;color:#98a2b3}.stat-growth{font-size:10px;color:#667085;margin-top:5px}.stat-growth.positive{color:#16834a}.stat-action{display:inline-flex;margin-top:9px;color:#2563eb;font-size:10px;font-weight:800}.banner{background:linear-gradient(115deg,#142d68,#3435a5 58%,#6b35b8);color:#fff;border-radius:20px;padding:25px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px;overflow:hidden;position:relative}.banner:after{content:"";position:absolute;width:270px;height:270px;border:1px solid #ffffff25;border-radius:50%;right:9%;top:-170px;box-shadow:0 0 0 35px #ffffff08,0 0 0 70px #ffffff06}.banner h2{font-size:clamp(21px,3vw,29px);letter-spacing:-.8px;margin:8px 0}.banner p{margin:0;color:#e0e7ff;line-height:1.6;font-size:12px;max-width:620px}.banner-tag{font-size:9px;letter-spacing:1.5px;font-weight:800;color:#c7d2fe}.banner-link{background:#fff;color:#243c8b;padding:11px 15px;border-radius:10px;font-weight:800;font-size:11px;white-space:nowrap;z-index:1}
+    .section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:26px 0 13px}.section-head h2{font-size:17px;letter-spacing:-.4px;margin:0}.section-head p{font-size:11px;color:var(--muted);margin:5px 0 0}.section-link{font-size:11px;color:var(--blue);font-weight:750}.products{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.product{padding:16px;min-height:132px;transition:transform .18s,border-color .18s}.product:hover{transform:translateY(-2px);border-color:#c8d7ff}.product-icon{height:38px;width:38px;border-radius:11px;background:#eef3ff;color:var(--blue);display:grid;place-items:center;font-size:16px;margin-bottom:12px}.product:nth-child(3n+2) .product-icon{background:#f2edff;color:var(--purple)}.product strong{display:block;font-size:12px;margin-bottom:5px}.product small{display:block;color:var(--muted);font-size:10px;line-height:1.5}.status{display:inline-block;margin-top:9px;border-radius:20px;padding:4px 7px;background:#f2f4f7;color:#667085;font-size:9px;font-weight:750}
+    .two-col{display:grid;grid-template-columns:1.3fr 1fr;gap:15px;margin-top:16px}.panel{padding:18px}.panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.panel-title h3{font-size:14px;margin:0}.panel-title small{font-size:10px;color:var(--muted)}.connect-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.connect-card{padding:12px;border-radius:12px;box-shadow:none;display:flex;align-items:center;gap:9px;min-width:0}.connect-logo{width:30px;height:30px;border-radius:9px;background:#f1f4f9;display:grid;place-items:center;color:#596579;flex-shrink:0}.connect-card strong{font-size:10px;display:block}.connect-card small{font-size:9px;color:#98a2b3}.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.quick{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:11px;padding:12px;font-size:11px;font-weight:700}.quick i{color:var(--blue);width:17px;text-align:center}.quick:hover{border-color:#b8caff;background:#f8faff}.quick-disabled{color:#98a2b3;background:#fafbfc;border-style:dashed;cursor:not-allowed}.quick-disabled small{margin-left:auto;font-size:9px;font-weight:700;color:#98a2b3}
+    .bottom-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:15px}.mini-panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px;min-height:160px}.mini-panel h3{font-size:13px;margin:0 0 9px}.mini-panel p{font-size:11px;line-height:1.7;color:var(--muted);margin:0}.empty-state{border:1px dashed #d8deea;border-radius:11px;padding:15px;color:#7b8799;font-size:10px;line-height:1.6;background:#fafbfe}.mini-top{display:flex;align-items:center;gap:9px;margin-bottom:10px}.mini-top i{color:var(--blue);font-size:16px}.footer{padding:22px 0 5px;color:#8792a5;font-size:10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.footer strong{color:#475467}
+    .mobile-menu{display:none}.module-list{display:none}
+    @media(max-width:1200px){.products{grid-template-columns:repeat(4,minmax(0,1fr))}.layout{grid-template-columns:220px minmax(0,1fr)}.topbar{padding:0 18px}.brand{min-width:210px}}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}.sidebar{display:none}.mobile-menu{display:grid}.topbar{height:66px;padding:0 14px;gap:12px}.brand{min-width:0}.brand strong{font-size:13px}.brand small{font-size:8px}.search{max-width:none}.top-actions{gap:8px}.profile span{display:none}main{padding:22px 17px 30px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.products{grid-template-columns:repeat(3,minmax(0,1fr))}.two-col{grid-template-columns:1fr}.bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.module-list{display:block;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 15px}.module-list summary{font-weight:750;font-size:12px;cursor:pointer}.module-list .side-link{display:inline-flex;margin:4px 2px 0 0;padding:8px;font-size:10px}}
+    @media(max-width:560px){.topbar{flex-wrap:wrap;height:auto;padding:11px 12px;gap:10px}.brand{flex:1}.top-actions{margin-left:0}.search{order:3;flex-basis:100%;max-width:none}.welcome{display:block}.date-chip{display:inline-block;margin-top:12px}.stats{gap:9px}.stat{padding:13px}.stat-value{font-size:19px}.banner{padding:20px;display:block}.banner-link{display:inline-block;margin-top:15px}.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.product{padding:13px;min-height:125px}.connect-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bottom-grid{grid-template-columns:1fr}.section-head{align-items:start}.footer{display:block;line-height:1.9}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">ETG</span>
+      <span><strong>ELEVATE TECHNOLOGIES GROUP</strong><small>GLOBAL TECHNOLOGY ECOSYSTEM · FOUNDED BY ENOCK</small></span>
+    </a>
+    <form class="search" action="/search/" method="get" role="search">
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input name="q" type="search" placeholder="Search ETG divisions, sellers and products" aria-label="Search ETG services and marketplace">
+      <button type="submit" aria-label="Submit search"><i class="fa-solid fa-arrow-right"></i></button>
+    </form>
+    <div class="top-actions">
+      <a class="top-icon mobile-menu" href="#mobile-modules" aria-label="Open modules"><i class="fa-solid fa-bars"></i></a>
+      <a class="top-icon" href="/notifications/" aria-label="Notifications{% if unread_notification_count %}, {{ unread_notification_count }} unread{% endif %}"><i class="fa-regular fa-bell"></i>{% if unread_notification_count %}<span class="count-badge" aria-hidden="true">{{ unread_notification_count }}</span>{% endif %}</a>
+      <a class="top-icon" href="{% if request.user.is_authenticated %}/messages/{% else %}/login/{% endif %}" aria-label="Messages{% if unread_message_count %}, {{ unread_message_count }} unread{% endif %}"><i class="fa-regular fa-envelope"></i>{% if unread_message_count %}<span class="count-badge" aria-hidden="true">{{ unread_message_count }}</span>{% endif %}</a>
+      <a class="profile" href="/etg/account/"><span class="avatar"><i class="fa-regular fa-user"></i></span><span>My Workspace</span></a>
+    </div>
+  </header>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="side-label">WORKSPACE</div>
+      <a class="side-link active" href="/"><i class="fa-solid fa-grid-2"></i> Global Overview</a>
+      <a class="side-link" href="/marketplace/"><i class="fa-solid fa-store"></i> Marketplace</a>
+      {% if request.user.is_staff %}
+      <a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a>
+      <a class="side-link" href="/business-os/financial-control/"><i class="fa-solid fa-chart-line"></i> ETG Financial Control</a>
+      <a class="side-link" href="/business-os/finance-operations/"><i class="fa-solid fa-list-check"></i> Refund &amp; Payout Queues</a>
+      <a class="side-link" href="/business-os/ledger-reconciliation/"><i class="fa-solid fa-scale-balanced"></i> Ledger Reconciliation</a>
+      <a class="side-link" href="/business-os/finance-reconciliation/"><i class="fa-solid fa-receipt"></i> Refund Reconciliation</a>
+      <a class="side-link" href="/business-os/advertising/moderation/"><i class="fa-solid fa-bullhorn"></i> Advertising Review</a>
+      <a class="side-link" href="/business-os/advertising/billing/"><i class="fa-solid fa-file-invoice-dollar"></i> Advertising Billing</a>
+      <a class="side-link" href="/integrations/business-os/"><i class="fa-solid fa-plug"></i> Manage Integrations</a>
+      {% endif %}
+      <a class="side-link" href="#finance"><i class="fa-solid fa-wallet"></i> Finance & Commissions</a>
+      <div class="side-label">ETG DIVISIONS</div>
+      <a class="side-link" href="#modules"><i class="fa-solid fa-layer-group"></i> All divisions</a>
+      <a class="side-link" href="/advertising/campaigns/"><i class="fa-solid fa-bullhorn"></i> Advertise with ETG</a>
+      <a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}"><i class="fa-solid fa-truck-fast"></i> Logistics & Transport</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/"><i class="fa-solid fa-qrcode"></i> QR & OTP Verification</a>{% endif %}
+      <a class="side-link" href="/integrations/"><i class="fa-solid fa-diagram-project"></i> Global Connect</a>
+      <a class="side-link" href="/ai/"><i class="fa-solid fa-wand-magic-sparkles"></i> ETG AI Assistant</a>
+      <div class="side-label">YOUR ACCOUNT</div>
+      <a class="side-link" href="/account/"><i class="fa-regular fa-user"></i> Account & Profile</a>
+      <a class="side-link" href="#notifications"><i class="fa-regular fa-bell"></i> Notifications</a>
+      <a class="side-link" href="{% if request.user.is_authenticated %}/messages/{% else %}/login/{% endif %}"><i class="fa-regular fa-message"></i> Messages</a>
+      <a class="side-link" href="{% if request.user.is_authenticated %}/support/{% else %}/login/{% endif %}"><i class="fa-regular fa-life-ring"></i> Help &amp; Support</a>
+      <div class="side-foot"><strong>Elevating the World.</strong> Through Technology.</div>
+    </aside>
+    <main>
+      <details class="module-list" id="mobile-modules">
+        <summary>Open ETG navigation and divisions</summary>
+        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}
+        <a class="side-link" href="/business-os/">Business OS</a>
+        <a class="side-link" href="/business-os/financial-control/">ETG Financial Control</a>
+        <a class="side-link" href="/business-os/finance-operations/">Refund &amp; Payout Queues</a>
+        <a class="side-link" href="/business-os/ledger-reconciliation/">Ledger Reconciliation</a>
+        <a class="side-link" href="/business-os/finance-reconciliation/">Refund Reconciliation</a>
+        <a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a>
+        <a class="side-link" href="/business-os/advertising/billing/">Advertising Billing</a>
+        <a class="side-link" href="/integrations/business-os/">Manage Integrations</a>
+        {% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="/advertising/campaigns/">Advertise with ETG</a><a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="/ai/">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a><a class="side-link" href="/account/security/">Security Centre & QR</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/">Shipment QR Scanner</a>{% endif %}
+      </details>
+      <section class="welcome">
+        <div><div class="eyebrow">Partner · Invest · Innovate · Grow</div><h1>Welcome to ETG Global Workspace</h1><p>One connected platform for business, technology, innovation and opportunity.</p></div>
+        <div class="date-chip" title="Application business timezone"><i class="fa-regular fa-calendar"></i> Uganda · {{ dashboard_local_time|date:"D, d M Y · H:i" }}</div>
+      </section>
+      <section class="stats" aria-label="ETG performance indicators">
+        <article class="stat">
+          <div class="stat-head"><span>Total paid sales</span><span class="stat-icon"><i class="fa-solid fa-chart-line"></i></span></div>
+          {% if paid_sales_rows %}
+            {% for row in paid_sales_rows %}
+              <div class="stat-value" style="font-size:17px;margin:7px 0 2px">{{ row.currency }} {{ row.total|floatformat:2 }}</div>
+              <div class="stat-growth">{% if row.month_growth_percent is not None %}{{ row.month_growth_percent }}% vs previous month{% else %}Monthly comparison baseline unavailable{% endif %}</div>
+            {% endfor %}
+            <div class="stat-note">Paid orders only · currencies kept separate</div>
+          {% else %}
+            <div class="stat-value">—</div><div class="stat-note">No paid orders recorded yet</div>
+          {% endif %}
+        </article>
+        <article class="stat">
+          <div class="stat-head"><span>Total customers</span><span class="stat-icon"><i class="fa-solid fa-users"></i></span></div>
+          <div class="stat-value">{{ paid_order_customers }}</div>
+          <div class="stat-note">Distinct customers with paid orders</div>
+          <div class="stat-growth">{% if customer_growth_percent is not None %}{{ customer_growth_percent }}% monthly customer-count change{% else %}No previous-month baseline{% endif %}</div>
+        </article>
+        <article class="stat">
+          <div class="stat-head"><span>Active partners</span><span class="stat-icon"><i class="fa-solid fa-handshake"></i></span></div>
+          <div class="stat-value">{{ active_partner_count }}</div>
+          <div class="stat-note">Active delivery organisations registered with ETG</div>
+        </article>
+        <article class="stat">
+          <div class="stat-head"><span>Available balance</span><span class="stat-icon"><i class="fa-solid fa-wallet"></i></span></div>
+          {% if seller_wallet_balances %}
+            {% for balance in seller_wallet_balances %}
+              <div class="stat-value" style="font-size:17px;margin:7px 0 2px">{{ balance.currency }} {{ balance.available_balance }}</div>
+            {% endfor %}
+            <div class="stat-note">Approved earnings less refunds and reserved/settled payouts</div>
+            <a class="stat-action" href="/seller-center/">Open Seller Centre <i class="fa-solid fa-arrow-right"></i></a>
+          {% elif commission_seller_profile %}
+            <div class="stat-value">—</div><div class="stat-note">No approved earnings or wallet entries yet</div>
+            <a class="stat-action" href="/seller-center/">Open Seller Centre <i class="fa-solid fa-arrow-right"></i></a>
+          {% elif request.user.is_authenticated %}
+            <div class="stat-value">—</div><div class="stat-note">A verified seller profile is required for a seller balance</div>
+            <a class="stat-action" href="/seller-center/">Seller Centre <i class="fa-solid fa-arrow-right"></i></a>
+          {% else %}
+            <div class="stat-value">—</div><div class="stat-note">Sign in as a verified seller to view your balance</div>
+            <a class="stat-action" href="/login/">Sign in <i class="fa-solid fa-arrow-right"></i></a>
+          {% endif %}
+        </article>
+      </section>
+      <section class="banner">
+        <div><div class="banner-tag">ELEVATE TECHNOLOGIES GROUP</div><h2>A Global Digital Ecosystem</h2><p>Elevating the world through technology. Discover the products, services and shared tools that bring the ETG ecosystem together.</p></div>
+        <a class="banner-link" href="#modules">Explore ETG <i class="fa-solid fa-arrow-right"></i></a>
+      </section>
+      <section id="modules">
+        <div class="section-head"><div><h2>ETG Products & Workspaces</h2><p>Explore the ecosystem through focused product workspaces.</p></div><span class="section-link">14 strategic divisions</span></div>
+        <div class="products">
+          <a class="product" href="/marketplace/"><span class="product-icon"><i class="fa-solid fa-bag-shopping"></i></span><strong>ETG Marketplace</strong><small>Shop, sell and discover across Uganda and beyond.</small><span class="status">Enock Shopping Center</span></a>
+          <a class="product" id="business-os" href="{% if request.user.is_staff %}/business-os/{% else %}#business-os{% endif %}"><span class="product-icon"><i class="fa-solid fa-building"></i></span><strong>ETG Business OS</strong><small>Group administration and division workspaces.</small><span class="status">Core workspace</span></a>
+          <a class="product" href="/learn/"><span class="product-icon"><i class="fa-solid fa-graduation-cap"></i></span><strong>ETG Education</strong><small>Digital learning, skills and knowledge.</small><span class="status">Learning portal foundation</span></a>
+          <a class="product" href="/digital-services/"><span class="product-icon"><i class="fa-solid fa-laptop-code"></i></span><strong>ETG Services</strong><small>Digital products and professional services.</small><span class="status">Service request portal</span></a>
+          <a class="product" href="#media"><span class="product-icon"><i class="fa-solid fa-photo-film"></i></span><strong>Media & Entertainment</strong><small>Creative content and digital experiences.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#tv-radio"><span class="product-icon"><i class="fa-solid fa-tower-broadcast"></i></span><strong>ETG Global TV & Radio</strong><small>Broadcasting and audio-visual media.</small><span class="status">Not connected</span></a>
+          <a class="product" href="#media"><span class="product-icon"><i class="fa-solid fa-music"></i></span><strong>ETG Music & Video</strong><small>Music, video and creator services.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#connect"><span class="product-icon"><i class="fa-solid fa-globe"></i></span><strong>ETG Global Connect</strong><small>Connect services, partners and platforms.</small><span class="status">Integration hub</span></a>
+          <a class="product" href="/integrations/partners/"><span class="product-icon"><i class="fa-solid fa-handshake"></i></span><strong>Partner Network</strong><small>Verified organisations and partnership proposals.</small><span class="status">Directory and enquiries available</span></a>
+          <a class="product" href="/integrations/trade/"><span class="product-icon"><i class="fa-solid fa-earth-africa"></i></span><strong>ETG Global Trade</strong><small>International trade and market access.</small><span class="status">Directory and enquiries available</span></a>
+          <a class="product" href="#finance"><span class="product-icon"><i class="fa-solid fa-money-bill-transfer"></i></span><strong>ETG Pay & Fintech</strong><small>Payments, finance and commission exchange.</small><span class="status">Foundation workspace</span></a>
+          <a class="product" href="/advertising/campaigns/"><span class="product-icon"><i class="fa-solid fa-bullhorn"></i></span><strong>Advertising Network</strong><small>Create campaigns, request invoices and manage advertising.</small><span class="status">Advertiser centre available</span></a>
+          <a class="product" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}"><span class="product-icon"><i class="fa-solid fa-truck-fast"></i></span><strong>ETG Logistics &amp; Transport</strong><small>Shipment operations, seller handovers, delivery tracking and supply chain.</small><span class="status">{% if request.user.is_staff %}Open staff operations{% else %}Track deliveries{% endif %}</span></a>
+          <a class="product" href="#infrastructure"><span class="product-icon"><i class="fa-solid fa-wifi"></i></span><strong>Internet & Infrastructure</strong><small>Connectivity, cloud and digital infrastructure.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#hardware"><span class="product-icon"><i class="fa-solid fa-microchip"></i></span><strong>Hardware & Innovation</strong><small>Devices, systems and applied innovation.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#health-agri-energy"><span class="product-icon"><i class="fa-solid fa-seedling"></i></span><strong>Health, Agriculture & Energy</strong><small>Technology for essential sectors.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#cybersecurity"><span class="product-icon"><i class="fa-solid fa-shield-halved"></i></span><strong>Cybersecurity & Digital Trust</strong><small>Security, privacy and trusted services.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#futurelab"><span class="product-icon"><i class="fa-solid fa-flask"></i></span><strong>Research & FutureLab</strong><small>AI research, robotics and next-generation technology.</small><span class="status">Planned workspace</span></a>
+          <a class="product" href="#futurelab"><span class="product-icon"><i class="fa-solid fa-city"></i></span><strong>Smart Cities & Digital Villages</strong><small>Inclusive digital communities and connected places.</small><span class="status">Flagship initiative</span></a>
+          <a class="product" href="#futurelab"><span class="product-icon"><i class="fa-solid fa-robot"></i></span><strong>Robotics & ClimateTech</strong><small>Automation, climate and future technologies.</small><span class="status">Research initiative</span></a>
+        </div>
+      </section>
+      <section class="two-col">
+        <article class="panel" id="connect">
+          <div class="panel-title"><div><h3>ETG Global Connect</h3><small>One hub for external services and integrations</small></div><a class="status" href="/integrations/">View verified connection status</a></div>
+          <div class="connect-grid">
+            {% for item in integration_category_summaries %}
+              <div class="connect-card">
+                <span class="connect-logo"><i class="fa-solid fa-plug"></i></span>
+                <span>
+                  <strong>{{ item.label }}</strong>
+                  {% if item.total %}
+                    <small>{{ item.connected }} verified connected · {{ item.total }} listed</small>
+                    {% if item.needs_attention %}<small>{{ item.needs_attention }} need attention</small>{% endif %}
+                    {% if item.pending or item.disconnected %}<small>{{ item.pending|add:item.disconnected }} awaiting setup or disconnected</small>{% endif %}
+                  {% else %}
+                    <small>No listed providers</small>
+                  {% endif %}
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-title"><div><h3>Quick Actions</h3><small>Frequently used workspace destinations</small></div></div>
+          <div class="quick-grid">
+            <a class="quick" href="/seller-center/"><i class="fa-solid fa-store"></i> Create Store <small>Seller Centre</small></a>
+            <span class="quick quick-disabled" aria-disabled="true" title="Creator publishing workspace is not available yet"><i class="fa-solid fa-photo-film"></i> Post Content <small>Coming soon</small></span>
+            <span class="quick quick-disabled" aria-disabled="true" title="Live streaming is not connected yet"><i class="fa-solid fa-tower-broadcast"></i> Start Live <small>Coming soon</small></span>
+            <span class="quick quick-disabled" aria-disabled="true" title="Meeting provider integration is not connected yet"><i class="fa-solid fa-video"></i> Join Meeting <small>Not connected</small></span>
+            <a class="quick" href="/orders/"><i class="fa-solid fa-box"></i> Check Orders</a>
+            <a class="quick" href="#finance"><i class="fa-solid fa-chart-line"></i> View Reports</a>
+          </div>
+        </article>
+      </section>
+      <section class="bottom-grid">
+        <article class="mini-panel" id="ai"><div class="mini-top"><i class="fa-solid fa-wand-magic-sparkles"></i><h3>ETG AI Assistant</h3></div><p>A shared assistant workspace for questions across ETG divisions, with private conversation history and governed provider settings.</p><div class="empty-state" style="margin-top:12px">{% if ai_provider_ready %}<strong>Provider configuration ready.</strong> {% if ai_consent_granted %}Your external AI permission is enabled. You can open your private assistant workspace.{% else %}Provider readiness does not send data. External AI replies remain blocked until you review and grant the data-use permission in the assistant workspace.{% endif %}{% else %}<strong>AI replies are not available yet.</strong> {{ ai_provider_status }} {% if ai_consent_granted %}Your external AI permission is enabled, but no provider is ready to receive requests.{% else %}The conversation workspace can still save your messages securely.{% endif %}{% endif %}</div><a class="section-link" href="/ai/" style="display:inline-block;margin-top:12px">{% if ai_consent_granted %}Open ETG AI Assistant →{% else %}Review AI workspace &amp; data-use notice →{% endif %}</a></article>
+        <article class="mini-panel" id="tv-radio"><div class="mini-top"><i class="fa-solid fa-tower-broadcast"></i><h3>Global TV & Radio</h3></div><p>Broadcasting, live programmes, audio and video services.</p><div class="empty-state" style="margin-top:12px">No authorised station or streaming source is connected. Live broadcasts will appear here when configured.</div></article>
+        <article class="mini-panel" id="finance">
+          <div class="mini-top"><i class="fa-solid fa-chart-pie"></i><h3>Commission Overview</h3></div>
+          <p>Your verified marketplace commission ledger. Currency totals are kept separate.</p>
+          {% if commission_seller_profile %}
+            {% if commission_rows %}
+              {% for row in commission_rows %}
+                <div class="empty-state" style="margin-top:9px">
+                  <strong>{{ row.currency }} · {{ row.status|title }}</strong><br>
+                  {{ row.entry_count }} eligible order item{{ row.entry_count|pluralize }}<br>
+                  Commission recorded: {{ row.commission_total|floatformat:2 }} {{ row.currency }}<br>
+                  Seller net before payout: {{ row.seller_net_total|floatformat:2 }} {{ row.currency }}
+                </div>
+              {% endfor %}
+            {% else %}
+              <div class="empty-state" style="margin-top:12px">No eligible commission entries have been recorded for your store yet.</div>
+            {% endif %}
+            {% if refund_rows %}
+              <p style="margin-top:10px"><strong>Provider-confirmed refund reversals</strong></p>
+              {% for row in refund_rows %}
+                <div class="empty-state" style="margin-top:7px">{{ row.refund_count }} refund{{ row.refund_count|pluralize }} · Commission reversal {{ row.commission_reversal_total|floatformat:2 }} {{ row.currency }} · Seller-net reversal {{ row.seller_net_reversal_total|floatformat:2 }} {{ row.currency }}</div>
+              {% endfor %}
+            {% endif %}
+            <a class="section-link" href="/seller-center/">Open seller performance & payout status →</a>
+          {% elif request.user.is_authenticated %}
+            <div class="empty-state" style="margin-top:12px">A verified seller profile is required to view a seller commission ledger. This panel does not expose other sellers' financial records.</div>
+          {% else %}
+            <div class="empty-state" style="margin-top:12px">Sign in as a verified seller to view your private commission ledger.</div>
+            <a class="section-link" href="/login/">Sign in →</a>
+          {% endif %}
+          {% if request.user.is_staff %}
+          <a class="section-link" href="/business-os/financial-control/">Open ETG Group Financial Control →</a>
+          <a class="section-link" href="/business-os/ledger-reconciliation/">Open ledger reconciliation & audit →</a>
+          <a class="section-link" href="/business-os/finance-reconciliation/">Open refund reconciliation →</a>
+          {% endif %}
+          <p style="margin-top:10px;font-size:10px;color:#7b8799">Approved seller earnings can be used to submit a payout request in Seller Centre. Requests reserve the available balance for finance review; no automatic transfer occurs until authorised settlement is recorded.</p>
+        </article>
+        <article class="mini-panel" id="notifications"><div class="mini-top"><i class="fa-regular fa-bell"></i><h3>Notifications</h3></div><p>Important updates across the company and its divisions.</p>{% if request.user.is_authenticated %}<p><strong>{{ unread_notification_count }}</strong> unread notification{{ unread_notification_count|pluralize }}</p>{% for notification in latest_notifications %}<div class="empty-state" style="margin-top:8px"><strong>{{ notification.title }}</strong><br>{{ notification.message|truncatechars:130 }}<br><small>{{ notification.created_at|date:"d M Y, H:i" }}{% if not notification.is_read %} · Unread{% endif %}</small></div>{% empty %}<div class="empty-state" style="margin-top:12px">You have no notifications yet.</div>{% endfor %}<a class="section-link" href="/notifications/">Open notification centre →</a>{% else %}<div class="empty-state" style="margin-top:12px">Sign in to view your private notifications.</div><a class="section-link" href="/login/">Sign in →</a>{% endif %}</article>
+        <article class="mini-panel" id="messages"><div class="mini-top"><i class="fa-regular fa-message"></i><h3>Messages</h3></div><p>Communication with customers, sellers, colleagues and partners.</p>{% if request.user.is_authenticated %}<a class="section-link" href="/messages/">Open your secure inbox →</a>{% else %}<a class="section-link" href="/login/">Sign in to access messages →</a>{% endif %}</article>
+        <article class="mini-panel" id="partnerships"><div class="mini-top"><i class="fa-solid fa-earth-africa"></i><h3>International Partnerships</h3></div><p>Build relationships across Uganda, Africa, Europe and global markets.</p><div class="empty-state" style="margin-top:12px">Verified partner directory and partnership proposal intake are available. Prospects remain separate from verified organisations; no agreement is implied by an enquiry.</div><a class="section-link" href="/integrations/partners/">Explore Partner Network &amp; submit a proposal →</a>{% if request.user.is_staff %}<a class="section-link" href="/integrations/business-os/partnership-enquiries/">Review partnership enquiries →</a>{% endif %}</article>
+        <article class="mini-panel" id="advertising"><div class="mini-top"><i class="fa-solid fa-bullhorn"></i><h3>Advertising & Marketing</h3></div><p>Create campaigns, submit creative work for review, and manage invoices from the advertiser workspace.</p><a class="btn btn-primary btn-sm mt-2" href="/advertising/campaigns/">Open Advertiser Campaign Centre</a></article>
+        <article class="mini-panel" id="trade"><div class="mini-top"><i class="fa-solid fa-earth-africa"></i><h3>Global Trade & Opportunities</h3></div><p>Explore ETG-reviewed import, export, distribution and investment opportunities, then submit a trade enquiry.</p><div class="empty-state" style="margin-top:12px">Only staff-reviewed and published opportunities appear in the public directory. No supplier, buyer, contract or completed deal is implied by an enquiry.</div><a class="section-link" href="/integrations/trade/">Explore Global Trade &amp; submit an enquiry →</a><a class="section-link" href="/integrations/trade/parties/">Browse verified suppliers &amp; buyers →</a><a class="section-link" href="/integrations/trade/parties/apply/">Apply as a supplier or buyer →</a>{% if request.user.is_staff %}<a class="section-link" href="/integrations/business-os/trade-enquiries/">Review trade enquiries →</a><a class="section-link" href="/integrations/business-os/trade-parties/">Review supplier &amp; buyer applications →</a><a class="section-link" href="/integrations/business-os/trade-compliance/">Trade compliance review register →</a><a class="section-link" href="/integrations/business-os/trade-evidence/">Private trade evidence register →</a>{% endif %}</article>
+        <article class="mini-panel" id="news"><div class="mini-top"><i class="fa-regular fa-newspaper"></i><h3>Latest News & Updates</h3><a class="section-link" href="/news/">View all →</a></div><p>Published company announcements, product releases and ecosystem updates.</p>{% for item in latest_news %}<div style="border-top:1px solid var(--line);padding:10px 0 2px;margin-top:8px"><small style="color:var(--muted)">{{ item.get_category_display }} · {{ item.published_at|date:"d M Y" }}</small><strong style="display:block;font-size:11px;margin:5px 0">{{ item.title }}</strong><span style="font-size:10px;color:var(--muted);line-height:1.5">{{ item.summary }}</span></div>{% empty %}<div class="empty-state" style="margin-top:12px">No announcements have been approved for publication yet.</div>{% endfor %}</article>
+      </section>
+      <section class="bottom-grid" style="margin-top:14px">
+        <article class="mini-panel" id="education"><h3>Education & Digital Learning</h3><p>Digital education, training, professional development and learning resources.</p><a class="section-link" href="/learn/">Explore courses and learning →</a></article>
+        <article class="mini-panel" id="services"><h3>Digital Services</h3><p>Software, web services, business automation and digital solutions.</p><a class="section-link" href="/digital-services/">Browse ETG digital services and submit an enquiry →</a></article>
+        <article class="mini-panel" id="media"><h3>Media, Music & Video</h3><p>Creative industries, digital publishing and entertainment experiences.</p></article>
+        <article class="mini-panel" id="logistics"><h3>Logistics & Transport</h3><p>Delivery operations, fleet services and supply chain technology.</p></article>
+        <article class="mini-panel" id="infrastructure"><h3>Internet & Infrastructure</h3><p>Connectivity, cloud, data services and infrastructure initiatives.</p></article>
+        <article class="mini-panel" id="hardware"><h3>Hardware & Innovation</h3><p>Devices, hardware development, engineering and innovation.</p></article>
+        <article class="mini-panel" id="health-agri-energy"><h3>HealthTech, Smart Agriculture & Energy</h3><p>Digital services for health, farming, energy access and sustainability.</p></article>
+        <article class="mini-panel" id="cybersecurity"><h3>Cybersecurity & Digital Trust</h3><p>Identity protection, secure systems, privacy and operational trust.</p></article>
+        <article class="mini-panel" id="futurelab"><h3>ETG FutureLab</h3><p>Research and development in AI, robotics, climate technology and future systems.</p></article>
+      </section>
+      <section class="bottom-grid" style="margin-top:14px" aria-label="ETG vision and ways to participate">
+        <article class="mini-panel" id="vision">
+          <div class="mini-top"><i class="fa-solid fa-earth-africa"></i><h3>ETG Worldwide Vision</h3></div>
+          <p><strong>A smarter, connected and prosperous world.</strong></p>
+          <p style="margin-top:8px">We aim to build useful technology, connect people and opportunities, and expand access to digital services from Uganda across Africa and the world.</p>
+        </article>
+        <article class="mini-panel" id="grow-business">
+          <div class="mini-top"><i class="fa-solid fa-chart-line"></i><h3>Grow Your Business</h3></div>
+          <p>Bring your products and services online, reach customers and manage your business through ETG's marketplace and digital workspaces.</p>
+          <a class="section-link" href="/seller-center/" style="display:inline-block;margin-top:12px">Explore Seller Centre →</a>
+        </article>
+        <article class="mini-panel" id="join-etg">
+          <div class="mini-top"><i class="fa-solid fa-user-plus"></i><h3>Join ETG Today</h3></div>
+          <p>Create an account to explore the marketplace, access learning and services, and participate in the growing ETG ecosystem.</p>
+          <a class="section-link" href="/register/" style="display:inline-block;margin-top:12px">Create an account →</a>
+        </article>
+      </section>
+      <section class="connect-grid" style="margin-top:14px" aria-label="ETG trust and service information">
+        <article class="connect-card"><span class="connect-logo"><i class="fa-solid fa-shield-halved"></i></span><span><strong>Security & Privacy</strong><small>Account controls and protected, role-scoped workspaces</small></span></article>
+        <article class="connect-card"><span class="connect-logo"><i class="fa-solid fa-earth-africa"></i></span><span><strong>Global Reach</strong><small>Uganda-first services with international expansion planned</small></span></article>
+        <article class="connect-card"><span class="connect-logo"><i class="fa-solid fa-headset"></i></span><span><strong>Customer Support</strong><small>Submit and follow support tickets; response hours are not guaranteed</small></span></article>
+        <article class="connect-card"><span class="connect-logo"><i class="fa-solid fa-handshake"></i></span><span><strong>Partner Connections</strong><small>Provider status is shown only after verification</small></span></article>
+      </section>
+      <footer class="footer"><span><strong>ELEVATE TECHNOLOGIES GROUP</strong> · Elevating the World Through Technology. Founded by Enock.</span><span>Elevating the World Through Technology.</span></footer>
+    </main>
+  </div>
+</div>
+</body>
+</html>

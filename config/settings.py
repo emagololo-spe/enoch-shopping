@@ -120,7 +120,15 @@ INSTALLED_APPS = [
     "payments",
     "shipping",
     "notifications",
+    "commissions",
+    "group_finance",
     "storefront",
+    "education",
+    "digital_services",
+    "advertising",
+    "support",
+    "integrations",
+    "ai_assistant",
 ]
 
 
@@ -221,7 +229,7 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.AllowAny",
+        "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_FILTER_BACKENDS": [
         "rest_framework.filters.SearchFilter",
@@ -268,10 +276,66 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-STORAGES = {
-    "default": {
+# Customer-facing uploads use local storage by default. Enable S3-compatible
+# object storage only after a private bucket and least-privilege identity exist.
+ETG_MEDIA_STORAGE_ENABLED = os.getenv(
+    "ETG_MEDIA_STORAGE_ENABLED", "false"
+).strip().lower() in {"1", "true", "yes"}
+ETG_MEDIA_STORAGE_BUCKET = os.getenv(
+    "ETG_MEDIA_STORAGE_BUCKET", ""
+).strip()
+ETG_MEDIA_STORAGE_REGION = os.getenv(
+    "ETG_MEDIA_STORAGE_REGION", ""
+).strip()
+ETG_MEDIA_STORAGE_ENDPOINT_URL = os.getenv(
+    "ETG_MEDIA_STORAGE_ENDPOINT_URL", ""
+).strip()
+ETG_MEDIA_STORAGE_ACCESS_KEY_ID = os.getenv(
+    "ETG_MEDIA_STORAGE_ACCESS_KEY_ID", ""
+).strip()
+ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY = os.getenv(
+    "ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY", ""
+)
+
+if ETG_MEDIA_STORAGE_ENABLED:
+    from django.core.exceptions import ImproperlyConfigured
+
+    if not ETG_MEDIA_STORAGE_BUCKET or not ETG_MEDIA_STORAGE_REGION:
+        raise ImproperlyConfigured(
+            "ETG media storage requires a bucket name and region."
+        )
+    if ETG_MEDIA_STORAGE_ENDPOINT_URL and not ETG_MEDIA_STORAGE_ENDPOINT_URL.startswith("https://"):
+        raise ImproperlyConfigured(
+            "ETG media storage custom endpoints must use HTTPS."
+        )
+    if bool(ETG_MEDIA_STORAGE_ACCESS_KEY_ID) != bool(ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY):
+        raise ImproperlyConfigured(
+            "Set both ETG media storage access key and secret, or use the host's workload role."
+        )
+
+    DEFAULT_MEDIA_STORAGE = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": ETG_MEDIA_STORAGE_BUCKET,
+            "region_name": ETG_MEDIA_STORAGE_REGION,
+            "endpoint_url": ETG_MEDIA_STORAGE_ENDPOINT_URL or None,
+            "access_key": ETG_MEDIA_STORAGE_ACCESS_KEY_ID or None,
+            "secret_key": ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY or None,
+            "default_acl": None,
+            "file_overwrite": False,
+            "querystring_auth": True,
+            "querystring_expire": 300,
+            "signature_version": "s3v4",
+            "object_parameters": {"CacheControl": "max-age=300"},
+        },
+    }
+else:
+    DEFAULT_MEDIA_STORAGE = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
-    },
+    }
+
+STORAGES = {
+    "default": DEFAULT_MEDIA_STORAGE,
     "staticfiles": {
         "BACKEND": (
             "whitenoise.storage.CompressedStaticFilesStorage"
@@ -287,9 +351,69 @@ STORAGES = {
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Bound request bodies while keeping large advertising videos streamed to disk
+# after Django's small in-memory upload threshold.
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.getenv("ETG_MAX_REQUEST_BODY_BYTES", str(120 * 1024 * 1024))
+)
+FILE_UPLOAD_MAX_MEMORY_SIZE = int(
+    os.getenv("ETG_UPLOAD_MEMORY_THRESHOLD_BYTES", str(2 * 1024 * 1024 + 512 * 1024))
+)
+
 # Vercel's application filesystem is not persistent storage.
 # Configure external object storage for product/ad uploads.
 
+
+# ============================================================
+# CUSTOMER VERIFICATION DELIVERY
+# ============================================================
+
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend" if DEBUG
+    else "django.core.mail.backends.smtp.EmailBackend",
+)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes"}
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "security@enocktechnologies.com")
+ETG_SMS_BACKEND = os.getenv("ETG_SMS_BACKEND", "")
+ETG_AI_ALLOWED_HOSTS = [host.strip().lower() for host in os.getenv("ETG_AI_ALLOWED_HOSTS", "").split(",") if host.strip()]
+
+# Private trade-document storage remains disabled until a bucket is provisioned
+# and its access/encryption controls pass the explicit staff verification.
+ETG_TRADE_STORAGE_ENABLED = os.getenv("ETG_TRADE_STORAGE_ENABLED", "false").lower() in {"1", "true", "yes"}
+ETG_TRADE_STORAGE_BUCKET = os.getenv("ETG_TRADE_STORAGE_BUCKET", "").strip()
+ETG_TRADE_STORAGE_REGION = os.getenv("ETG_TRADE_STORAGE_REGION", "").strip()
+ETG_TRADE_STORAGE_ENDPOINT_URL = os.getenv("ETG_TRADE_STORAGE_ENDPOINT_URL", "").strip()
+ETG_TRADE_STORAGE_ACCESS_KEY_ID = os.getenv("ETG_TRADE_STORAGE_ACCESS_KEY_ID", "")
+ETG_TRADE_STORAGE_SECRET_ACCESS_KEY = os.getenv("ETG_TRADE_STORAGE_SECRET_ACCESS_KEY", "")
+ETG_TRADE_STORAGE_KMS_KEY_ID = os.getenv("ETG_TRADE_STORAGE_KMS_KEY_ID", "").strip()
+
+# Evidence uploads are separately disabled until the quarantine writer and scanner are configured.
+ETG_TRADE_UPLOAD_ENABLED = os.getenv("ETG_TRADE_UPLOAD_ENABLED", "false").lower() in {"1", "true", "yes"}
+ETG_TRADE_UPLOAD_MAX_BYTES = int(os.getenv("ETG_TRADE_UPLOAD_MAX_BYTES", str(20 * 1024 * 1024)))
+
+# Malware scanning is opt-in and requires a separately managed ClamAV daemon.
+ETG_TRADE_SCAN_ENABLED = os.getenv("ETG_TRADE_SCAN_ENABLED", "false").lower() in {"1", "true", "yes"}
+ETG_TRADE_SCAN_CLAMAV_HOST = os.getenv("ETG_TRADE_SCAN_CLAMAV_HOST", "").strip()
+ETG_TRADE_SCAN_CLAMAV_PORT = int(os.getenv("ETG_TRADE_SCAN_CLAMAV_PORT", "3310"))
+ETG_TRADE_SCAN_TIMEOUT_SECONDS = int(os.getenv("ETG_TRADE_SCAN_TIMEOUT_SECONDS", "90"))
+ETG_TRADE_SCAN_MAX_BYTES = int(os.getenv("ETG_TRADE_SCAN_MAX_BYTES", str(20 * 1024 * 1024)))
+ETG_TRADE_SCAN_POLL_SECONDS = int(os.getenv("ETG_TRADE_SCAN_POLL_SECONDS", "5"))
+
+
+# General media malware scanning is independent from trade-evidence scanning.
+ETG_MEDIA_SCAN_ENABLED = os.getenv("ETG_MEDIA_SCAN_ENABLED", "false").lower() in {"1", "true", "yes"}
+ETG_MEDIA_SCAN_CLAMAV_HOST = os.getenv("ETG_MEDIA_SCAN_CLAMAV_HOST", "").strip()
+ETG_MEDIA_SCAN_CLAMAV_PORT = int(os.getenv("ETG_MEDIA_SCAN_CLAMAV_PORT", "3310"))
+ETG_MEDIA_SCAN_TIMEOUT_SECONDS = int(os.getenv("ETG_MEDIA_SCAN_TIMEOUT_SECONDS", "120"))
+ETG_MEDIA_SCAN_MAX_BYTES = int(os.getenv("ETG_MEDIA_SCAN_MAX_BYTES", str(100 * 1024 * 1024)))
+ETG_MEDIA_SCAN_POLL_SECONDS = int(os.getenv("ETG_MEDIA_SCAN_POLL_SECONDS", "5"))
+ETG_MEDIA_SCAN_MAX_ATTEMPTS = int(os.getenv("ETG_MEDIA_SCAN_MAX_ATTEMPTS", "3"))
+ETG_WORKER_HEARTBEAT_STALE_SECONDS = int(os.getenv("ETG_WORKER_HEARTBEAT_STALE_SECONDS", "180"))
 
 # ============================================================
 # DEFAULT PRIMARY KEY
@@ -375,3 +499,7 @@ LOGGING = {
         },
     },
 }
+
+
+# ETG trade evidence retention is a configurable business policy, not a legal rule.
+ETG_TRADE_EVIDENCE_RETENTION_DAYS = int(os.getenv("ETG_TRADE_EVIDENCE_RETENTION_DAYS", "3650"))

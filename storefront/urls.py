@@ -1,11 +1,53 @@
-from django.urls import path
-from . import views
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-urlpatterns = [
-    # Keep your existing routes.
+from . import views
 
+
+app_name = "storefront"
+
+urlpatterns = [
+    # ETG is the group-level landing page. The original shopping homepage
+    # remains available as the Marketplace division.
+    path("", views.etg_dashboard, name="etg_dashboard"),
+    path("search/", views.global_search, name="global_search"),
+    path("news/", views.news_feed, name="news_feed"),
+    path("business-os/", views.business_os, name="business_os"),
+    path("messages/", views.messaging_workspace, name="messaging_workspace"),
+    path("business-os/fulfilment/", views.staff_fulfilment_center, name="staff_fulfilment_center"),
+    path("business-os/returns-refunds/", views.staff_returns_refunds_center, name="staff_returns_refunds_center"),
+    path("business-os/finance-reconciliation/", views.staff_finance_reconciliation_center, name="staff_finance_reconciliation_center"),
+    path("business-os/financial-control/", views.staff_financial_control_center, name="staff_financial_control_center"),
+    path("business-os/finance-operations/", views.staff_finance_operations_center, name="staff_finance_operations_center"),
+    path("business-os/storage/", views.staff_storage_management_center, name="staff_storage_management_center"),
+    path("business-os/infrastructure/", views.staff_infrastructure_operations_center, name="staff_infrastructure_operations_center"),
+    path("business-os/ledger-reconciliation/", views.staff_ledger_reconciliation_center, name="staff_ledger_reconciliation_center"),
+    path("marketplace/", views.home, name="home"),
+    # Backwards-compatible route name referenced by the marketplace template.
+    path("marketplace/", views.home, name="marketplace"),
+    path("marketplace/product/<slug:slug>/", views.product_detail, name="product_detail"),
+    path("sellers/", views.seller_directory, name="sellers"),
+    path("sellers/<slug:store_slug>/", views.seller_storefront, name="seller_storefront"),
+    path("cart/", views.page, {"template": "storefront/cart.html"}, name="cart"),
+    path("wishlist/", views.page, {"template": "storefront/wishlist.html"}, name="wishlist"),
+    path("account/", views.page, {"template": "storefront/account.html"}, name="account"),
+    path("etg/account/", views.etg_account_profile, name="etg_account_profile"),
+    path("login/", views.page, {"template": "storefront/login.html"}, name="login"),
+    path("register/", views.page, {"template": "storefront/register.html"}, name="register"),
+    path("orders/", views.page, {"template": "storefront/orders.html"}, name="orders"),
+    path("orders/<int:order_id>/", views.page, {"template": "storefront/order_detail.html"}, name="order_detail"),
+    path("checkout/", views.page, {"template": "storefront/checkout.html"}, name="checkout"),
+    path("payment/", views.page, {"template": "storefront/payment.html"}, name="payment"),
+    path("tracking/", views.page, {"template": "storefront/tracking.html"}, name="tracking"),
+    path("seller-center/", views.seller_dashboard, name="seller_dashboard"),
+    path("seller-center/products/", views.seller_product_management, name="seller_products"),
+    path("seller-center/products/add/", views.seller_product_create, name="seller_product_create"),
+    path("seller-center/products/<int:product_id>/edit/", views.seller_product_edit, name="seller_product_edit"),
+    path("business-os/product-moderation/", views.staff_product_moderation, name="staff_product_moderation"),
+    path("seller-center/orders/", views.seller_order_management, name="seller_orders"),
+    path("seller-center/fulfilments/", views.page, {"template": "storefront/seller_fulfilments.html"}, name="seller_fulfilments"),
+    path("notifications/", views.page, {"template": "storefront/notifications.html"}, name="notifications"),
+    path("returns/", views.page, {"template": "storefront/returns.html"}, name="returns"),
     path(
         "password-reset/",
         auth_views.PasswordResetView.as_view(
@@ -15,7 +57,6 @@ urlpatterns = [
         ),
         name="password_reset",
     ),
-
     path(
         "password-reset/done/",
         auth_views.PasswordResetDoneView.as_view(
@@ -23,24 +64,4 @@ urlpatterns = [
         ),
         name="password_reset_done",
     ),
-]
-app_name = "storefront"
-urlpatterns = [
-    path("", views.home, name="home"),
-    path("marketplace/", views.page, {"template": "storefront/marketplace.html"}, name="marketplace"),
-    path("sellers/", views.page, {"template": "storefront/sellers.html"}, name="sellers"),
-    path("cart/", views.page, {"template": "storefront/cart.html"}, name="cart"),
-    path("wishlist/", views.page, {"template": "storefront/wishlist.html"}, name="wishlist"),
-    path("account/", views.page, {"template": "storefront/account.html"}, name="account"),
-    path("login/", views.page, {"template": "storefront/login.html"}, name="login"),
-    path("register/", views.page, {"template": "storefront/register.html"}, name="register"),
-    path("orders/", views.page, {"template": "storefront/orders.html"}, name="orders"),
-    path("orders/<int:order_id>/", views.page, {"template": "storefront/order_detail.html"}, name="order_detail"),
-    path("checkout/", views.page, {"template": "storefront/checkout.html"}, name="checkout"),
-    path("payment/", views.page, {"template": "storefront/payment.html"}, name="payment"),
-    path("tracking/", views.page, {"template": "storefront/tracking.html"}, name="tracking"),
-    path("seller-center/", views.page, {"template": "storefront/seller_dashboard.html"}, name="seller_dashboard"),
-    path("seller-center/products/", views.page, {"template": "storefront/seller_products.html"}, name="seller_products"),
-    path("seller-center/orders/", views.page, {"template": "storefront/seller_orders.html"}, name="seller_orders"),
-    path("returns/", views.page, {"template": "storefront/returns.html"}, name="returns"),
 ]

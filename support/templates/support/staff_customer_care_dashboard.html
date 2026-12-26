@@ -1,0 +1,58 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Staff Customer Care | ETG{% endblock %}
+{% block content %}
+<style>
+.etg-care{max-width:1240px;margin:14px auto;color:#172033}.etg-care .hero{padding:24px;border-radius:18px;background:linear-gradient(120deg,#172554,#4338ca);color:#fff}.etg-care .hero h1{color:#fff}.etg-care .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:18px 0}.etg-care .metric,.etg-care .panel{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:16px}.etg-care .metric strong{display:block;font-size:26px}.etg-care .muted{font-size:12px;color:#64748b}.etg-care .table td,.etg-care .table th{vertical-align:middle}.etg-care .age{font-weight:700;color:#9a3412}
+</style>
+<section class="etg-care">
+<header class="hero"><p class="mb-1 fw-bold small">ETG BUSINESS OS · STAFF ONLY</p><h1 class="h2">Customer Care Dashboard</h1><p class="mb-0">A unified work queue for customer support and privacy-rights requests. Customer descriptions and internal notes are not displayed in this overview.</p></header>
+<div class="metrics">
+<div class="metric"><span class="muted">Open support tickets</span><strong>{{ metrics.open_tickets }}</strong></div>
+<div class="metric"><span class="muted">Unassigned tickets</span><strong>{{ metrics.unassigned_tickets }}</strong></div>
+<div class="metric"><span class="muted">Ageing tickets · 7+ days</span><strong>{{ metrics.ageing_tickets }}</strong></div>
+<div class="metric"><span class="muted">Past response target</span><strong>{{ metrics.overdue_sla_tickets }}</strong></div>
+<div class="metric"><span class="muted">Active privacy requests</span><strong>{{ metrics.active_privacy }}</strong></div>
+<div class="metric"><span class="muted">Unassigned privacy</span><strong>{{ metrics.unassigned_privacy }}</strong></div>
+<div class="metric"><span class="muted">Ageing privacy · 7+ days</span><strong>{{ metrics.ageing_privacy }}</strong></div>
+<div class="metric"><span class="muted">Overdue privacy review</span><strong>{{ metrics.overdue_privacy_review }}</strong></div>
+<div class="metric"><span class="muted">My active tickets</span><strong>{{ metrics.my_active_tickets }}</strong></div>
+<div class="metric"><span class="muted">My active privacy requests</span><strong>{{ metrics.my_active_privacy }}</strong></div>
+</div>
+<div class="panel mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-1">Response history & performance</h2><p class="muted mb-0">Aggregate service timings and staff activity; no message or privacy-note content is shown.</p></div>
+<form method="get" class="d-flex align-items-center gap-2"><label class="muted" for="period">Reporting window</label><select class="form-select form-select-sm" id="period" name="period" onchange="this.form.submit()"><option value="7" {% if period == "7" %}selected{% endif %}>7 days</option><option value="30" {% if period == "30" %}selected{% endif %}>30 days</option><option value="90" {% if period == "90" %}selected{% endif %}>90 days</option></select></form></div>
+<div class="metrics">
+<div class="metric"><span class="muted">Tickets received</span><strong>{{ performance.tickets_created }}</strong></div>
+<div class="metric"><span class="muted">Tickets with staff reply</span><strong>{{ performance.tickets_with_staff_response }}</strong></div>
+<div class="metric"><span class="muted">Average first response</span><strong>{% if performance.first_response_hours != None %}{{ performance.first_response_hours }}h{% else %}—{% endif %}</strong></div>
+<div class="metric"><span class="muted">Tickets resolved / closed</span><strong>{{ performance.tickets_resolved }}</strong></div>
+<div class="metric"><span class="muted">Average resolution time</span><strong>{% if performance.resolution_hours != None %}{{ performance.resolution_hours }}h{% else %}—{% endif %}</strong></div>
+<div class="metric"><span class="muted">Privacy requests received</span><strong>{{ performance.privacy_received }}</strong></div>
+<div class="metric"><span class="muted">Privacy requests completed</span><strong>{{ performance.privacy_completed }}</strong></div>
+<div class="metric"><span class="muted">Average privacy completion</span><strong>{% if performance.privacy_completion_hours != None %}{{ performance.privacy_completion_hours }}h{% else %}—{% endif %}</strong></div>
+</div>
+<p class="muted mb-0">Timings use ticket/request creation to the first staff-authored reply, recorded resolution, or recorded privacy completion. Open cases are excluded from average completion times. This is an operational report, not a legal deadline or staff quality score.</p>
+{% if team_performance %}<h3 class="h6 mt-3">Team activity</h3><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Staff member</th><th>Tickets assigned</th><th>Staff replies</th><th>Privacy audit actions</th></tr></thead><tbody>{% for member in team_performance %}<tr><td>{{ member.username }}</td><td>{{ member.assigned_tickets }}</td><td>{{ member.staff_replies }}</td><td>{{ member.privacy_actions }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="muted mt-3 mb-0">No staff activity recorded in this reporting window.</p>{% endif %}
+</div>
+<div class="panel mb-3"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-1">Queue controls</h2><p class="muted mb-0">Filter by work type, status, assignment and age.</p></div><div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary btn-sm" href="{% url 'support:staff_supervisor_control_centre' %}">Supervisor Control Centre</a><a class="btn btn-outline-primary btn-sm" href="{% url 'support:ticket_list' %}">All support tickets</a><a class="btn btn-outline-primary btn-sm" href="/business-os/privacy-requests/">Privacy review queue</a><a class="btn btn-outline-secondary btn-sm" href="{{ privacy_admin_url }}">Privacy admin review</a></div></div>
+<form method="get" class="row g-2 mt-2">
+<div class="col-sm-6 col-lg-3"><label class="form-label" for="kind">Work type</label><select class="form-select" id="kind" name="kind"><option value="">All work</option><option value="ticket" {% if kind == "ticket" %}selected{% endif %}>Support tickets</option><option value="privacy" {% if kind == "privacy" %}selected{% endif %}>Privacy requests</option></select></div>
+<div class="col-sm-6 col-lg-3"><label class="form-label" for="status">Status</label><select class="form-select" id="status" name="status"><option value="">All statuses</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+<div class="col-sm-6 col-lg-3"><label class="form-label" for="assignment">Assignment</label><select class="form-select" id="assignment" name="assignment"><option value="">Everyone</option><option value="unassigned" {% if assignment == "unassigned" %}selected{% endif %}>Unassigned</option><option value="assigned" {% if assignment == "assigned" %}selected{% endif %}>Assigned</option><option value="mine" {% if assignment == "mine" %}selected{% endif %}>Assigned to me</option></select></div>
+<div class="col-sm-6 col-lg-3"><label class="form-label" for="age">Age</label><select class="form-select" id="age" name="age"><option value="">Any age</option><option value="ageing" {% if age == "ageing" %}selected{% endif %}>7+ days</option><option value="recent" {% if age == "recent" %}selected{% endif %}>Under 7 days</option></select></div>
+<div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Apply filters</button><a class="btn btn-light" href="{% url 'support:staff_customer_care' %}">Clear</a></div>
+</form></div>
+<div class="panel"><div class="d-flex flex-wrap justify-content-between gap-2"><div><h2 class="h5 mb-1">Unified customer-care queue</h2><p class="muted mb-0">Oldest items first; up to 300 filtered items are shown.</p></div><span class="muted align-self-center">Response targets are internal service goals, not statutory deadlines. Overdue tickets can be escalated to supervisors.</span></div>
+<div class="table-responsive mt-3"><table class="table table-hover"><thead><tr><th>Type / reference</th><th>Customer</th><th>Issue</th><th>Status</th><th>Assigned to</th><th>Received</th><th>Age</th><th>Response target</th><th>Action</th></tr></thead><tbody>
+{% for item in queue %}<tr>
+<td>{% if item.queue_kind == "ticket" %}<span class="badge text-bg-primary">Support</span><div><a href="{% url 'support:ticket_detail' item.pk %}">{{ item.reference }}</a></div>{% else %}<span class="badge text-bg-info">Privacy</span><div><a href="{{ privacy_admin_url }}{{ item.pk }}/change/">Privacy #{{ item.pk }}</a></div>{% endif %}</td>
+<td>{{ item.requester.username }}</td>
+<td>{% if item.queue_kind == "ticket" %}{{ item.subject }}{% else %}{{ item.get_request_type_display }}{% endif %}</td>
+<td>{% if item.queue_kind == "ticket" %}{{ item.get_status_display }}{% else %}{{ item.get_status_display }}{% endif %}</td>
+<td>{% if item.assigned_to %}{{ item.assigned_to.username }}{% else %}<span class="text-warning fw-semibold">Unassigned</span>{% endif %}</td>
+<td>{{ item.queue_date|date:"d M Y, H:i" }}</td><td class="{% if item.age_days >= 7 %}age{% endif %}">{{ item.age_days }} days</td><td>{% if item.queue_kind == "ticket" %}{% if item.response_sla.overdue %}<span class="badge text-bg-danger">Overdue · {{ item.response_sla.target_hours }}h</span>{% else %}<span class="badge text-bg-success">Within {{ item.response_sla.target_hours }}h</span>{% endif %}{% else %}{% if item.review_sla.overdue %}<span class="badge text-bg-danger">Overdue · {{ item.review_sla.target_days }} days</span>{% else %}<span class="badge text-bg-success">Within {{ item.review_sla.target_days }} days</span>{% endif %}{% endif %}</td>
+<td>{% if item.queue_kind == "ticket" %}{% if item.assigned_to_id != request.user.id %}<form method="post" action="{% url 'support:staff_assign_ticket_to_me' item.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Assign to me</button></form>{% else %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'support:ticket_detail' item.pk %}">Open</a>{% endif %}{% if item.response_sla.overdue %}<form method="post" action="{% url 'support:staff_escalate_ticket' item.pk %}" class="mt-1">{% csrf_token %}<button class="btn btn-sm btn-danger" type="submit">Escalate</button></form>{% endif %}{% else %}{% if item.assigned_to_id != request.user.id %}<form method="post" action="{% url "support:staff_assign_privacy_request_to_me" item.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Assign to me</button></form>{% else %}<a class="btn btn-sm btn-outline-secondary" href="{{ privacy_admin_url }}{{ item.pk }}/change/">Review</a>{% endif %}{% if item.review_sla.overdue %}<form method="post" action="{% url 'support:staff_escalate_privacy_request' item.pk %}" class="mt-1">{% csrf_token %}<select name="supervisor_id" class="form-select form-select-sm mb-1" required aria-label="Choose supervisor">{% for supervisor in staff_supervisors %}<option value="{{ supervisor.pk }}">{{ supervisor.username }}</option>{% endfor %}</select><button class="btn btn-sm btn-danger" type="submit">Escalate to supervisor</button></form>{% endif %}{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="9" class="text-center text-muted py-5">No items match these filters.</td></tr>{% endfor %}
+</tbody></table></div></div>
+</section>
+{% endblock %}

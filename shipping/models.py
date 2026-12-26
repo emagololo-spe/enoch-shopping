@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 import uuid
@@ -15,11 +16,13 @@ class ShippingZone(models.Model):
 class Shipment(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
         PICKED_UP = "picked_up", "Picked up"
         IN_TRANSIT = "in_transit", "In transit"
         OUT_FOR_DELIVERY = "out_for_delivery", "Out for delivery"
         DELIVERED = "delivered", "Delivered"
         RETURNED = "returned", "Returned"
+        CANCELLED = "cancelled", "Cancelled"
 
     order = models.OneToOneField("orders.Order", on_delete=models.CASCADE, related_name="shipment")
     carrier = models.CharField(max_length=120, blank=True, default="Local Courier")
@@ -52,6 +55,37 @@ class Shipment(models.Model):
         return f"Shipment {self.tracking_number} - {self.get_status_display()}"
 
 
+class DeliveryProof(models.Model):
+    """Staff-attested delivery record; not a substitute for a signed/photo evidence system."""
+
+    class Method(models.TextChoices):
+        RECIPIENT = "recipient", "Received by customer"
+        AUTHORISED_PERSON = "authorised_person", "Received by authorised person"
+        SAFE_PLACE = "safe_place", "Left at agreed safe place"
+
+    shipment = models.OneToOneField(
+        "shipping.Shipment", on_delete=models.PROTECT, related_name="delivery_proof"
+    )
+    recipient_name = models.CharField(max_length=120)
+    method = models.CharField(max_length=24, choices=Method.choices)
+    delivery_note = models.CharField(max_length=1000, blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="delivery_proofs_recorded"
+    )
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Delivery proof records are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Delivery proof records cannot be deleted.")
+
+    def __str__(self):
+        return f"Delivery proof for {self.shipment.tracking_number}"
+
+
 class ShipmentLocation(models.Model):
     shipment = models.ForeignKey(Shipment, on_delete=models.CASCADE, related_name="locations")
     latitude = models.FloatField()
@@ -72,6 +106,7 @@ class ShipmentLocation(models.Model):
 class ShipmentEvent(models.Model):
     class EventType(models.TextChoices):
         CREATED = "created", "Order Created"
+        PROCESSING = "processing", "Processing Started"
         PICKED_UP = "picked_up", "Picked Up"
         DEPARTURE = "departure", "Departed"
         ARRIVAL = "arrival", "Arrived"
@@ -81,6 +116,7 @@ class ShipmentEvent(models.Model):
         EXCEPTION = "exception", "Exception"
         RETURNED = "returned", "Returned"
         LOST = "lost", "Lost"
+        CANCELLED = "cancelled", "Cancelled"
 
     shipment = models.ForeignKey(Shipment, on_delete=models.CASCADE, related_name="events")
     event_type = models.CharField(max_length=30, choices=EventType.choices)
@@ -90,9 +126,18 @@ class ShipmentEvent(models.Model):
     latitude = models.FloatField(null=True, blank=True)
     longitude = models.FloatField(null=True, blank=True)
     timestamp = models.DateTimeField(default=timezone.now)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="shipment_events")
 
     class Meta:
         ordering = ['-timestamp']
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Shipment events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Shipment events cannot be deleted.")
 
     def __str__(self):
         return f"{self.shipment.tracking_number} - {self.title}"
@@ -103,15 +148,271 @@ class ReturnRequest(models.Model):
         REQUESTED = "requested", "Requested"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
-        RECEIVED = "received", "Received"
-        REFUNDED = "refunded", "Refunded"
+        COLLECTED = "collected", "Collected from customer"
+        RECEIVED = "received", "Received and inspected"
+        REFUNDED = "refunded", "Refunded (legacy; use finance refund workflow)"
 
     order = models.ForeignKey("orders.Order", on_delete=models.CASCADE, related_name="returns")
+    order_item = models.ForeignKey(
+        "orders.OrderItem", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="return_requests",
+    )
     user = models.ForeignKey("users.User", on_delete=models.CASCADE)
     reason = models.TextField()
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REQUESTED)
+    staff_note = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="reviewed_return_requests",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    collected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="collected_return_requests",
+    )
+    collected_at = models.DateTimeField(null=True, blank=True)
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="received_return_requests",
+    )
+    received_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f"Return request for order {self.order_id}"
+
+
+class SellerItemFulfilment(models.Model):
+    """Seller-scoped preparation record; it never controls the whole shipment."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending acceptance"
+        ACCEPTED = "accepted", "Accepted"
+        PREPARING = "preparing", "Preparing"
+        READY = "ready", "Ready for handover"
+        HANDED_OVER = "handed_over", "Handed to fulfilment team"
+
+    order_item = models.OneToOneField(
+        "orders.OrderItem", on_delete=models.PROTECT, related_name="seller_fulfilment"
+    )
+    seller = models.ForeignKey(
+        "sellers.SellerProfile", on_delete=models.PROTECT, related_name="item_fulfilments"
+    )
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "pk"]
+        indexes = [models.Index(fields=["seller", "status"], name="sh_seller_item_status_idx")]
+
+    def __str__(self):
+        return f"Seller fulfilment for order item #{self.order_item_id} ({self.status})"
+
+
+class SellerItemFulfilmentEvent(models.Model):
+    fulfilment = models.ForeignKey(
+        SellerItemFulfilment, on_delete=models.PROTECT, related_name="events"
+    )
+    previous_status = models.CharField(max_length=16, blank=True)
+    new_status = models.CharField(max_length=16)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="seller_item_fulfilment_events"
+    )
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller item fulfilment events are immutable.")
+        if self.previous_status == self.new_status:
+            raise ValueError("A fulfilment event must record a status change.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller item fulfilment events cannot be deleted.")
+
+    def __str__(self):
+        return f"Item fulfilment {self.fulfilment_id}: {self.new_status}"
+
+
+class ReturnRequestEvent(models.Model):
+    """Append-only audit trail for every customer/staff return lifecycle action."""
+
+    return_request = models.ForeignKey(
+        ReturnRequest, on_delete=models.PROTECT, related_name="events"
+    )
+    from_status = models.CharField(max_length=20, blank=True)
+    to_status = models.CharField(max_length=20, choices=ReturnRequest.Status.choices)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.PROTECT, related_name="return_request_events",
+    )
+    action = models.CharField(max_length=40)
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Return request events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Return request events cannot be deleted.")
+
+    def __str__(self):
+        return f"Return #{self.return_request_id}: {self.from_status} -> {self.to_status}"
+
+
+class ShipmentVerificationChallenge(models.Model):
+    """Short-lived OTP challenge bound to one shipment and its customer."""
+    class Purpose(models.TextChoices):
+        COLLECTION = "collection", "Customer collection"
+        DELIVERY = "delivery", "Delivery confirmation"
+
+    shipment = models.ForeignKey(
+        Shipment, on_delete=models.PROTECT, related_name="verification_challenges"
+    )
+    purpose = models.CharField(max_length=16, choices=Purpose.choices)
+    code_hash = models.CharField(max_length=64)
+    destination_hint = models.CharField(max_length=160, blank=True)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="shipment_verification_challenges_issued",
+    )
+    expires_at = models.DateTimeField(db_index=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["shipment", "purpose", "created_at"], name="ship_verify_scope_idx"),
+        ]
+
+
+class ShipmentVerificationEvent(models.Model):
+    """Append-only audit record; never stores the OTP or raw customer QR token."""
+    challenge = models.ForeignKey(
+        ShipmentVerificationChallenge, on_delete=models.PROTECT,
+        related_name="events",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="shipment_verification_events",
+    )
+    purpose = models.CharField(max_length=16, choices=ShipmentVerificationChallenge.Purpose.choices)
+    result = models.CharField(max_length=16, choices=[("verified", "Verified"), ("rejected", "Rejected")])
+    detail = models.CharField(max_length=160, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Shipment verification events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Shipment verification events cannot be deleted.")
+
+
+class DeliveryPartner(models.Model):
+    """ETG-managed delivery organisation; external connectivity is not implied."""
+    name = models.CharField(max_length=160)
+    code = models.SlugField(max_length=80, unique=True)
+    contact_name = models.CharField(max_length=120, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class FleetDriver(models.Model):
+    partner = models.ForeignKey(DeliveryPartner, on_delete=models.PROTECT, related_name="drivers")
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="fleet_driver")
+    full_name = models.CharField(max_length=160)
+    phone = models.CharField(max_length=40)
+    licence_number = models.CharField(max_length=80, unique=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["full_name"]
+
+    def __str__(self):
+        return f"{self.full_name} ({self.partner.name})"
+
+
+class FleetVehicle(models.Model):
+    partner = models.ForeignKey(DeliveryPartner, on_delete=models.PROTECT, related_name="vehicles")
+    registration_number = models.CharField(max_length=40, unique=True)
+    vehicle_type = models.CharField(max_length=80)
+    capacity_kg = models.DecimalField(max_digits=9, decimal_places=2, null=True, blank=True)
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["registration_number"]
+
+    def __str__(self):
+        return f"{self.registration_number} ({self.partner.name})"
+
+
+class ShipmentAssignment(models.Model):
+    """Historical dispatch allocation; only one active assignment per resource."""
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name="assignments")
+    partner = models.ForeignKey(DeliveryPartner, on_delete=models.PROTECT, related_name="assignments")
+    driver = models.ForeignKey(FleetDriver, on_delete=models.PROTECT, related_name="assignments")
+    vehicle = models.ForeignKey(FleetVehicle, on_delete=models.PROTECT, related_name="assignments")
+    assigned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="shipment_assignments_made")
+    assigned_at = models.DateTimeField(default=timezone.now)
+    released_at = models.DateTimeField(null=True, blank=True)
+    active = models.BooleanField(default=True)
+    note = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-assigned_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["shipment"], condition=models.Q(active=True), name="ship_one_active_assignment"),
+            models.UniqueConstraint(fields=["driver"], condition=models.Q(active=True), name="ship_driver_one_active_job"),
+            models.UniqueConstraint(fields=["vehicle"], condition=models.Q(active=True), name="ship_vehicle_one_active_job"),
+        ]
+
+    def __str__(self):
+        return f"{self.shipment.tracking_number}: {self.driver.full_name} / {self.vehicle.registration_number}"
+
+
+class ShipmentAssignmentEvent(models.Model):
+    """Append-only audit event for dispatch allocation and reassignment."""
+    assignment = models.ForeignKey(ShipmentAssignment, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="shipment_assignment_events")
+    action = models.CharField(max_length=24, choices=[("assigned", "Assigned"), ("reassigned", "Reassigned"), ("released", "Released")])
+    detail = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Shipment assignment events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Shipment assignment events cannot be deleted.")

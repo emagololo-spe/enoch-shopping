@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ETG Group Profile</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#18243a;font-family:Inter,Arial,sans-serif}.top{height:70px;background:#fff;border-bottom:1px solid #e6eaf1;display:flex;align-items:center;justify-content:space-between;padding:0 max(5%,calc((100% - 1120px)/2))}.brand{display:flex;align-items:center;gap:11px;color:#18243a;text-decoration:none}.mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#7c3aed);display:grid;place-items:center;color:white;font-weight:800}.brand strong{display:block;font-size:13px}.brand small{display:block;color:#7a8496;font-size:9px;letter-spacing:1px;margin-top:3px}.top a.back{color:#3159bb;text-decoration:none;font-size:12px;font-weight:700}.wrap{max-width:980px;margin:35px auto;padding:0 18px}.crumb{font-size:11px;color:#748096;margin-bottom:17px}.crumb a{color:#3159bb;text-decoration:none}.intro{margin-bottom:22px}.eyebrow{font-size:10px;color:#3159bb;font-weight:800;letter-spacing:1.5px}.intro h1{font-size:28px;margin:7px 0}.intro p{font-size:13px;color:#667085;line-height:1.6;margin:0}.grid{display:grid;grid-template-columns:280px 1fr;gap:17px}.card{background:#fff;border:1px solid #e6eaf1;border-radius:16px;padding:22px;box-shadow:0 4px 18px #18243a08}.identity{text-align:center}.avatar{width:76px;height:76px;border-radius:50%;margin:3px auto 13px;background:#edf2ff;color:#3456b5;display:grid;place-items:center;font-size:27px;font-weight:800}.identity h2{font-size:17px;margin:0 0 5px}.identity p{font-size:11px;color:#7a8496;margin:0 0 15px}.tag{display:inline-block;padding:6px 10px;border-radius:20px;background:#eef3ff;color:#3159bb;font-size:10px;font-weight:700}.identity .hint{border-top:1px solid #edf0f5;margin-top:19px;padding-top:15px;text-align:left;color:#667085;font-size:11px;line-height:1.7}.card h3{font-size:15px;margin:0 0 5px}.sub{font-size:11px;color:#7a8496;margin:0 0 19px;line-height:1.6}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field.full{grid-column:1/-1}label{display:block;font-size:11px;font-weight:700;margin-bottom:7px;color:#475467}input,select,textarea{width:100%;border:1px solid #dce2ec;border-radius:9px;padding:11px 12px;font:inherit;font-size:12px;color:#18243a;background:#fff}textarea{min-height:92px;resize:vertical}.help{font-size:10px;color:#8993a4;margin-top:5px}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}.btn{border:0;border-radius:9px;padding:11px 16px;font-size:11px;font-weight:800;cursor:pointer;text-decoration:none}.save{background:#315ee7;color:white}.cancel{background:#f0f2f6;color:#475467}.notice{background:#eff6ff;border:1px solid #dbeafe;border-radius:10px;padding:12px 14px;font-size:11px;color:#3159bb;line-height:1.6;margin-bottom:16px}.messages{list-style:none;padding:0}.messages li{background:#ecfdf3;color:#067647;border-radius:9px;padding:10px;margin-bottom:10px;font-size:12px}@media(max-width:720px){.grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.top{padding:0 16px}.wrap{margin:23px auto}.intro h1{font-size:24px}}
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="mark">ETG</span><span><strong>ENOCK TECHNOLOGIES GROUP</strong><small>GROUP ACCOUNT</small></span></a>
+  <a class="back" href="/"><i class="fa-solid fa-arrow-left"></i> Back to ETG Workspace</a>
+</header>
+<main class="wrap">
+  <div class="crumb"><a href="/">ETG Workspace</a> / Account / Group Profile</div>
+  <div class="intro"><div class="eyebrow">YOUR ETG IDENTITY</div><h1>ETG Group Profile</h1><p>Manage your identity across Enock Technologies Group divisions. This profile is separate from your Enock Shopping customer and seller profiles.</p></div>
+  {% if messages %}<ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+  <div class="notice"><strong><i class="fa-solid fa-shield-halved"></i> Separate profile, shared sign-in.</strong> Your ETG profile does not change your marketplace customer/seller role, store information, orders, wallet or commissions. Group access is granted separately by authorised ETG administrators.</div>
+  <div class="grid">
+    <aside class="card identity">
+      <div class="avatar">{{ etg_profile.display_name|default:request.user.get_full_name|default:request.user.username|slice:":1"|upper }}</div>
+      <h2>{{ etg_profile.display_name|default:request.user.get_full_name|default:request.user.username }}</h2>
+      <p>{{ request.user.email }}</p>
+      <span class="tag">ETG Group Identity</span>
+      <div class="hint"><strong>Group profile</strong><br>Used for ETG workspace identity and division context.<br><br><strong>Marketplace profile</strong><br>Managed separately in Enock Shopping.</div>
+      <a class="back" style="display:inline-block;margin-top:17px" href="/account/">Open Enock Shopping Profile <i class="fa-solid fa-arrow-up-right-from-square"></i></a>
+    </aside>
+    <section class="card">
+      <h3>Personalise your ETG profile</h3>
+      <p class="sub">These details are for your group workspace. They do not grant staff or administrator permissions.</p>
+      <form method="post">
+        {% csrf_token %}
+        <div class="fields">
+          <div class="field"><label for="display_name">Display name</label><input id="display_name" name="display_name" maxlength="120" value="{{ etg_profile.display_name }}" placeholder="{{ request.user.get_full_name|default:request.user.username }}"></div>
+          <div class="field"><label for="job_title">Job title / position</label><input id="job_title" name="job_title" maxlength="120" value="{{ etg_profile.job_title }}" placeholder="e.g. Operations Manager"></div>
+          <div class="field"><label for="division">ETG division</label><input id="division" name="division" maxlength="80" value="{{ etg_profile.division }}" placeholder="e.g. Group Administration"></div>
+          <div class="field"><label for="preferred_language">Preferred language</label><select id="preferred_language" name="preferred_language"><option value="en" {% if etg_profile.preferred_language == "en" %}selected{% endif %}>English</option><option value="lg" {% if etg_profile.preferred_language == "lg" %}selected{% endif %}>Luganda</option><option value="sw" {% if etg_profile.preferred_language == "sw" %}selected{% endif %}>Kiswahili</option></select></div>
+          <div class="field"><label for="timezone">Time zone</label><select id="timezone" name="timezone"><option value="Africa/Kampala" {% if etg_profile.timezone == "Africa/Kampala" %}selected{% endif %}>Africa/Kampala (EAT)</option><option value="Africa/Nairobi" {% if etg_profile.timezone == "Africa/Nairobi" %}selected{% endif %}>Africa/Nairobi (EAT)</option><option value="UTC" {% if etg_profile.timezone == "UTC" %}selected{% endif %}>UTC</option></select></div>
+          <div class="field full"><label for="bio">About me</label><textarea id="bio" name="bio" maxlength="500" placeholder="A short introduction for your ETG workspace">{{ etg_profile.bio }}</textarea><div class="help">Maximum 500 characters. Do not enter passwords, payment details or confidential customer information.</div></div>
+        </div>
+        <div class="actions"><a class="btn cancel" href="/">Cancel</a><button class="btn save" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save ETG Profile</button></div>
+      </form>
+    </section>
+  </div>
+</main>
+</body>
+</html>

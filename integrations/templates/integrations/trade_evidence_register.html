@@ -1,0 +1,70 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Private Trade Evidence Register{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <p class="text-primary fw-bold mb-1">BUSINESS OS · RESTRICTED STAFF WORKSPACE</p>
+  <h1 class="h3">Trade evidence register</h1>
+  <div class="alert alert-warning">Uploaded documents remain private in quarantine until malware scanning and staff review are complete. This register does not provide public links or downloads. Do not upload passwords, bank details or unrelated sensitive personal data.</div>
+  <div class="card border-0 shadow-sm mb-4"><div class="card-body">
+    <h2 class="h5">Private storage readiness</h2>
+    {% if uploads_enabled %}<p class="small text-success">Upload feature switch is enabled. Actual uploads still require private bucket verification and a working malware scanner.</p>{% else %}<p class="small text-muted">Evidence uploads are disabled by configuration.</p>{% endif %}
+    {% if storage_enabled and storage_bucket_configured %}
+      <p class="small text-muted mb-2">Storage is enabled and a bucket name is configured. This does not mean the bucket has passed security verification.</p>
+    {% elif storage_enabled %}
+      <p class="small text-warning mb-2">Storage is enabled but the bucket configuration is incomplete.</p>
+    {% else %}
+      <p class="small text-muted mb-2">Private trade storage is disabled. No uploads or downloads are available.</p>
+    {% endif %}
+    <form method="post" action="{% url 'integrations:verify_trade_storage' %}">{% csrf_token %}
+      <button class="btn btn-outline-primary btn-sm" type="submit">Verify private bucket controls</button>
+    </form>
+    <small class="text-muted d-block mt-2">Verification checks bucket reachability, all four public-access blocks, bucket-owner-enforced ownership and server-side encryption. It does not upload a test file or enable document transfer.</small>
+  </div></div>
+  {% for review in reviews %}
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body">
+    <h2 class="h5">{{ review.opportunity.title }}</h2>
+    <p class="small text-muted">{{ review.opportunity.origin_country }} → {{ review.opportunity.destination_country }} · Compliance review: {{ review.get_status_display }}</p>
+    <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Evidence</th><th>Reference</th><th>Storage alias</th><th>Malware scan</th><th>Review</th><th>Retention / hold</th><th>Action</th></tr></thead><tbody>
+    {% for item in review.evidence_records.all %}
+    <tr><td>{{ item.get_document_type_display }}<br><strong>{{ item.title }}</strong><br><small>{{ item.issuing_country }}</small></td><td>{{ item.reference_number|default:"—" }}</td><td>{{ item.storage_backend|default:"Not linked" }}</td><td>{{ item.get_scan_status_display }}{% if item.scanned_at %}<br><small>{{ item.scanner_name }} · {{ item.scanned_at }}</small>{% endif %}<details><summary class="small">History ({{ item.scan_events.count }})</summary>{% for event in item.scan_events.all %}<small class="d-block">{{ event.completed_at }} · {{ event.scanner_name }} · {{ event.get_outcome_display }} · {{ event.scan_reference }}</small>{% empty %}<small>No scan events.</small>{% endfor %}</details></td><td>{{ item.get_review_status_display }}{% if item.access_events.exists %}<br><small>{{ item.access_events.count }} recorded accesses</small>{% endif %}</td><td><small>Retain until: {{ item.retention_until|default:"Not assigned" }}</small>{% if item.legal_hold %}<br><span class="badge text-bg-warning">Legal hold active</span><br><small>{{ item.legal_hold_reason }}</small>{% endif %}{% if item.storage_deletion_status == "deleted" %}<br><span class="badge text-bg-secondary">Private file deleted</span>{% elif item.storage_deletion_status == "failed" %}<br><span class="badge text-bg-danger">Deletion needs attention</span>{% endif %}</td><td>
+      {% if item.storage_backend == "s3-approved" and item.scan_status == "clean" and item.review_status == "accepted" %}<a class="btn btn-outline-success btn-sm mb-2" href="{% url 'integrations:retrieve_trade_evidence' item.pk %}">Secure download</a>{% endif %}
+      <form method="post" action="{% url 'integrations:update_trade_evidence_record' item.pk %}" class="d-flex flex-column gap-2">{% csrf_token %}
+        <select class="form-select form-select-sm" name="review_status" aria-label="Evidence review status">{% for value,label in review_statuses %}<option value="{{ value }}" {% if item.review_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <input class="form-control form-control-sm" name="private_review_note" maxlength="2000" placeholder="Private review note" value="{{ item.private_review_note }}">
+        <button class="btn btn-outline-primary btn-sm" type="submit">Save</button>
+      </form>
+    </td></tr>
+    {% empty %}<tr><td colspan="7" class="text-muted">No evidence metadata records for this review.</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if uploads_enabled %}
+    <details class="mt-3"><summary class="fw-semibold">Upload evidence to private quarantine</summary>
+      <form method="post" enctype="multipart/form-data" action="{% url 'integrations:upload_trade_evidence' %}" class="row g-2 mt-2">
+        {% csrf_token %}<input type="hidden" name="compliance_review" value="{{ review.pk }}">
+        <div class="col-12 col-md-6"><label class="form-label">Document type</label><select class="form-select" name="document_type" required>{% for value,label in evidence_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-6"><label class="form-label">Document title</label><input class="form-control" name="title" maxlength="180" required></div>
+        <div class="col-12 col-md-6"><label class="form-label">Issuing country</label><input class="form-control" name="issuing_country" maxlength="80"></div>
+        <div class="col-12 col-md-6"><label class="form-label">Document reference</label><input class="form-control" name="reference_number" maxlength="120"></div>
+        <div class="col-12"><label class="form-label">File (PDF, JPEG, PNG or WebP; maximum {{ upload_max_bytes|filesizeformat }})</label><input class="form-control" type="file" name="evidence_file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required></div>
+        <div class="col-12"><button class="btn btn-primary btn-sm" type="submit">Upload to quarantine</button><small class="d-block text-muted mt-1">The file is not accepted or downloadable after upload. It must pass the configured malware scan and a separate staff review.</small></div>
+      </form>
+    </details>
+    {% endif %}
+    <details class="mt-3"><summary class="fw-semibold">Register evidence metadata (no file)</summary>
+      <form method="post" action="{% url 'integrations:create_trade_evidence_record' %}" class="row g-2 mt-2">{% csrf_token %}
+        <input type="hidden" name="compliance_review" value="{{ review.pk }}">
+        <div class="col-12 col-md-6"><label class="form-label">Document type</label><select class="form-select" name="document_type" required><option value="">Choose</option>{% for value,label in evidence_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-6"><label class="form-label">Title</label><input class="form-control" name="title" maxlength="180" required></div>
+        <div class="col-12 col-md-4"><label class="form-label">Issuing country</label><input class="form-control" name="issuing_country" maxlength="80"></div>
+        <div class="col-12 col-md-4"><label class="form-label">Document reference</label><input class="form-control" name="reference_number" maxlength="120"></div>
+        <div class="col-12 col-md-4"><label class="form-label">Storage alias (optional)</label><input class="form-control" name="storage_backend" maxlength="40" placeholder="e.g. private-trade-vault"></div>
+        <div class="col-12"><label class="form-label">Private object key (optional)</label><input class="form-control" name="private_object_key" maxlength="500" placeholder="Private storage object key only"></div>
+        <div class="col-12 col-md-6"><label class="form-label">SHA-256 checksum (optional)</label><input class="form-control" name="sha256_checksum" pattern="[A-Fa-f0-9]{64}" maxlength="64"></div>
+        <div class="col-12 col-md-3"><label class="form-label">Content type (optional)</label><input class="form-control" name="content_type" maxlength="120"></div>
+        <div class="col-12 col-md-3"><label class="form-label">File size bytes (optional)</label><input class="form-control" name="file_size_bytes" type="number" min="0"></div>
+        <div class="col-12"><button class="btn btn-primary btn-sm" type="submit">Record metadata only</button></div>
+      </form>
+    </details>
+  </div></section>
+  {% empty %}<div class="alert alert-light border">Create an internal compliance review before recording evidence metadata.</div>{% endfor %}
+</div>
+{% endblock %}

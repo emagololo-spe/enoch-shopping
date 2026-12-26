@@ -1,0 +1,127 @@
+{% extends "storefront/base.html" %}
+{% block title %}Shipment QR & OTP Verification | ETG{% endblock %}
+{% block extra_head %}
+<style>
+.verify-wrap{max-width:920px;margin:24px auto;padding:0 16px;color:#172033}.verify-card{background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 8px 28px #1018280a}.verify-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.verify-wrap input,.verify-wrap select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;margin:6px 0 12px}.verify-wrap button{border:0;border-radius:10px;padding:12px 16px;background:#2563eb;color:white;font-weight:700;margin:4px;cursor:pointer}.verify-wrap button.secondary{background:#eef2ff;color:#3730a3}.verify-wrap button:disabled{opacity:.5;cursor:not-allowed}.verify-status{padding:12px;border-radius:10px;background:#f1f5f9;margin-top:12px;white-space:pre-wrap}.verify-status.error{background:#fff1f2;color:#9f1239}.verify-status.ok{background:#ecfdf5;color:#065f46}#camera{width:100%;max-height:330px;background:#0f172a;border-radius:12px;display:none} .hint{color:#64748b;font-size:.92rem}
+</style>
+{% endblock %}
+{% block content %}
+<main class="verify-wrap">
+  <h1>Shipment QR & OTP Verification</h1>
+  <p class="hint">Staff console. Verify the customer against the selected shipment before proceeding with the normal collection or delivery workflow.</p>
+  <div class="verify-card verify-grid">
+    <section>
+      <h2>1. Select shipment</h2>
+      <label for="shipmentId">Shipment ID</label>
+      <input id="shipmentId" type="number" min="1" placeholder="Enter shipment ID">
+      <label for="purpose">Verification purpose</label>
+      <select id="purpose"><option value="collection">Customer collection</option><option value="delivery">Delivery confirmation</option></select>
+      <button id="requestCode">Send customer OTP</button>
+      <p class="hint">The code is sent only to the customer's verified email address and expires after five minutes.</p>
+    </section>
+    <section>
+      <h2>2. Scan customer QR</h2>
+      <video id="camera" playsinline></video>
+      <button id="startCamera">Start camera scanner</button>
+      <button id="stopCamera" class="secondary" disabled>Stop camera</button>
+      <label for="qrToken">QR credential (manual fallback)</label>
+      <input id="qrToken" autocomplete="off" placeholder="Scan QR or paste credential payload">
+      <p class="hint">The scanner reads the ETG-CUSTOMER-V1 QR format. Camera scanning requires browser support and permission.</p>
+    </section>
+  </div>
+  <div class="verify-card">
+    <h2>3. Confirm shipment OTP</h2>
+    <label for="challengeId">Challenge ID</label>
+    <input id="challengeId" type="number" min="1" placeholder="Filled after OTP request">
+    <label for="otpCode">Six-digit OTP</label>
+    <input id="otpCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+    <button id="confirmVerification">Verify customer + shipment</button>
+    <div id="status" class="verify-status" role="status" aria-live="polite">Ready. Start by entering a shipment ID and requesting an OTP.</div>
+  </div>
+  <div class="verify-card" id="deliveryCompletion" hidden>
+    <h2>4. Complete verified delivery</h2>
+    <p class="hint">This section unlocks only after delivery-purpose QR + OTP verification succeeds for the currently selected shipment. Delivery proof is still required.</p>
+    <label for="recipientName">Recipient name</label>
+    <input id="recipientName" maxlength="120" autocomplete="name" placeholder="Name of person receiving the order">
+    <label for="deliveryMethod">Delivery method</label>
+    <select id="deliveryMethod"><option value="recipient">Received by customer</option><option value="authorised_person">Received by authorised person</option><option value="safe_place">Left at agreed safe place</option></select>
+    <label for="deliveryNote">Delivery note (optional)</label>
+    <input id="deliveryNote" maxlength="1000" placeholder="Brief handover note">
+    <button id="completeDelivery" type="button" disabled>Record proof & mark delivered</button>
+  </div>
+  <div class="verify-card"><h2>Verification audit history</h2><button id="loadHistory" class="secondary" type="button">Refresh audit history</button><div id="history" class="verify-status">Enter a shipment ID and load its recent verification events.</div></div>
+  <div class="verify-card hint"><strong>Security:</strong> Only staff can access this page. The QR token is sent only to the verification endpoint and is not saved by this page. A successful delivery-purpose QR + OTP check unlocks the separate delivery-proof form; it does not itself change shipment status. The server enforces both the verified checkpoint and delivery proof before marking the shipment delivered.</div>
+</main>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ let stream=null, detector=null, scanning=false, verifiedDeliveryShipmentId=null;
+ function status(message,type){$('status').textContent=message;$('status').className='verify-status '+(type||'');}
+ function csrf(){const m=document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);return m?decodeURIComponent(m[1]):'';}
+ async function post(url,data){
+   const response=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(data)});
+   const body=await response.json().catch(()=>({detail:'Unexpected server response.'}));
+   if(!response.ok)throw new Error(body.detail||'Request failed ('+response.status+').');
+   return body;
+ }
+ function shipmentId(){const id=$('shipmentId').value.trim();if(!/^[1-9]\d*$/.test(id))throw new Error('Enter a valid shipment ID first.');return id;}
+ function shipmentUrl(suffix){return '/api/shipping/shipments/'+encodeURIComponent(shipmentId())+'/verification/'+suffix+'/';}
+ function resetDeliveryGate(){verifiedDeliveryShipmentId=null;$('deliveryCompletion').hidden=true;$('completeDelivery').disabled=true;}
+ $('shipmentId').addEventListener('input',resetDeliveryGate);
+ $('purpose').addEventListener('change',resetDeliveryGate);
+ async function loadHistory(){
+   const id=$('shipmentId').value.trim();
+   if(!/^[1-9]\\d*$/.test(id))throw new Error('Enter a valid shipment ID first.');
+   const response=await fetch('/api/shipping/shipments/'+encodeURIComponent(id)+'/verification/history/',{credentials:'same-origin'});
+   const data=await response.json().catch(()=>({detail:'Unable to read audit history.'}));
+   if(!response.ok)throw new Error(data.detail||'Unable to load audit history.');
+   const rows=data.results||[];
+   $('history').textContent=rows.length?rows.map(x=>new Date(x.timestamp).toLocaleString()+' · '+x.purpose+' · '+x.result+' · '+x.performed_by+' · '+x.detail).join('\\n'):'No verification events recorded for this shipment.';
+ }
+ $('loadHistory').addEventListener('click',async()=>{try{await loadHistory();}catch(e){$('history').textContent=e.message;}});
+ $('requestCode').addEventListener('click',async()=>{
+   try{$('requestCode').disabled=true;resetDeliveryGate();const data=await post(shipmentUrl('request'),{purpose:$('purpose').value});$('challengeId').value=data.challenge_id;status(data.detail+' Challenge #'+data.challenge_id+' expires '+data.expires_at+'. Destination: '+data.destination_hint,'ok');await loadHistory();}
+   catch(e){status(e.message,'error');}finally{$('requestCode').disabled=false;}
+ });
+ $('confirmVerification').addEventListener('click',async()=>{
+   try{$('confirmVerification').disabled=true;const token=$('qrToken').value.trim();const payload=token.startsWith('ETG-CUSTOMER-V1:')?token.slice('ETG-CUSTOMER-V1:'.length):token;
+     const data=await post(shipmentUrl('confirm'),{challenge_id:$('challengeId').value,code:$('otpCode').value.trim(),qr_token:payload});
+     status(data.detail+' Purpose: '+data.purpose+'. Shipment: '+data.tracking_number,'ok');$('otpCode').value='';$('qrToken').value='';if(data.purpose==='delivery') {verifiedDeliveryShipmentId=shipmentId();$('deliveryCompletion').hidden=false;$('completeDelivery').disabled=false;}await loadHistory();
+   }catch(e){status(e.message,'error');}finally{$('confirmVerification').disabled=false;}
+ }); 
+ $('completeDelivery').addEventListener('click',async()=>{
+   try{
+     const id=shipmentId();
+     if(!verifiedDeliveryShipmentId||verifiedDeliveryShipmentId!==id||$('purpose').value!=='delivery')throw new Error('Verify delivery QR + OTP again for this shipment before completion.');
+     const recipient=$('recipientName').value.trim();
+     if(!recipient)throw new Error('Enter the recipient name for delivery proof.');
+     $('completeDelivery').disabled=true;
+     const data=await post('/api/shipping/shipments/'+encodeURIComponent(id)+'/transition/',{
+       status:'delivered',
+       note:'Customer delivery QR + OTP verified; delivery proof recorded by staff.',
+       delivery_proof:{recipient_name:recipient,method:$('deliveryMethod').value,delivery_note:$('deliveryNote').value.trim()}
+     });
+     resetDeliveryGate();
+     status('Delivery recorded successfully. Shipment '+data.tracking_number+' is now delivered.','ok');
+     $('recipientName').value='';$('deliveryNote').value='';
+     await loadHistory();
+   }catch(e){status(e.message,'error');if(verifiedDeliveryShipmentId===$('shipmentId').value.trim())$('completeDelivery').disabled=false;}
+ });
+ async function stop(){scanning=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}$('camera').srcObject=null;$('camera').style.display='none';$('startCamera').disabled=false;$('stopCamera').disabled=true;}
+ $('startCamera').addEventListener('click',async()=>{
+   try{
+     if(!('BarcodeDetector' in window))throw new Error('This browser does not support native QR scanning. Use the manual QR credential field.');
+     detector=new BarcodeDetector({formats:['qr_code']});
+     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+     $('camera').srcObject=stream;$('camera').style.display='block';await $('camera').play();scanning=true;$('startCamera').disabled=true;$('stopCamera').disabled=false;
+     const scan=async()=>{if(!scanning)return;try{const codes=await detector.detect($('camera'));if(codes.length){$('qrToken').value=codes[0].rawValue;status('Customer QR scanned. Request or confirm the shipment OTP.','ok');await stop();return;}}catch(e){status('Scanner error: '+e.message,'error');await stop();return;}if(scanning)requestAnimationFrame(scan);};
+     requestAnimationFrame(scan);
+   }catch(e){status(e.message,'error');await stop();}
+ });
+ $('stopCamera').addEventListener('click',stop);
+ window.addEventListener('pagehide',stop);
+})();
+</script>
+{% endblock %}

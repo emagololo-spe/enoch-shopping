@@ -1,0 +1,21 @@
+{% extends "storefront/base.html" %}
+{% block title %}Customer Communication Centre | ETG{% endblock %}
+{% block content %}
+<style>
+.etg-comms{max-width:1080px;margin:12px auto;color:#172033}.etg-comms .hero{padding:25px;border-radius:18px;background:linear-gradient(120deg,#172554,#4338ca);color:white}.etg-comms .hero h1{color:white}.etg-comms .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin:18px 0}.etg-comms .tile,.etg-comms .panel{background:white;border:1px solid #e5e7eb;border-radius:15px;padding:18px}.etg-comms .tile strong{font-size:28px;display:block}.etg-comms .muted{color:#64748b;font-size:13px}.etg-comms .item{padding:13px 0;border-bottom:1px solid #e5e7eb}.etg-comms .item:last-child{border-bottom:0}.etg-comms .pill{display:inline-block;border-radius:30px;background:#eef2ff;color:#3730a3;padding:4px 9px;font-size:11px;font-weight:700}
+</style>
+<section class="etg-comms">
+<header class="hero"><p style="opacity:.8;margin:0;font-weight:700">ETG CUSTOMER CARE</p><h1 class="h2 mt-2">Customer Communication Centre</h1><p class="mb-0">One place to follow support conversations, privacy requests and account updates.</p></header>
+<div class="tiles">
+<div class="tile"><span class="muted">Support requests</span><strong>{{ ticket_count }}</strong><a href="{% url 'support:ticket_list' %}">View support conversations →</a></div>
+<div class="tile"><span class="muted">Privacy requests</span><strong>{{ privacy_count }}</strong><a href="{% url 'customer_privacy_centre' %}">Open Privacy Centre →</a></div>
+<div class="tile"><span class="muted">Unread notifications</span><strong>{{ unread_count }}</strong><a href="{% url 'storefront:notifications' %}">View notifications →</a></div>
+</div>
+<div class="panel mb-3"><div class="d-flex justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-1">Recent support requests</h2><p class="muted mb-0">Continue a conversation with ETG Support.</p></div><a class="btn btn-primary btn-sm" href="{% url 'support:ticket_create' %}">New request</a></div>
+{% for ticket in recent_tickets %}<div class="item"><div class="d-flex flex-wrap justify-content-between gap-2"><a href="{% url 'support:ticket_detail' ticket.pk %}"><strong>{{ ticket.reference }} · {{ ticket.subject }}</strong></a><span class="pill">{{ ticket.get_status_display }}</span></div><span class="muted">Updated {{ ticket.updated_at|date:"d M Y, H:i" }}</span></div>{% empty %}<p class="muted mt-3 mb-0">You have not opened a support request yet.</p>{% endfor %}
+</div>
+<div class="panel"><h2 class="h5 mb-1">Recent privacy requests</h2><p class="muted">Follow requests concerning your personal information and privacy rights.</p>
+{% for item in recent_privacy_requests %}<div class="item"><div class="d-flex flex-wrap justify-content-between gap-2"><a href="{% url 'customer_privacy_centre' %}"><strong>Privacy request #{{ item.pk }} · {{ item.get_request_type_display }}</strong></a><span class="pill">{{ item.get_status_display }}</span></div><span class="muted">Received {{ item.received_at|date:"d M Y, H:i" }}</span></div>{% empty %}<p class="muted mb-0">You have not submitted a privacy request.</p>{% endfor %}
+</div>
+</section>
+{% endblock %}

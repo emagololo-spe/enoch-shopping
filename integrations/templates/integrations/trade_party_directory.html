@@ -1,0 +1,20 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Verified Trade Parties{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <p class="text-primary fw-bold mb-1">ETG GLOBAL TRADE</p><h1 class="h2">Supplier & buyer directory</h1>
+  <p class="text-muted">Only organisations that ETG has reviewed, marked verified and explicitly published appear here. A directory entry is not a guarantee of performance, quality, payment or regulatory compliance.</p>
+  <div class="row g-3">
+    {% for profile in profiles %}
+    <div class="col-12 col-md-6"><article class="card h-100 border-0 shadow-sm"><div class="card-body">
+      <span class="badge text-bg-success">ETG reviewed</span><h2 class="h5 mt-2">{{ profile.organisation_name }}</h2>
+      <p class="small text-muted">{{ profile.country }} · {{ profile.get_party_type_display }} · {{ profile.sector }}</p>
+      <p>{{ profile.public_description }}</p>
+      {% if profile.website_url %}<a href="{{ profile.website_url }}" target="_blank" rel="noopener noreferrer">Organisation website</a>{% endif %}
+    </div></article></div>
+    {% empty %}<div class="col-12"><div class="alert alert-light border">No supplier or buyer profiles are currently verified and published.</div></div>{% endfor %}
+  </div>
+  <a class="btn btn-primary mt-4" href="{% url 'integrations:trade_party_apply' %}">Apply as a supplier or buyer</a>
+  <a class="btn btn-outline-secondary mt-4" href="{% url 'integrations:trade_opportunities' %}">Back to trade opportunities</a>
+</div>
+{% endblock %}

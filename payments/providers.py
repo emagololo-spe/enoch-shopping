@@ -70,7 +70,7 @@ class MTNMoMoProvider:
 
     def collect(self, *, amount: Decimal, currency: str, phone: str, reference: str):
         token = self._token()
-        transaction_id = str(uuid.uuid4())
+        transaction_id = str(uuid.uuid5(uuid.NAMESPACE_URL, reference))
         status, data = _json_request(
             "POST",
             f"{self.base_url}/collection/v1_0/requesttopay",

@@ -1,12 +1,13 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import ShippingZoneViewSet, ShipmentViewSet, ReturnRequestViewSet, PublicTrackingViewSet
+from .views import ShippingZoneViewSet, ShipmentViewSet, ReturnRequestViewSet, PublicTrackingViewSet, SellerItemFulfilmentViewSet
 
 router = DefaultRouter()
 router.register(r"zones", ShippingZoneViewSet, basename="shipping-zone")
 router.register(r"shipments", ShipmentViewSet, basename="shipment")
 router.register(r"returns", ReturnRequestViewSet, basename="return-request")
 router.register(r"public", PublicTrackingViewSet, basename="public-tracking")
+router.register(r"seller-fulfilments", SellerItemFulfilmentViewSet, basename="seller-item-fulfilment")
 
 urlpatterns = [
     path("", include(router.urls)),

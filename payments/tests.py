@@ -1,0 +1,478 @@
+from decimal import Decimal
+from unittest.mock import Mock, patch
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from rest_framework.test import APITestCase
+
+from orders.models import Order
+from .models import Payment, PaymentEvent
+
+
+User = get_user_model()
+
+
+class PaymentSecurityTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="payment-buyer",
+            email="payment-buyer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_authenticate(self.user)
+        from group_finance.models import LedgerAccount, MarketplaceCommissionPostingMap
+        clearing = LedgerAccount.objects.create(code="PAY-MKT-CLEAR", name="Marketplace clearing", account_type="asset", normal_balance="debit")
+        revenue = LedgerAccount.objects.create(code="PAY-MKT-REV", name="Marketplace commission revenue", account_type="income", normal_balance="credit")
+        payable = LedgerAccount.objects.create(code="PAY-MKT-PAY", name="Seller payable", account_type="liability", normal_balance="credit")
+        MarketplaceCommissionPostingMap.objects.create(
+            clearing_asset_account=clearing, commission_income_account=revenue,
+            seller_payable_account=payable,
+        )
+        self.order = Order.objects.create(
+            user=self.user,
+            currency="UGX",
+            subtotal=Decimal("50000.00"),
+            total=Decimal("50000.00"),
+            shipping_address="Nabiganda",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+
+    @patch("payments.views.get_payment_provider")
+    def test_repeated_initialization_does_not_create_second_provider_charge(self, get_provider):
+        provider = Mock()
+        provider.collect.return_value = {
+            "reference": "mtn-transaction-1",
+            "provider_response": {"status": "PENDING"},
+        }
+        get_provider.return_value = provider
+
+        first = self.client.post(
+            "/api/payments/initialize/",
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "256700000000"},
+            format="json",
+        )
+        second = self.client.post(
+            "/api/payments/initialize/",
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "256700000000"},
+            format="json",
+        )
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(provider.collect.call_count, 1)
+        self.assertEqual(Payment.objects.count(), 1)
+
+    @patch("payments.views.get_payment_provider")
+    def test_verified_provider_amount_currency_and_external_id_mark_order_paid(self, get_provider):
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="mtn-transaction-1",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-1-ABC123"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "status": "SUCCESSFUL",
+                "amount": "50000",
+                "currency": "UGX",
+                "externalId": "ENOCK-1-ABC123",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+
+        self.assertEqual(response.status_code, 200)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(self.order.status, Order.Status.PAID)
+
+    @patch("payments.views.get_payment_provider")
+    def test_mismatched_provider_amount_does_not_mark_order_paid(self, get_provider):
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="mtn-transaction-2",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-1-ABC123"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "status": "SUCCESSFUL",
+                "amount": "1",
+                "currency": "UGX",
+                "externalId": "ENOCK-1-ABC123",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+
+        self.assertEqual(response.status_code, 409)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(self.order.status, Order.Status.PENDING)
+        self.assertTrue(PaymentEvent.objects.filter(
+            payment=payment, event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH
+        ).exists())
+
+    def test_webhook_without_provider_authentication_fails_closed(self):
+        response = self.client.post(
+            "/api/payments/webhooks/mtn_momo/",
+            {"status": "SUCCESSFUL"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 503)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.PENDING)
+
+    def test_payment_api_does_not_allow_client_mutation(self):
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+        )
+        response = self.client.patch(
+            f"/api/payments/{payment.pk}/",
+            {"status": Payment.Status.SUCCEEDED, "amount": "1.00"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 405)
+
+
+    @patch("payments.views.get_payment_provider")
+    def test_verified_success_does_not_pay_cancelled_order(self, get_provider):
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="mtn-cancelled-order",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-CANCELLED-ORDER"},
+        )
+        self.order.status = Order.Status.CANCELLED
+        self.order.save(update_fields=["status", "updated_at"])
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "status": "SUCCESSFUL",
+                "amount": "50000",
+                "currency": "UGX",
+                "externalId": "ENOCK-CANCELLED-ORDER",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+
+        self.assertEqual(response.status_code, 409)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(self.order.status, Order.Status.CANCELLED)
+        self.assertTrue(PaymentEvent.objects.filter(
+            payment=payment,
+            event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+            safe_metadata__verification_result="order_not_payable",
+        ).exists())
+
+    @patch("payments.views.get_payment_provider")
+    def test_verified_payment_creates_commission_snapshot_for_approved_seller(self, get_provider):
+        from catalog.models import Category, Product
+        from commissions.models import CommissionEntry
+        from orders.models import OrderItem
+        from sellers.models import SellerProfile
+
+        seller_user = User.objects.create_user(username="payment-ledger-seller")
+        seller = SellerProfile.objects.create(
+            user=seller_user,
+            store_name="Payment Ledger Store",
+            store_slug="payment-ledger-store",
+            status=SellerProfile.Status.VERIFIED,
+            commission_rate=Decimal("5.00"),
+            commission_agreement_approved=True,
+            commission_agreement_reference="SIGNED-AGREEMENT-2026-001",
+        )
+        category = Category.objects.create(name="Payment Ledger Category", slug="payment-ledger-category")
+        product = Product.objects.create(
+            name="Payment Ledger Product", slug="payment-ledger-product",
+            category=category, seller=seller, sku="PAYMENT-LEDGER-001",
+            price=Decimal("50000.00"), currency="UGX", stock_quantity=2,
+            status=Product.Status.ACTIVE,
+        )
+        OrderItem.objects.create(
+            order=self.order, product=product, product_name=product.name,
+            seller_name=seller.store_name, unit_price=Decimal("50000.00"), quantity=1,
+        )
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="mtn-ledger-payment",
+            amount=Decimal("50000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-1-LEDGER"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "status": "SUCCESSFUL",
+                "amount": "50000",
+                "currency": "UGX",
+                "externalId": "ENOCK-1-LEDGER",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(CommissionEntry.objects.count(), 1)
+        entry = CommissionEntry.objects.get()
+        self.assertEqual(entry.gross_amount, Decimal("50000.00"))
+        self.assertEqual(entry.commission_amount, Decimal("2500.00"))
+        from notifications.models import Notification
+        seller_notice = Notification.objects.get(user=seller_user, related_id=self.order.pk)
+        self.assertEqual(seller_notice.notification_type, "order")
+        self.assertEqual(seller_notice.related_type, "order")
+        self.assertIn("Payment for order", seller_notice.message)
+        self.assertIn("verified", seller_notice.message)
+        self.assertNotIn(self.order.shipping_address, seller_notice.message)
+
+    @patch("payments.views.get_payment_provider")
+    def test_uncertain_provider_failure_blocks_duplicate_collection_retry(self, get_provider):
+        from payments.providers import ProviderError
+
+        provider = Mock()
+        provider.collect.side_effect = ProviderError("network timeout after request")
+        get_provider.return_value = provider
+        payload = {
+            "order_id": self.order.pk,
+            "provider": "mtn_momo",
+            "phone": "256700000000",
+        }
+
+        first = self.client.post("/api/payments/initialize/", payload, format="json")
+        second = self.client.post("/api/payments/initialize/", payload, format="json")
+
+        self.assertEqual(first.status_code, 503)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(provider.collect.call_count, 1)
+        payment = Payment.objects.get(order=self.order)
+        self.assertEqual(payment.status, Payment.Status.CREATED)
+        self.assertTrue(PaymentEvent.objects.filter(
+            payment=payment,
+            event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+            safe_metadata__verification_result="initialization_uncertain",
+        ).exists())
+
+    @patch("payments.views.get_payment_provider")
+    def test_provider_error_does_not_leak_raw_processor_details(self, get_provider):
+        from payments.providers import ProviderError
+
+        provider = Mock()
+        provider.collect.side_effect = ProviderError("private token=processor-secret")
+        get_provider.return_value = provider
+        response = self.client.post(
+            "/api/payments/initialize/",
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "256700000000"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("processor-secret", str(response.data))
+        self.assertIn("Automatic retry is blocked", response.data["detail"])
+
+
+class MTNProviderIdempotencyTests(TestCase):
+    @patch("payments.providers._json_request")
+    def test_same_payment_reference_reuses_same_mtn_transaction_id(self, json_request):
+        from payments.providers import MTNMoMoProvider
+
+        provider = MTNMoMoProvider()
+        provider.subscription_key = "test-subscription"
+        provider.api_user = "test-user"
+        provider.api_key = "test-key"
+        with patch.object(provider, "_token", return_value="test-token"):
+            json_request.return_value = (202, {})
+            first = provider.collect(
+                amount=Decimal("1000.00"),
+                currency="UGX",
+                phone="256700000000",
+                reference="ENOCK-ORDER-123",
+            )
+            second = provider.collect(
+                amount=Decimal("1000.00"),
+                currency="UGX",
+                phone="256700000000",
+                reference="ENOCK-ORDER-123",
+            )
+
+        self.assertEqual(first["reference"], second["reference"])
+        self.assertEqual(
+            json_request.call_args_list[0].kwargs["headers"]["X-Reference-Id"],
+            json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
+        )
+
+
+
+class PaymentEventImmutabilityTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(username="payment-event-user")
+        order = Order.objects.create(
+            user=user,
+            currency="UGX",
+            subtotal=Decimal("1000.00"),
+            total=Decimal("1000.00"),
+            shipping_address="Nabiganda",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+        self.payment = Payment.objects.create(
+            order=order, user=user, provider="mtn_momo",
+            amount=Decimal("1000.00"), currency="UGX",
+        )
+
+    def test_event_cannot_be_updated_or_deleted(self):
+        event = PaymentEvent.objects.create(
+            payment=self.payment,
+            event_type=PaymentEvent.EventType.INITIALIZED,
+            current_status=Payment.Status.CREATED,
+        )
+        event.note = "altered"
+        with self.assertRaises(ValueError):
+            event.save()
+        with self.assertRaises(ValueError):
+            event.delete()
+
+    def test_event_rejects_unapproved_metadata_keys(self):
+        with self.assertRaises(ValueError):
+            PaymentEvent.objects.create(
+                payment=self.payment,
+                event_type=PaymentEvent.EventType.INITIALIZED,
+                safe_metadata={"access_token": "must-not-be-stored"},
+            )
+
+
+class PaymentSerializerRedactionTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(username="payment-serializer-user")
+        order = Order.objects.create(
+            user=user,
+            currency="UGX",
+            subtotal=Decimal("2500.00"),
+            total=Decimal("2500.00"),
+            shipping_address="Nabiganda",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+        self.payment = Payment.objects.create(
+            order=order, user=user, provider="mtn_momo",
+            amount=Decimal("2500.00"), currency="UGX",
+            metadata={
+                "provider_response": {"payer": "private-data"},
+                "external_id": "private-reference",
+                "access_token": "must-never-be-returned",
+                "verified_provider_status": {"raw": "sensitive"},
+            },
+        )
+
+    def test_non_card_provider_metadata_is_not_exposed(self):
+        from .serializers import PaymentSerializer
+
+        data = PaymentSerializer(self.payment).data
+        self.assertEqual(data["metadata"], {})
+        self.assertNotIn("access_token", str(data))
+        self.assertNotIn("provider_response", str(data))
+        self.assertNotIn("private-reference", str(data))
+
+    def test_card_exposes_only_checkout_client_secret(self):
+        from .serializers import PaymentSerializer
+
+        self.payment.provider = "card"
+        self.payment.metadata = {
+            "client_secret": "pi_test_secret",
+            "provider_response": {"customer": "private"},
+            "access_token": "never-return",
+        }
+        self.payment.save(update_fields=["provider", "metadata", "updated_at"])
+        data = PaymentSerializer(self.payment).data
+        self.assertEqual(data["metadata"], {"client_secret": "pi_test_secret"})
+        self.assertNotIn("private", str(data))
+        self.assertNotIn("access_token", str(data))
+
+
+
+class PaymentStockReservationTests(APITestCase):
+    @patch("payments.views.get_payment_provider")
+    def test_verified_success_consumes_reservation_without_restoring_stock(self, get_provider):
+        from catalog.models import Category, Product
+        from orders.models import OrderItem, StockReservation, StockReservationEvent
+
+        user = User.objects.create_user(username="stock-payment-buyer")
+        self.client.force_authenticate(user)
+        category = Category.objects.create(name="Payment Stock", slug="payment-stock")
+        product = Product.objects.create(
+            name="Payment stock item", slug="payment-stock-item",
+            category=category, sku="PAYMENT-STOCK-001",
+            price=Decimal("50000.00"), currency="UGX", stock_quantity=1,
+            status=Product.Status.ACTIVE,
+        )
+        order = Order.objects.create(
+            user=user, currency="UGX", subtotal=Decimal("50000.00"),
+            total=Decimal("50000.00"), payment_method="mtn_momo",
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            unit_price=product.price, quantity=1,
+        )
+        reservation = StockReservation.objects.create(
+            order_item=item, quantity=1,
+        )
+        payment = Payment.objects.create(
+            order=order, user=user, provider="mtn_momo",
+            reference="mtn-stock-consume", amount=order.total, currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-STOCK-CONSUME"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "amount": "50000", "currency": "UGX",
+                "externalId": "ENOCK-STOCK-CONSUME",
+            },
+        }
+        get_provider.return_value = provider
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+        self.assertEqual(response.status_code, 200)
+        reservation.refresh_from_db()
+        product.refresh_from_db()
+        self.assertEqual(reservation.state, StockReservation.State.CONSUMED)
+        self.assertEqual(product.stock_quantity, 1)
+        self.assertTrue(StockReservationEvent.objects.filter(
+            reservation=reservation,
+            event_type=StockReservationEvent.EventType.CONSUMED,
+        ).exists())
