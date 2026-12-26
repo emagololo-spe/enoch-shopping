@@ -104,3 +104,99 @@ class TradeQuarantineUploadTests(SimpleTestCase):
         with self.assertRaisesMessage(TradeUploadError, "security verification"):
             store_quarantined_trade_upload(UploadedBytes(b"%PDF-sample"), client=client)
         client.put_object.assert_not_called()
+
+
+from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+from unittest.mock import patch
+
+from integrations.models import TradeComplianceReview, TradeEvidenceRecord, TradeOpportunity
+
+
+class StaffTradeEvidenceUploadViewTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.staff = User.objects.create_user(
+            username="upload-staff", email="upload-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = User.objects.create_user(
+            username="upload-customer", email="upload-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        opportunity = TradeOpportunity.objects.create(
+            title="Upload test export", kind=TradeOpportunity.Kind.EXPORT,
+            product_or_sector="Coffee", origin_country="Uganda",
+            destination_country="Kenya", summary="Upload test",
+            description="Upload test opportunity",
+        )
+        self.review = TradeComplianceReview.objects.create(opportunity=opportunity)
+        self.url = reverse("integrations:upload_trade_evidence")
+
+    @override_settings(ETG_TRADE_UPLOAD_ENABLED=False)
+    def test_upload_route_fails_closed_when_feature_is_disabled(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(self.url, {"compliance_review": self.review.pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(TradeEvidenceRecord.objects.count(), 0)
+
+    @override_settings(ETG_TRADE_UPLOAD_ENABLED=True)
+    def test_customer_cannot_upload_evidence(self):
+        self.client.force_login(self.customer)
+        response = self.client.post(self.url, {"compliance_review": self.review.pk})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(TradeEvidenceRecord.objects.count(), 0)
+
+    @override_settings(ETG_TRADE_UPLOAD_ENABLED=True)
+    @patch("integrations.views.store_quarantined_trade_upload")
+    def test_staff_upload_creates_queued_pending_evidence(self, store):
+        store.return_value = {
+            "storage_backend": "s3-quarantine",
+            "private_object_key": "quarantine/generated-random-key",
+            "sha256_checksum": "b" * 64,
+            "content_type": "application/pdf",
+            "file_size_bytes": 12,
+        }
+        self.client.force_login(self.staff)
+        response = self.client.post(self.url, {
+            "compliance_review": self.review.pk,
+            "document_type": TradeEvidenceRecord.DocumentType.CONTRACT,
+            "title": "Signed contract copy",
+            "issuing_country": "Uganda",
+            "reference_number": "CON-2026-01",
+            "evidence_file": SimpleUploadedFile("contract.pdf", b"%PDF-sample", content_type="application/pdf"),
+        })
+        self.assertEqual(response.status_code, 302)
+        record = TradeEvidenceRecord.objects.get()
+        self.assertEqual(record.recorded_by, self.staff)
+        self.assertEqual(record.scan_status, TradeEvidenceRecord.ScanStatus.QUEUED)
+        self.assertEqual(record.review_status, TradeEvidenceRecord.ReviewStatus.PENDING)
+        self.assertEqual(record.private_object_key, "quarantine/generated-random-key")
+        store.assert_called_once()
+
+    @override_settings(ETG_TRADE_UPLOAD_ENABLED=True)
+    @patch("integrations.views.store_quarantined_trade_upload")
+    @patch("integrations.views._build_s3_client")
+    def test_database_validation_failure_attempts_quarantine_cleanup(self, storage_client, store):
+        store.return_value = {
+            "storage_backend": "s3-quarantine",
+            "private_object_key": "quarantine/orphan-candidate",
+            "sha256_checksum": "invalid",
+            "content_type": "application/pdf",
+            "file_size_bytes": 12,
+        }
+        self.client.force_login(self.staff)
+        response = self.client.post(self.url, {
+            "compliance_review": self.review.pk,
+            "document_type": TradeEvidenceRecord.DocumentType.CONTRACT,
+            "title": "Bad metadata contract",
+            "evidence_file": SimpleUploadedFile("contract.pdf", b"%PDF-sample"),
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(TradeEvidenceRecord.objects.count(), 0)
+        storage_client.return_value.delete_object.assert_called_once_with(
+            Bucket=settings.ETG_TRADE_STORAGE_BUCKET,
+            Key="quarantine/orphan-candidate",
+        )
