@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.db import models
 from django.views.decorators.http import require_POST
 
-from .models import (
+from .private_storage import verify_private_trade_storage\nfrom .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
     PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
 )
@@ -424,4 +424,17 @@ def update_trade_evidence_record(request, evidence_id):
         change_message=f"Private evidence review status set to {status}.",
     )
     messages.success(request, "Evidence review status saved.")
+    return redirect("integrations:trade_evidence_register")
+
+
+
+@login_required
+@staff_member_required
+@require_POST
+def verify_trade_storage(request):
+    result = verify_private_trade_storage()
+    if result["ready"]:
+        messages.success(request, result["message"])
+    else:
+        messages.warning(request, result["message"])
     return redirect("integrations:trade_evidence_register")
