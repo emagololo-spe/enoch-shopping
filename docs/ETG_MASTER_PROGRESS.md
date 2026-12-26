@@ -3046,3 +3046,15 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Added immutable access events retaining the staff account, evidence record, approved object key, delivery method and timestamp; read-only Django Admin audit view.
 - [x] Added staff register action only for eligible evidence and migration/tests.
 - [ ] Retention policy, secure deletion, backup policy and operational hosting configuration remain future work.
+
+
+## ETG trade evidence retention and secure deletion — 2026-12-26
+- [x] New evidence receives a configurable retention date; default policy is 3650 days and is documented as an internal setting, not a legal conclusion.
+- [x] Added legal-hold fields with required reason, responsible staff identity and timestamp; evidence under hold is excluded from deletion.
+- [x] Added report-only-by-default `delete_expired_trade_evidence` management command; actual deletion requires explicit `--delete`, an active superuser approver and a reason.
+- [x] Deletion eligibility is conservative: only expired, clean-scanned, staff-accepted evidence in the private approved prefix qualifies; unresolved and held records remain.
+- [x] Every deletion request/outcome is stored in append-only audit events; successful object deletion retains database metadata and all historical audit records.
+- [x] Staff retrieval is blocked after storage deletion; deletion failures remain visible for investigation/retry.
+- [x] Added tests for retention defaults, legal holds, dry-run, superuser authorisation, deletion audit and unresolved evidence protection.
+- [ ] Production retention schedule, legal review, storage versioning/backups/lifecycle, private bucket and scanner/worker provisioning remain pending. No production deletion or scheduled task has run.
+- Reference: `docs/ETG_TRADE_EVIDENCE_RETENTION.md`.
