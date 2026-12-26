@@ -47,8 +47,16 @@ class GlobalConnectTests(TestCase):
         self.assertEqual(self.connection.status, IntegrationConnection.Status.CREDENTIALS_PENDING)
         self.assertEqual(self.connection.credential_reference, "ETG_GOOGLE_CLIENT_ID")
 
+    def test_seed_catalogue_includes_uganda_payment_and_cloud_options(self):
+        self.assertTrue(IntegrationProvider.objects.filter(slug="mtn-momo").exists())
+        self.assertTrue(IntegrationProvider.objects.filter(slug="airtel-money").exists())
+        self.assertTrue(IntegrationProvider.objects.filter(slug="render").exists())
+        self.assertTrue(IntegrationProvider.objects.filter(slug="dhl-express").exists())
+
     def test_connected_state_requires_verification_timestamp(self):
+        from django.utils import timezone
         self.connection.status = IntegrationConnection.Status.CONNECTED
+        self.connection.last_verified_at = timezone.now()
         with self.assertRaises(ValueError):
             self.connection.save()
 
