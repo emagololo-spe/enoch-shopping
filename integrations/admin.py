@@ -23,3 +23,22 @@ class IntegrationConnectionAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
     fields = ("provider", "status", "credential_reference", "configuration_note", "last_verified_at", "updated_by", "updated_at")
+
+
+from .models import PartnerOrganisation, PartnershipEnquiry
+
+
+@admin.register(PartnerOrganisation)
+class PartnerOrganisationAdmin(admin.ModelAdmin):
+    list_display = ("name", "country", "sector", "status", "is_public", "verified_at")
+    list_filter = ("status", "is_public", "country", "sector")
+    search_fields = ("name", "country", "sector")
+    readonly_fields = ("created_at", "updated_at")
+
+
+@admin.register(PartnershipEnquiry)
+class PartnershipEnquiryAdmin(admin.ModelAdmin):
+    list_display = ("organisation_name", "country", "partnership_type", "status", "created_at", "reviewed_by")
+    list_filter = ("status", "partnership_type", "country")
+    search_fields = ("organisation_name", "contact_name", "email")
+    readonly_fields = ("contact_name", "email", "organisation_name", "country", "partnership_type", "message", "created_at")
