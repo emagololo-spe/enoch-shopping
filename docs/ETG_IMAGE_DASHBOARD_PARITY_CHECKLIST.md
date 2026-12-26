@@ -34,7 +34,7 @@ This checklist describes the target product, not a claim that every pictured cap
 | Services | Discover/book ETG and partner services | Planned |
 | International Trade | Import/export discovery, compliance and trade workflows | Partial (trade division tile only) |
 | ETG Global Connect | Integration directory, OAuth connections, connection health and permissions | Partial (directory concept; providers not all connected) |
-| AI Assistant | Permission-aware assistant with useful actions and transparent availability | Planned |
+| AI Assistant | Permission-aware assistant with useful actions and transparent availability | Partial (owner-scoped conversation workspace, 14 division scopes, rate limits, consent-gated external provider adapter and public catalogue retrieval; provider readiness now appears dynamically on dashboard; business actions and broader permission-aware private-data retrieval remain disabled) |
 | Finance & Payments | Wallet, payments, commissions, payouts, reconciliation and statements | Partial (payment/commission/payout foundations exist) |
 | Orders & Delivery | Customer orders, order status and tracking | Partial (orders and tracking foundations exist) |
 | Messages | Buyer/seller and platform messaging, unread counts | Partial (messaging workspace exists) |
@@ -116,13 +116,13 @@ This checklist describes the target product, not a claim that every pictured cap
 
 | Reference element | Required behaviour | Status |
 |---|---|---|
-| Online/offline indicator | Reflect actual assistant service health | Planned |
-| Welcome greeting | Context-aware, safe welcome | Planned |
-| Find products | Search marketplace with user-authorised context | Partial (marketplace search exists) |
-| Business advice | Explain capabilities; avoid fabricated financial/legal certainty | Planned |
+| Online/offline indicator | Reflect actual assistant service health | Partial (dashboard reflects current provider configuration readiness and consent state; no live provider health probe or latency monitor yet) |
+| Welcome greeting | Context-aware, safe welcome | Partial (division-aware workspace greeting and safety notice) |
+| Find products | Search marketplace with user-authorised context | Partial (public active catalogue retrieval limited to platform-owned and verified-seller listings in General/Marketplace conversations) |
+| Business advice | Explain capabilities; avoid fabricated financial/legal certainty | Partial (bounded provider system instructions; no private financial records or guaranteed professional advice) |
 | Watch TV | Navigate to lawful TV directory | Planned |
 | Learn skills | Navigate to education catalogue | Planned |
-| Message input and send | Authenticated, rate-limited, abuse-protected assistant interaction | Planned |
+| Message input and send | Authenticated, rate-limited, abuse-protected assistant interaction | Partial (owner-scoped messages, 8,000-character cap, 30 user messages/hour; provider reply blocked without current explicit consent and ready configuration) |
 | Assistant avatar | Accessible brand artwork | Planned |
 
 ## 9. News, vision and conversion panels
