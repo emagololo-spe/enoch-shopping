@@ -1754,3 +1754,58 @@ class ETGOperationalIncidentCentreViewTests(TestCase):
             user=self.staff, related_type="operational_incident",
             related_id=incident.pk, title="ETG incident assigned to you",
         ).exists())
+
+
+class WorkerAlertIncidentSyncTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        self.supervisor = get_user_model().objects.create_user(
+            username="worker-alert-supervisor",
+            email="worker-alert-supervisor@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:infrastructure:supervisor"
+        )
+        self.supervisor.groups.add(group)
+
+    def test_error_heartbeat_creates_one_incident_across_repeated_syncs(self):
+        from django.utils import timezone
+        from .models import ETGOperationalIncident, ETGWorkerHeartbeat
+        from .worker_heartbeat import record_worker_heartbeat
+        from .management.commands.sync_worker_alert_incidents import sync_worker_alert_incidents
+        record_worker_heartbeat(
+            worker_name="general-media-scan",
+            instance_id="test-worker-instance",
+            started_at=timezone.now(),
+            status=ETGWorkerHeartbeat.Status.ERROR,
+        )
+        first = sync_worker_alert_incidents()
+        second = sync_worker_alert_incidents()
+        self.assertEqual(first["created"], 1)
+        self.assertEqual(second["created"], 0)
+        self.assertEqual(
+            ETGOperationalIncident.objects.filter(source_key__isnull=False).count(), 1,
+        )
+        self.assertEqual(
+            ETGOperationalIncident.objects.get(source_key__isnull=False).source,
+            "worker-heartbeat",
+        )
+
+    def test_sync_does_not_invent_incidents_when_no_supervisor_exists(self):
+        from django.contrib.auth.models import Group
+        from django.utils import timezone
+        from .models import ETGOperationalIncident, ETGWorkerHeartbeat
+        from .worker_heartbeat import record_worker_heartbeat
+        from .management.commands.sync_worker_alert_incidents import sync_worker_alert_incidents
+        self.supervisor.groups.clear()
+        record_worker_heartbeat(
+            worker_name="trade-evidence-scan",
+            instance_id="test-worker-instance-2",
+            started_at=timezone.now(),
+            status=ETGWorkerHeartbeat.Status.ERROR,
+        )
+        result = sync_worker_alert_incidents()
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(result["reason"], "no_active_infrastructure_supervisor")
+        self.assertEqual(ETGOperationalIncident.objects.count(), 0)
