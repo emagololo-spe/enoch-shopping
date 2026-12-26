@@ -247,6 +247,43 @@ class StaffCustomerCareDashboardTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["performance"]["period_days"], 30)
 
+
+    def test_ticket_response_target_and_overdue_metric(self):
+        from datetime import timedelta
+        from django.test import override_settings
+        from django.utils import timezone
+        SupportTicket.objects.filter(pk=self.ticket.pk).update(created_at=timezone.now() - timedelta(hours=3))
+        self.client.force_login(self.agent)
+        with override_settings(ETG_SUPPORT_SLA_HOURS={"normal": 2}):
+            response = self.client.get(reverse("support:staff_customer_care"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["metrics"]["overdue_sla_tickets"], 1)
+        self.assertContains(response, "Overdue")
+
+    def test_staff_can_escalate_only_overdue_active_ticket_with_audit_history(self):
+        from datetime import timedelta
+        from django.contrib.admin.models import LogEntry
+        from django.test import override_settings
+        from django.utils import timezone
+        SupportTicket.objects.filter(pk=self.ticket.pk).update(created_at=timezone.now() - timedelta(hours=3))
+        self.client.force_login(self.agent)
+        with override_settings(ETG_SUPPORT_SLA_HOURS={"normal": 2}):
+            response = self.client.post(reverse("support:staff_escalate_ticket", args=[self.ticket.pk]))
+        self.assertRedirects(response, reverse("support:staff_customer_care"))
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.priority, SupportTicket.Priority.URGENT)
+        self.assertTrue(LogEntry.objects.filter(object_id=str(self.ticket.pk), user=self.agent, change_message__contains="Escalated overdue support ticket").exists())
+
+    def test_customer_cannot_escalate_ticket_and_non_overdue_ticket_is_unchanged(self):
+        from django.test import override_settings
+        self.client.force_login(self.customer)
+        self.assertEqual(self.client.post(reverse("support:staff_escalate_ticket", args=[self.ticket.pk])).status_code, 403)
+        self.client.force_login(self.agent)
+        with override_settings(ETG_SUPPORT_SLA_HOURS={"normal": 48}):
+            self.client.post(reverse("support:staff_escalate_ticket", args=[self.ticket.pk]))
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.priority, SupportTicket.Priority.NORMAL)
+
     def test_performance_report_is_staff_only(self):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(reverse("support:staff_customer_care"), {"period": "7"}).status_code, 403)
