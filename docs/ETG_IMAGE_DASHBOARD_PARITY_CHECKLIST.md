@@ -494,3 +494,10 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Assignment changes create append-only privacy event history and admin audit entries.
 - [x] Dashboard includes active ticket and privacy-request counts assigned to the signed-in staff member.
 - [ ] Team capacity planning, reassignment controls, response analytics and escalation policies remain pending.
+
+
+## Dashboard parity — Customer Care response history
+- [x] Staff Customer Care includes reporting-period controls (7, 30 and 90 days).
+- [x] Aggregate cards report ticket volume, first staff response, ticket resolution and privacy completion.
+- [x] Team activity table reports assignment volume, staff replies and privacy audit-event counts without displaying message bodies or private request notes.
+- [ ] Trend visualisations, configurable service targets, escalation automation and scheduled reports remain planned.
