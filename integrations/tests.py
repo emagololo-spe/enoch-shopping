@@ -1462,3 +1462,36 @@ class GeneralMediaRetrievalViewTests(TestCase):
         self.assertIn("attachment;", response["Content-Disposition"])
         self.assertEqual(b"".join(response.streaming_content), b"DATA")
         body.close.assert_called_once()
+
+class GeneralMediaPublicAccessAuditTests(TestCase):
+    def setUp(self):
+        from .models import GeneralMediaAsset
+
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/public-audit-test",
+            sha256_checksum="f" * 64,
+            content_type="image/png",
+            file_size_bytes=12,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+        )
+
+    def test_anonymous_delivery_event_is_append_only_and_content_minimised(self):
+        from django.core.exceptions import ValidationError
+        from .models import GeneralMediaPublicAccessEvent
+
+        event = GeneralMediaPublicAccessEvent.objects.create(
+            asset=self.asset,
+            creative_type="banner",
+            creative_id=42,
+            slot="image",
+        )
+        self.assertIsNotNone(event.delivered_at)
+        self.assertFalse({"ip_address", "user_agent", "accessed_by"}.intersection(event.__dict__))
+        with self.assertRaises(ValidationError):
+            event.save()
+        with self.assertRaises(ValidationError):
+            event.delete()
+
