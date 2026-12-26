@@ -28,7 +28,7 @@ class ClamAVScanner:
         try:
             with socket.create_connection((self.host, self.port), timeout=self.timeout) as conn:
                 conn.settimeout(self.timeout)
-                conn.sendall(b"zINSTREAM\0")
+                conn.sendall(b"INSTREAM\0")
                 while True:
                     chunk = stream.read(64 * 1024)
                     if not chunk:
