@@ -542,6 +542,13 @@ class GeneralMediaAsset(models.Model):
     parent_type = models.CharField(max_length=64, blank=True)
     parent_id = models.PositiveBigIntegerField(null=True, blank=True)
     released_at = models.DateTimeField(null=True, blank=True)
+
+    moderation_reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="reviewed_etg_media_assets",
+    )
+    moderation_reviewed_at = models.DateTimeField(null=True, blank=True)
+    moderation_note = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
