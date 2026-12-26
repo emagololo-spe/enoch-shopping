@@ -222,7 +222,8 @@ class ETGAIPublicMarketplaceContextTests(TestCase):
         self.assertNotIn("Pending Seller Solar Panel", context)
         self.assertNotIn("Draft Solar Panel", context)
         self.assertNotIn("AI-SOLAR-", context)
-        self.assertNotIn("exact stock counts", context.lower())
+        self.assertNotIn("stock_quantity", context.lower())
+        self.assertNotIn("availability: 3", context.lower())
 
     def test_inactive_category_and_unmatched_queries_return_no_context(self):
         self.category.is_active = False
