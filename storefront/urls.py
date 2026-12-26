@@ -19,6 +19,7 @@ urlpatterns = [
     path("business-os/finance-reconciliation/", views.staff_finance_reconciliation_center, name="staff_finance_reconciliation_center"),
     path("business-os/financial-control/", views.staff_financial_control_center, name="staff_financial_control_center"),
     path("business-os/finance-operations/", views.staff_finance_operations_center, name="staff_finance_operations_center"),
+    path("business-os/storage/", views.staff_storage_management_center, name="staff_storage_management_center"),
     path("business-os/ledger-reconciliation/", views.staff_ledger_reconciliation_center, name="staff_ledger_reconciliation_center"),
     path("marketplace/", views.home, name="home"),
     # Backwards-compatible route name referenced by the marketplace template.
