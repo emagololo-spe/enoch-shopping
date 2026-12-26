@@ -1300,3 +1300,118 @@ class GeneralMediaModerationApiTests(TestCase):
             {"action": "approve"},
         )
         self.assertEqual(response.status_code, 403)
+
+
+class GeneralMediaRetrievalServiceTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from .models import GeneralMediaAsset
+        User = get_user_model()
+        self.owner = User.objects.create_user(
+            username="media-owner-retrieval", email="media-owner-retrieval@example.test",
+            password="Strong-test-password-123",
+        )
+        self.other = User.objects.create_user(
+            username="media-other-retrieval", email="media-other-retrieval@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="media-staff-retrieval", email="media-staff-retrieval@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        now = timezone.now()
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/released-private-object",
+            sha256_checksum="b" * 64,
+            content_type="image/png",
+            file_size_bytes=7,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+            scanned_at=now, moderation_reviewed_at=now, released_at=now,
+            owner=self.owner,
+        )
+        self.body = Mock()
+        self.body.iter_chunks.return_value = [b"ETGDATA"]
+        self.client_s3 = Mock()
+        self.client_s3.get_public_access_block.return_value = {
+            "PublicAccessBlockConfiguration": {
+                "BlockPublicAcls": True, "IgnorePublicAcls": True,
+                "BlockPublicPolicy": True, "RestrictPublicBuckets": True,
+            }
+        }
+        self.client_s3.get_bucket_ownership_controls.return_value = {
+            "OwnershipControls": {"Rules": [{"ObjectOwnership": "BucketOwnerEnforced"}]}
+        }
+        self.client_s3.get_bucket_encryption.return_value = {
+            "ServerSideEncryptionConfiguration": {"Rules": [
+                {"ApplyServerSideEncryptionByDefault": {"SSEAlgorithm": "AES256"}}
+            ]}
+        }
+        self.client_s3.head_object.return_value = {
+            "ContentLength": 7, "Metadata": {"sha256": "b" * 64}, "ETag": '"etag"',
+        }
+        self.client_s3.get_object.return_value = {"Body": self.body}
+
+    @override_settings(
+        ETG_MEDIA_STORAGE_ENABLED=True,
+        ETG_MEDIA_STORAGE_BUCKET="etg-private-media-test",
+        ETG_MEDIA_STORAGE_REGION="af-south-1",
+        ETG_MEDIA_STORAGE_ENDPOINT_URL="",
+        ETG_MEDIA_STORAGE_ACCESS_KEY_ID="",
+        ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY="",
+    )
+    def test_owner_can_retrieve_released_media_and_access_is_audited(self):
+        from .general_media_retrieval import open_released_general_media_asset
+        asset, body = open_released_general_media_asset(
+            self.asset.pk, actor=self.owner, client=self.client_s3,
+        )
+        self.assertEqual(asset.pk, self.asset.pk)
+        self.assertIs(body, self.body)
+        self.assertEqual(self.asset.access_events.get().accessed_by, self.owner)
+        self.client_s3.get_object.assert_called_once()
+
+    def test_other_customer_cannot_retrieve_media(self):
+        from django.core.exceptions import PermissionDenied
+        from .general_media_retrieval import open_released_general_media_asset
+        with self.assertRaises(PermissionDenied):
+            open_released_general_media_asset(self.asset.pk, actor=self.other, client=self.client_s3)
+        self.client_s3.get_object.assert_not_called()
+
+    def test_unreleased_asset_is_denied_before_storage_access(self):
+        from django.core.exceptions import PermissionDenied
+        from .models import GeneralMediaAsset
+        from .general_media_retrieval import open_released_general_media_asset
+        self.asset.processing_status = GeneralMediaAsset.ProcessingStatus.CLEAN
+        self.asset.save(update_fields=("processing_status",))
+        with self.assertRaises(PermissionDenied):
+            open_released_general_media_asset(self.asset.pk, actor=self.owner, client=self.client_s3)
+        self.client_s3.head_object.assert_not_called()
+
+    @override_settings(
+        ETG_MEDIA_STORAGE_ENABLED=True,
+        ETG_MEDIA_STORAGE_BUCKET="etg-private-media-test",
+        ETG_MEDIA_STORAGE_REGION="af-south-1",
+        ETG_MEDIA_STORAGE_ENDPOINT_URL="",
+        ETG_MEDIA_STORAGE_ACCESS_KEY_ID="",
+        ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY="",
+    )
+    def test_object_checksum_or_size_mismatch_fails_closed(self):
+        from .general_media_retrieval import GeneralMediaRetrievalError, open_released_general_media_asset
+        self.client_s3.head_object.return_value["Metadata"]["sha256"] = "c" * 64
+        with self.assertRaises(GeneralMediaRetrievalError):
+            open_released_general_media_asset(self.asset.pk, actor=self.owner, client=self.client_s3)
+        self.client_s3.get_object.assert_not_called()
+        self.assertEqual(self.asset.access_events.count(), 0)
+
+    def test_access_events_are_append_only(self):
+        from django.core.exceptions import ValidationError
+        from .models import GeneralMediaAccessEvent
+        event = GeneralMediaAccessEvent.objects.create(
+            asset=self.asset, accessed_by=self.owner,
+        )
+        with self.assertRaises(ValidationError):
+            event.save()
+        with self.assertRaises(ValidationError):
+            event.delete()
