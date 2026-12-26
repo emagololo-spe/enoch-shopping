@@ -565,6 +565,7 @@ class AccountingPeriod(models.Model):
                 raise ValidationError("Closed accounting periods are immutable.")
             if self.status == self.Status.CLOSED and not getattr(self, "_closing_via_service", False):
                 raise ValidationError("Use the controlled accounting period close service.")
+        self.__dict__.pop("_closing_via_service", None)
         self.full_clean()
         super().save(*args, **kwargs)
 
