@@ -8,6 +8,7 @@ from django.views.decorators.http import require_http_methods
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils import timezone
+from django.conf import settings
 from django.db.models import Q, Sum, Count
 from django.core.exceptions import PermissionDenied, ValidationError
 from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied, ValidationError as ApiValidationError, NotFound as ApiNotFound
@@ -27,6 +28,62 @@ from .serializers import (
 
 
 
+
+
+
+def _upload_and_attach_quarantined_ad_media(
+    request, creative, *, creative_type, slot, asset_type,
+):
+    """Accept a bounded upload into private quarantine and attach it to a draft."""
+    uploaded_file = request.FILES.get("file")
+    if not uploaded_file:
+        raise ApiValidationError({"file": "Choose a media file to upload."})
+    if not (
+        getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False)
+        and getattr(settings, "ETG_MEDIA_SCAN_ENABLED", False)
+    ):
+        return Response(
+            {"detail": "Private media storage and malware scanning are not enabled. No file was accepted."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    from integrations.general_media_storage import (
+        GeneralMediaStorageError, store_quarantined_general_media_upload,
+    )
+    from .general_media import attach_general_media_to_advertising
+
+    try:
+        asset = store_quarantined_general_media_upload(
+            uploaded_file, asset_type=asset_type,
+            owner=request.user, created_by=request.user,
+        )
+    except GeneralMediaStorageError as exc:
+        return Response(
+            {"detail": str(exc), "accepted": False},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    try:
+        attach_general_media_to_advertising(
+            asset.pk, actor=request.user, creative_type=creative_type,
+            creative_id=creative.pk, slot=slot,
+        )
+    except (PermissionDenied, ValidationError) as exc:
+        # Keep the object private and quarantined; never expose it as a URL.
+        detail = str(exc)
+        return Response(
+            {"asset_id": asset.pk, "processing_status": asset.processing_status,
+             "detail": f"Upload is quarantined but was not attached: {detail}"},
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    return Response({
+        "creative_id": creative.pk,
+        "asset_id": asset.pk,
+        "processing_status": asset.processing_status,
+        "moderation_status": asset.moderation_status,
+        "detail": "Upload accepted into private quarantine. It is not available for display until malware scanning, moderation and publication checks pass.",
+    }, status=status.HTTP_202_ACCEPTED)
 
 def _attach_quarantined_ad_media(request, creative, *, creative_type, slot):
     """Attach an already-uploaded private media asset; never publishes it."""
@@ -217,6 +274,21 @@ class VideoAdViewSet(viewsets.ModelViewSet):
             return VideoAd.objects.filter(campaign__advertiser=self.request.user, campaign_id=campaign_id)
         return VideoAd.objects.filter(campaign__advertiser=self.request.user)
     
+    @action(detail=True, methods=["post"], url_path="upload-media")
+    def upload_media(self, request, pk=None):
+        ad = self.get_object()
+        requested_slot = request.data.get("slot", "video_file")
+        upload_map = {
+            "video_file": ("video_file", GeneralMediaAsset.AssetType.AD_VIDEO),
+            "thumbnail": ("video_thumbnail", GeneralMediaAsset.AssetType.AD_THUMBNAIL),
+        }
+        if requested_slot not in upload_map:
+            raise ApiValidationError({"slot": "Choose video_file or thumbnail."})
+        slot, asset_type = upload_map[requested_slot]
+        return _upload_and_attach_quarantined_ad_media(
+            request, ad, creative_type="videoad", slot=slot, asset_type=asset_type,
+        )
+
     @action(detail=True, methods=["post"], url_path="attach-media")
     def attach_media(self, request, pk=None):
         ad = self.get_object()
@@ -316,6 +388,14 @@ class BannerViewSet(viewsets.ModelViewSet):
             return Banner.objects.filter(campaign__advertiser=self.request.user, campaign_id=campaign_id)
         return Banner.objects.filter(campaign__advertiser=self.request.user)
     
+    @action(detail=True, methods=["post"], url_path="upload-media")
+    def upload_media(self, request, pk=None):
+        banner = self.get_object()
+        return _upload_and_attach_quarantined_ad_media(
+            request, banner, creative_type="banner", slot="banner_image",
+            asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+        )
+
     @action(detail=True, methods=["post"], url_path="attach-media")
     def attach_media(self, request, pk=None):
         banner = self.get_object()
@@ -389,6 +469,14 @@ class SponsorshipViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         return Sponsorship.objects.filter(sponsor=self.request.user)
     
+    @action(detail=True, methods=["post"], url_path="upload-media")
+    def upload_media(self, request, pk=None):
+        sponsorship = self.get_object()
+        return _upload_and_attach_quarantined_ad_media(
+            request, sponsorship, creative_type="sponsorship", slot="sponsor_logo",
+            asset_type=GeneralMediaAsset.AssetType.SPONSOR_LOGO,
+        )
+
     @action(detail=True, methods=["post"], url_path="attach-media")
     def attach_media(self, request, pk=None):
         sponsorship = self.get_object()
