@@ -9,6 +9,8 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .permissions import ETGFinancePermission
+
 from commissions.models import CommissionEntry, RefundAdjustment
 
 from .models import AccountingPeriod, JournalLine, BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent, LedgerAccount, JournalEntry
@@ -24,23 +26,23 @@ ZERO = Decimal("0.00")
 
 
 class StaffAPIView(APIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
 
 
 class DivisionListView(generics.ListAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     serializer_class = BusinessDivisionSerializer
     queryset = BusinessDivision.objects.filter(is_active=True)
 
 
 class ExpenseCategoryListView(generics.ListAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     serializer_class = ExpenseCategorySerializer
     queryset = ExpenseCategory.objects.filter(is_active=True)
 
 
 class BudgetListCreateView(generics.ListCreateAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     serializer_class = BudgetSerializer
     queryset = Budget.objects.select_related("division", "category", "created_by", "approved_by")
 
@@ -49,6 +51,7 @@ class BudgetListCreateView(generics.ListCreateAPIView):
 
 
 class BudgetApproveView(StaffAPIView):
+    etg_sensitive_action = True
     def post(self, request, pk):
         try:
             budget = approve_budget(pk, request.user)
@@ -60,7 +63,7 @@ class BudgetApproveView(StaffAPIView):
 
 
 class ExpenseListCreateView(generics.ListCreateAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     serializer_class = ExpenseSerializer
     queryset = Expense.objects.select_related(
         "division", "category", "submitted_by", "reviewed_by", "paid_by"
@@ -86,6 +89,7 @@ class ExpenseListCreateView(generics.ListCreateAPIView):
 
 
 class ExpenseReviewView(StaffAPIView):
+    etg_sensitive_action = True
     def post(self, request, pk):
         try:
             expense = review_expense(
@@ -101,6 +105,7 @@ class ExpenseReviewView(StaffAPIView):
 
 
 class ExpenseSettleView(StaffAPIView):
+    etg_sensitive_action = True
     def post(self, request, pk):
         try:
             expense = settle_expense(
@@ -117,7 +122,7 @@ class ExpenseSettleView(StaffAPIView):
 
 
 class FinanceAuditEventListView(generics.ListAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     serializer_class = FinanceAuditEventSerializer
     queryset = FinanceAuditEvent.objects.select_related("actor")
 
@@ -193,7 +198,7 @@ class GroupFinanceDashboardView(StaffAPIView):
 
 
 class IncomeRecordListCreateView(generics.ListCreateAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     serializer_class = IncomeRecordSerializer
     queryset = IncomeRecord.objects.select_related("division", "recorded_by", "verified_by")
 
@@ -216,6 +221,7 @@ class IncomeRecordListCreateView(generics.ListCreateAPIView):
 
 
 class IncomeRecordReviewView(StaffAPIView):
+    etg_sensitive_action = True
     def post(self, request, pk):
         try:
             record = review_income_record(pk, request.user, request.data.get("decision", ""),
@@ -228,7 +234,7 @@ class IncomeRecordReviewView(StaffAPIView):
 
 
 class AssetRecordListCreateView(generics.ListCreateAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     serializer_class = AssetRecordSerializer
     queryset = AssetRecord.objects.select_related("division", "recorded_by")
 
@@ -257,7 +263,7 @@ class AssetRecordListCreateView(generics.ListCreateAPIView):
         )
 
 class AssetEventListCreateView(generics.ListCreateAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     serializer_class = AssetEventSerializer
     queryset = AssetEvent.objects.select_related("asset", "submitted_by", "reviewed_by")
 
@@ -282,6 +288,7 @@ class AssetEventListCreateView(generics.ListCreateAPIView):
 
 
 class AssetEventReviewView(StaffAPIView):
+    etg_sensitive_action = True
     def post(self, request, pk):
         try:
             event = review_asset_event(pk, request.user, request.data.get("decision", ""),
@@ -294,13 +301,13 @@ class AssetEventReviewView(StaffAPIView):
 
 
 class LedgerAccountListCreateView(generics.ListCreateAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     serializer_class = LedgerAccountSerializer
     queryset = LedgerAccount.objects.all()
 
 
 class JournalEntryListCreateView(generics.ListCreateAPIView):
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
     queryset = JournalEntry.objects.select_related("created_by", "posted_by").prefetch_related("lines__account")
 
     def get_serializer_class(self):
@@ -326,6 +333,7 @@ class JournalEntryListCreateView(generics.ListCreateAPIView):
 
 
 class JournalEntryPostView(StaffAPIView):
+    etg_sensitive_action = True
     def post(self, request, pk):
         try:
             journal = post_journal_entry(pk, request.user)
@@ -498,6 +506,7 @@ class LedgerTrialBalanceView(StaffAPIView):
 
 
 class LedgerReconciliationView(StaffAPIView):
+    etg_sensitive_action = True
     """Read-only source-to-ledger checks for marketplace financial events."""
 
     def get(self, request):
@@ -645,6 +654,7 @@ class AccountingPeriodListCreateView(StaffAPIView):
 
 
 class AccountingPeriodCloseView(StaffAPIView):
+    etg_sensitive_action = True
     def post(self, request, pk):
         try:
             retained_account_id = int(request.data.get("retained_earnings_account"))
