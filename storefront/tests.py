@@ -1548,3 +1548,18 @@ class EtgNewsPublicationTests(TestCase):
         response = self.client.get("/news/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "There are no published ETG announcements yet")
+
+
+class ETGDashboardVisionAndTrustTests(TestCase):
+    def test_vision_conversion_and_trust_panels_are_visible(self):
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ETG Worldwide Vision")
+        self.assertContains(response, "A smarter, connected and prosperous world.")
+        self.assertContains(response, "Grow Your Business")
+        self.assertContains(response, "/seller-center/")
+        self.assertContains(response, "Join ETG Today")
+        self.assertContains(response, "/register/")
+        self.assertContains(response, "Security &amp; Privacy")
+        self.assertContains(response, "response hours are not guaranteed")
+        self.assertContains(response, "Provider status is shown only after verification")
