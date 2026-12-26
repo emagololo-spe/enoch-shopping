@@ -3393,3 +3393,11 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Scanner/storage failures fail closed as ERROR. Clean assets remain pending moderation. Stale scans are retried within the configured attempt limit; exhausted items become ERROR with an append-only event.
 - Added tests for disabled startup, queue claiming, clean result moderation gate, scanner outage and stale retry exhaustion.
 - The worker is code only: it has not been deployed or run. No scanner service, bucket, credentials or production feature switches have been configured. Latest branch-head CI is pending.
+
+
+### General media quarantine — phase 5 moderation and release gate (2026-12-26)
+- Added reviewer identity, review timestamp and moderation note to GeneralMediaAsset, plus append-only moderation audit events for approve/reject/release.
+- Added internal moderation services requiring authenticated ETG staff. Approval requires CLEAN scan; rejection requires a reason; release requires completed clean scan and prior moderation approval.
+- Rejected assets become terminal. Release only changes internal workflow state: it does not create public or signed URLs, expose download routes or publish objects.
+- Added migration 0014 and tests for staff-only decisions, approval-before-scan denial, rejection reasons, release gates and immutable audit events.
+- No staff API/UI, authorised retrieval endpoint or advertising linkage is implemented yet. Keep media delivery disconnected until those controls are completed. CI for the newest commits is pending.
