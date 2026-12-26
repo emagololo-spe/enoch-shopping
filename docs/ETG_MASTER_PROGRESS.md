@@ -2859,3 +2859,14 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 - [x] Catalogue text is explicitly treated as untrusted reference data; the assistant is instructed not to infer delivery, warranties, discounts or seller contact details.
 - [x] Added regression coverage for verified-seller/platform listings, draft and pending-seller exclusion, inactive categories, unmatched queries and division scoping.
 - [ ] Run integrated AI assistant tests and CI; review query relevance and provider-side privacy notice before enabling a live external provider. No provider credentials or production configuration were changed.
+
+
+## ETG AI — explicit external-provider consent (2026-12-26)
+- [x] Added a versioned per-user consent record with grant and revocation timestamps.
+- [x] Provider requests are blocked in the service layer unless the conversation owner has current, unrevoked consent; UI state alone cannot bypass this guard.
+- [x] Added a clear workspace notice describing conversation messages, division context and limited public catalogue context sent to the configured provider, plus the provider's own processing terms.
+- [x] Added active grant and revoke controls; revocation blocks subsequent provider requests. Previously transmitted data cannot be recalled.
+- [x] Exposed the current consent state in the owner-scoped conversation API.
+- [x] Added tests for missing consent, grant confirmation, revocation and successful provider response with consent.
+- [ ] Re-run the full test suite and verify the new consent migration in CI. A previous run failed on a malformed test import introduced during the catalogue-test edit; the import was corrected in a subsequent commit.
+- [ ] Complete provider-specific legal/privacy review before enabling a production provider. No provider credentials or production data were changed.
