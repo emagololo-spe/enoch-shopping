@@ -120,3 +120,12 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - Scanner/storage errors become ERROR, never CLEAN. Clean results remain pending moderation. Stale scans are retried only within the configured attempt cap; exhausted scans become ERROR with an audit event.
 - Added worker tests for disabled startup, queue claiming, clean-but-unapproved results, scanner failure and stale-attempt exhaustion.
 - Worker is not deployed or running. No scanner host, credentials, bucket or feature switch has been configured. CI must verify the latest commit before this phase is marked passed.
+
+
+## Phase 5 — moderation decisions and release gate (2026-12-26)
+- Added moderator identity, timestamp and bounded note fields to GeneralMediaAsset, plus append-only GeneralMediaModerationEvent records for approval, rejection and release.
+- Added `integrations/general_media_moderation.py` with transaction-protected services. Only authenticated staff can act; approval requires a completed CLEAN scan; rejection requires a reason; release requires both clean scan and recorded approval.
+- Rejected assets move to terminal REJECTED state. Scanning, already released and rejected assets cannot be moderated again through this service.
+- Release changes workflow state only. It does not make a public URL, generate a signed URL, copy the object to a public bucket or expose a download endpoint. A separate controlled delivery design is still required.
+- Added migration 0014 and tests for customer denial, scan gate, rejection reason, release gate and append-only audit.
+- No moderation HTTP endpoint or staff UI exists yet; services are internal only. Do not connect public advertising delivery until authorised retrieval and parent-record linkage are implemented.
