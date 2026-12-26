@@ -542,6 +542,8 @@ def retrieve_trade_evidence(request, evidence_id):
         or record.private_object_key == "approved/"
         or record.scan_status != TradeEvidenceRecord.ScanStatus.CLEAN
         or record.review_status != TradeEvidenceRecord.ReviewStatus.ACCEPTED
+        or record.storage_deletion_status != "active"
+        or record.storage_deleted_at is not None
     ):
         return HttpResponse("Document is not available for secure retrieval.", status=404)
 
