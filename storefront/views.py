@@ -783,7 +783,12 @@ def product_detail(request, slug):
 @login_required
 @staff_member_required
 def staff_product_moderation(request):
-    """Review pending marketplace listings; only staff can publish them."""
+    """Review pending listings; Shopping viewers read and supervisors decide."""
+    from users.access_control import has_division_access
+
+    minimum_role = "supervisor" if request.method == "POST" else "viewer"
+    if not has_division_access(request.user, "shopping", minimum_role):
+        raise PermissionDenied
     if request.method == "POST":
         product_id = request.POST.get("product_id")
         decision = request.POST.get("decision")
