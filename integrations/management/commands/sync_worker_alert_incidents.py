@@ -12,7 +12,7 @@ from integrations.models import ETGOperationalIncident, ETGWorkerHeartbeat
 from integrations.operational_incidents import create_operational_incident
 
 
-def sync_worker_alert_incidents(*, now=None):
+def sync_worker_alert_incidents(*, now=None, dry_run=False):
     """Create at most one incident per worker process instance; never auto-resolve."""
     now = now or timezone.now()
     stale_seconds = max(30, int(getattr(settings, "ETG_WORKER_HEARTBEAT_STALE_SECONDS", 180)))
@@ -46,6 +46,9 @@ def sync_worker_alert_incidents(*, now=None):
         source_key = fingerprint
         if ETGOperationalIncident.objects.filter(source_key=source_key).exists():
             skipped += 1
+            continue
+        if dry_run:
+            created += 1  # In dry-run mode this is the eligible count only.
             continue
         error = heartbeat.status == ETGWorkerHeartbeat.Status.ERROR
         severity = (
@@ -85,7 +88,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        result = sync_worker_alert_incidents()
+        result = sync_worker_alert_incidents(dry_run=options["dry_run"])
         if result["reason"]:
             raise CommandError(
                 "Worker alert sync could not run: " + result["reason"]
