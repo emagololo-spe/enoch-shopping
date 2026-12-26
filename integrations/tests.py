@@ -2,6 +2,7 @@ from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from unittest.mock import Mock, patch
+from io import BytesIO
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from .models import (
@@ -11,6 +12,7 @@ from .models import (
 from .services import record_successful_connection_check
 from .private_storage import verify_private_trade_storage
 from .trade_scanning import record_trusted_scan_result
+from .clamav_scanner import ClamAVScanner, MalwareScanError
 
 
 class GlobalConnectTests(TestCase):
@@ -688,3 +690,54 @@ class TradeEvidenceScanAuditTests(TestCase):
         with self.assertRaises(ValidationError):
             event.delete()
         self.assertEqual(TradeEvidenceScanEvent.objects.filter(evidence=evidence).count(), 1)
+
+
+
+class ClamAVScannerProtocolTests(TestCase):
+    def fake_connection(self, response):
+        connection = Mock()
+        connection.__enter__ = Mock(return_value=connection)
+        connection.__exit__ = Mock(return_value=False)
+        connection.recv.side_effect = [response]
+        return connection
+
+    @patch("integrations.clamav_scanner.socket.create_connection")
+    def test_clean_scan_streams_bytes_and_returns_checksum(self, connect):
+        import hashlib
+        connection = self.fake_connection(b"stream: OK\\0")
+        connect.return_value = connection
+        payload = b"safe trade evidence"
+        scanner = ClamAVScanner(host="clamav.internal", max_bytes=1024)
+        result = scanner.scan_stream(BytesIO(payload))
+        self.assertEqual(result["outcome"], "clean")
+        self.assertEqual(result["sha256"], hashlib.sha256(payload).hexdigest())
+        self.assertEqual(result["size"], len(payload))
+        self.assertIn(b"zINSTREAM\\0", [call.args[0] for call in connection.sendall.call_args_list])
+
+    @patch("integrations.clamav_scanner.socket.create_connection")
+    def test_infected_scan_is_distinguished(self, connect):
+        connection = self.fake_connection(b"stream: Eicar-Test-Signature FOUND\\0")
+        connect.return_value = connection
+        scanner = ClamAVScanner(host="clamav.internal", max_bytes=1024)
+        result = scanner.scan_stream(BytesIO(b"malware test sample"))
+        self.assertEqual(result["outcome"], "infected")
+
+    @patch("integrations.clamav_scanner.socket.create_connection")
+    def test_scanner_error_fails_closed(self, connect):
+        connection = self.fake_connection(b"stream: scanner ERROR\\0")
+        connect.return_value = connection
+        scanner = ClamAVScanner(host="clamav.internal", max_bytes=1024)
+        with self.assertRaises(MalwareScanError):
+            scanner.scan_stream(BytesIO(b"unknown"))
+
+    @patch("integrations.clamav_scanner.socket.create_connection")
+    def test_oversized_stream_is_rejected(self, connect):
+        connection = self.fake_connection(b"stream: OK\\0")
+        connect.return_value = connection
+        scanner = ClamAVScanner(host="clamav.internal", max_bytes=3)
+        with self.assertRaises(MalwareScanError):
+            scanner.scan_stream(BytesIO(b"four"))
+
+    def test_invalid_scanner_host_is_rejected(self):
+        with self.assertRaises(MalwareScanError):
+            ClamAVScanner(host="https://attacker.example/path")
