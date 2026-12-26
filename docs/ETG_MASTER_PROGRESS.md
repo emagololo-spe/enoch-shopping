@@ -3290,3 +3290,16 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - The endpoint's Finance permission class correctly denies viewer write access with HTTP 403 before method dispatch. The test now asserts 403 and documents why; no endpoint permission was weakened.
 - Django system check, dependency installation and migration-file check passed in the failed run. The corrected test still requires a fresh CI run on the new branch head.
 - No schema migration, new dependency, production deployment or production data change.
+
+
+## Seller payout approval and evidence settlement — API and workspace integration (2026-12-26)
+
+- Added Finance Supervisor-only API actions to approve a pending seller payout for processing or cancel it with a reason.
+- Added a separate settlement action requiring a different authorised supervisor, a provider reference, settlement evidence reference and refund-reconciliation reference.
+- Settlement reuses the existing seller-liability ledger posting service inside the same database transaction. A failed ledger posting rolls back the payout status and evidence fields.
+- Each review/settlement transition writes a payout event and Finance audit event. The external bank/mobile-money transfer is not initiated by ETG.
+- Finance Operations workspace now renders review controls only for Finance Supervisors; viewers retain read-only queue access. Processing payouts show an evidence form. CSRF protection and server-side role checks remain enforced.
+- UI explicitly warns that approval is not payment and settlement recording must follow provider confirmation. Payout destination details remain hidden.
+- Added tests for role-gated UI controls; API tests cover viewer denial, supervisor approval, separation of duties, mandatory evidence and ledger rollback.
+- New code is committed to `solid-invention`; automated CI is still running. Do not mark this workflow verified until the latest branch-head run passes.
+- No new dependency, `requirements.txt` change, migration, production data change or deployment.
