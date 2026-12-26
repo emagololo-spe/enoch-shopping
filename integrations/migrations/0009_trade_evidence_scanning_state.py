@@ -31,6 +31,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="tradeevidencescanevent",
             name="outcome",
-            field=models.CharField(choices=[("not_scanned", "Not scanned"), ("queued", "Queued for malware scan"), ("scanning", "Malware scan in progress"), ("clean", "Scanner reported clean"), ("infected", "Malware detected"), ("error", "Scanner error")], max_length=16),
+            field=models.CharField(choices=[("clean", "Scanner reported clean"), ("infected", "Malware detected"), ("error", "Scanner error")], max_length=16),
         ),
     ]
