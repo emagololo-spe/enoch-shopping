@@ -3519,3 +3519,13 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Explicitly distinguishes a configuration switch from verified provider/worker health. No external storage/scanner probes, restarts, configuration writes, alert delivery or destructive actions are performed.
 - Added a Business OS shortcut visible in the existing Infrastructure access section and regression tests for viewer access, unscoped staff denial and customer redirection.
 - Provider-level health, worker heartbeats, alert delivery and uptime history remain future work. No production deployment, migration or infrastructure activation was performed.
+
+
+### ETG background-worker heartbeat monitoring (2026-12-26)
+- Added the ETGWorkerHeartbeat registry and migration 0016. Each process instance is identified by a random opaque ID; the dashboard never displays that ID, hostnames, process arguments or secrets.
+- Added a reusable heartbeat service with constrained statuses and unique worker-instance identity.
+- The general-media scan worker now reports running heartbeats while polling and a stopped heartbeat during graceful shutdown.
+- Infrastructure Operations Centre displays the latest heartbeat per worker and marks a running instance Stale after the configured freshness window (default 180 seconds). No heartbeat is shown as Not reporting, not as Stopped.
+- Added service and dashboard tests for heartbeat upsert, invalid status, private instance-ID redaction and stale detection.
+- Heartbeats are operational evidence only; they do not prove successful job processing. Other workers are not monitored until they integrate the heartbeat service. Abrupt process death appears as stale after the freshness window.
+- Migration 0016 must be applied through the normal reviewed deployment process. No production migration or worker activation was performed.
