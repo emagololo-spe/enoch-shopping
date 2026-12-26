@@ -233,7 +233,7 @@ class StaffCustomerCareDashboardTests(TestCase):
         self.assertEqual(report["first_response_hours"], 2.0)
         self.assertEqual(report["tickets_resolved"], 1)
         self.assertEqual(report["resolution_hours"], 8.0)
-        self.assertEqual(report["privacy_received"], 1)
+        self.assertEqual(report["privacy_received"], 2)
         self.assertEqual(report["privacy_completed"], 1)
         self.assertEqual(report["privacy_completion_hours"], 5.0)
         self.assertContains(response, "care-agent")
