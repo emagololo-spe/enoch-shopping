@@ -3468,11 +3468,8 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 
 
 ### Advertising publication safety gate for quarantined media (2026-12-26)
-- Campaign activation now blocks campaigns with linked Banner/VideoAd quarantine assets until the secure public delivery path is implemented. This prevents legacy FileField URLs from being served in place of a newly attached, reviewed asset.
-- Public active sponsorship listings exclude records with linked general-media logos until controlled delivery is available.
+- This temporary gate was superseded by the controlled public delivery stage below. Campaign activation now requires complete RELEASED + APPROVED evidence for linked media; active sponsorship listings can include linked media because their logo URL is routed through the public delivery gate.
 - Legacy-only adverts retain their current activation and listing behaviour.
-- Tests cover campaign activation denial and public sponsorship suppression for linked quarantine media.
-- This is a temporary fail-closed gate. Next: implement public delivery that verifies RELEASED + APPROVED + scan metadata and parent creative/campaign active status, then update serializers/templates before lifting the block.
 
 
 ### Controlled public advertising-media delivery (2026-12-26)
