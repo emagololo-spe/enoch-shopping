@@ -608,3 +608,14 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Totals grouped by currency and status, never added across currencies.
 - [ ] CI verification for this new endpoint pending.
 - [ ] Actual payment-provider settlement and external bank/mobile-money reconciliation remain separate future integrations.
+
+
+## Dashboard parity — Finance operations workspace (2026-12-26)
+
+- [x] Finance operations workspace linked from desktop and mobile ETG navigation.
+- [x] Business OS shortcut added.
+- [x] Read-only refund and seller-payout cards with search and independent status filters.
+- [x] Currency/status totals and event histories displayed without cross-currency aggregation.
+- [x] API Finance Viewer+ scope remains authoritative; ordinary staff cannot read global queues.
+- [ ] CI verification pending.
+- [ ] Sensitive approvals and provider settlement remain separate controlled workflows.
