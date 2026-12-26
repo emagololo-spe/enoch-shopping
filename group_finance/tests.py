@@ -776,3 +776,21 @@ class AccountingPeriodCloseTests(APITestCase):
             "start_date": "2026-02-15", "end_date": "2026-03-15",
         }, format="json")
         self.assertEqual(overlap.status_code, 400)
+
+
+    def test_zero_net_result_still_closes_each_income_and_expense_account(self):
+        from .services import close_accounting_period, post_journal_entry
+        extra_cost = JournalEntry.objects.create(
+            reference="PERIOD-EXP-2", entry_date="2026-02-14",
+            description="Additional period expense", currency="UGX", created_by=self.staff,
+        )
+        JournalLine.objects.create(journal=extra_cost, account=self.expenses, debit="300.00")
+        JournalLine.objects.create(journal=extra_cost, account=self.cash, credit="300.00")
+        post_journal_entry(extra_cost.pk, self.staff)
+        period, references = close_accounting_period(self.period.pk, self.staff, self.retained.pk)
+        self.assertEqual(len(references), 1)
+        closing = JournalEntry.objects.get(reference=references[0])
+        self.assertEqual(closing.lines.count(), 2)
+        self.assertFalse(closing.lines.filter(account=self.retained).exists())
+        self.assertEqual(sum((line.debit for line in closing.lines.all()), Decimal("0.00")), Decimal("500.00"))
+        self.assertEqual(sum((line.credit for line in closing.lines.all()), Decimal("0.00")), Decimal("500.00"))
