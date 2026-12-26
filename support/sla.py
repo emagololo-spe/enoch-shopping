@@ -1,0 +1,23 @@
+"""Operational support response targets; configurable through Django settings."""
+from datetime import timedelta
+from django.conf import settings
+from django.utils import timezone
+
+DEFAULT_RESPONSE_TARGET_HOURS = {"urgent": 4, "high": 12, "normal": 48, "low": 72}
+
+def response_target_hours(priority):
+    configured = getattr(settings, "ETG_SUPPORT_SLA_HOURS", {})
+    raw_value = configured.get(priority, DEFAULT_RESPONSE_TARGET_HOURS.get(priority, 48))
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError):
+        value = DEFAULT_RESPONSE_TARGET_HOURS.get(priority, 48)
+    return value if value > 0 else DEFAULT_RESPONSE_TARGET_HOURS.get(priority, 48)
+
+def ticket_response_sla(ticket, now=None):
+    now = now or timezone.now()
+    hours = response_target_hours(ticket.priority)
+    due_at = ticket.created_at + timedelta(hours=hours)
+    active = ticket.status not in ("resolved", "closed")
+    return {"target_hours": hours, "due_at": due_at, "overdue": active and now > due_at,
+            "remaining_seconds": max(0, int((due_at - now).total_seconds())) if active else 0}
