@@ -3327,5 +3327,17 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Remote object sizes are not fetched object-by-object. Provider-level capacity, cost and usage metrics remain explicitly unavailable until a provider metrics integration is configured.
 - Added `/business-os/storage/`, gated by Infrastructure division Viewer+ access (or the existing superuser/global-admin access policy), plus a shortcut in Business OS for authorised staff.
 - The first release is read-only: no upload, delete, migration, bucket provisioning, or storage-setting changes are exposed.
-- Automated tests cover Infrastructure Viewer access, unscoped staff denial and customer denial. Fresh CI verification is pending.
+- Automated tests cover Infrastructure Viewer access, unscoped staff denial and customer denial. GitHub Actions completed successfully for commit `41e72cd`.
 - No database migration, new dependency, production deployment, bucket activation or production file change.
+
+
+## Advertising upload security — first validation layer (2026-12-26)
+
+- Added content-based JPEG/PNG/WebP validation using Pillow; rejects empty, oversized, malformed, extension-mismatched and excessively large-dimension images.
+- Added MP4/WebM container-signature checks and a 100 MB video limit; browser-provided MIME types and filenames are not treated as proof of content.
+- Applied validators to advertiser-facing Django forms, advertising REST serializers and Django admin creative forms (banner images, video files, thumbnails and sponsorship logos).
+- Added configurable Django request-body and in-memory upload thresholds so large multipart videos spool to temporary files rather than staying in memory.
+- Added tests for valid images/videos, disguised invalid files, size limits, REST serializer validation and admin form validation.
+- This is file-type/content validation, not malware scanning or full video decoding. Advertising uploads are not automatically quarantined or scanned yet. Reverse-proxy/platform request limits must also be configured consistently.
+- No model schema changes or migrations; `requirements.txt` remains unchanged (Pillow was already installed).
+- CI for these new changes is pending; no production deployment or storage activation.
