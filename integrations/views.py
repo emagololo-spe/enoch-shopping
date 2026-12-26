@@ -526,3 +526,72 @@ def verify_trade_storage(request):
     else:
         messages.warning(request, result["message"])
     return redirect("integrations:trade_evidence_register")
+
+
+@login_required
+@staff_member_required
+def retrieve_trade_evidence(request, evidence_id):
+    """Stream approved evidence to authorised staff and append an access audit event."""
+    from django.http import HttpResponse, StreamingHttpResponse
+
+    record = get_object_or_404(TradeEvidenceRecord, pk=evidence_id)
+    if (
+        record.storage_backend != "s3-approved"
+        or not record.private_object_key.startswith("approved/")
+        or record.private_object_key == "approved/"
+        or record.scan_status != TradeEvidenceRecord.ScanStatus.CLEAN
+        or record.review_status != TradeEvidenceRecord.ReviewStatus.ACCEPTED
+    ):
+        return HttpResponse("Document is not available for secure retrieval.", status=404)
+
+    client = _build_s3_client()
+    verification = verify_private_trade_storage(client=client)
+    if not verification.get("ready"):
+        return HttpResponse("Secure document storage is unavailable.", status=503)
+
+    bucket = settings.ETG_TRADE_STORAGE_BUCKET
+    key = record.private_object_key
+    body = None
+    try:
+        metadata = client.head_object(Bucket=bucket, Key=key)
+        object_metadata = metadata.get("Metadata", {})
+        if (
+            metadata.get("ContentLength") != record.file_size_bytes
+            or object_metadata.get("sha256", "").lower() != record.sha256_checksum.lower()
+        ):
+            return HttpResponse("Document integrity verification failed.", status=503)
+        result = client.get_object(Bucket=bucket, Key=key)
+        body = result["Body"]
+        TradeEvidenceAccessEvent.objects.create(
+            evidence=record,
+            accessed_by=request.user,
+            storage_key=key,
+            delivery_method="authenticated_stream",
+        )
+    except Exception:
+        if body is not None:
+            try:
+                body.close()
+            except Exception:
+                pass
+        return HttpResponse("Secure document retrieval failed.", status=503)
+
+    def stream_document():
+        try:
+            for chunk in body.iter_chunks(chunk_size=64 * 1024):
+                if chunk:
+                    yield chunk
+        finally:
+            body.close()
+
+    response = StreamingHttpResponse(
+        stream_document(),
+        content_type="application/octet-stream",
+    )
+    response["Content-Disposition"] = f'attachment; filename="trade-evidence-{record.pk}.bin"'
+    response["Content-Length"] = str(record.file_size_bytes)
+    response["Cache-Control"] = "private, no-store, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
