@@ -541,3 +541,10 @@ This checklist describes the target product, not a claim that every pictured cap
 | Reference area | Required behaviour | Status |
 |---|---|---|
 | Orders & Delivery / dispatch board | Logistics division viewers can inspect operational dispatch queue; only Logistics supervisors can assign/reassign drivers and vehicles; customers retain private shipment tracking | Partial (dispatch API role gate and regression tests added; other staff logistics endpoints and row-level partner/region partitions remain pending) |
+
+
+## Customer Care supervisor queue correction — 2026-12-26
+
+- Supervisor support queue now includes all active tickets (assigned and unassigned), with current assignee shown; reassignment remains staff-only and active-ticket-only. **Code updated; CI verification pending.**
+- Customer Care metric querysets now retain foreign-key IDs required by their related-object loading. **Code updated; CI verification pending.**
+- Privacy escalation now checks the explicit overdue flag; non-overdue requests are not reassigned. **Code updated; CI verification pending.**
