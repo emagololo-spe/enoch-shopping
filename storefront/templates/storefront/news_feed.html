@@ -8,7 +8,7 @@
   </div>
   <div class="row g-3">
     {% for item in announcements %}
-    <div class="col-12"><article class="card border-0 shadow-sm"><div class="card-body p-4"><div class="d-flex flex-wrap gap-2 align-items-center mb-2"><span class="badge text-bg-light">{{ item.get_category_display }}</span><small class="text-secondary">{{ item.published_at|date:"d F Y" }}</small></div><h2 class="h4 fw-bold">{{ item.title }}</h2><p class="text-secondary">{{ item.summary }}</p><div class="news-body">{{ item.body|linebreaks }}</div></article></div>
+    <div class="col-12"><article class="card border-0 shadow-sm"><div class="card-body p-4"><div class="d-flex flex-wrap gap-2 align-items-center mb-2"><span class="badge text-bg-light">{{ item.get_category_display }}</span><small class="text-secondary">{{ item.published_at|date:"d F Y" }}</small></div><h2 class="h4 fw-bold">{{ item.title }}</h2><p class="text-secondary">{{ item.summary }}</p><div class="news-body">{{ item.body|linebreaks }}</div></div></article></div>
     {% empty %}
     <div class="col-12"><div class="alert alert-light border">There are no published ETG announcements yet. Updates will appear here after staff review and publication.</div></div>
     {% endfor %}
