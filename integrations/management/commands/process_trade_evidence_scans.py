@@ -61,23 +61,30 @@ class Command(BaseCommand):
         signal.signal(signal.SIGINT, request_stop)
         self.stdout.write(self.style.SUCCESS("ETG trade evidence scanner worker started."))
 
-        while not stopping["requested"]:
+        try:
+            while not stopping["requested"]:
+                record_worker_heartbeat(
+                    worker_name="trade-evidence-scan", instance_id=worker_instance_id,
+                    started_at=worker_started_at, status="running",
+                )
+                self._requeue_stale_scans()
+                evidence_id = self._claim_next()
+                if evidence_id is None:
+                    time.sleep(max(1, settings.ETG_TRADE_SCAN_POLL_SECONDS))
+                    continue
+                self._scan_one(evidence_id, scanner, storage)
+    
             record_worker_heartbeat(
                 worker_name="trade-evidence-scan", instance_id=worker_instance_id,
-                started_at=worker_started_at, status="running",
+                started_at=worker_started_at, status="stopped",
             )
-            self._requeue_stale_scans()
-            evidence_id = self._claim_next()
-            if evidence_id is None:
-                time.sleep(max(1, settings.ETG_TRADE_SCAN_POLL_SECONDS))
-                continue
-            self._scan_one(evidence_id, scanner, storage)
-
-        record_worker_heartbeat(
-            worker_name="trade-evidence-scan", instance_id=worker_instance_id,
-            started_at=worker_started_at, status="stopped",
-        )
-        self.stdout.write("ETG trade evidence scanner worker stopped cleanly.")
+            self.stdout.write("ETG trade evidence scanner worker stopped cleanly.")
+        except Exception:
+            record_worker_heartbeat(
+                worker_name="trade-evidence-scan", instance_id=worker_instance_id,
+                started_at=worker_started_at, status="error",
+            )
+            raise
 
     def _requeue_stale_scans(self):
         cutoff = timezone.now() - timedelta(minutes=10)
