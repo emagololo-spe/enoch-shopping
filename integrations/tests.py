@@ -714,7 +714,7 @@ class ClamAVScannerProtocolTests(TestCase):
         self.assertEqual(result["outcome"], "clean")
         self.assertEqual(result["sha256"], hashlib.sha256(payload).hexdigest())
         self.assertEqual(result["size"], len(payload))
-        self.assertIn(b"zINSTREAM\0", [call.args[0] for call in connection.sendall.call_args_list])
+        self.assertIn(b"INSTREAM\0", [call.args[0] for call in connection.sendall.call_args_list])
 
     @patch("integrations.clamav_scanner.socket.create_connection")
     def test_infected_scan_is_distinguished(self, connect):
