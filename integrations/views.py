@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from .models import (
     IntegrationConnection, IntegrationProvider, PartnerOrganisation,
-    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview,
+    PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord,
 )
 
 
@@ -349,3 +349,79 @@ def update_trade_compliance_review(request, review_id):
     )
     messages.success(request, "Internal compliance review updated. This is not a government clearance or legal certification.")
     return redirect("integrations:trade_compliance_reviews")
+
+
+
+@login_required
+@staff_member_required
+def trade_evidence_register(request):
+    reviews = TradeComplianceReview.objects.select_related("opportunity").prefetch_related("evidence_records")
+    evidence_types = TradeEvidenceRecord.DocumentType.choices
+    return render(request, "integrations/trade_evidence_register.html", {
+        "reviews": reviews,
+        "evidence_types": evidence_types,
+        "review_statuses": TradeEvidenceRecord.ReviewStatus.choices,
+    })
+
+
+@login_required
+@staff_member_required
+@require_POST
+def create_trade_evidence_record(request):
+    compliance_review = get_object_or_404(TradeComplianceReview, pk=request.POST.get("compliance_review"))
+    record = TradeEvidenceRecord(
+        compliance_review=compliance_review,
+        document_type=request.POST.get("document_type", ""),
+        title=request.POST.get("title", "").strip(),
+        issuing_country=request.POST.get("issuing_country", "").strip(),
+        reference_number=request.POST.get("reference_number", "").strip(),
+        storage_backend=request.POST.get("storage_backend", "").strip(),
+        private_object_key=request.POST.get("private_object_key", "").strip(),
+        sha256_checksum=request.POST.get("sha256_checksum", "").strip().lower(),
+        content_type=request.POST.get("content_type", "").strip(),
+        file_size_bytes=request.POST.get("file_size_bytes") or None,
+        recorded_by=request.user,
+    )
+    try:
+        record.full_clean()
+        record.save()
+    except (ValidationError, ValueError) as exc:
+        if hasattr(exc, "message_dict"):
+            errors = [message for values in exc.message_dict.values() for message in values]
+        else:
+            errors = [str(exc)]
+        for error in errors:
+            messages.error(request, error)
+    else:
+        LogEntry.objects.log_action(
+            user_id=request.user.pk,
+            content_type_id=ContentType.objects.get_for_model(TradeEvidenceRecord).pk,
+            object_id=str(record.pk), object_repr=str(record)[:200], action_flag=1,
+            change_message="Private trade evidence metadata record created.",
+        )
+        messages.success(request, "Private evidence metadata recorded. No file was uploaded or copied by this form.")
+    return redirect("integrations:trade_evidence_register")
+
+
+@login_required
+@staff_member_required
+@require_POST
+def update_trade_evidence_record(request, evidence_id):
+    record = get_object_or_404(TradeEvidenceRecord, pk=evidence_id)
+    status = request.POST.get("review_status", "")
+    if status not in {value for value, _label in TradeEvidenceRecord.ReviewStatus.choices}:
+        messages.error(request, "Choose a valid evidence review status.")
+        return redirect("integrations:trade_evidence_register")
+    record.review_status = status
+    record.private_review_note = request.POST.get("private_review_note", "").strip()[:2000]
+    record.reviewed_by = request.user
+    record.reviewed_at = timezone.now()
+    record.save(update_fields=("review_status", "private_review_note", "reviewed_by", "reviewed_at", "updated_at"))
+    LogEntry.objects.log_action(
+        user_id=request.user.pk,
+        content_type_id=ContentType.objects.get_for_model(TradeEvidenceRecord).pk,
+        object_id=str(record.pk), object_repr=str(record)[:200], action_flag=CHANGE,
+        change_message=f"Private evidence review status set to {status}.",
+    )
+    messages.success(request, "Evidence review status saved.")
+    return redirect("integrations:trade_evidence_register")
