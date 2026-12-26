@@ -24,6 +24,7 @@ from integrations.general_media_storage import (
     verify_general_media_storage,
 )
 from integrations.models import GeneralMediaAsset, GeneralMediaScanEvent
+from integrations.worker_heartbeat import record_worker_heartbeat
 
 
 class Command(BaseCommand):
@@ -51,6 +52,12 @@ class Command(BaseCommand):
             raise CommandError("General-media private bucket controls have not passed verification.")
 
         stopping = {"requested": False}
+        worker_instance_id = uuid.uuid4().hex
+        worker_started_at = timezone.now()
+        record_worker_heartbeat(
+            worker_name="general-media-scan", instance_id=worker_instance_id,
+            started_at=worker_started_at, status="running",
+        )
 
         def request_stop(signum, frame):
             stopping["requested"] = True
@@ -60,6 +67,10 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("ETG general-media scanner worker started."))
 
         while not stopping["requested"]:
+            record_worker_heartbeat(
+                worker_name="general-media-scan", instance_id=worker_instance_id,
+                started_at=worker_started_at, status="running",
+            )
             self._recover_stale_scans()
             asset_id = self._claim_next()
             if asset_id is None:
@@ -67,6 +78,10 @@ class Command(BaseCommand):
                 continue
             self._scan_one(asset_id, scanner, storage)
 
+        record_worker_heartbeat(
+            worker_name="general-media-scan", instance_id=worker_instance_id,
+            started_at=worker_started_at, status="stopped",
+        )
         self.stdout.write("ETG general-media scanner worker stopped cleanly.")
 
     @transaction.atomic
