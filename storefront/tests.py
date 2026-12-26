@@ -16,7 +16,7 @@ class ETGDashboardRoutingTests(TestCase):
         for action in ("Create Store", "Post Content", "Start Live", "Join Meeting", "Check Orders", "View Reports"):
             self.assertContains(response, action)
         self.assertContains(response, 'aria-disabled="true"')
-        self.assertNotContains(response, r"\\n            <a class=")
+        self.assertNotContains(response, r"\n            <a class=")
 
     def test_marketplace_homepage_remains_available(self):
         response = self.client.get(reverse("storefront:home"))
