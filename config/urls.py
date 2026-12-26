@@ -19,6 +19,7 @@ urlpatterns = [
     path("learn/", include("education.urls")),
     path("support/", include("support.urls")),
     path("integrations/", include("integrations.urls")),
+    path("ai/", include("ai_assistant.urls")),
     path("digital-services/", include("digital_services.urls")),
     path("", include("storefront.urls")),
     path("admin/", admin.site.urls),
