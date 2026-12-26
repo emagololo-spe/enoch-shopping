@@ -1567,3 +1567,80 @@ class ETGWorkerHeartbeatServiceTests(TestCase):
                 worker_name="general-media-scan", instance_id="instance-test-2",
                 started_at=timezone.now(), status="healthy-ish",
             )
+
+
+class ETGOperationalIncidentServiceTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        self.staff = get_user_model().objects.create_user(
+            username="incident-staff", email="incident-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.supervisor = get_user_model().objects.create_user(
+            username="incident-supervisor", email="incident-supervisor@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        staff_group, _ = Group.objects.get_or_create(name="ETG:DIVISION:infrastructure:staff")
+        supervisor_group, _ = Group.objects.get_or_create(name="ETG:DIVISION:infrastructure:supervisor")
+        self.staff.groups.add(staff_group)
+        self.supervisor.groups.add(supervisor_group)
+
+    def test_incident_lifecycle_is_audited_and_can_be_reopened(self):
+        from .models import ETGOperationalIncident, ETGOperationalIncidentEvent
+        from .operational_incidents import (
+            create_operational_incident, acknowledge_operational_incident,
+            resolve_operational_incident, reopen_operational_incident,
+        )
+        incident = create_operational_incident(
+            actor=self.staff, title="Scanner unavailable",
+            summary="The media scanner stopped responding.",
+            source="general-media-scan", severity="high",
+        )
+        self.assertEqual(incident.status, ETGOperationalIncident.Status.OPEN)
+        acknowledge_operational_incident(
+            incident_id=incident.pk, actor=self.staff, note="Investigating service logs.",
+        )
+        resolve_operational_incident(
+            incident_id=incident.pk, actor=self.supervisor,
+            note="Scanner service restored and health check passed.",
+        )
+        reopen_operational_incident(
+            incident_id=incident.pk, actor=self.supervisor,
+            note="The scanner failed again during follow-up checks.",
+        )
+        incident.refresh_from_db()
+        self.assertEqual(incident.status, ETGOperationalIncident.Status.OPEN)
+        self.assertEqual(
+            list(incident.events.order_by("created_at").values_list("action", flat=True)),
+            ["created", "acknowledged", "resolved", "reopened"],
+        )
+        self.assertEqual(ETGOperationalIncidentEvent.objects.filter(incident=incident).count(), 4)
+
+    def test_staff_cannot_resolve_without_supervisor_role(self):
+        from django.core.exceptions import PermissionDenied
+        from .operational_incidents import create_operational_incident, resolve_operational_incident
+        incident = create_operational_incident(
+            actor=self.staff, title="Database latency",
+            summary="Application database responses are delayed.",
+            source="database", severity="medium",
+        )
+        with self.assertRaises(PermissionDenied):
+            resolve_operational_incident(
+                incident_id=incident.pk, actor=self.staff,
+                note="Attempted resolution without supervisor rights.",
+            )
+
+    def test_incident_event_records_are_append_only(self):
+        from django.core.exceptions import ValidationError
+        from .models import ETGOperationalIncidentEvent
+        from .operational_incidents import create_operational_incident
+        incident = create_operational_incident(
+            actor=self.staff, title="Queue delay",
+            summary="A queue is taking longer than expected.",
+            source="queue", severity="low",
+        )
+        event = ETGOperationalIncidentEvent.objects.get(incident=incident)
+        with self.assertRaises(ValidationError):
+            event.save()
+        with self.assertRaises(ValidationError):
+            event.delete()
