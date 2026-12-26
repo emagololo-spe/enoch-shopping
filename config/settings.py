@@ -128,6 +128,7 @@ INSTALLED_APPS = [
     "advertising",
     "support",
     "integrations",
+    "ai_assistant",
 ]
 
 
