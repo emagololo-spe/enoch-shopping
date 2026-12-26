@@ -3444,3 +3444,13 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Asset association and parent metadata are committed atomically. No scan approval, release, publication or public delivery is performed by this service.
 - Added tests for authorisation, ownership, type/category, infected assets, campaign state, active creatives, parent reassignment and replacement protection.
 - This is not yet connected to advertiser-facing uploads/API/admin. The latest CI must pass before verification.
+
+
+### Owner-scoped advertising media attachment API (2026-12-26)
+- Added authenticated `attach-media` API actions for banners, video ads and sponsorships.
+- The API scopes creative records to the logged-in owner and delegates all asset/type/status checks to the trusted attachment service.
+- Video ad endpoint allows only `video_file` or `thumbnail`; banner and sponsor-logo slots are fixed.
+- Responses expose safe asset status only, never storage keys or URLs. Attached assets remain private and cannot be displayed from this action.
+- Added API tests for successful attachment, cross-owner denial, safe response and banner/video/thumbnail/logo associations.
+- This endpoint links existing quarantined asset IDs only. It does not accept file uploads or change scanning/moderation/release/publication state.
+- Latest-head CI verification is pending.
