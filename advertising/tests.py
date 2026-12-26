@@ -1203,3 +1203,61 @@ class AdvertisingGeneralMediaAttachmentServiceTests(TestCase):
         second = self.make_asset()
         with self.assertRaises(ValidationError):
             self.attach(second)
+
+
+    def test_owner_scoped_api_attaches_asset_but_keeps_it_private(self):
+        asset = self.make_asset()
+        client = APIClient()
+        client.force_authenticate(user=self.owner)
+        response = client.post(
+            reverse("advertising-banner-attach-media", args=[self.banner.pk]),
+            {"asset_id": asset.pk}, format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["processing_status"], "queued")
+        self.assertIn("remains private", response.data["detail"])
+        self.assertNotIn("private_object_key", response.data)
+        self.banner.refresh_from_db()
+        self.assertEqual(self.banner.media_asset_id, asset.pk)
+
+    def test_owner_scoped_api_denies_another_advertiser(self):
+        asset = self.make_asset()
+        client = APIClient()
+        client.force_authenticate(user=self.other)
+        response = client.post(
+            reverse("advertising-banner-attach-media", args=[self.banner.pk]),
+            {"asset_id": asset.pk}, format="json",
+        )
+        self.assertEqual(response.status_code, 404)
+        self.banner.refresh_from_db()
+        self.assertIsNone(self.banner.media_asset_id)
+
+    def test_video_and_sponsorship_slots_use_their_own_asset_types(self):
+        video = VideoAd.objects.create(
+            campaign=self.campaign, title="Draft video", description="Video creative",
+            video_file="ads/legacy.mp4", thumbnail="ads/legacy-thumb.png",
+            duration_seconds=20, placement="homepage",
+        )
+        video_asset = self.make_asset(asset_type="ad_video", content_type="video/mp4")
+        thumbnail_asset = self.make_asset(asset_type="ad_thumbnail")
+        self.attach(video_asset, creative=video, slot="video_file", creative_type="videoad")
+        self.attach(thumbnail_asset, creative=video, slot="video_thumbnail", creative_type="videoad")
+        video.refresh_from_db()
+        self.assertEqual(video.video_media_asset_id, video_asset.pk)
+        self.assertEqual(video.thumbnail_media_asset_id, thumbnail_asset.pk)
+
+        sponsorship = Sponsorship.objects.create(
+            sponsor=self.owner, content_type="video", content_id=42,
+            title="Draft sponsorship", description="Sponsor placement",
+            logo="sponsorships/legacy.png", link_url="https://example.com",
+            amount=Decimal("15000"),
+            start_date=timezone.now() + timedelta(days=1),
+            end_date=timezone.now() + timedelta(days=10),
+        )
+        logo_asset = self.make_asset(asset_type="sponsor_logo")
+        self.attach(
+            logo_asset, creative=sponsorship, slot="sponsor_logo",
+            creative_type="sponsorship",
+        )
+        sponsorship.refresh_from_db()
+        self.assertEqual(sponsorship.logo_media_asset_id, logo_asset.pk)
