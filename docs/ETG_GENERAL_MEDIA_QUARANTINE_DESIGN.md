@@ -206,3 +206,11 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - Campaign activation now permits linked assets only after all linked media is RELEASED + APPROVED with complete scan/review/release evidence. Sponsorship active listings include linked records, whose logos resolve through the controlled route.
 - Automated tests cover released delivery, anonymous access audit, unreleased rejection, missing ETag, checksum mismatch, paused campaign, unknown creative and wrong slot.
 - The public delivery path is application-streamed, not CDN-optimised. Storage/scanning switches remain off by default; no bucket, scanner, worker, production migration or deployment was enabled. Full CI is required before this phase is marked verified.
+
+### Phase 14 — Advertising media access audit centre
+- Added a staff-only, read-only audit page at /business-os/advertising/media-audit/.
+- Staff can filter by known creative type and media slot, view aggregate counts and inspect the latest 100 delivery events.
+- The interface deliberately excludes IP addresses, user agents, customer identities, object keys, checksums, file content and storage URLs.
+- A shortcut is available from the ETG Business OS. Access is restricted to authenticated staff.
+- The page does not alter or delete audit events and does not provide exports or retention controls.
+
