@@ -3601,3 +3601,10 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Export is bounded to the latest 5,000 matching incidents, marked private/no-store, and applies spreadsheet-formula neutralisation to untrusted text cells.
 - Added regression coverage for role denial, formula injection handling, filter selection, row cap metadata and omission of internal summary details.
 - No new dependency, migration, external service, or production change.
+
+### ETG integration and application quality direction (2026-12-26)
+- Confirmed the intended architecture: Enock Shopping Center is ETG's first commerce product and an integrated division, not a disconnected standalone system. ETG supplies shared identity/access, navigation, audit, finance/commissions, notifications, media safety, monitoring, support, analytics and administration capabilities.
+- Updated the master architecture and repository README to make the product/group relationship explicit.
+- Defined the application quality workflow: detect via GitHub Actions and safe runtime checks; explain and prioritise issues; propose minimal fixes with regression tests; verify on the exact commit; release only through authorised review and controlled deployment.
+- Safety boundary: the running website must not execute arbitrary shell commands, modify source or production data, expose secrets, or deploy automatic fixes. Code repairs remain reviewable Git changes verified by CI.
+- Next implementation milestone: central ETG Application Health and Quality Centre, aggregating CI outcomes and safe runtime diagnostics. This is not yet implemented by the documentation change.
