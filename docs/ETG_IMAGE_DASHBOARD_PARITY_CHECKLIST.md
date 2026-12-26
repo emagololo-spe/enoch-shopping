@@ -431,3 +431,10 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Server-side quarantine writer helper validates magic signatures, byte limits, SHA-256 and generated quarantine object keys.
 - [x] Upload helper fails closed unless upload, private storage and malware-scanning feature switches and private-bucket verification all pass.
 - [ ] No staff upload form/route, retrieval endpoint, clean-object promotion or retention/deletion workflow is exposed yet.
+
+
+### Trade evidence staff upload parity
+- [x] Staff-only multipart upload form appears only when the upload feature switch is enabled.
+- [x] Successful upload creates a pending evidence record in quarantine and queues malware scanning.
+- [x] UI distinguishes queued evidence from accepted evidence; no public link or download action is exposed.
+- [ ] Secure staff retrieval, clean-object promotion and retention controls remain pending.
