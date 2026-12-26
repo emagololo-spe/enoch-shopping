@@ -40,6 +40,7 @@
       </ul>
       <p class="muted">This is ETG's request-intake and tracking facility. It does not promise that every request can be granted or that a statutory deadline has been met. ETG must confirm applicable legal and contractual requirements before production use.</p>
       <p><a href="/account/security/">Open Customer Security Centre</a> · <a href="/support/">Contact ETG Support</a></p>
+      {% if request.user.is_staff %}<p><a href="{% url 'customer_privacy_request_queue' %}">Open ETG staff privacy request queue</a></p>{% endif %}
     </article>
   </div>
 
