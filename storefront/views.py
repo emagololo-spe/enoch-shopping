@@ -948,3 +948,26 @@ def staff_infrastructure_operations_center(request):
         "worker_monitoring_available": worker_monitoring_available,
         "worker_alerts": [row for row in worker_rows if row["status"] in ("error", "stale")],
     })
+
+
+@login_required
+def etg_account_profile(request):
+    """Group-level profile; deliberately independent of marketplace customer/seller profiles."""
+    from users.models import ETGAccountProfile
+
+    profile, _ = ETGAccountProfile.objects.get_or_create(user=request.user)
+    if request.method == "POST":
+        profile.display_name = request.POST.get("display_name", "").strip()[:120]
+        profile.job_title = request.POST.get("job_title", "").strip()[:120]
+        profile.division = request.POST.get("division", "").strip()[:80]
+        profile.bio = request.POST.get("bio", "").strip()[:500]
+        language = request.POST.get("preferred_language", "en").strip()
+        profile.preferred_language = language if language in {"en", "lg", "sw"} else "en"
+        zone = request.POST.get("timezone", "Africa/Kampala").strip()
+        profile.timezone = zone if zone in {"Africa/Kampala", "UTC", "Africa/Nairobi"} else "Africa/Kampala"
+        profile.save()
+        messages.success(request, "Your ETG group profile has been updated.")
+        return redirect("storefront:etg_account_profile")
+    return render(request, "storefront/etg_account_profile.html", {
+        "etg_profile": profile,
+    })
