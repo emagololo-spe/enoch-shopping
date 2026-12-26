@@ -891,3 +891,37 @@ def public_advertising_media(request, creative_type, creative_id, slot):
     response["Referrer-Policy"] = "no-referrer"
     response["Content-Security-Policy"] = "sandbox"
     return response
+
+@login_required
+@user_passes_test(lambda user: user.is_staff)
+@require_GET
+def advertising_media_access_audit(request):
+    """Staff-only, privacy-minimised view of public advertising media deliveries."""
+    from integrations.models import GeneralMediaPublicAccessEvent
+
+    events = GeneralMediaPublicAccessEvent.objects.select_related("asset").all()
+    creative_type = request.GET.get("creative_type", "").strip().lower()
+    slot = request.GET.get("slot", "").strip().lower()
+    if creative_type in {"banner", "videoad", "sponsorship"}:
+        events = events.filter(creative_type=creative_type)
+    else:
+        creative_type = ""
+    if slot in {"image", "video_file", "thumbnail", "logo"}:
+        events = events.filter(slot=slot)
+    else:
+        slot = ""
+    total_count = GeneralMediaPublicAccessEvent.objects.count()
+    filtered_count = events.count()
+    rows = events.order_by("-delivered_at", "-pk")[:100]
+    return render(
+        request,
+        "advertising/media_access_audit.html",
+        {
+            "events": rows,
+            "total_count": total_count,
+            "filtered_count": filtered_count,
+            "creative_type": creative_type,
+            "slot": slot,
+        },
+    )
+
