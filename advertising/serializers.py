@@ -1,4 +1,7 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+
+from .upload_security import validate_image_upload, validate_video_upload
 
 from .models import (
     AdCampaign,
@@ -69,6 +72,18 @@ class CampaignOwnedSerializer(serializers.ModelSerializer):
 class VideoAdSerializer(CampaignOwnedSerializer):
     view_through_rate = serializers.FloatField(read_only=True)
 
+    def validate_video_file(self, value):
+        try:
+            return validate_video_upload(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+
+    def validate_thumbnail(self, value):
+        try:
+            return validate_image_upload(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
+
     class Meta:
         model = VideoAd
         fields = "__all__"
@@ -80,6 +95,12 @@ class VideoAdSerializer(CampaignOwnedSerializer):
 
 class BannerSerializer(CampaignOwnedSerializer):
     ctr = serializers.FloatField(read_only=True)
+
+    def validate_image(self, value):
+        try:
+            return validate_image_upload(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
 
     class Meta:
         model = Banner
@@ -132,6 +153,12 @@ class AdMetricsSerializer(serializers.ModelSerializer):
 
 class SponsorshipSerializer(serializers.ModelSerializer):
     ctr = serializers.FloatField(read_only=True)
+
+    def validate_logo(self, value):
+        try:
+            return validate_image_upload(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
 
     class Meta:
         model = Sponsorship
