@@ -92,7 +92,19 @@ class TradeEvidenceRecordAdmin(admin.ModelAdmin):
     list_display = ("title", "document_type", "compliance_review", "review_status", "storage_backend", "recorded_by", "reviewed_by")
     list_filter = ("document_type", "review_status", "storage_backend")
     search_fields = ("title", "reference_number", "compliance_review__opportunity__title")
-    readonly_fields = ("created_at", "updated_at", "recorded_by", "reviewed_by", "reviewed_at", "scan_status", "scanner_name", "scan_reference", "scanned_at")
+    readonly_fields = ("created_at", "updated_at", "recorded_by", "reviewed_by", "reviewed_at", "scan_status", "scanner_name", "scan_reference", "scanned_at", "legal_hold_set_by", "legal_hold_set_at", "storage_deleted_at", "storage_deletion_status")
+    list_filter = ("document_type", "review_status", "storage_backend", "legal_hold", "storage_deletion_status")
+
+    def save_model(self, request, obj, form, change):
+        from django.utils import timezone
+        if obj.legal_hold:
+            if not obj.legal_hold_reason.strip():
+                from django.core.exceptions import ValidationError
+                raise ValidationError({"legal_hold_reason": "A reason is required to place a legal hold."})
+            if not change or "legal_hold" in form.changed_data:
+                obj.legal_hold_set_by = request.user
+                obj.legal_hold_set_at = timezone.now()
+        super().save_model(request, obj, form, change)
 
 
 
@@ -145,14 +157,3 @@ class TradeEvidenceAccessEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
-
-    def save_model(self, request, obj, form, change):
-        from django.utils import timezone
-        if obj.legal_hold:
-            if not obj.legal_hold_reason.strip():
-                from django.core.exceptions import ValidationError
-                raise ValidationError({"legal_hold_reason": "A reason is required to place a legal hold."})
-            if not change or "legal_hold" in form.changed_data:
-                obj.legal_hold_set_by = request.user
-                obj.legal_hold_set_at = timezone.now()
-        super().save_model(request, obj, form, change)
