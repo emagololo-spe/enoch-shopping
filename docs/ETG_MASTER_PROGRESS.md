@@ -3647,3 +3647,21 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - Added a regression test for the product-to-parent-company relationship.
 - Customer/seller accounts, ETG group profile, routes and data domains remain
   distinct. This update is a presentation/brand integration, not an account merge.
+
+
+## Follow-up — 2026-12-26 — ETG brand consistency
+
+- Confirmed the latest `solid-invention` branch tip is
+  `6ad1d0ba81656790207146f4cf003a19f394b2ab`.
+- Verified GitHub Actions Django CI for that exact commit completed
+  successfully (push run `51959724907` and pull-request run
+  `51959739881`).
+- Updated the ETG dashboard page title metadata, sidebar identity statement,
+  hero copy and footer to use the approved group slogan:
+  “Elevating the World Through Technology.” The dashboard feature layout and
+  Enock Shopping marketplace identity are unchanged.
+- Updated the dashboard image-parity checklist to use the same official
+  slogan. This is a presentation/brand consistency change only; it does not
+  change account roles, marketplace permissions, payment flows or production
+  data.
+- CI for this follow-up change must complete before it is marked verified.
