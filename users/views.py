@@ -265,6 +265,8 @@ def customer_privacy_centre(request):
                 request=item, actor=request.user, previous_status="",
                 new_status=item.status, note="Customer submitted a privacy-rights request.",
             )
+            from .privacy_notifications import notify_privacy_request_customer
+            notify_privacy_request_customer(item, received=True)
         django_messages.success(request, f"Your privacy request #{item.pk} has been received. ETG staff will review it.")
         return redirect("customer_privacy_centre")
 
@@ -298,3 +300,52 @@ def withdraw_customer_privacy_request(request, request_id):
         )
     django_messages.success(request, f"Privacy request #{item.pk} was withdrawn.")
     return redirect("customer_privacy_centre")
+
+
+@login_required
+def customer_privacy_request_queue(request):
+    """Staff-only operational queue; not a statutory deadline determination."""
+    from datetime import timedelta
+    from django.core.exceptions import PermissionDenied
+    from .models import CustomerDataRightsRequest
+
+    if not request.user.is_staff:
+        raise PermissionDenied
+    now = timezone.now()
+    active = (
+        CustomerDataRightsRequest.Status.RECEIVED,
+        CustomerDataRightsRequest.Status.REVIEWING,
+        CustomerDataRightsRequest.Status.NEEDS_INFORMATION,
+        CustomerDataRightsRequest.Status.APPROVED,
+    )
+    base = CustomerDataRightsRequest.objects.select_related("requester", "assigned_to")
+    selected_status = request.GET.get("status", "")
+    selected_assignment = request.GET.get("assignment", "")
+    filtered = base
+    valid_statuses = {value for value, label in CustomerDataRightsRequest.Status.choices}
+    if selected_status in valid_statuses:
+        filtered = filtered.filter(status=selected_status)
+    else:
+        selected_status = ""
+    if selected_assignment == "unassigned":
+        filtered = filtered.filter(assigned_to__isnull=True)
+    elif selected_assignment == "assigned":
+        filtered = filtered.filter(assigned_to__isnull=False)
+    else:
+        selected_assignment = ""
+    items = list(filtered.order_by("received_at")[:200])
+    for item in items:
+        item.age_days = max(0, (now - item.received_at).days)
+    context = {
+        "privacy_requests": items,
+        "status_choices": CustomerDataRightsRequest.Status.choices,
+        "selected_status": selected_status,
+        "selected_assignment": selected_assignment,
+        "metrics": {
+            "open": base.filter(status__in=active).count(),
+            "unassigned": base.filter(status__in=active, assigned_to__isnull=True).count(),
+            "overdue": base.filter(status__in=active, received_at__lt=now - timedelta(days=7)).count(),
+            "completed": base.filter(status=CustomerDataRightsRequest.Status.COMPLETED).count(),
+        },
+    }
+    return render(request, "users/privacy_request_queue.html", context)
