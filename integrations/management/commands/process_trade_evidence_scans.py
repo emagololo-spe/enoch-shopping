@@ -20,6 +20,7 @@ from integrations.clamav_scanner import ClamAVScanner, MalwareScanError
 from integrations.models import TradeEvidenceRecord
 from integrations.private_storage import _build_s3_client, verify_private_trade_storage
 from integrations.trade_scanning import record_trusted_scan_result
+from integrations.worker_heartbeat import record_worker_heartbeat
 
 
 class Command(BaseCommand):
@@ -46,6 +47,12 @@ class Command(BaseCommand):
             raise CommandError("Private trade bucket controls have not passed verification.")
         storage = _build_s3_client()
         stopping = {"requested": False}
+        worker_instance_id = uuid.uuid4().hex
+        worker_started_at = timezone.now()
+        record_worker_heartbeat(
+            worker_name="trade-evidence-scan", instance_id=worker_instance_id,
+            started_at=worker_started_at, status="running",
+        )
 
         def request_stop(signum, frame):
             stopping["requested"] = True
@@ -55,6 +62,10 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("ETG trade evidence scanner worker started."))
 
         while not stopping["requested"]:
+            record_worker_heartbeat(
+                worker_name="trade-evidence-scan", instance_id=worker_instance_id,
+                started_at=worker_started_at, status="running",
+            )
             self._requeue_stale_scans()
             evidence_id = self._claim_next()
             if evidence_id is None:
@@ -62,6 +73,10 @@ class Command(BaseCommand):
                 continue
             self._scan_one(evidence_id, scanner, storage)
 
+        record_worker_heartbeat(
+            worker_name="trade-evidence-scan", instance_id=worker_instance_id,
+            started_at=worker_started_at, status="stopped",
+        )
         self.stdout.write("ETG trade evidence scanner worker stopped cleanly.")
 
     def _requeue_stale_scans(self):
