@@ -181,6 +181,20 @@ class CustomerRefundRequestTests(APITestCase):
             username="refund-reviewer", email="refund-reviewer@example.test",
             password="Strong-test-password-123",
         )
+        self.unscoped_staff = User.objects.create_user(
+            username="refund-unscoped-staff", email="refund-unscoped@example.test",
+            is_staff=True,
+        )
+        self.finance_viewer = User.objects.create_user(
+            username="refund-finance-viewer", email="refund-finance-viewer@example.test",
+            is_staff=True,
+        )
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        viewer_group, _ = Group.objects.get_or_create(
+            name=division_group_name("finance", "viewer")
+        )
+        self.finance_viewer.groups.add(viewer_group)
         category = Category.objects.create(name="Refund Items", slug="refund-items")
         product = Product.objects.create(
             name="Refund test item", slug="refund-test-item", category=category,
@@ -282,6 +296,40 @@ class CustomerRefundRequestTests(APITestCase):
         self.assertIsNotNone(response.data["reviewed_at"])
         self.assertEqual(response.data["events"][-1]["action"], "staff_review")
         self.assertEqual(response.data["events"][-1]["actor_username"], self.staff.username)
+
+    def test_unscoped_staff_cannot_view_all_refunds_or_review_one(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.unscoped_staff)
+        listing = self.client.get(reverse("refund-requests-list"))
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(len(listing.data), 0)
+        review = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve", "review_note": "Reviewed"},
+            format="json",
+        )
+        self.assertEqual(review.status_code, 403)
+
+    def test_finance_viewer_can_read_refunds_but_cannot_review(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.finance_viewer)
+        listing = self.client.get(reverse("refund-requests-list"))
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(len(listing.data), 1)
+        review = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve", "review_note": "Reviewed"},
+            format="json",
+        )
+        self.assertEqual(review.status_code, 403)
 
 
 
