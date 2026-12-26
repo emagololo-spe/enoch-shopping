@@ -4,13 +4,13 @@ from django.conf import settings
 from django.conf.urls.static import static
 from config.health import health
 from admin_api import dashboard, finance_dashboard
-from users.views import customer_security_center, customer_privacy_centre, withdraw_customer_privacy_request, customer_privacy_request_queue
+from users.views import (customer_security_center, customer_privacy_centre, withdraw_customer_privacy_request, customer_privacy_request_queue, etg_access_control_centre)
 from shipping.views import shipment_verification_console, driver_operations_portal
 from advertising.views import (staff_campaign_moderation, staff_campaign_billing, advertiser_campaign_center, advertiser_campaign_invoice)
 
 urlpatterns = [
     path("account/security/", customer_security_center, name="customer_security_center"),
-    path("business-os/access-control/", __import__("users.views", fromlist=["etg_access_control_centre"]).etg_access_control_centre, name="etg_access_control_centre"),
+    path("business-os/access-control/", etg_access_control_centre, name="etg_access_control_centre"),
     path("account/privacy/", customer_privacy_centre, name="customer_privacy_centre"),
     path("business-os/privacy-requests/", customer_privacy_request_queue, name="customer_privacy_request_queue"),
     path("account/privacy/requests/<int:request_id>/withdraw/", withdraw_customer_privacy_request, name="withdraw_customer_privacy_request"),
