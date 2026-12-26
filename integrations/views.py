@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.models import CHANGE, LogEntry
@@ -655,7 +657,7 @@ def general_media_moderation_center(request):
         pending_moderation=models.Count("id", filter=models.Q(processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN, moderation_status=GeneralMediaAsset.ModerationStatus.PENDING)),
         released=models.Count("id", filter=models.Q(processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED)),
     )
-    day_ago = timezone.now() - timezone.timedelta(hours=24)
+    day_ago = timezone.now() - timedelta(hours=24)
     recent_public_deliveries = GeneralMediaPublicAccessEvent.objects.filter(
         delivered_at__gte=day_ago,
     ).count()
