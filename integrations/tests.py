@@ -1,6 +1,7 @@
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from unittest.mock import Mock, patch
 from io import BytesIO
 from django.test import TestCase, override_settings
@@ -939,3 +940,74 @@ class GeneralMediaScanResultServiceTests(TestCase):
         with self.assertRaises(ValidationError):
             self.record(outcome="infected", scan_reference="replayed-result")
         self.assertEqual(self.asset.scan_events.count(), 1)
+
+
+class GeneralMediaPrivateStorageTests(TestCase):
+    @override_settings(
+        ETG_MEDIA_STORAGE_ENABLED=True,
+        ETG_MEDIA_STORAGE_BUCKET="etg-private-test",
+        ETG_MEDIA_STORAGE_REGION="af-south-1",
+        ETG_MEDIA_STORAGE_ENDPOINT_URL="",
+        ETG_MEDIA_STORAGE_ACCESS_KEY_ID="",
+        ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY="",
+    )
+    @patch("integrations.general_media_storage.verify_general_media_storage")
+    def test_valid_image_is_streamed_to_private_quarantine_and_recorded(self, verify):
+        from .general_media_storage import store_quarantined_general_media_upload
+        from .models import GeneralMediaAsset
+        verify.return_value = {"ready": True}
+        client = Mock()
+        uploaded = SimpleUploadedFile(
+            "banner.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 24,
+            content_type="image/png",
+        )
+        asset = store_quarantined_general_media_upload(
+            uploaded, asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            client=client,
+        )
+        self.assertEqual(asset.processing_status, GeneralMediaAsset.ProcessingStatus.QUEUED)
+        self.assertEqual(asset.moderation_status, GeneralMediaAsset.ModerationStatus.PENDING)
+        self.assertTrue(asset.private_object_key.startswith("media-quarantine/"))
+        client.put_object.assert_called_once()
+        self.assertEqual(client.put_object.call_args.kwargs["ContentDisposition"], "attachment")
+        self.assertEqual(client.put_object.call_args.kwargs["ContentType"], "application/octet-stream")
+
+    @override_settings(
+        ETG_MEDIA_STORAGE_ENABLED=True,
+        ETG_MEDIA_STORAGE_BUCKET="etg-private-test",
+        ETG_MEDIA_STORAGE_REGION="af-south-1",
+        ETG_MEDIA_STORAGE_ENDPOINT_URL="",
+        ETG_MEDIA_STORAGE_ACCESS_KEY_ID="",
+        ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY="",
+    )
+    @patch("integrations.general_media_storage.verify_general_media_storage")
+    def test_upload_fails_closed_when_bucket_controls_are_not_verified(self, verify):
+        from .general_media_storage import GeneralMediaStorageError, store_quarantined_general_media_upload
+        from .models import GeneralMediaAsset
+        verify.return_value = {"ready": False}
+        client = Mock()
+        uploaded = SimpleUploadedFile("banner.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 24)
+        with self.assertRaises(GeneralMediaStorageError):
+            store_quarantined_general_media_upload(
+                uploaded, asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+                client=client,
+            )
+        client.put_object.assert_not_called()
+        self.assertEqual(GeneralMediaAsset.objects.count(), 0)
+
+    @override_settings(ETG_MEDIA_STORAGE_ENABLED=False)
+    def test_upload_is_disabled_by_default(self):
+        from .general_media_storage import GeneralMediaStorageError, store_quarantined_general_media_upload
+        from .models import GeneralMediaAsset
+        uploaded = SimpleUploadedFile("banner.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 24)
+        with self.assertRaises(GeneralMediaStorageError):
+            store_quarantined_general_media_upload(
+                uploaded, asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
+            )
+        self.assertEqual(GeneralMediaAsset.objects.count(), 0)
+
+    def test_content_type_comes_from_file_signature_not_filename(self):
+        from .general_media_storage import GeneralMediaStorageError, detect_media_content_type
+        self.assertEqual(detect_media_content_type(b"\x89PNG\r\n\x1a\n" + b"1234"), "image/png")
+        with self.assertRaises(GeneralMediaStorageError):
+            detect_media_content_type(b"this is not an image")
