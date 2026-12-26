@@ -1644,3 +1644,40 @@ class ETGOperationalIncidentServiceTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+
+
+class ETGOperationalIncidentCentreViewTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        self.staff = get_user_model().objects.create_user(
+            username="incident-centre-staff", email="incident-centre-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(name="ETG:DIVISION:infrastructure:staff")
+        self.staff.groups.add(group)
+
+    def test_infrastructure_staff_can_record_incident_from_centre(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            "/integrations/business-os/operational-incidents/",
+            {
+                "action": "create", "title": "Storage provider unavailable",
+                "summary": "Private storage health check did not pass.",
+                "source": "media-storage", "severity": "high",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        from .models import ETGOperationalIncident
+        self.assertTrue(ETGOperationalIncident.objects.filter(
+            title="Storage provider unavailable", created_by=self.staff,
+        ).exists())
+
+    def test_unscoped_staff_cannot_view_incident_centre(self):
+        unscoped = get_user_model().objects.create_user(
+            username="incident-centre-unscoped",
+            email="incident-centre-unscoped@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(unscoped)
+        response = self.client.get("/integrations/business-os/operational-incidents/")
+        self.assertEqual(response.status_code, 403)
