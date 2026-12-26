@@ -81,7 +81,14 @@ class Command(BaseCommand):
         if record is None:
             return None
         record.scan_status = TradeEvidenceRecord.ScanStatus.SCANNING
-        record.save(update_fields=("scan_status", "updated_at"))
+        record.scan_started_at = timezone.now()
+        record.review_status = TradeEvidenceRecord.ReviewStatus.PENDING
+        record.reviewed_by = None
+        record.reviewed_at = None
+        record.scanner_name = ""
+        record.scan_reference = ""
+        record.scanned_at = None
+        record.save(update_fields=("scan_status", "scan_started_at", "review_status", "reviewed_by", "reviewed_at", "scanner_name", "scan_reference", "scanned_at", "updated_at"))
         return record.pk
 
     def _scan_one(self, evidence_id, scanner, storage):
