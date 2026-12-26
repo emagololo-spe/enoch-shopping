@@ -137,3 +137,12 @@ Prioritise advertising assets (banner image, video file, thumbnail, sponsorship 
 - Rejection reason and approval/release gates remain enforced by the transactional moderation services; audit events remain append-only.
 - This phase still does not implement media retrieval or publication. A released status is an internal workflow state only.
 - Tests cover staff-only access, safe metadata, API limits and action gating. Current-head CI must pass before this phase is marked verified.
+
+
+## Phase 7 — authenticated retrieval gate
+- Added append-only access audit records for general media.
+- Retrieval service checks asset ownership/staff authorisation, RELEASED status, approved moderation, scan/review/release timestamps, expected storage backend and private key prefix.
+- Re-verifies private bucket protections and validates stored object size and SHA-256 metadata before streaming.
+- Authenticated retrieval route streams a generic attachment with private no-store caching and security headers. No signed URL or public link is created.
+- Public delivery, video byte-range support, advertising/marketplace integration and CDN delivery remain out of scope until separately designed and tested.
+- Migration 0015 creates access audit records. CI is required before marking this phase verified.
