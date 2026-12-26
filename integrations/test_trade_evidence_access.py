@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from integrations.models import (
     TradeComplianceReview, TradeEvidenceAccessEvent, TradeEvidenceRecord,
@@ -139,3 +140,14 @@ class StaffTradeEvidenceRetrievalTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+
+    @patch("integrations.views._build_s3_client")
+    def test_deleted_evidence_cannot_be_retrieved(self, build_client):
+        self.record.storage_deletion_status = "deleted"
+        self.record.storage_deleted_at = timezone.now()
+        self.record.save(update_fields=("storage_deletion_status", "storage_deleted_at", "updated_at"))
+        self.client.force_login(self.staff)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(TradeEvidenceAccessEvent.objects.count(), 0)
+        build_client.assert_not_called()
