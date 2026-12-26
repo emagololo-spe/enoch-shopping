@@ -2828,7 +2828,7 @@ Implemented on `solid-invention` as a new, separate accounting layer:
 
 
 ## ETG Global Connect — 2026-12-26
-- Added a provider directory and workspace-level integration connection registry, with categories for social, messaging, productivity/cloud, developer tools, commerce, meetings, payments and logistics.
+- Added a provider directory and workspace-level integration connection registry, with categories for social, messaging, productivity/cloud, developer tools, commerce, meetings, payments and logistics. Seed catalogue covers Google Workspace, Microsoft 365, WhatsApp Business, Telegram, Meta, Instagram, X, GitHub, Zoom, Shopify, WooCommerce, Salesforce, Stripe, PayPal, MTN MoMo, Airtel Money, AWS, Render, SendGrid, Twilio and DHL Express.
 - Added a staff-only management workspace for status, configuration reference and operational notes. Configuration references are names of environment variables/secrets-manager keys only; secret values must never be entered or stored in these records.
 - Connected status is protected: staff cannot manually select it. A provider adapter must report a successful verification through the connection service before the record can become connected.
 - Added customer/staff directory and staff management routes, dashboard links, migration seed catalogue and access/security tests.
