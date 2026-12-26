@@ -40,7 +40,7 @@ This checklist describes the target product, not a claim that every pictured cap
 | Messages | Buyer/seller and platform messaging, unread counts | Partial (messaging workspace exists) |
 | Notifications | Notification centre, unread count and preferences | Partial |
 | Settings | Profile, security, privacy, language, region and preferences | Partial |
-| Help & Support | Help centre, contact, tickets and escalation | Planned |
+| Help & Support | Help centre, contact, tickets and escalation | Partial (authenticated customer tickets, private ticket history, staff queue/replies, status workflow and audit log implemented; escalation/SLA and provider notifications pending) |
 | Join ETG Premium | Membership plans, benefits, checkout and cancellation controls | Planned |
 
 ## 3. KPI cards at the top
