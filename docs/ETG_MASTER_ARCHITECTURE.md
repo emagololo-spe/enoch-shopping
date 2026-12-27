@@ -130,3 +130,120 @@ Enock Shopping retains its own marketplace name, visual identity, customer and s
 profiles, catalogue, orders and commerce workflows. Its shared site shell identifies
 it as an Elevate Technologies Group (ETG) company. ETG group identity and permissions
 remain separate from marketplace customer/seller identity.
+
+
+## Independent ETG and Enock Shopping applications — 2026-12-27
+
+### Product decision
+
+ETG and Enock Shopping are separate installable products, not two skins over one
+shared profile. Each product must have its own application name, icon set, login
+entry point, profile experience, navigation, permissions and offline cache.
+The products may use the same Django deployment and approved shared services,
+but must not share browser authentication state across their production origins.
+
+### Target origins
+
+- ETG: `https://etg.<owned-domain>/`
+- Enock Shopping: `https://shop.<owned-domain>/`
+
+The actual domain is intentionally not hard-coded. The owner must confirm an
+owned domain or choose/register one before the production host-routing and DNS
+configuration is activated. Both hostnames can point to the same Render web
+service. They must be listed explicitly in `ALLOWED_HOSTS` and
+`CSRF_TRUSTED_ORIGINS`.
+
+### Authentication isolation
+
+- Keep Django session cookies host-only: do not set `SESSION_COOKIE_DOMAIN`
+to the parent domain or a wildcard.
+- Keep `SESSION_COOKIE_SECURE=True` in production, `HttpOnly=True`, and
+`SameSite=Lax` unless a separately reviewed flow requires otherwise.
+- A login to ETG must not silently create a Shopping login, and vice versa.
+- ETG access continues to require explicit staff/group authorization. An ETG
+profile is not an authorization grant.
+- Marketplace customer and seller permissions remain independent of ETG staff
+roles. Shared user identity references, where needed, do not imply shared
+privileges.
+- Do not store passwords, session identifiers, access tokens, payment secrets,
+or sensitive profile data in service-worker caches, localStorage or IndexedDB.
+
+### Installable app requirements
+
+Each origin will expose its own root-scoped web app manifest and service worker:
+
+| Capability | ETG app | Enock Shopping app |
+|---|---|---|
+| Application identity | ELEVATE TECHNOLOGIES GROUP | Enock Shopping |
+| Start page | ETG dashboard/login | Marketplace home/login |
+| Profile | ETG account profile | Customer/seller account |
+| Offline shell | ETG navigation and safe read-only dashboard shell | Marketplace navigation and public catalogue shell |
+| Offline changes | No privileged administration; local drafts only where explicitly supported | Local cart draft and queued order intent only |
+| Sensitive operations | Require server connectivity | Checkout, payments, stock confirmation and order acceptance require server connectivity |
+
+Installability requires HTTPS, a valid manifest, appropriate icons, a service
+worker served from the app origin with root scope, and an offline fallback.
+The two service workers must use distinct cache names and must never delete or
+read the other product's cache.
+
+### Offline and synchronization rules
+
+- Cache only versioned application-shell assets and explicitly approved public
+GET responses. Use network-first or no-store handling for account and API data.
+- Never cache login, logout, account/profile, staff/admin, Business OS APIs,
+payment, checkout, order detail, private messages or personal data responses.
+- Public product browsing may show clearly dated cached data while offline.
+- A local cart is a draft, not a reservation of inventory or a confirmed order.
+- If an order-intent queue is later enabled, display **Pending sync** until the
+server re-authenticates the user and validates current price, stock, delivery,
+fraud controls and idempotency. Never claim an order or payment succeeded
+offline.
+- Mobile-money, card payments, refunds, wallet transfers, staff approvals,
+role changes and financial actions are online-only.
+- Provide a visible online/offline indicator and a last-updated timestamp for
+cached data. Clear user-specific local state on logout and account switch.
+
+### Implementation sequence and release gates
+
+1. Confirm the production domain and the exact ETG and Shopping hostnames.
+2. Add host-based URL routing with separate ETG and Shopping URL configurations;
+keep the current single-host development experience unchanged until both host
+values are configured.
+3. Add separate login entry points, app shells, manifests, icons and root-scoped
+service workers. Keep current account/profile models and permissions separate.
+4. Add offline shell and public catalogue caching with explicit cache allowlists.
+5. Add IndexedDB cart drafts and robust online reconciliation only after
+server-side idempotency and stock/price validation tests exist.
+6. Verify independent cookies, CSRF, login/logout, account switching, service
+worker scope, cache isolation, offline fallback and online recovery in automated
+tests and on Android Chrome.
+7. Configure DNS and Render custom domains only after the owner approves the
+domain. Do not change production routing or deploy automatically.
+
+### Current status
+
+- Separate ETG and marketplace profile records/experiences: implemented in the
+existing application, but they are not yet separate browser authentication
+boundaries.
+- Host-only Django session-cookie policy: current settings do not set a shared
+cookie domain; keep that default.
+- Independent host routing, login shells, manifests and service workers: planned,
+not yet implemented.
+- Offline caching, IndexedDB cart drafts and synchronization: planned, not yet
+implemented.
+- Production DNS/custom domains and Android installation verification: blocked
+until the owner confirms the domain and approves deployment.
+
+### Acceptance tests before release
+
+- Logging into ETG does not authenticate the Shopping origin.
+- Logging into Shopping does not authenticate the ETG origin.
+- Logging out of either app leaves the other app's session unchanged.
+- A normal marketplace customer cannot open ETG Business OS pages by changing
+URLs or editing local browser state.
+- A cached offline page never presents stale data as a successful payment,
+confirmed order, completed staff action or current stock guarantee.
+- The two PWAs install with different names/icons and their service workers
+control only their own origin.
+- Reconnecting safely syncs eligible drafts once; duplicate submissions do not
+create duplicate orders.
