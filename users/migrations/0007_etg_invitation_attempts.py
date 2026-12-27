@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
             name="ETGInvitationAttempt",
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
-                ("remote_hash", models.CharField(db_index=True, max_length=64)),
+                ("remote_hash", models.CharField(max_length=64)),
                 ("occurred_at", models.DateTimeField(auto_now_add=True)),
             ],
         ),
