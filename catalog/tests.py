@@ -232,3 +232,136 @@ class ProductImageAssociationTests(APITestCase):
             product=platform_product, asset=self.asset, created_by=self.staff,
         )
         self.assertTrue(image.pk)
+
+
+
+class ProductImageUploadAPITests(APITestCase):
+    def setUp(self):
+        from sellers.models import SellerProfile
+        self.user = User.objects.create_user(
+            username="verified-image-seller",
+            email="verified-image-seller@example.test",
+            password="test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.user,
+            store_name="Verified Image Store",
+            store_slug="verified-image-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        self.category = Category.objects.create(
+            name="Image Upload API", slug="image-upload-api",
+        )
+        self.product = Product.objects.create(
+            name="Upload Test Product", slug="upload-test-product",
+            category=self.category, seller=self.seller,
+            sku="UPLOAD-TEST-001", price="25000.00",
+            status=Product.Status.ACTIVE,
+        )
+        self.url = f"/api/catalog/products/{self.product.pk}/images/upload/"
+        self.client.force_authenticate(self.user)
+
+    def test_upload_is_disabled_by_default(self):
+        from django.test import override_settings
+        from integrations.models import GeneralMediaAsset
+        with override_settings(
+            ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=False,
+            ETG_MEDIA_STORAGE_ENABLED=True,
+            ETG_MEDIA_SCAN_ENABLED=True,
+        ):
+            response = self.client.post(self.url, {}, format="multipart")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(GeneralMediaAsset.objects.count(), 0)
+
+    def test_upload_requires_storage_and_scanning_configuration(self):
+        from django.test import override_settings
+        with override_settings(
+            ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=True,
+            ETG_MEDIA_STORAGE_ENABLED=True,
+            ETG_MEDIA_SCAN_ENABLED=False,
+        ):
+            response = self.client.post(self.url, {}, format="multipart")
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("storage and malware scanning", response.data["detail"])
+
+    def test_unverified_seller_cannot_upload(self):
+        from django.test import override_settings
+        from sellers.models import SellerProfile
+        self.seller.status = SellerProfile.Status.PENDING
+        self.seller.save()
+        with override_settings(
+            ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=True,
+            ETG_MEDIA_STORAGE_ENABLED=True,
+            ETG_MEDIA_SCAN_ENABLED=True,
+        ):
+            response = self.client.post(self.url, {}, format="multipart")
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("verified", response.data["detail"])
+
+    def test_seller_cannot_upload_to_another_sellers_product(self):
+        from django.test import override_settings
+        from sellers.models import SellerProfile
+        other = User.objects.create_user(
+            username="other-upload-seller", password="test-password-123",
+        )
+        other_seller = SellerProfile.objects.create(
+            user=other, store_name="Other Upload Store",
+            store_slug="other-upload-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        other_product = Product.objects.create(
+            name="Other Seller Product", slug="other-seller-product",
+            category=self.category, seller=other_seller,
+            sku="OTHER-UPLOAD-001", price="30000.00",
+            status=Product.Status.ACTIVE,
+        )
+        with override_settings(
+            ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=True,
+            ETG_MEDIA_STORAGE_ENABLED=True,
+            ETG_MEDIA_SCAN_ENABLED=True,
+        ):
+            response = self.client.post(
+                f"/api/catalog/products/{other_product.pk}/images/upload/",
+                {}, format="multipart",
+            )
+        self.assertEqual(response.status_code, 404)
+
+    def test_upload_is_accepted_only_into_quarantine_and_returns_no_storage_key(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from integrations.models import GeneralMediaAsset
+        uploaded = SimpleUploadedFile(
+            "phone.png", b"\x89PNG\r\n\x1a\n" + b"0" * 24,
+            content_type="image/png",
+        )
+        quarantined = SimpleNamespace(
+            pk=987,
+            processing_status=GeneralMediaAsset.ProcessingStatus.QUEUED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.PENDING,
+        )
+        with override_settings(
+            ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=True,
+            ETG_MEDIA_STORAGE_ENABLED=True,
+            ETG_MEDIA_SCAN_ENABLED=True,
+        ), patch(
+            "integrations.general_media_storage.store_quarantined_general_media_upload",
+            return_value=quarantined,
+        ) as store:
+            response = self.client.post(
+                self.url, {"image": uploaded}, format="multipart",
+            )
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.data["asset_id"], 987)
+        self.assertEqual(response.data["processing_status"], "queued")
+        self.assertNotIn("private_object_key", response.data)
+        self.assertNotIn("url", response.data)
+        store.assert_called_once()
+        self.assertEqual(
+            store.call_args.kwargs["asset_type"],
+            GeneralMediaAsset.AssetType.PRODUCT_IMAGE,
+        )
+        self.assertEqual(store.call_args.kwargs["owner"], self.user)
+        self.assertEqual(store.call_args.kwargs["parent_type"], "catalog_product")
+        self.assertEqual(store.call_args.kwargs["parent_id"], self.product.pk)
