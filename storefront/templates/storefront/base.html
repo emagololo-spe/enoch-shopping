@@ -8,6 +8,7 @@
     <meta name="theme-color" content="#2563eb">
     <meta name="application-name" content="Enock Shopping">
     <meta name="publisher" content="Elevate Technologies Group">
+    <link rel="manifest" href="{% static "storefront/pwa/shopping.webmanifest" %}">
 
     <title>{% block title %}Enock Shopping Center — Shop Smart{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Shop trusted products from local sellers with Enock Shopping, part of Elevate Technologies Group.{% endblock %}">
@@ -701,6 +702,11 @@
     </nav>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      if ("serviceWorker" in navigator && window.isSecureContext) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js", {scope: "/" }).catch(() => {}));
+      }
+    </script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>
