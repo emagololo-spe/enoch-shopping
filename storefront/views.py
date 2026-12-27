@@ -963,7 +963,7 @@ def staff_infrastructure_operations_center(request):
     })
 
 
-@login_required
+@staff_member_required
 def etg_account_profile(request):
     """Group-level profile; deliberately independent of marketplace customer/seller profiles."""
     from users.models import ETGAccountProfile
