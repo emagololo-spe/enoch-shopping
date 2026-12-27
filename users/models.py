@@ -153,3 +153,69 @@ class ETGAccountProfile(models.Model):
 
     def __str__(self):
         return self.display_name or self.user.get_full_name() or self.user.username
+
+
+class ETGStaffInvitation(models.Model):
+    """Owner-issued, single-use invitation; the bearer token is never stored."""
+    email = models.EmailField(db_index=True)
+    token_hash = models.CharField(max_length=64, unique=True)
+    division = models.CharField(max_length=40)
+    role = models.CharField(max_length=20)
+    invited_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_staff_invitations_issued"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    accepted_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="etg_staff_invitations_accepted",
+    )
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("email", "expires_at"), name="etg_inv_email_exp_idx"),
+        ]
+
+    @property
+    def is_pending(self):
+        from django.utils import timezone
+        return (
+            self.accepted_at is None
+            and self.revoked_at is None
+            and self.expires_at > timezone.now()
+        )
+
+    def __str__(self):
+        return f"ETG invitation for {self.email} ({self.division}/{self.role})"
+
+
+class ETGStaffInvitationEvent(models.Model):
+    """Append-only audit history for ETG staff invitations."""
+    invitation = models.ForeignKey(
+        ETGStaffInvitation, on_delete=models.PROTECT, related_name="events"
+    )
+    actor = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_invitation_events"
+    )
+    action = models.CharField(max_length=20)
+    note = models.CharField(max_length=500, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("occurred_at", "pk")
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        if self.pk:
+            raise ValidationError("ETG invitation events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError("ETG invitation events cannot be deleted.")
+
+    def __str__(self):
+        return f"Invitation #{self.invitation_id}: {self.action}"
