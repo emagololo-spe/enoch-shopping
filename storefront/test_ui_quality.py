@@ -114,3 +114,54 @@ class StorefrontTemplateQualityTests(TestCase):
         ):
             with self.subTest(element_id=element_id):
                 self.assertContains(response, f'id="{element_id}"')
+
+
+
+    def test_product_detail_uses_released_primary_image_delivery_route(self):
+        from django.utils import timezone
+        from django.contrib.auth import get_user_model
+        from integrations.models import GeneralMediaAsset
+        from catalog.models import ProductImage
+        from sellers.models import SellerProfile
+        User = get_user_model()
+        user = User.objects.create_user(
+            username="ui-image-seller", password="test-password-123",
+        )
+        seller = SellerProfile.objects.create(
+            user=user, store_name="UI Image Store", store_slug="ui-image-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(
+            name="UI Image Category", slug="ui-image-category",
+        )
+        product = Product.objects.create(
+            name="UI Image Product", slug="ui-image-product",
+            sku="UI-IMAGE-PRODUCT-001", category=category, seller=seller,
+            price="2000.00", currency="UGX", status=Product.Status.ACTIVE,
+        )
+        now = timezone.now()
+        asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.PRODUCT_IMAGE,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/ui-image",
+            sha256_checksum="d" * 64, content_type="image/webp",
+            file_size_bytes=2048,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+            scanned_at=now, moderation_reviewed_at=now, released_at=now,
+            owner=user, created_by=user,
+            parent_type="catalog_product", parent_id=product.pk,
+        )
+        image = ProductImage.objects.create(
+            product=product, asset=asset, created_by=user, is_primary=True,
+        )
+        response = self.client.get(
+            reverse("storefront:product_detail", args=[product.slug])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'src="/api/catalog/products/{product.pk}/images/{image.pk}/"',
+        )
+        self.assertContains(response, 'alt="UI Image Product"')
+        self.assertNotContains(response, "Product photo not available yet")
