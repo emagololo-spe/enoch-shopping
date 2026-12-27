@@ -464,6 +464,7 @@ class SellerStoreLocationTests(APITestCase):
         self.seller.store_address = "Nabiganda, Butaleja, Uganda"
         self.seller.store_latitude = "0.932100"
         self.seller.store_longitude = "33.950200"
+        self.seller.save()
         self.seller.store_location_verified = True
         self.seller.store_location_verified_at = timezone.now()
         self.seller.store_location_verified_by = owner
