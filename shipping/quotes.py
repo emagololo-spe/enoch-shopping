@@ -1,6 +1,7 @@
 """Server-side delivery quote creation using verified pins and owner tariffs."""
 from datetime import timedelta
 
+from django.db.models import Q
 from django.utils import timezone
 
 from sellers.models import SellerProfile
@@ -16,20 +17,19 @@ def select_delivery_tariff(*, seller, today=None):
         currency=seller.default_currency,
         effective_from__lte=today,
     ).filter(
-        # Null end date means open-ended.
-        effective_until__isnull=True
-    ) | DeliveryTariff.objects.filter(
-        active=True,
-        currency=seller.default_currency,
-        effective_from__lte=today,
-        effective_until__gte=today,
-    )
-    candidates = candidates.select_related("zone").order_by("-effective_from", "-pk")
-    for tariff in candidates:
-        if tariff.zone_id is None:
-            return tariff
-        if seller.country_code in (tariff.zone.country_codes or []):
-            return tariff
+        Q(effective_until__isnull=True) | Q(effective_until__gte=today)
+    ).select_related("zone").order_by("-effective_from", "-pk")
+
+    # Prefer an exact country-zone tariff over the global fallback.
+    matching_zone = [
+        tariff for tariff in candidates
+        if tariff.zone_id and seller.country_code in (tariff.zone.country_codes or [])
+    ]
+    if matching_zone:
+        return matching_zone[0]
+    global_tariffs = [tariff for tariff in candidates if tariff.zone_id is None]
+    if global_tariffs:
+        return global_tariffs[0]
     raise DistanceQuoteError("No active delivery tariff is configured for this seller's country and currency.")
 
 
