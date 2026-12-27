@@ -77,10 +77,20 @@ class EmployeePaymentProfileSelfView(APIView):
         masked = str(request.data.get("masked_destination") or "").strip()
         if method not in EmployeePaymentProfile.Method.values or not masked:
             return Response({"detail": "Choose MTN MoMo, Airtel Money or bank transfer and provide a masked destination."}, status=400)
-        profile, _created = EmployeePaymentProfile.objects.select_for_update().get_or_create(
+        import re
+        if len(re.sub(r"\\D", "", masked)) > 6:
+            return Response({"detail": "Enter a masked destination only; do not submit a full phone or bank account number."}, status=400)
+        profile, created = EmployeePaymentProfile.objects.select_for_update().get_or_create(
             user=request.user,
             defaults={"method": method, "masked_destination": masked},
         )
+        if created:
+            FinanceAuditEvent.objects.create(
+                entity_type="staff_payment_profile", object_id=profile.pk,
+                action="destination_submitted", actor=request.user,
+                note="Staff member submitted a masked payroll destination for Finance verification.",
+                metadata={"method": method},
+            )
         if profile.method != method or profile.masked_destination != masked:
             profile.method = method
             profile.masked_destination = masked
