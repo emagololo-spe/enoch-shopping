@@ -455,6 +455,23 @@ class SellerStoreLocationTests(APITestCase):
             change_message__contains="Verified seller store",
         ).exists())
 
+    def test_logistics_supervisor_can_verify_store_location(self):
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        staff = User.objects.create_user(
+            username="gps-logistics-supervisor", is_staff=True,
+        )
+        staff.groups.add(Group.objects.create(
+            name=division_group_name("logistics", "supervisor")
+        ))
+        self.seller.store_address = "Nabiganda, Butaleja, Uganda"
+        self.seller.store_latitude = "0.932100"
+        self.seller.store_longitude = "33.950200"
+        self.seller.save()
+        self.client.force_authenticate(staff)
+        response = self.client.post(f"/api/sellers/{self.seller.pk}/verify-store-location/")
+        self.assertEqual(response.status_code, 200)
+
     def test_location_change_invalidates_previous_verification(self):
         from django.utils import timezone
         owner = User.objects.create_superuser(
