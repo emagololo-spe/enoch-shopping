@@ -1,3 +1,7 @@
+## Full-system completion register — 2026-12-27
+
+Created `docs/ETG_FULL_SYSTEM_COMPLETION_REQUIREMENTS.md` as the master acceptance register for all ETG delivery gates: source/data safety, ETG identity and Business OS, Enock Shopping, finance, divisions/products, security/reliability, and launch readiness. The existing dashboard image-parity checklist remains the detailed visual reference. Each requirement must be verified end-to-end and on the exact CI-passing commit; external dependencies remain clearly labelled. Current known blockers and no-production-change safeguards are recorded in the register.
+
 # ETG Master Progress
 
 ## Current implementation phase
