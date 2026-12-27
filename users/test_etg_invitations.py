@@ -9,7 +9,7 @@ from users.etg_invitations import (
     issue_staff_invitation,
     revoke_staff_invitation,
 )
-from users.models import User, ETGStaffInvitationEvent
+from users.models import User, ETGStaffInvitation, ETGStaffInvitationEvent
 
 
 class ETGStaffInvitationServiceTests(TestCase):
@@ -151,14 +151,10 @@ class ETGStaffInvitationPageTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "New invitation token")
-        invitation = self.staff_candidate.etg_staff_invitations_accepted if hasattr(
-            self.staff_candidate, "etg_staff_invitations_accepted"
-        ) else None
-        self.assertTrue(
-            __import__("users.models", fromlist=["ETGStaffInvitation"]).ETGStaffInvitation.objects.filter(
-                email=self.staff_candidate.email
-            ).exists()
-        )
+        invitation = ETGStaffInvitation.objects.get(email=self.staff_candidate.email)
+        self.assertEqual(invitation.invited_by, self.owner)
+        self.assertEqual(invitation.division, "finance")
+        self.assertEqual(invitation.role, "staff")
 
     def test_authenticated_user_can_accept_matching_verified_invitation(self):
         from users.etg_invitations import issue_staff_invitation
