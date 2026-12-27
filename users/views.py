@@ -981,3 +981,127 @@ def etg_staff_profile_update(request, user_id):
             )
     django_messages.success(request, f"ETG profile updated for {target.username}. Account permissions and marketplace details were not changed.")
     return redirect("etg_access_control_centre")
+
+
+
+@login_required(login_url="/etg/login/")
+def etg_strategic_objectives(request):
+    """Owner-managed division objectives; assigned staff can report their own progress."""
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from django.shortcuts import get_object_or_404
+    from django.utils import timezone
+    from .access_control import DIVISIONS, has_division_access
+    from .models import ETGStrategicObjective, ETGStrategicObjectiveEvent
+
+    if not request.user.is_staff or not request.user.is_active:
+        raise PermissionDenied
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+        if action == "create":
+            if not request.user.is_superuser:
+                raise PermissionDenied
+            title = (request.POST.get("title") or "").strip()
+            description = (request.POST.get("description") or "").strip()
+            division = (request.POST.get("division") or "").strip()
+            owner_id = (request.POST.get("owner") or "").strip()
+            target_raw = (request.POST.get("target_date") or "").strip()
+            valid_divisions = {slug for slug, _label in DIVISIONS}
+            if not title or len(title) > 180 or len(description) > 3000 or division not in valid_divisions:
+                django_messages.error(request, "Enter a valid objective title, description and division.")
+                return redirect("etg_strategic_objectives")
+            owner = get_object_or_404(User, pk=owner_id, is_staff=True, is_active=True)
+            if not has_division_access(owner, division, "staff"):
+                django_messages.error(request, "The selected objective owner needs staff-level access to that division.")
+                return redirect("etg_strategic_objectives")
+            target_date = None
+            if target_raw:
+                try:
+                    target_date = timezone.datetime.strptime(target_raw, "%Y-%m-%d").date()
+                except ValueError:
+                    django_messages.error(request, "Enter a valid target date.")
+                    return redirect("etg_strategic_objectives")
+            with transaction.atomic():
+                objective = ETGStrategicObjective.objects.create(
+                    title=title, description=description, division=division,
+                    owner=owner, created_by=request.user, target_date=target_date,
+                )
+                ETGStrategicObjectiveEvent.objects.create(
+                    objective=objective, actor=request.user, action="created",
+                    new_progress=0, note="Strategic objective created.",
+                )
+            django_messages.success(request, "Strategic objective created and assigned.")
+            return redirect("etg_strategic_objectives")
+
+        if action == "update_progress":
+            note = (request.POST.get("note") or "").strip()
+            try:
+                progress = int(request.POST.get("progress", ""))
+            except (TypeError, ValueError):
+                progress = -1
+            if progress < 0 or progress > 100 or len(note) > 1000:
+                django_messages.error(request, "Progress must be between 0 and 100; notes are limited to 1,000 characters.")
+                return redirect("etg_strategic_objectives")
+            with transaction.atomic():
+                objective = get_object_or_404(
+                    ETGStrategicObjective.objects.select_for_update(),
+                    pk=request.POST.get("objective_id"),
+                )
+                if objective.owner_id != request.user.pk or not has_division_access(
+                    request.user, objective.division, "staff"
+                ):
+                    raise PermissionDenied
+                if progress == 100 and not request.user.is_superuser:
+                    django_messages.error(request, "Only the group owner can formally mark an objective 100% complete.")
+                    return redirect("etg_strategic_objectives")
+                previous = objective.progress_percent
+                if request.user.is_superuser:
+                    status_value = (request.POST.get("status") or objective.status).strip()
+                    if status_value not in ETGStrategicObjective.Status.values:
+                        django_messages.error(request, "Choose a valid objective status.")
+                        return redirect("etg_strategic_objectives")
+                    objective.status = status_value
+                else:
+                    objective.status = (
+                        ETGStrategicObjective.Status.AT_RISK
+                        if request.POST.get("status") == "at_risk"
+                        else ETGStrategicObjective.Status.ACTIVE
+                    )
+                objective.progress_percent = progress
+                if objective.status == ETGStrategicObjective.Status.COMPLETED and progress != 100:
+                    django_messages.error(request, "A completed objective must have 100% progress.")
+                    return redirect("etg_strategic_objectives")
+                objective.save(update_fields=("progress_percent", "status", "updated_at"))
+                if previous != progress or note or request.POST.get("status"):
+                    ETGStrategicObjectiveEvent.objects.create(
+                        objective=objective, actor=request.user, action="progress_updated",
+                        previous_progress=previous, new_progress=progress, note=note,
+                    )
+            django_messages.success(request, "Objective progress updated.")
+            return redirect("etg_strategic_objectives")
+
+        django_messages.error(request, "Choose a valid objective action.")
+        return redirect("etg_strategic_objectives")
+
+    if request.user.is_superuser:
+        objectives = ETGStrategicObjective.objects.select_related("owner", "created_by").all()
+        staff_members = User.objects.filter(is_staff=True, is_active=True).order_by("username")
+    else:
+        objectives = ETGStrategicObjective.objects.filter(
+            owner=request.user
+        ).select_related("owner", "created_by")
+        staff_members = User.objects.none()
+    objectives = objectives.order_by("target_date", "-updated_at", "-pk")[:200]
+    objective_ids = [item.pk for item in objectives]
+    events = ETGStrategicObjectiveEvent.objects.filter(
+        objective_id__in=objective_ids
+    ).select_related("actor", "objective").order_by("-occurred_at")[:100]
+    return render(request, "users/etg_strategic_objectives.html", {
+        "objectives": objectives,
+        "staff_members": staff_members,
+        "divisions": DIVISIONS,
+        "status_choices": ETGStrategicObjective.Status.choices,
+        "events": events,
+        "can_create_objectives": request.user.is_superuser,
+    })
