@@ -4012,3 +4012,13 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Follow-up auditability hardening: delivery quotes now retain immutable snapshots of the exact seller/customer coordinates used and the base, per-kilometre and minimum tariff values. Added data-preserving migration `shipping.0017_delivery_quote_snapshots`; it refuses to invent missing historical GPS inputs.
 - Tariff selection now prefers an active seller-country-specific zone tariff and uses a global tariff only as fallback.
 
+## 2026-12-27 — Delivery quote integration with order checkout
+
+- Added immutable `shipping.OrderDeliveryLeg` and migration `shipping.0018_order_delivery_leg` to attach one quote to one seller delivery leg and prevent quote reuse.
+- Marketplace checkout now requires one unexpired customer-owned delivery quote per distinct seller. It validates seller coverage, currency, single customer destination, current seller location verification and unchanged route coordinates.
+- Checkout adds accepted delivery fees to `Order.shipping_fee` and `Order.total`; existing payment initialization reads `Order.total`, so the central collection amount includes accepted delivery charges.
+- Order API responses expose a customer-safe delivery-leg breakdown with seller name, road distance, currency and fee, without exact GPS coordinates.
+- Updated seller checkout tests for mandatory quote use and delivery fee inclusion; added a regression test that seller-backed checkout cannot bypass delivery pricing.
+- Platform-owned goods still have no verified distribution-point origin and are not charged a seller delivery leg. This needs a separate ETG fulfilment-origin policy before automatic delivery pricing can apply to them.
+- Checkout UI quote selection, live routing-provider configuration, ETG Finance delivery revenue/carrier payable entries, delivery-fee refund allocation and final exact-commit CI remain outstanding. No production migrations, deployment or live payments were performed.
+
