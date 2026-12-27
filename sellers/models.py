@@ -24,6 +24,18 @@ class SellerProfile(models.Model):
     country_code = models.CharField(max_length=2, default="UG")
     default_currency = models.CharField(max_length=3, default="UGX")
 
+    # Seller collection point used for delivery quotations. Coordinates are
+    # seller-submitted and must be verified before they can be billed against.
+    store_address = models.CharField(max_length=500, blank=True)
+    store_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    store_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    store_location_verified = models.BooleanField(default=False)
+    store_location_verified_at = models.DateTimeField(null=True, blank=True)
+    store_location_verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="verified_seller_store_locations",
+    )
+
     status = models.CharField(
         max_length=12,
         choices=Status.choices,
@@ -53,6 +65,30 @@ class SellerProfile(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        # Any seller edit to the collection point invalidates prior verification.
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).values(
+                "store_address", "store_latitude", "store_longitude"
+            ).first()
+            if previous and any(previous[field] != getattr(self, field) for field in previous):
+                self.store_location_verified = False
+                self.store_location_verified_at = None
+                self.store_location_verified_by = None
+        if (self.store_latitude is None) != (self.store_longitude is None):
+            raise ValueError("Store latitude and longitude must be supplied together.")
+        if self.store_latitude is not None:
+            if not Decimal("-90") <= self.store_latitude <= Decimal("90"):
+                raise ValueError("Store latitude is outside the valid range.")
+            if not Decimal("-180") <= self.store_longitude <= Decimal("180"):
+                raise ValueError("Store longitude is outside the valid range.")
+        if self.store_location_verified and (
+            self.store_latitude is None or not self.store_address.strip()
+            or not self.store_location_verified_at or not self.store_location_verified_by_id
+        ):
+            raise ValueError("A verified store location requires coordinates, address and verification audit details.")
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.store_name
