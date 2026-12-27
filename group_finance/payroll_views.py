@@ -17,7 +17,7 @@ from .models import (
 from .permissions import ETGFinancePermission, ETGFinanceSupervisorPermission
 from .payroll import (
     approve_payroll_run, approve_staff_compensation, create_payroll_run,
-    settle_payroll_line,
+    deactivate_staff_compensation, settle_payroll_line,
 )
 
 User = get_user_model()
@@ -200,6 +200,20 @@ class StaffCompensationListCreateView(APIView):
                          "base_salary": str(item.base_salary), "currency": item.currency,
                          "effective_from": item.effective_from.isoformat(),
                          "status": "awaiting_independent_approval"}, status=201)
+
+
+class StaffCompensationDeactivateView(APIView):
+    permission_classes = [ETGFinanceSupervisorPermission]
+    etg_sensitive_action = True
+
+    def post(self, request, pk):
+        try:
+            item = deactivate_staff_compensation(pk, request.user)
+        except StaffCompensation.DoesNotExist:
+            return Response({"detail": "Salary terms not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response({"id": item.pk, "is_active": False})
 
 
 class StaffCompensationApproveView(APIView):
