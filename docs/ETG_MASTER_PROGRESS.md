@@ -3690,3 +3690,8 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 - The safe path remains a separately provisioned target database, a checksummed and restorable source backup, explicit identity conflict resolution, and a dry-run/idempotent data-transfer rehearsal.
 - Production PostgreSQL state and backup ownership remain unverified. No production database credentials or connection were available in this read-only repository review.
 - Do not run production migrations, transfer legacy records, change Render migration settings, or perform cutover without separate explicit approval.
+
+
+## Application Health & Quality Centre — initial slice
+
+Implemented a staff-only read-only overview at `/business-os/health/`. It checks database connectivity with a read-only query, inspects unapplied migration state without running migrations, and reports email, media-storage and cache configuration without exposing secrets. Worker and external-provider health remain explicitly unverified until heartbeat/probe mechanisms exist. The public `/health/` route remains a minimal liveness endpoint. Access, cache-control and disclosure boundaries are covered in `config/test_health.py`; scope and remaining work are documented in `docs/ETG_HEALTH_QUALITY_CENTRE.md`. This is an initial operational visibility slice, not a complete monitoring platform.
