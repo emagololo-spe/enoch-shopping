@@ -660,6 +660,7 @@ def etg_product_governance(request):
     })
 
 
+@staff_member_required
 def business_os(request):
     """
     Read-only ETG Business OS overview.
