@@ -136,3 +136,18 @@ The ETG group dashboard and ETG account profile now require Django staff authori
 - Regression tests cover non-staff denial for ETG dashboard/profile and host-specific worker headers.
 
 CI remains the release gate. Separate hostnames, staff account provisioning and real-device installation/offline verification are still pending.
+
+## Dedicated ETG staff sign-in — 2026-12-27
+
+Status: **implemented in code; CI verification pending**.
+
+- Added a separate ETG staff sign-in route at `/etg/login/` and a dedicated group-branded sign-in page.
+- The form accepts an ETG staff username or email address and authenticates through Django's standard session authentication.
+- The form rejects marketplace-only customer/seller accounts. ETG dashboard and group profile redirect unauthenticated visitors to this ETG sign-in route.
+- Existing marketplace sign-in and public registration routes remain unchanged.
+- Added regression tests for staff sign-in, email-based sign-in, customer denial, and protected-page redirects.
+- The ETG profile now describes the dedicated staff sign-in and separate group profile accurately.
+
+Important architecture boundary: ETG and Shopping still share the Django user table and password identity records. The separate login page and staff-only authorization separate the workspace experience, not the underlying identity database. Host-only cookies provide independent browser sessions only after the two HTTPS hostnames are configured. Staff accounts must be provisioned by an authorised owner; public marketplace registration never grants ETG staff status.
+
+Next: verify the new authentication tests in CI, then add an owner-controlled staff onboarding workflow with invitation expiry, one-time token hashing, explicit staff approval and audit history. Do not expose an ETG public registration form or automatically promote marketplace users.
