@@ -420,6 +420,8 @@ ETG_TRADE_SCAN_POLL_SECONDS = int(os.getenv("ETG_TRADE_SCAN_POLL_SECONDS", "5"))
 # General media malware scanning is independent from trade-evidence scanning.
 # Seller product-image uploads remain disabled until durable storage and a live scanner are verified.
 ETG_PRODUCT_IMAGE_UPLOAD_ENABLED = os.getenv("ETG_PRODUCT_IMAGE_UPLOAD_ENABLED", "false").lower() in {"1", "true", "yes"}
+ETG_MEDIA_IMAGE_MAX_BYTES = int(os.getenv("ETG_MEDIA_IMAGE_MAX_BYTES", str(5 * 1024 * 1024)))
+ETG_MEDIA_VIDEO_MAX_BYTES = int(os.getenv("ETG_MEDIA_VIDEO_MAX_BYTES", str(100 * 1024 * 1024)))
 ETG_MEDIA_SCAN_ENABLED = os.getenv("ETG_MEDIA_SCAN_ENABLED", "false").lower() in {"1", "true", "yes"}
 ETG_MEDIA_SCAN_CLAMAV_HOST = os.getenv("ETG_MEDIA_SCAN_CLAMAV_HOST", "").strip()
 ETG_MEDIA_SCAN_CLAMAV_PORT = int(os.getenv("ETG_MEDIA_SCAN_CLAMAV_PORT", "3310"))
