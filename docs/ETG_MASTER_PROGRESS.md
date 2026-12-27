@@ -3669,3 +3669,24 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
   change account roles, marketplace permissions, payment flows or production
   data.
 - CI for this follow-up change must complete before it is marked verified.
+
+
+## Official ETG logo rollout (2026-12-27)
+
+- Approved corporate name: **ELEVATE TECHNOLOGIES GROUP (ETG)**.
+- Official slogan: **“Building Technology. Connecting Africa. Empowering the World.”**
+- Added the scalable corporate logo asset at `storefront/static/storefront/pwa/etg-logo.svg` with the corrected company name, globe/orbit/ETG mark and slogan.
+- Applied the logo to the ETG group dashboard header and dedicated ETG staff sign-in page.
+- Updated the ETG PWA install icon and manifest description to match the corporate mark and slogan.
+- Updated the dashboard footer slogan and dashboard image-parity checklist.
+- Enock Shopping remains a distinct marketplace product with its own product branding.
+- Latest logo-rollout CI run for the then-current commit passed Django system check and migration consistency check; automated tests were still running at the time of this note. Final CI and responsive browser verification remain pending.
+- No production deployment, production migration or live service activation was performed.
+
+## Gate 0 database safety — current blocker review (2026-12-27)
+
+- Re-read `docs/ETG_MIGRATION_RECOVERY_REPORT.md` and `docs/ETG_IMPLEMENTATION_ROADMAP.md` before continuing the full-system completion work.
+- The local legacy `shop_*` database is not compatible with an in-place migration to the current `users.User` auth model: the restored-copy rehearsal previously failed with `InconsistentMigrationHistory` because `admin.0001_initial` is recorded before its dependency `users.0001_initial`.
+- The safe path remains a separately provisioned target database, a checksummed and restorable source backup, explicit identity conflict resolution, and a dry-run/idempotent data-transfer rehearsal.
+- Production PostgreSQL state and backup ownership remain unverified. No production database credentials or connection were available in this read-only repository review.
+- Do not run production migrations, transfer legacy records, change Render migration settings, or perform cutover without separate explicit approval.
