@@ -4033,3 +4033,14 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - QR regression review: the shipment QR + shipment-bound OTP + separate delivery-proof workflow remains in place. GPS delivery quotes and Finance posting do not change shipment QR semantics. Payment-receipt QR remains a separate future feature.
 - Migration and test suite have not been run against the user's Codespace or production database. Exact-current-commit CI verification is pending.
 
+
+
+## 2026-12-27 — Independent delivery partner self-registration foundation
+
+- Added authenticated self-registration for an existing Enock Shopping account at `POST /api/shipping/delivery-partners/applications/`; applicants do not receive ETG staff privileges or a separate login.
+- Added private application status retrieval at `GET /api/shipping/delivery-partners/applications/`.
+- Applications capture legal name, contact phone, transport mode, service area and (for motor vehicles) licence and registration details. Terms acceptance is required.
+- Added pending/approved/rejected/suspended application lifecycle fields and a Group Owner-only review endpoint. Decisions are recorded in Django's admin audit log.
+- Approval is not yet a dispatch credential, job assignment, verified payout destination or permission to receive automatic transfers. No identity document uploads or raw bank/mobile-money numbers are collected in this stage.
+- Next: connect approved applicants to the independent dispatch/job pool, add provider-verified payout recipient profiles, courier earnings/payable ledger, customer-confirmed QR/OTP completion, and sandboxed disbursement adapter.
+- No production migration, deployment or live payout was performed. Exact-commit CI verification is pending.
