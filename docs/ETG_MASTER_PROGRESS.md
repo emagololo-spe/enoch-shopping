@@ -3935,3 +3935,14 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Corrected the service hub to be publicly discoverable while keeping staff destinations hidden for non-staff and enforcing access at the destination.
 - Restored `@staff_member_required` on the Business OS view so anonymous and ordinary customer requests are redirected to staff login.
 - These fixes are committed in `20628f44884775850fbfbbe021a46f7f44b56a63`. The exact latest commit's CI result remains pending; do not mark the feature tested until a successful full test run completes.
+
+## ETG marketing and customer acquisition strategy — 2026-12-27
+
+- Added `docs/ETG_MARKETING_AND_GROWTH_STRATEGY.md` as a permanent Group Marketing strategy and operating specification.
+- Established a Uganda-first market sequence, followed by East Africa, Africa and international markets only when product availability and local readiness are verified.
+- Defined channel roles for Facebook, Instagram, TikTok, YouTube, LinkedIn, WhatsApp Business, website/SEO and permission-based email.
+- Defined content pillars, a campaign brief and approval lifecycle, brand/security controls, metrics, and an initial 30-day zero-ad-spend pilot.
+- Added product marketing readiness gates and explicit restrictions against misleading availability, earnings, payment, delivery or testimonial claims.
+- ChatGPT's role is to prepare and analyse marketing materials; no publishing, customer contact, paid advertising or spending occurs without explicit approval.
+- No external accounts were created, no content was published and no advertising spend was made.
+- This is a strategy/documentation milestone, not a live marketing campaign.
