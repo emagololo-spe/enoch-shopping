@@ -492,3 +492,30 @@ class SellerStoreLocationTests(APITestCase):
         self.assertFalse(self.seller.store_location_verified)
         self.assertIsNone(self.seller.store_location_verified_at)
         self.assertIsNone(self.seller.store_location_verified_by)
+
+
+class SellerStoreLocationPrivacyTests(APITestCase):
+    def setUp(self):
+        self.seller_user = User.objects.create_user(username="private-gps-seller")
+        self.other_user = User.objects.create_user(username="private-gps-other")
+        self.seller = SellerProfile.objects.create(
+            user=self.seller_user, store_name="Private GPS Store", store_slug="private-gps-store",
+            store_address="Private collection point",
+            store_latitude="0.932100", store_longitude="33.950200",
+        )
+
+    def test_public_seller_profile_does_not_expose_store_coordinates(self):
+        response = self.client.get(f"/api/sellers/{self.seller.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("store_latitude", response.data)
+        self.assertNotIn("store_longitude", response.data)
+        self.assertNotIn("store_address", response.data)
+
+    def test_only_seller_owner_can_read_private_store_location(self):
+        self.client.force_authenticate(self.other_user)
+        response = self.client.get(f"/api/sellers/{self.seller.pk}/store-location/")
+        self.assertEqual(response.status_code, 403)
+        self.client.force_authenticate(self.seller_user)
+        response = self.client.get(f"/api/sellers/{self.seller.pk}/store-location/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["store_latitude"], "0.932100")
