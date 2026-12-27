@@ -3727,3 +3727,13 @@ Added a read-only ETG staff directory to the owner-only Division Access Control 
 ### Follow-up boundary
 
 Staff suspension/offboarding remains a separate workflow. It must preserve the shared marketplace account and related records, revoke ETG group access with an audit event, prevent self-lockout and last-superuser removal, and require explicit owner confirmation. Do not implement account deletion as offboarding.
+
+## Codespaces local auto-start and browser access — 2026-12-27
+
+- Updated `.devcontainer/devcontainer.json` to automatically open forwarded private port 8000 in the browser and run a startup script after the Codespace starts.
+- Added `.devcontainer/start-dev-server.sh`: runs Django checks, migrates only an isolated local `.local-dev.sqlite3`, and starts `runserver 0.0.0.0:8000` in the background. Logs: `/tmp/etg-django.log`.
+- Added `.local-dev.sqlite3` to `.gitignore`; it is not a production database and is not committed.
+- Updated README Codespaces instructions. Browser users must open the forwarded port URL; `0.0.0.0:8000` is only the server bind address.
+- Codespaces must pull the branch and rebuild the devcontainer once to apply configuration changes.
+- CI for the new Codespaces commits is running; do not claim it passed until the workflow for the latest branch SHA completes.
+- No Render settings, production database, production migrations, payments or deployment were changed.
