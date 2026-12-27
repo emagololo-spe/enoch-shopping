@@ -3745,3 +3745,11 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Self-offboarding and all superuser targets are blocked. Non-owners cannot invoke the endpoint. Each successful action records a Django admin audit entry identifying the target and the ETG groups removed.
 - Added regression tests for customer-role preservation, unrelated group retention, audit logging, non-owner denial, self/superuser protection and required confirmation.
 - Verification is pending on GitHub Actions for the latest commit. No production database, migrations, payment activation or deployment was performed.
+
+## Codespaces marketplace missing-table repair — 2026-12-27
+
+- Investigated user screenshot: `OperationalError: no such table: catalog_category` on the marketplace.
+- Catalog schema migrations exist (`catalog.0001_initial`, `0002_initial`, `0003_productimage`). The likely cause is a stale Django server process started before the Codespaces `DATABASE_URL` override: the startup script could migrate `.local-dev.sqlite3` and then leave that older process serving requests against the default `db.sqlite3`.
+- Updated `.devcontainer/start-dev-server.sh` to report the selected local database, display the migration plan, apply migrations to the isolated local SQLite DB, stop the stale Codespaces Django server on port 8000, and restart it with the same environment.
+- The script does not target Render/PostgreSQL or run production migrations. It only uses `.local-dev.sqlite3`.
+- Await GitHub Actions verification for the latest commit. User must pull the change and run the startup script or rebuild Codespace to apply it.
