@@ -268,6 +268,7 @@ class ProductImageUploadAPITests(APITestCase):
             ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=False,
             ETG_MEDIA_STORAGE_ENABLED=True,
             ETG_MEDIA_SCAN_ENABLED=True,
+            ETG_MEDIA_SCAN_CLAMAV_HOST="clamav",
         ):
             response = self.client.post(self.url, {}, format="multipart")
         self.assertEqual(response.status_code, 503)
@@ -293,6 +294,7 @@ class ProductImageUploadAPITests(APITestCase):
             ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=True,
             ETG_MEDIA_STORAGE_ENABLED=True,
             ETG_MEDIA_SCAN_ENABLED=True,
+            ETG_MEDIA_SCAN_CLAMAV_HOST="clamav",
         ):
             response = self.client.post(self.url, {}, format="multipart")
         self.assertEqual(response.status_code, 403)
@@ -319,6 +321,7 @@ class ProductImageUploadAPITests(APITestCase):
             ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=True,
             ETG_MEDIA_STORAGE_ENABLED=True,
             ETG_MEDIA_SCAN_ENABLED=True,
+            ETG_MEDIA_SCAN_CLAMAV_HOST="clamav",
         ):
             response = self.client.post(
                 f"/api/catalog/products/{other_product.pk}/images/upload/",
@@ -345,6 +348,7 @@ class ProductImageUploadAPITests(APITestCase):
             ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=True,
             ETG_MEDIA_STORAGE_ENABLED=True,
             ETG_MEDIA_SCAN_ENABLED=True,
+            ETG_MEDIA_SCAN_CLAMAV_HOST="clamav",
         ), patch(
             "integrations.general_media_storage.store_quarantined_general_media_upload",
             return_value=quarantined,
