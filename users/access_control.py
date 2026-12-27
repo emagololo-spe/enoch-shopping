@@ -22,7 +22,7 @@ DIVISIONS = (
 DIVISION_SLUGS = frozenset(slug for slug, _label in DIVISIONS)
 DIVISION_ROLES = ("owner", "supervisor", "staff", "viewer")
 ROLE_RANK = {"viewer": 1, "staff": 2, "supervisor": 3, "owner": 4}
-GLOBAL_ADMIN_GROUP = "ETG:GROUP:ADMIN"
+GLOBAL_ADMIN_GROUP = "ETG:GROUP:ADMIN"\nHR_ADMIN_GROUP = "ETG:GROUP:HR"
 
 
 def division_group_name(division, role):
