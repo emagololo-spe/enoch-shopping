@@ -1,0 +1,60 @@
+# Enock Shopping GPS Distance and Transport Pricing
+
+**Status:** Foundation implemented; checkout integration is not yet enabled.  
+**Owner:** ELEVATE TECHNOLOGIES GROUP (ETG)  
+**Currency launch target:** UGX
+
+## Customer and seller experience
+
+1. A seller records a verified store/collection-point pin (latitude and longitude), with an address fallback.
+2. At checkout, a customer can grant browser GPS permission or manually choose a delivery pin and enter an address.
+3. The server obtains a road route from an explicitly configured HTTPS routing provider. Customer-supplied distance or fee values are never trusted.
+4. The server applies ETG-approved pricing rules and returns a transparent quote before order confirmation.
+5. The accepted quote is snapshotted on the order. Changes to a seller location or future pricing rules must not rewrite an existing order.
+6. If the route cannot be verified, the system requests manual delivery review or an approved address-based quote. It must not silently charge using straight-line distance.
+
+## Pricing policy
+
+A future owner-controlled delivery policy must define currency, base fee, rate per road kilometre, minimum fee, supported delivery zones, maximum service distance, bulky/fragile/weight surcharges, rounding, quote expiry and manual-review thresholds. Do not hardcode a public rate or accept rate/minimum values from the customer.
+
+The initial formula is: fee = max(minimum fee, base fee + road distance in kilometres multiplied by the approved rate per kilometre). The result rounds up to a whole currency unit. Rates are configuration inputs; illustrative rates are not approved tariffs.
+
+## Multiple sellers
+
+For an order with items from different sellers, create a seller-scoped fulfilment/delivery leg for each distinct collection point. Quote each leg independently, then sum the leg fees into the order shipping fee. Items sold directly by Enock Shopping use an ETG-controlled warehouse/collection point. A single customer destination is shared across legs. The customer sees the per-store breakdown and total before paying.
+
+## Central payment and finance
+
+- Order.total remains authoritative: merchandise subtotal + approved delivery fees + any assessed tax.
+- Payment initialization already uses order.total; after checkout integration, this naturally includes delivery charges.
+- Keep transport charges separate from merchandise and seller commission liabilities in the finance ledger.
+- Record who provides/earns the delivery fee (ETG fleet, third-party carrier or seller-arranged delivery), carrier cost, customer charge, margin, currency, quote/provider reference and settlement evidence.
+- Reconcile central collections and carrier payments independently. Never assume all transport revenue belongs to ETG where a carrier/seller is entitled to a share.
+- No live collection or disbursement is authorized by this design.
+
+## Privacy, fraud and safety
+
+- Request GPS only after a clear user action and explain why it is needed. Allow manual pin/address entry.
+- Use customer destination coordinates only for quoting and fulfilment, restrict access to authorised order participants, and apply retention/deletion rules.
+- Validate coordinate ranges, route response shape, distance and duration. Enforce HTTPS and bounded request timeouts.
+- Do not expose private routing credentials or provider responses to customers.
+- Prevent client-side price tampering by calculating the quote on the server.
+- Snapshot the approved quote on order creation; use quote expiry and re-quote confirmation when the destination or cart changes.
+- Apply rate limits and anti-abuse controls to route requests.
+
+## Foundation delivered
+
+- shipping/distance.py validates coordinates, requests a road route from a configured HTTPS OSRM-compatible endpoint, rejects missing/invalid routes and calculates a deterministic transport fee.
+- shipping/test_distance.py covers invalid coordinates, fail-closed provider configuration, HTTPS enforcement, route parsing, no-route behaviour, fee calculation, rounding and minimum fees.
+- The routing service is not configured by default. No third-party endpoint, live customer location collection, seller coordinates, delivery tariff, checkout integration, ledger posting or payment activation has been added in this foundation increment.
+
+## Remaining implementation gates
+
+1. Seller store GPS/address profile and seller-controlled location update workflow with verification/audit.
+2. Customer delivery pin/address consent and checkout UI/API.
+3. Owner-managed delivery pricing policy and quote endpoint with expiry, distance/service-area limits and multiple seller legs.
+4. Immutable order delivery quote snapshots and checkout total integration.
+5. Finance ledger classification, carrier payable/cost reconciliation, refund/cancellation allocation and reporting.
+6. Automated tests for permissions, spoofed client fees, multiple sellers, stale quotes, route failures, order totals and payment amount matching.
+7. Configure and contract-test a routing provider; review availability, pricing, privacy terms and Uganda road coverage.
+8. Complete staging/sandbox tests and obtain explicit owner approval before production migration, deployment or real-money collection.
