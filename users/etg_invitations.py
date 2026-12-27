@@ -9,11 +9,11 @@ from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
-from .access_control import DIVISION_SLUGS, DIVISION_ROLES, division_group_name
+from .access_control import DIVISION_SLUGS, DIVISION_ROLES, HR_ADMIN_GROUP, division_group_name
 from .models import ETGStaffInvitation, ETGStaffInvitationEvent, ETGAccountProfile
 
 
-DEFAULT_INVITATION_HOURS = 72
+DEFAULT_INVITATION_HOURS = 72\n\n\ndef _can_manage_invitations(actor):\n    return (\n        getattr(actor, "is_authenticated", False)\n        and getattr(actor, "is_active", False)\n        and (actor.is_superuser or (actor.is_staff and actor.groups.filter(name=HR_ADMIN_GROUP).exists()))\n    )
 
 
 def _token_digest(token):
