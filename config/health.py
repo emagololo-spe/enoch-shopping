@@ -1,7 +1,8 @@
 """Read-only ETG application health and operational readiness views."""
 
 from django.conf import settings
-from django.contrib.auth.decorators import user_passes_test
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from users.access_control import has_division_access
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
@@ -52,16 +53,15 @@ def _configuration_status():
 
 
 @never_cache
-@user_passes_test(
-    lambda user: (
-        user.is_superuser
-        or has_division_access(user, "infrastructure", "supervisor")
-        or has_division_access(user, "business-os", "owner")
-    ),
-    login_url="/etg/login/",
-)
+@login_required(login_url="/etg/login/")
 def etg_health_centre(request):
     """Staff-only, read-only operational overview. Never runs migrations or writes data."""
+    if not (
+        request.user.is_superuser
+        or has_division_access(request.user, "infrastructure", "supervisor")
+        or has_division_access(request.user, "business-os", "owner")
+    ):
+        raise PermissionDenied
     checks = [_database_status(), _migration_status(), *_configuration_status()]
     return render(request, "storefront/etg_health_centre.html", {
         "checks": checks,
