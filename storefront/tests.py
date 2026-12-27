@@ -21,8 +21,8 @@ class ETGDashboardRoutingTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "ELEVATE TECHNOLOGIES GROUP")
-        self.assertContains(response, "Elevating the World Through Technology.")
-        self.assertNotContains(response, "Building Technology. Connecting Africa. Empowering the World.")
+        self.assertContains(response, "Building Technology. Connecting Africa. Empowering the World.")
+        self.assertNotContains(response, "ENOCK TECHNOLOGIES GROUP")
         self.assertContains(response, "A Global Digital Ecosystem")
         self.assertContains(response, "ETG Products")
         self.assertContains(response, "/learn/")
