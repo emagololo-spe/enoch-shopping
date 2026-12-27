@@ -198,3 +198,79 @@ from .models import MarketplaceCommissionPostingMap
 @admin.register(MarketplaceCommissionPostingMap)
 class MarketplaceCommissionPostingMapAdmin(admin.ModelAdmin):
     list_display = ("clearing_asset_account", "commission_income_account", "seller_payable_account", "is_active", "updated_at")
+
+
+from .models import EmployeePaymentProfile, StaffCompensation, PayrollRun, PayrollLine, PayrollEvent
+
+
+@admin.register(EmployeePaymentProfile)
+class EmployeePaymentProfileAdmin(admin.ModelAdmin):
+    list_display = ("user", "method", "masked_destination", "is_verified", "verified_by", "verified_at")
+    list_filter = ("method", "is_verified")
+    search_fields = ("user__username", "user__email", "masked_destination")
+    readonly_fields = ("user", "method", "masked_destination", "provider_recipient_reference", "is_verified", "verified_by", "verified_at", "updated_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(StaffCompensation)
+class StaffCompensationAdmin(admin.ModelAdmin):
+    list_display = ("employee", "base_salary", "currency", "frequency", "effective_from", "is_active", "approved_by")
+    list_filter = ("currency", "frequency", "is_active")
+    search_fields = ("employee__username", "employee__email")
+    readonly_fields = ("employee", "base_salary", "currency", "frequency", "effective_from", "is_active", "created_by", "approved_by", "approved_at", "created_at", "updated_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class PayrollLineInline(admin.TabularInline):
+    model = PayrollLine
+    extra = 0
+    can_delete = False
+    readonly_fields = ("employee", "gross_amount", "deductions", "net_amount", "currency", "status", "payment_reference", "evidence_reference", "paid_by", "paid_at")
+
+
+@admin.register(PayrollRun)
+class PayrollRunAdmin(admin.ModelAdmin):
+    list_display = ("id", "period_start", "period_end", "pay_date", "currency", "total_amount", "status", "created_by", "approved_by")
+    list_filter = ("status", "currency")
+    readonly_fields = ("period_start", "period_end", "pay_date", "currency", "total_amount", "status", "created_by", "approved_by", "approved_at", "created_at")
+    inlines = [PayrollLineInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PayrollEvent)
+class PayrollEventAdmin(admin.ModelAdmin):
+    list_display = ("run", "action", "actor", "created_at")
+    readonly_fields = ("run", "actor", "action", "note", "metadata", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
