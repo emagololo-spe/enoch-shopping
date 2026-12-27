@@ -3705,3 +3705,11 @@ Restricted `/business-os/health/` to ETG superusers, infrastructure supervisors/
 ## ETG staff operations — directory foundation
 
 Added a read-only ETG staff directory to the owner-only Division Access Control Centre. It lists active staff accounts, optional ETG profile position/division, assigned ETG division groups, account creation date and last sign-in. Account suspension, employment-status changes, profile editing and offboarding remain separate audited workflows. Added a rendering regression assertion and documented the directory data boundary. CI validation is pending.
+
+## CI repair and ETG staff directory verification — 2026-12-27
+
+- Latest CI run on `03bf2dba` completed with 756 of 757 tests passing. The sole failure showed that a signed-in staff user without Health Centre scope was redirected to the ETG login route (302) instead of receiving the expected forbidden response (403).
+- Updated `config/health.py` to keep unauthenticated users redirected to `/etg/login/`, while explicitly raising `PermissionDenied` for authenticated users without the required infrastructure-supervisor, Business OS owner, or superuser access. Health checks remain read-only.
+- Added a regression test for the ETG staff directory: only active staff accounts are listed, and safe ETG job-title/division fields render; inactive staff and ordinary marketplace customers are excluded.
+- These changes are committed on `solid-invention`. CI must complete successfully on the new branch HEAD before this repair is considered verified. No production database, migration, deployment, or payment setting was changed.
+
