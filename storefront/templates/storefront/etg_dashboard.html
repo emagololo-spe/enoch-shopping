@@ -58,6 +58,7 @@
       <a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a>
       <a class="side-link" href="/business-os/tasks/"><i class="fa-solid fa-list-check"></i> Staff Tasks</a>
       <a class="side-link" href="/business-os/people/"><i class="fa-solid fa-calendar-check"></i> Attendance &amp; Leave</a>
+      {% if request.user.is_superuser %}<a class="side-link" href="/business-os/performance/"><i class="fa-solid fa-chart-column"></i> Staff Performance Reports</a>{% endif %}
       <a class="side-link" href="/business-os/financial-control/"><i class="fa-solid fa-chart-line"></i> ETG Financial Control</a>
       <a class="side-link" href="/business-os/finance-operations/"><i class="fa-solid fa-list-check"></i> Refund &amp; Payout Queues</a>
       <a class="side-link" href="/business-os/ledger-reconciliation/"><i class="fa-solid fa-scale-balanced"></i> Ledger Reconciliation</a>
