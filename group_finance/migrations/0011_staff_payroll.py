@@ -64,6 +64,7 @@ class Migration(migrations.Migration):
                 "constraints": [
                     models.CheckConstraint(condition=models.Q(("period_end__gte", models.F("period_start"))), name="etg_payroll_valid_period"),
                     models.CheckConstraint(condition=models.Q(("total_amount__gte", 0)), name="etg_payroll_total_nonnegative"),
+                    models.UniqueConstraint(fields=("period_start", "period_end", "currency"), name="etg_payroll_period_currency_unique"),
                 ],
             },
         ),
