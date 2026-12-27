@@ -1376,3 +1376,56 @@ def driver_operations_portal(request):
         from django.http import HttpResponseForbidden
         return HttpResponseForbidden("This account is not linked to an active ETG driver profile.")
     return render(request, "shipping/driver_portal.html")
+
+
+class DeliveryPartnerApplicationView(APIView):
+    """Authenticated delivery-partner self-registration and private status view."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from .models import DeliveryPartnerApplication
+        from .serializers import DeliveryPartnerApplicationSerializer
+        application = DeliveryPartnerApplication.objects.filter(user=request.user).first()
+        if not application:
+            return Response({"detail": "No delivery partner application has been submitted."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(DeliveryPartnerApplicationSerializer(application).data)
+
+    def post(self, request):
+        from .models import DeliveryPartnerApplication
+        from .serializers import DeliveryPartnerApplicationSerializer
+        if DeliveryPartnerApplication.objects.filter(user=request.user).exists():
+            return Response({"detail": "An application already exists for this account. Contact ETG Logistics for assistance."}, status=status.HTTP_409_CONFLICT)
+        serializer = DeliveryPartnerApplicationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        application = serializer.save(user=request.user)
+        return Response(DeliveryPartnerApplicationSerializer(application).data, status=status.HTTP_201_CREATED)
+
+
+class DeliveryPartnerApplicationReviewView(APIView):
+    """Group Owner-only application decision; approval never activates payouts."""
+    permission_classes = [permissions.IsAdminUser]
+
+    @transaction.atomic
+    def post(self, request, application_id):
+        from .models import DeliveryPartnerApplication
+        if not request.user.is_superuser:
+            return Response({"detail": "Only the Group Owner can approve delivery partner applications in this release."}, status=status.HTTP_403_FORBIDDEN)
+        application = DeliveryPartnerApplication.objects.select_for_update().filter(pk=application_id).first()
+        if application is None:
+            return Response({"detail": "Application not found."}, status=status.HTTP_404_NOT_FOUND)
+        if application.status != DeliveryPartnerApplication.Status.PENDING:
+            return Response({"detail": "Only pending applications can be reviewed."}, status=status.HTTP_409_CONFLICT)
+        decision = str(request.data.get("decision", "")).strip().lower()
+        note = str(request.data.get("note", "")).strip()
+        if decision not in {"approve", "reject"}:
+            return Response({"detail": "decision must be approve or reject."}, status=status.HTTP_400_BAD_REQUEST)
+        if decision == "reject" and len(note) < 5:
+            return Response({"detail": "Provide a reason of at least five characters when rejecting."}, status=status.HTTP_400_BAD_REQUEST)
+        application.status = DeliveryPartnerApplication.Status.APPROVED if decision == "approve" else DeliveryPartnerApplication.Status.REJECTED
+        application.reviewed_by = request.user
+        application.reviewed_at = timezone.now()
+        application.review_note = note[:1000]
+        application.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_note"])
+        LogEntry.objects.log_action(user_id=request.user.pk, content_type_id=ContentType.objects.get_for_model(application).pk, object_id=application.pk, object_repr=str(application)[:200], action_flag=CHANGE, change_message=f"Delivery partner application {decision}: {note[:500]}")
+        from .serializers import DeliveryPartnerApplicationSerializer
+        return Response(DeliveryPartnerApplicationSerializer(application).data)
