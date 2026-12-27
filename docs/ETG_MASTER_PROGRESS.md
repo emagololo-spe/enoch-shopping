@@ -3982,3 +3982,9 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Added tests for manual address entry, GPS consent enforcement, timestamp recording, cross-customer privacy and invalid coordinate rejection.
 - No browser GPS prompt, map component, checkout integration, route quote, delivery tariff or payment change has been enabled.
 - Migration is committed only and has not been applied to any database.
+
+
+### Additional seller GPS privacy hardening
+- Added private `GET/PATCH /api/sellers/{id}/store-location/` endpoint for seller owners and authorised ETG staff.
+- Exact address and coordinates are write-only in public seller profile representations and cannot be scraped from seller directory/profile APIs.
+- Added tests for public redaction and cross-customer denial.
