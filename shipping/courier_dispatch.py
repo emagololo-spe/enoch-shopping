@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from users.access_control import has_division_access
-from .models import CourierDispatchEvent, CourierDispatchJob, DeliveryPartnerApplication, Shipment
+from .models import CourierDispatchEvent, CourierDispatchJob, DeliveryPartnerApplication, FleetDriver, Shipment, ShipmentAssignment
 
 
 def _is_logistics_supervisor(user):
@@ -93,6 +93,8 @@ class CourierJobPublishView(APIView):
             existing = CourierDispatchJob.objects.filter(shipment=shipment).first()
             if existing:
                 return Response({"detail": "A courier job record already exists for this shipment.", "job_id": existing.pk, "status": existing.status}, status=status.HTTP_409_CONFLICT)
+            if ShipmentAssignment.objects.filter(shipment=shipment, active=True).exists():
+                return Response({"detail": "This shipment is already assigned through the fleet dispatch workflow."}, status=status.HTTP_409_CONFLICT)
             job = CourierDispatchJob.objects.create(shipment=shipment, opened_by=request.user)
             CourierDispatchEvent.objects.create(job=job, actor=request.user, action="opened", detail="Published to the approved independent courier pool.")
         return Response(_job_summary(job), status=status.HTTP_201_CREATED)
@@ -120,6 +122,10 @@ class CourierJobAcceptView(APIView):
             return Response({"detail": "This job is no longer available."}, status=status.HTTP_409_CONFLICT)
         if job.shipment.status not in {Shipment.Status.PROCESSING, Shipment.Status.PICKED_UP}:
             return Response({"detail": "The shipment is no longer eligible for courier acceptance."}, status=status.HTTP_409_CONFLICT)
+        if ShipmentAssignment.objects.filter(shipment=job.shipment, active=True).exists():
+            return Response({"detail": "This shipment is assigned through the fleet dispatch workflow."}, status=status.HTTP_409_CONFLICT)
+        if FleetDriver.objects.filter(user=request.user, active=True, partner__active=True, assignments__active=True).exists():
+            return Response({"detail": "This account already has an active fleet delivery assignment."}, status=status.HTTP_409_CONFLICT)
         if CourierDispatchJob.objects.filter(
             accepted_by=application, status=CourierDispatchJob.Status.ACCEPTED
         ).exclude(pk=job.pk).exists():
