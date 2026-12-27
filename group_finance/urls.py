@@ -2,7 +2,7 @@ from django.urls import path
 
 from .payroll_views import (
     EmployeePaymentProfileSelfView, FinancePaymentProfileVerificationView,
-    StaffCompensationListCreateView, StaffCompensationApproveView,
+    StaffCompensationListCreateView, StaffCompensationApproveView, StaffCompensationDeactivateView,
     PayrollRunListCreateView, PayrollRunApproveView, PayrollLineSettleView,
 )
 from .views import (
@@ -18,6 +18,7 @@ urlpatterns = [
     path("staff/payment-profiles/<int:user_id>/verify/", FinancePaymentProfileVerificationView.as_view(), name="etg-staff-payment-profile-verify"),
     path("staff/compensation/", StaffCompensationListCreateView.as_view(), name="etg-staff-compensation"),
     path("staff/compensation/<int:pk>/approve/", StaffCompensationApproveView.as_view(), name="etg-staff-compensation-approve"),
+    path("staff/compensation/<int:pk>/deactivate/", StaffCompensationDeactivateView.as_view(), name="etg-staff-compensation-deactivate"),
     path("payroll/runs/", PayrollRunListCreateView.as_view(), name="etg-payroll-runs"),
     path("payroll/runs/<int:pk>/approve/", PayrollRunApproveView.as_view(), name="etg-payroll-run-approve"),
     path("payroll/lines/<int:pk>/settle/", PayrollLineSettleView.as_view(), name="etg-payroll-line-settle"),
