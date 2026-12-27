@@ -586,3 +586,227 @@ class AccountingPeriod(models.Model):
 
     def __str__(self):
         return f"{self.code} — {self.name}"
+
+
+class EmployeePaymentProfile(models.Model):
+    """Staff-owned payout destination metadata; never store PINs or full account numbers."""
+
+    class Method(models.TextChoices):
+        MTN_MOMO = "mtn_momo", "MTN Mobile Money"
+        AIRTEL_MONEY = "airtel_money", "Airtel Money"
+        BANK = "bank", "Bank transfer"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="etg_payment_profile",
+    )
+    method = models.CharField(max_length=20, choices=Method.choices)
+    masked_destination = models.CharField(
+        max_length=80,
+        help_text="Masked display only, e.g. +256 7XX XXX 123 or bank ••••1234.",
+    )
+    provider_recipient_reference = models.CharField(
+        max_length=180, blank=True,
+        help_text="Opaque recipient ID returned by a verified payout provider; never a PIN or account secret.",
+    )
+    is_verified = models.BooleanField(default=False)
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="verified_etg_payment_profiles",
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        import re
+        if self.user_id and (not self.user.is_staff or self.user.is_superuser):
+            raise ValidationError("Only an active ETG staff account can have a payroll payment profile.")
+        digits = re.sub(r"\\D", "", self.masked_destination or "")
+        if len(digits) > 4:
+            raise ValidationError("Store only a masked destination, never a full phone or bank account number.")
+        if self.is_verified and not (
+            self.verified_by_id and self.verified_at and self.provider_recipient_reference.strip()
+        ):
+            raise ValidationError("A verified payment profile requires a provider recipient reference and verification audit.")
+        if self.verified_by_id == self.user_id and self.verified_by_id:
+            raise ValidationError("Employees cannot verify their own payroll destination.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.user} — {self.method} — {self.masked_destination}"
+
+
+class StaffCompensation(models.Model):
+    """Approved salary terms linked to one ETG staff account."""
+
+    class Frequency(models.TextChoices):
+        MONTHLY = "monthly", "Monthly"
+
+    employee = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="etg_compensation",
+    )
+    base_salary = models.DecimalField(
+        max_digits=14, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    currency = models.CharField(max_length=3, default="UGX")
+    frequency = models.CharField(max_length=12, choices=Frequency.choices, default=Frequency.MONTHLY)
+    effective_from = models.DateField()
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="created_etg_compensation",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="approved_etg_compensation",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        if self.employee_id and (not self.employee.is_staff or self.employee.is_superuser):
+            raise ValidationError("Compensation can only be assigned to a non-owner ETG staff account.")
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isascii() or not self.currency.isalpha():
+            raise ValidationError("Use an uppercase three-letter salary currency.")
+        if self.approved_by_id:
+            if self.approved_by_id == self.created_by_id:
+                raise ValidationError("The compensation creator cannot approve their own salary terms.")
+            if not self.approved_at:
+                raise ValidationError("Approved compensation requires an approval timestamp.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.employee} — {self.base_salary} {self.currency}/{self.frequency}"
+
+
+class PayrollRun(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        APPROVED = "approved", "Approved"
+        PROCESSING = "processing", "Processing"
+        PAID = "paid", "Paid"
+        CANCELLED = "cancelled", "Cancelled"
+
+    period_start = models.DateField()
+    period_end = models.DateField()
+    pay_date = models.DateField()
+    currency = models.CharField(max_length=3, default="UGX")
+    total_amount = models.DecimalField(max_digits=16, decimal_places=2, default=Decimal("0.00"))
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="created_etg_payroll_runs",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="approved_etg_payroll_runs",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-period_start", "-created_at"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(period_end__gte=models.F("period_start")), name="etg_payroll_valid_period"),
+            models.CheckConstraint(condition=models.Q(total_amount__gte=0), name="etg_payroll_total_nonnegative"),
+        ]
+
+    def clean(self):
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isascii() or not self.currency.isalpha():
+            raise ValidationError("Use an uppercase three-letter payroll currency.")
+        if self.status == self.Status.APPROVED and (not self.approved_by_id or not self.approved_at):
+            raise ValidationError("Approved payroll runs require approval audit details.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Payroll {self.period_start} to {self.period_end} — {self.status}"
+
+
+class PayrollLine(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting payment"
+        PAID = "paid", "Paid"
+
+    run = models.ForeignKey(PayrollRun, on_delete=models.PROTECT, related_name="lines")
+    employee = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="etg_payroll_lines",
+    )
+    gross_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    deductions = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    net_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    currency = models.CharField(max_length=3, default="UGX")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    payment_reference = models.CharField(max_length=180, blank=True)
+    evidence_reference = models.CharField(max_length=180, blank=True)
+    paid_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="settled_etg_payroll_lines",
+    )
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["employee__username"]
+        constraints = [
+            models.UniqueConstraint(fields=["run", "employee"], name="etg_payroll_one_line_per_staff"),
+            models.CheckConstraint(condition=models.Q(gross_amount__gt=0), name="etg_payroll_gross_positive"),
+            models.CheckConstraint(condition=models.Q(deductions__gte=0), name="etg_payroll_deductions_nonnegative"),
+            models.CheckConstraint(condition=models.Q(net_amount__gte=0), name="etg_payroll_net_nonnegative"),
+        ]
+
+    def clean(self):
+        if self.employee_id and (not self.employee.is_staff or self.employee.is_superuser):
+            raise ValidationError("Payroll lines can only be created for ETG staff.")
+        if self.net_amount != self.gross_amount - self.deductions:
+            raise ValidationError("Net salary must equal gross salary less deductions.")
+        if self.run_id and self.currency != self.run.currency:
+            raise ValidationError("Payroll line currency must match its payroll run.")
+        if self.status == self.Status.PAID and not all((
+            self.payment_reference.strip(), self.evidence_reference.strip(),
+            self.paid_by_id, self.paid_at,
+        )):
+            raise ValidationError("Paid payroll lines require payment reference, evidence and settlement audit details.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.employee} — {self.net_amount} {self.currency}"
+
+
+class PayrollEvent(models.Model):
+    run = models.ForeignKey(PayrollRun, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=40)
+    note = models.CharField(max_length=1000, blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Payroll events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Payroll events cannot be deleted.")
+
+    def __str__(self):
+        return f"Payroll #{self.run_id}: {self.action}"
