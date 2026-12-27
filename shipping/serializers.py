@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, DeliveryProof, ReturnRequestEvent
+from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, DeliveryProof, ReturnRequestEvent, DeliveryPartnerApplication
 
 
 class CustomerDeliveryLocationSerializer(serializers.ModelSerializer):
@@ -180,3 +180,36 @@ class SellerItemFulfilmentSerializer(serializers.ModelSerializer):
             "created_at", "updated_at",
         ]
         read_only_fields = fields
+
+
+class DeliveryPartnerApplicationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DeliveryPartnerApplication
+        fields = ["id", "full_name", "phone", "transport_mode", "service_area", "licence_number", "vehicle_registration", "terms_accepted", "status", "submitted_at", "reviewed_at", "review_note"]
+        read_only_fields = ["id", "status", "submitted_at", "reviewed_at", "review_note"]
+
+    def validate_full_name(self, value):
+        value = " ".join(str(value).split())
+        if len(value) < 3:
+            raise serializers.ValidationError("Enter your full legal name.")
+        return value
+
+    def validate_phone(self, value):
+        value = str(value).strip()
+        digits = "".join(ch for ch in value if ch.isdigit())
+        if len(digits) < 9 or len(digits) > 15:
+            raise serializers.ValidationError("Enter a valid phone number with 9 to 15 digits.")
+        return value
+
+    def validate_terms_accepted(self, value):
+        if value is not True:
+            raise serializers.ValidationError("You must accept the delivery partner terms to apply.")
+        return value
+
+    def validate(self, attrs):
+        mode = attrs.get("transport_mode")
+        if mode in {"motorcycle", "car", "van"} and not attrs.get("licence_number"):
+            raise serializers.ValidationError({"licence_number": "A valid driving licence is required for this transport mode."})
+        if mode in {"motorcycle", "car", "van"} and not attrs.get("vehicle_registration"):
+            raise serializers.ValidationError({"vehicle_registration": "Enter the vehicle registration for this transport mode."})
+        return attrs
