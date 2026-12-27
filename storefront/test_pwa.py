@@ -17,7 +17,8 @@ class PwaHostIsolationTests(SimpleTestCase):
         self.assertIn("etg-shopping-shell-v1", body)
         self.assertIn("/shopping-offline.html", body)
         self.assertEqual(response["Service-Worker-Allowed"], "/")
-        self.assertEqual(response["Cache-Control"], "no-cache")
+        self.assertEqual(response["Cache-Control"], "no-store")
+        self.assertEqual(response["Vary"], "Host")
 
     @override_settings(SHOPPING_APP_HOST="shop.example.test", ALLOWED_HOSTS=["shop.example.test", "etg.example.test", "localhost"])
     def test_etg_host_gets_independent_worker(self):
