@@ -630,8 +630,8 @@ class CourierDispatchJob(models.Model):
     )
     opened_at = models.DateTimeField(default=timezone.now)
     accepted_by = models.ForeignKey(
-        DeliveryPartnerApplication, null=True, blank=True, on_delete=models.PROTECT,
-        related_name="accepted_jobs",
+        "shipping.DeliveryPartnerApplication", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="accepted_jobs",
     )
     accepted_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
