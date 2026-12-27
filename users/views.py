@@ -505,6 +505,63 @@ def etg_invitation_accept(request):
 
 @login_required
 @require_POST
+def etg_staff_offboard(request, user_id):
+    """Reversibly remove ETG staff access without deleting the marketplace account."""
+    from django.contrib.admin.models import CHANGE, LogEntry
+    from django.contrib.auth.models import Group
+    from django.contrib.contenttypes.models import ContentType
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from django.shortcuts import get_object_or_404
+
+    if not request.user.is_superuser:
+        raise PermissionDenied
+
+    if str(request.POST.get("confirmation", "")).strip() != "OFFBOARD":
+        django_messages.error(request, "Type OFFBOARD exactly to confirm this access change.")
+        return redirect("etg_access_control_centre")
+
+    with transaction.atomic():
+        target = get_object_or_404(
+            User.objects.select_for_update(),
+            pk=user_id, is_staff=True, is_active=True,
+        )
+        if target.pk == request.user.pk:
+            django_messages.error(request, "You cannot offboard your own group-owner account.")
+            return redirect("etg_access_control_centre")
+        if target.is_superuser:
+            django_messages.error(request, "A superuser cannot be offboarded through the staff workflow.")
+            return redirect("etg_access_control_centre")
+
+        removed_group_names = list(
+            target.groups.filter(name__startswith="ETG:").order_by("name")
+            .values_list("name", flat=True)
+        )
+        target.groups.remove(*Group.objects.filter(name__in=removed_group_names))
+        target.is_staff = False
+        target.save(update_fields=("is_staff",))
+        LogEntry.objects.log_action(
+            user_id=request.user.pk,
+            content_type_id=ContentType.objects.get_for_model(User).pk,
+            object_id=str(target.pk),
+            object_repr=str(target)[:200],
+            action_flag=CHANGE,
+            change_message=(
+                f"ETG staff access offboarded for user_id={target.pk}; "
+                f"ETG groups removed={', '.join(removed_group_names) or 'none'}; "
+                "marketplace account and data retained."
+            ),
+        )
+
+    django_messages.success(
+        request,
+        f"ETG staff access removed for {target.username}. Their marketplace account and records were retained.",
+    )
+    return redirect("etg_access_control_centre")
+
+
+@login_required
+@require_POST
 def etg_staff_profile_update(request, user_id):
     """Owner-only edit of non-security ETG profile fields; account access is untouched."""
     from django.contrib.admin.models import CHANGE, LogEntry
