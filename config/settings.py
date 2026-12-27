@@ -188,6 +188,7 @@ TEMPLATES = [
                 "django.template.context_processors.debug",
                 "django.template.context_processors.media",
                 "django.template.context_processors.static",
+                "storefront.context_processors.pwa_context",
             ],
         },
     },
