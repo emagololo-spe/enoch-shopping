@@ -79,10 +79,19 @@ class SellerProfile(models.Model):
         if (self.store_latitude is None) != (self.store_longitude is None):
             raise ValueError("Store latitude and longitude must be supplied together.")
         if self.store_latitude is not None:
-            if not Decimal("-90") <= self.store_latitude <= Decimal("90"):
+            try:
+                latitude = Decimal(str(self.store_latitude))
+                longitude = Decimal(str(self.store_longitude))
+            except Exception as exc:
+                raise ValueError("Store coordinates must be valid decimal numbers.") from exc
+            if not latitude.is_finite() or not longitude.is_finite():
+                raise ValueError("Store coordinates must be finite numbers.")
+            if not Decimal("-90") <= latitude <= Decimal("90"):
                 raise ValueError("Store latitude is outside the valid range.")
-            if not Decimal("-180") <= self.store_longitude <= Decimal("180"):
+            if not Decimal("-180") <= longitude <= Decimal("180"):
                 raise ValueError("Store longitude is outside the valid range.")
+            self.store_latitude = latitude
+            self.store_longitude = longitude
         if self.store_location_verified and (
             self.store_latitude is None or not self.store_address.strip()
             or not self.store_location_verified_at or not self.store_location_verified_by_id
