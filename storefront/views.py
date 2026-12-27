@@ -1050,9 +1050,11 @@ def delivery_partner_portal(request):
             "application": application,
             "form_errors": serializer.errors,
             "form_data": request.POST,
+            "transport_choices": DeliveryPartnerApplication.TransportMode.choices,
         }, status=400)
     return render(request, "storefront/delivery_partner_portal.html", {
         "application": application,
         "form_errors": {},
         "form_data": {},
+        "transport_choices": DeliveryPartnerApplication.TransportMode.choices,
     })
