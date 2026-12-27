@@ -120,3 +120,8 @@ Status: **domain-independent code added; CI and browser verification pending**.
 - Added host-isolation tests for worker selection, cache namespaces, root scope headers and Shopping registration gating.
 
 Release limitations: separate installation and offline behaviour still require two configured HTTPS hostnames, static collection, passing CI, and Android Chrome/browser verification. The SVG icons and manifest metadata are scaffolding, not proof of installability. No domain, DNS, environment variables or production deployment were changed.
+
+
+## ETG workspace access boundary — 2026-12-27
+
+The ETG group dashboard and ETG account profile now require Django staff authorization. A normal marketplace customer or seller account cannot open the ETG workspace merely by being authenticated. Added regression tests for both view guards. Marketplace pages retain their own normal customer/seller access rules.
