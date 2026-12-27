@@ -149,6 +149,8 @@ class ProductImage(models.Model):
         asset = self.asset
         if asset.asset_type != asset.AssetType.PRODUCT_IMAGE:
             raise ValidationError({"asset": "Only product-image media can be attached to a product."})
+        if asset.parent_type != "catalog_product" or asset.parent_id != self.product_id:
+            raise ValidationError({"asset": "The image must have been uploaded for this exact catalogue product."})
         if (
             asset.processing_status != asset.ProcessingStatus.RELEASED
             or asset.moderation_status != asset.ModerationStatus.APPROVED
