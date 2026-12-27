@@ -193,3 +193,21 @@ def settle_payroll_line(*, line_id, actor, payment_reference, evidence_reference
             metadata={"total_amount": str(run.total_amount)},
         )
     return line
+
+
+@transaction.atomic
+def deactivate_staff_compensation(compensation_id, actor):
+    compensation = StaffCompensation.objects.select_for_update().get(pk=compensation_id)
+    if not compensation.is_active:
+        raise ValidationError("These salary terms are already inactive.")
+    compensation.is_active = False
+    compensation.save(update_fields=["is_active", "updated_at"])
+    FinanceAuditEvent.objects.create(
+        entity_type="staff_compensation", object_id=compensation.pk,
+        action="deactivated", actor=actor,
+        note="Salary terms deactivated to allow a new effective compensation record.",
+        metadata={"employee_id": compensation.employee_id,
+                  "base_salary": str(compensation.base_salary),
+                  "currency": compensation.currency},
+    )
+    return compensation
