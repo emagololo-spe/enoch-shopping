@@ -111,3 +111,12 @@ For an order with items from different sellers, create a seller-scoped fulfilmen
 - Follow-up hardening: each quote now snapshots the exact seller-origin and customer-destination coordinates used by the routing call, plus the tariff base fee, per-kilometre rate and minimum fee. This preserves the pricing inputs even if either saved location or the live tariff is later edited.
 - Migration `shipping.0017_delivery_quote_snapshots` backfills these fields from the linked seller, customer location and tariff. It deliberately stops if an existing quote lacks the GPS inputs required to make a truthful historical snapshot; such records must be reviewed rather than assigned invented coordinates.
 
+## Checkout and central payment total integration (new; automated verification pending)
+- Seller-backed marketplace items now require one unexpired delivery quote for each distinct seller. The checkout request supplies `delivery_quote_references`; the server verifies customer ownership, quote expiry, currency, seller coverage, single destination, current seller verification and unchanged route coordinates.
+- A quote cannot be reused for another order because `OrderDeliveryLeg` has a one-to-one relationship with the quote. Each order can have only one delivery leg per seller.
+- Checkout sums the accepted seller delivery fees into `Order.shipping_fee` and `Order.total`. The existing payment initialization uses `Order.total`, so the centrally collected amount now includes those accepted delivery charges.
+- The order response includes a customer-safe per-seller fee/distance breakdown. Exact GPS coordinates and private addresses are not included in the delivery-leg response.
+- Platform-owned products can still be checked out without seller quotes; their fulfilment origin has not yet been configured as a verified ETG distribution point.
+- Added `shipping.0018_order_delivery_leg` and checkout tests for quote-required seller orders and fee inclusion. The quote-to-checkout integration is committed but must pass exact-commit CI before it is treated as verified.
+- Finance posting of delivery revenue and carrier payables, refund allocation for delivery charges, checkout UI for obtaining and selecting quotes, and real routing provider configuration remain outstanding.
+
