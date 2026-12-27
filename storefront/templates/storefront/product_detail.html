@@ -21,7 +21,7 @@
 <div class="crumb"><a href="/marketplace/">Marketplace</a> / {{ product.category.name }}</div>
 <section class="product">
 {% if primary_product_image_url %}
-<div class="visual"><img src="{{ primary_product_image_url }}" alt="{{ product.name }}" loading="eager" decoding="async"></div>
+<div class="visual"><img src="{{ primary_product_image_url }}" alt="{{ product.name }}" loading="eager" decoding="async" data-product-image></div>
 {% else %}
 <div class="visual" role="img" aria-label="Product photo unavailable"><span aria-hidden="true">▧</span><span class="photo-note">Product photo not available yet</span></div>
 {% endif %}
@@ -49,6 +49,24 @@
 </div>
 </section>
 </main>
+<script>
+(function(){
+ document.querySelectorAll("[data-product-image]").forEach(function(image){
+  image.addEventListener("error",function(){
+   const visual=image.parentElement;
+   visual.setAttribute("role","img");
+   visual.setAttribute("aria-label","Product photo unavailable");
+   const icon=document.createElement("span");
+   icon.setAttribute("aria-hidden","true");
+   icon.textContent="▧";
+   const note=document.createElement("span");
+   note.className="photo-note";
+   note.textContent="Product photo not available yet";
+   visual.replaceChildren(icon,note);
+  });
+ });
+})();
+</script>
 {% if request.user.is_authenticated and product.seller and request.user.pk != product.seller.user_id %}
 <script>
 (function(){
