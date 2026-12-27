@@ -31,11 +31,11 @@ Every recruited ETG employee uses their existing ETG staff user account. Payroll
 ### Employee payout destination
 - Staff submits a payout method and masked display destination at PUT /api/admin/group-finance/staff/payment-profile/.
 - Full bank account numbers, full phone numbers, mobile-money PINs, OTPs and passwords are not stored by this feature.
-- Finance supervisor verifies the destination through the payout provider or bank onboarding process and records its opaque recipient reference at POST /api/admin/group-finance/staff/payment-profiles/{user_id}/verify/.
+- Finance supervisor reviews the queue with GET /api/admin/group-finance/staff/payment-profiles/ and verifies the destination through the payout provider or bank onboarding process, recording its opaque recipient reference at POST /api/admin/group-finance/staff/payment-profiles/{user_id}/verify/.
 - A staff member changing the masked destination automatically loses its previous verification and requires a new independent review.
 
 ### Salary terms and payroll
-- Finance staff records salary terms at POST /api/admin/group-finance/staff/compensation/.
+- Finance staff records salary terms at POST /api/admin/group-finance/staff/compensation/. A supervisor can deactivate old terms at POST /api/admin/group-finance/staff/compensation/{id}/deactivate/ before adding a replacement, preserving historical records.
 - Another Finance supervisor approves the terms at POST /api/admin/group-finance/staff/compensation/{id}/approve/.
 - A draft payroll run is generated from approved active monthly salary terms at POST /api/admin/group-finance/payroll/runs/.
 - Payroll approval at POST /api/admin/group-finance/payroll/runs/{id}/approve/ is blocked until every included employee has a Finance-verified payout destination. The creator cannot approve their own run.
@@ -50,9 +50,9 @@ Payroll currently records approvals and evidence for transfers completed through
 | Purpose | Endpoint |
 |---|---|
 | Employee submits masked destination | PUT /api/admin/group-finance/staff/payment-profile/ |
-| Finance verifies destination | POST /api/admin/group-finance/staff/payment-profiles/{user_id}/verify/ |
+| Finance lists/verifies destinations | GET / POST /api/admin/group-finance/staff/payment-profiles/ and /{user_id}/verify/ |
 | List/create salary terms | GET/POST /api/admin/group-finance/staff/compensation/ |
-| Approve salary terms | POST /api/admin/group-finance/staff/compensation/{id}/approve/ |
+| Approve/deactivate salary terms | POST /api/admin/group-finance/staff/compensation/{id}/approve/ or /deactivate/ |
 | List/create payroll runs | GET/POST /api/admin/group-finance/payroll/runs/ |
 | Approve payroll run | POST /api/admin/group-finance/payroll/runs/{id}/approve/ |
 | Record evidenced salary payment | POST /api/admin/group-finance/payroll/lines/{id}/settle/ |
