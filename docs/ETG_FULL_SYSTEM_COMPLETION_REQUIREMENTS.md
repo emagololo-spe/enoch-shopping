@@ -165,3 +165,12 @@ The roadmap does not authorize production deployment, database migrations, real-
 - [x] ETG dashboard links to the service hub.
 - [ ] Add product owners, division governance, data classification, risk/dependency registers and formal launch approval per product.
 - [ ] Drive global search and navigation from the central catalogue without exposing restricted workspace data.
+
+
+### Product governance register
+- [x] Group Owner-only read-only governance view for the ETG product portfolio.
+- [x] Common launch acceptance gates and explicit unassigned owner state.
+- [x] Public service hub discovery while restricted Business OS destinations remain independently protected.
+- [ ] Verify governance and service hub regression tests on the exact latest branch commit.
+- [ ] Implement owner appointment/delegation with Group Owner approval, division scope, no self-approval, revocation and immutable audit history.
+- [ ] Add product-specific risk, dependency, budget and launch approval workflows; no product is live solely because it appears in the registry.
