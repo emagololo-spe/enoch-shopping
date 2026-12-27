@@ -93,3 +93,14 @@ Status: first-pass source review; browser/device visual verification and automat
 - Seller-owned products can only use assets owned by that seller account and attached by that same account. Platform-owned products require a staff actor, with an asset owner that is either unset or that staff actor.
 - Added a conditional database constraint to permit at most one primary image per product, plus regression tests for valid seller attachment, cross-seller rejection, unreleased-media rejection and staff-only platform product attachment.
 - This is a data-model foundation only. It does not enable seller uploads, public image delivery or checkout. Those remain blocked until the upload/scanner/storage lifecycle and public delivery audit path are completed and verified.
+
+
+## Seller product-image quarantine upload API
+
+- Added authenticated multipart endpoint: `POST /api/catalog/products/<product_id>/images/upload/` with the file field `image`.
+- The endpoint is disabled by default through `ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=false`. It also refuses uploads unless both private media storage and general-media malware scanning are enabled.
+- Only verified seller accounts can upload, and the product must belong to that seller and already be active. Cross-seller product IDs return not found.
+- Accepted files are passed to the existing private general-media quarantine service with the `PRODUCT_IMAGE` asset type and product ownership metadata. The API returns a quarantine asset ID and processing states only; it does not return a storage key or public URL.
+- The response explicitly tells the seller that the image is not visible until malware scanning, staff moderation and release finish.
+- Added API tests for the default-off switch, missing scanner configuration, unverified seller denial, cross-seller denial and accepted quarantine-only response.
+- The feature flag remains off. This repository change does not configure a real object-storage bucket, ClamAV service or background worker, and therefore does not make live uploads operational.
