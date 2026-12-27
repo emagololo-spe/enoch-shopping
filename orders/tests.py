@@ -1,6 +1,9 @@
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework.test import APITestCase
+from decimal import Decimal
+from datetime import timedelta
+from django.utils import timezone
 
 from catalog.models import Category, Product
 from orders.models import Order
@@ -27,6 +30,50 @@ class MarketplaceCheckoutTests(APITestCase):
             currency="UGX",
             stock_quantity=5,
             status=Product.Status.ACTIVE,
+        )
+
+
+    def create_verified_seller_quote(self, seller, fee="3500.00"):
+        from shipping.models import CustomerDeliveryLocation, DeliveryQuote, DeliveryTariff
+        verifier = User.objects.create_superuser(
+            username="checkout-delivery-verifier",
+            email="checkout-delivery-verifier@example.test",
+            password="Strong-test-password-123",
+        )
+        seller.store_address = "Seller collection point, Kampala"
+        seller.store_latitude = Decimal("0.300000")
+        seller.store_longitude = Decimal("32.500000")
+        seller.store_location_verified = True
+        seller.store_location_verified_at = timezone.now()
+        seller.store_location_verified_by = verifier
+        seller.save()
+        location = CustomerDeliveryLocation.objects.create(
+            user=self.user, label="Checkout", address="Nabiganda",
+            latitude=Decimal("0.400000"), longitude=Decimal("32.600000"),
+            gps_consent=True,
+        )
+        tariff = DeliveryTariff.objects.create(
+            name="Checkout seller tariff",
+            currency="UGX",
+            base_fee=Decimal(fee),
+            rate_per_km=Decimal("0.00"),
+            minimum_fee=Decimal(fee),
+            max_service_distance_km=Decimal("50.000"),
+            active=True,
+        )
+        return DeliveryQuote.objects.create(
+            customer=self.user, seller=seller, delivery_location=location,
+            tariff=tariff,
+            origin_latitude=seller.store_latitude,
+            origin_longitude=seller.store_longitude,
+            destination_latitude=location.latitude,
+            destination_longitude=location.longitude,
+            distance_km=Decimal("5.000"), duration_seconds=900,
+            currency="UGX", base_fee_snapshot=Decimal(fee),
+            rate_per_km_snapshot=Decimal("0.00"),
+            minimum_fee_snapshot=Decimal(fee), fee=Decimal(fee),
+            routing_provider="test",
+            expires_at=timezone.now() + timedelta(minutes=15),
         )
 
     def test_checkout_ignores_client_supplied_shipping_and_tax(self):
@@ -72,6 +119,7 @@ class MarketplaceCheckoutTests(APITestCase):
             user=seller_user, store_name="Checkout Seller Notify",
             store_slug="checkout-seller-notify", status=SellerProfile.Status.VERIFIED,
         )
+        quote = self.create_verified_seller_quote(seller)
         self.product.seller = seller
         self.product.save(update_fields=["seller"])
         response = self.client.post(
@@ -80,12 +128,18 @@ class MarketplaceCheckoutTests(APITestCase):
                 "items": [{"product_id": self.product.pk, "quantity": 2}],
                 "shipping_address": "Nabiganda", "shipping_country": "Uganda",
                 "payment_method": "mtn_momo",
+                "delivery_quote_references": [str(quote.reference)],
             }, format="json",
         )
         self.assertEqual(response.status_code, 201)
         notice = Notification.objects.get(user=seller_user, related_type="seller_item_fulfilment")
         self.assertEqual(notice.notification_type, "order")
         self.assertIn("Preparation unlocks after verified payment", notice.message)
+        order = Order.objects.get(pk=response.data["id"])
+        self.assertEqual(order.shipping_fee, Decimal("3500.00"))
+        self.assertEqual(order.total, Decimal("203500.00"))
+        self.assertEqual(len(response.data["delivery_legs"]), 1)
+        self.assertEqual(response.data["delivery_legs"][0]["fee"], "3500.00")
 
     def test_checkout_rejects_unsupported_payment_method(self):
         response = self.client.post(
