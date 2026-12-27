@@ -474,9 +474,16 @@ def etg_access_control_centre(request):
 def etg_invitation_accept(request):
     """Accept a staff invitation only for the signed-in, email-verified account."""
     from django.core.exceptions import ValidationError
-    from .etg_invitations import accept_staff_invitation
+    from .etg_invitations import accept_staff_invitation, record_invitation_attempt
 
     if request.method == "POST":
+        if not record_invitation_attempt(remote_addr=request.META.get("REMOTE_ADDR", "")):
+            return render(
+                request,
+                "users/etg_invitation_accept.html",
+                {"rate_limited": True},
+                status=429,
+            )
         try:
             accept_staff_invitation(
                 user=request.user,
