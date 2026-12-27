@@ -1,7 +1,8 @@
 """Read-only ETG application health and operational readiness views."""
 
 from django.conf import settings
-from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import user_passes_test
+from users.access_control import has_division_access
 from django.db import DatabaseError, connection
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -51,7 +52,14 @@ def _configuration_status():
 
 
 @never_cache
-@staff_member_required(login_url="/etg/login/")
+@user_passes_test(
+    lambda user: (
+        user.is_superuser
+        or has_division_access(user, "infrastructure", "supervisor")
+        or has_division_access(user, "business-os", "owner")
+    ),
+    login_url="/etg/login/",
+)
 def etg_health_centre(request):
     """Staff-only, read-only operational overview. Never runs migrations or writes data."""
     checks = [_database_status(), _migration_status(), *_configuration_status()]
