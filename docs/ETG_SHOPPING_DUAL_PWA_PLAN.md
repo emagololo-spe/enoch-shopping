@@ -177,3 +177,41 @@ This is test alignment, not a relaxation of the staff-only access rule.
 Verification status: Django system check and migration checks passed on the
 previous CI run. The updated automated suite is running against the latest
 test commits; do not mark the security change verified until that run passes.
+
+
+## ETG staff invitation design — implementation specification
+
+This section defines the next staff-onboarding increment. It is a design specification only; no invitation model or database migration has been added.
+
+### Security and account rules
+
+- Only an authenticated ETG owner (Django superuser) may issue or revoke an invitation. Staff status alone is not sufficient.
+- Invitations are addressed to one normalized email address and one approved ETG division/role. The invite cannot grant superuser status or Django permission flags.
+- Generate a cryptographically random, high-entropy bearer token. Persist only a SHA-256 digest; never store or log the raw token.
+- Invitation records need issuer, normalized email, division, role, created time, expiry, consumed time, revoked time, and token digest. The digest must be unique. Keep an append-only audit record for issue, revoke, expiry handling, acceptance and activation.
+- Acceptance must lock the invitation row inside a database transaction and re-check digest, expiry, revocation and consumption immediately before changing account state. This prevents concurrent reuse.
+- Use a short configurable expiry (default proposal: 72 hours), single use, and rate-limit token attempts. Return generic invalid-link errors so the endpoint does not disclose whether an email has an invitation.
+- Do not email passwords. The invitee sets their own password using Django password validators; use a trusted email-delivery provider before enabling email dispatch.
+
+### Existing-account protection
+
+- If the email has no account, acceptance may create an inactive, unprivileged account first, then activate it only after all acceptance checks succeed.
+- If the email already belongs to a marketplace customer or seller, do not silently convert or elevate that account. Require the invitee to authenticate to that existing account, verify that its email matches the invitation, and explicitly accept. Preserve the marketplace role and seller/customer data.
+- Never turn an existing account into a superuser. Invitation acceptance may set is_staff=True only after a valid owner-issued invitation has been accepted. Assign only the invited ETG division group.
+- The invitation must not be accepted by an authenticated user whose verified email differs from the invited address.
+
+### Operational workflow
+
+1. Owner creates an invitation from the ETG access-control centre.
+2. System stores token digest and audit event; raw link is shown once or sent through configured email service.
+3. Invitee opens the acceptance page, authenticates or sets a password, and confirms the invitation.
+4. Server atomically consumes the invitation, activates the account as staff, assigns only the invited division role and writes an audit event.
+5. Owner can review invitation status and revoke any unused invitation.
+6. Revocation and role removal are audited; account deactivation remains a separate owner-controlled action.
+
+### Rollout gates
+
+- Add model and migration only after the current test suite is green.
+- Add tests for owner-only issuance/revocation, invalid/expired/revoked/used tokens, token hashing, email mismatch, existing marketplace-account preservation, no superuser escalation, concurrent single-use acceptance, password validation and audit completeness.
+- Keep invitation delivery disabled until a verified email provider is configured. In development, expose the generated link only to the owner through a clearly marked local-only flow.
+- Keep ETG login, marketplace login, and host-scoped sessions separate. A separate invitation does not by itself create an independent user database.
