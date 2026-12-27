@@ -37,6 +37,14 @@ class Migration(migrations.Migration):
                 name="ship_courier_job_state_valid",
             ),
         ),
+        migrations.AddConstraint(
+            model_name="courierdispatchjob",
+            constraint=models.UniqueConstraint(
+                fields=("accepted_by",),
+                condition=models.Q(("status", "accepted")),
+                name="ship_courier_one_active_job",
+            ),
+        ),
         migrations.CreateModel(
             name="CourierDispatchEvent",
             fields=[
