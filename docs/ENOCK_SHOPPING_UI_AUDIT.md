@@ -18,17 +18,21 @@ Status: first-pass source review; browser/device visual verification and automat
 |---|---|---|
 | Shared layout and navigation | `storefront/templates/storefront/base.html` | Existing responsive header, search, desktop navigation and mobile bottom navigation. Added a keyboard skip link and main-content target. |
 | Marketplace homepage | `storefront/templates/storefront/home.html`, `storefront/views.py` | Modern responsive hero, search, category/product sections and empty-product styling. Product results are filtered to active listings. Some global-marketplace wording should be checked against actual seller coverage before launch. |
+| Customer account | `storefront/templates/storefront/account.html` | Removed accidental Markdown fences. Account experience still needs runtime verification and data binding checks. |
 | Sign in | `storefront/templates/storefront/login.html` | Source contains a complete-looking responsive form and client-side validation. Removed accidental Markdown fences that were being emitted as page text. Server-side login behavior still needs integration testing. |
 | Cart | `storefront/templates/storefront/cart.html` | Large responsive cart interface with loading/empty/error handling and JavaScript cart integration hooks. Removed accidental Markdown fences. Backend/API behavior needs runtime verification. |
 | Checkout | `storefront/templates/storefront/checkout.html` | Layout is present, but source review found no HTML form around delivery fields and no checkout POST endpoint; the page button navigates to the generic payment page. This is not a verified order-placement flow. Do not treat this screen as production-ready checkout. |
 | Payment | `storefront/templates/storefront/payment.html` | Removed accidental Markdown fences. Payment provider and transaction completion must be verified against server-side payment integration before enabling live payment claims. |
+| Seller centre | `storefront/templates/storefront/seller_dashboard.html` | Renamed the page title and eyebrow to Enock Shopping Seller Centre so it is not confused with the separate ETG group workspace. |
+| Orders and wishlist | `storefront/templates/storefront/orders.html`, `storefront/templates/storefront/wishlist.html` | Orders page is currently a compact loading placeholder that depends on JavaScript/API completion; wishlist needs deeper runtime review. |
 | Seller/customer account, product detail, order history | Not fully audited in this pass | Pending review. |
 
 ## Changes made in this pass
 
-1. Removed literal Markdown code fences from cart, login, checkout and payment templates.
+1. Removed literal Markdown code fences from cart, login, checkout, payment and account templates.
 2. Added a keyboard-accessible “Skip to main content” link to the shared marketplace layout.
-3. Added regression tests in `storefront/test_ui_quality.py` for the skip link and absence of Markdown fences on the core storefront routes.
+3. Renamed seller dashboard branding to Enock Shopping Seller Centre, keeping it distinct from the ETG group workspace.
+4. Added regression tests in `storefront/test_ui_quality.py` for the skip link and absence of Markdown fences on core storefront routes, including the account page.
 
 ## Known gaps and release gates
 
