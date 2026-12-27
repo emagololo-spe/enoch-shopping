@@ -56,3 +56,13 @@ Status: first-pass source review; browser/device visual verification and automat
 - GitHub Actions on the earlier audit commit: Django system and migration checks passed; the full suite ran 691 tests and failed one UI regression test because the account template still rendered two literal Markdown fences. The current branch account template has been re-fetched and verified to contain zero fences, and a regression test now checks that the profile card does not link back to itself. The later account/storage commits have not yet received a completed CI result.
 - Live browser screenshots/device verification: pending.
 - Production deployment or live payment activation: not performed.
+
+
+## Checkout safety update
+
+- The checkout page is explicitly marked as a preview until a server-side order-creation flow exists.
+- The payment navigation button is disabled and no longer redirects customers to the generic payment page.
+- The page tells customers that orders cannot currently be placed and no payment will be collected.
+- Payment choices remain visual previews only; no payment is initiated by this page.
+- Added a regression test for the disabled CTA, customer notice and absence of client-side payment navigation.
+- Remaining work before checkout activation: authenticated order creation, server-side price and stock revalidation, inventory reservation, idempotency, delivery validation, payment-provider integration, verified callbacks/webhooks, and clear pending/paid/failed states.
