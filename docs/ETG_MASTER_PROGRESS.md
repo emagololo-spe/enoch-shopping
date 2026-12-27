@@ -3876,3 +3876,17 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - See docs/ETG_CENTRAL_COLLECTION_AND_PAYROLL.md for the complete flow,
   endpoints, safeguards and remaining provider dependencies. Production
   migrations and real-money activation remain approval-gated.
+
+
+### Payroll API hardening follow-up — 2026-12-27
+
+- Added a Finance supervisor queue for reviewing staff payout profiles and
+  rejected duplicate verified provider-recipient references.
+- Corrected masked destination validation and added database uniqueness
+  constraints for verified recipient references and payroll payment references.
+- Added audited deactivation of old salary terms so new effective salary terms
+  can be added without overwriting the prior record.
+- Added payroll regression tests for staff-only destination submission,
+  full-account-number rejection, independent salary approval, verified
+  destination gating, and separate payroll creator/approver/payer roles.
+- GitHub Actions verification is pending for the latest branch commit.
