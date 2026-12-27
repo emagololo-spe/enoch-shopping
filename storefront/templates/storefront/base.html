@@ -357,6 +357,24 @@
 
         .mobile-bottom-nav { display: none; }
 
+        .skip-link {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 2000;
+            padding: 10px 14px;
+            color: #fff;
+            background: var(--primary-dark);
+            border-radius: 8px;
+            transform: translateY(-160%);
+        }
+
+        .skip-link:focus {
+            transform: translateY(0);
+            outline: 3px solid #a5b4fc;
+            outline-offset: 3px;
+        }
+
         @media (max-width: 991.98px) {
             .header-inner { gap: 15px; min-height: 72px; }
             .brand { font-size: 17px; }
@@ -443,6 +461,7 @@
 </head>
 
 <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="announcement">
         <i class="fa-solid fa-truck-fast me-1"></i>
         Enock Shopping · A marketplace by Elevate Technologies Group.
@@ -555,7 +574,7 @@
         </nav>
     </header>
 
-    <main>
+    <main id="main-content" tabindex="-1">
         <div class="container page-container">
             {% if messages %}
                 <div class="mb-4" aria-live="polite">
