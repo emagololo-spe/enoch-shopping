@@ -13,7 +13,15 @@ from .access_control import DIVISION_SLUGS, DIVISION_ROLES, HR_ADMIN_GROUP, divi
 from .models import ETGStaffInvitation, ETGStaffInvitationEvent, ETGAccountProfile
 
 
-DEFAULT_INVITATION_HOURS = 72\n\n\ndef _can_manage_invitations(actor):\n    return (\n        getattr(actor, "is_authenticated", False)\n        and getattr(actor, "is_active", False)\n        and (actor.is_superuser or (actor.is_staff and actor.groups.filter(name=HR_ADMIN_GROUP).exists()))\n    )
+DEFAULT_INVITATION_HOURS = 72
+
+
+def _can_manage_invitations(actor):
+    return (
+        getattr(actor, "is_authenticated", False)
+        and getattr(actor, "is_active", False)
+        and (actor.is_superuser or (actor.is_staff and actor.groups.filter(name=HR_ADMIN_GROUP).exists()))
+    )
 
 
 def _token_digest(token):
@@ -23,8 +31,8 @@ def _token_digest(token):
 @transaction.atomic
 def issue_staff_invitation(*, owner, email, division, role, lifetime_hours=DEFAULT_INVITATION_HOURS):
     """Create an invitation and return its raw token exactly once to the caller."""
-    if not getattr(owner, "is_authenticated", False) or not owner.is_superuser:
-        raise PermissionError("Only the ETG group owner can issue staff invitations.")
+    if not _can_manage_invitations(owner):
+        raise PermissionError("Only the ETG group owner or an authorized HR administrator can issue staff invitations.")
     normalized_email = (email or "").strip().casefold()
     if not normalized_email:
         raise ValidationError({"email": "Enter an email address."})
@@ -52,8 +60,8 @@ def issue_staff_invitation(*, owner, email, division, role, lifetime_hours=DEFAU
 
 @transaction.atomic
 def revoke_staff_invitation(*, owner, invitation_id):
-    if not getattr(owner, "is_authenticated", False) or not owner.is_superuser:
-        raise PermissionError("Only the ETG group owner can revoke staff invitations.")
+    if not _can_manage_invitations(owner):
+        raise PermissionError("Only the ETG group owner or an authorized HR administrator can revoke staff invitations.")
     invitation = ETGStaffInvitation.objects.select_for_update().get(pk=invitation_id)
     if not invitation.is_pending:
         raise ValidationError("Only pending invitations can be revoked.")
