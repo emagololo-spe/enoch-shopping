@@ -3844,3 +3844,35 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
   access grants and global administrator appointments remain Group Owner-only.
 - Added regression tests for appointment, removal, audit entries, non-owner
   denial and superuser protection. CI verification is pending for this change.
+
+
+## Central collections and staff payroll foundation — 2026-12-27
+
+- Confirmed the owner-selected Enock Shopping funds route: customer collections
+  go to ETG's central merchant account. Checkout does not split funds directly
+  to individual sellers.
+- Existing payment flow creates a single payment per order, waits for provider
+  confirmation, then records immutable commission snapshots and posts gross
+  clearing, seller payable and ETG commission journals. Seller withdrawals
+  remain subject to verified earnings, refund reconciliation, Finance review
+  and evidenced settlement.
+- Added ETG payroll foundation linked to the existing ETG staff user account:
+  masked employee payout profiles, versioned salary terms, monthly payroll
+  runs, employee payroll lines and append-only payroll events.
+- Added Finance APIs for employee destination submission, independent Finance
+  verification, salary-term creation/approval, payroll-run creation/approval
+  and evidenced settlement of each salary line. Creator/approver/payer
+  separation is enforced.
+- Added migration group_finance.0011_staff_payroll and regression tests.
+- Critical limitation: employee payroll and seller payout services currently
+  record externally completed transfers and evidence; no bank/mobile-money
+  disbursement API is called yet. Payroll journal posting, statutory deductions,
+  payslips, recipient-provider onboarding, and verified Airtel/card payment
+  callbacks/status verification remain outstanding.
+- The payment webhook endpoint still fails closed. Only the MTN status-refresh
+  path currently verifies payment status in application code. Do not enable
+  live Airtel/card checkout or claim all providers are live until their
+  provider-specific authenticated confirmation paths pass tests.
+- See docs/ETG_CENTRAL_COLLECTION_AND_PAYROLL.md for the complete flow,
+  endpoints, safeguards and remaining provider dependencies. Production
+  migrations and real-money activation remain approval-gated.
