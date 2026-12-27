@@ -367,6 +367,13 @@ def etg_access_control_centre(request):
 
     one_time_invitation_token = ""
     invitation_email = ""
+    if request.method == "GET":
+        # Consume the one-time display payload on the first redirected GET.
+        invitation_payload = request.session.pop("etg_invitation_one_time_display", None)
+        if invitation_payload:
+            one_time_invitation_token = invitation_payload.get("token", "")
+            invitation_email = invitation_payload.get("email", "")
+
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "issue_invitation":
@@ -381,10 +388,18 @@ def etg_access_control_centre(request):
             except (ValidationError, PermissionError) as exc:
                 django_messages.error(request, str(exc))
             else:
+                # Post/Redirect/Get prevents browser refresh from issuing a second invite.
+                # The raw token exists only in this short-lived session handoff and is
+                # removed from the session as soon as the redirected page is rendered.
+                request.session["etg_invitation_one_time_display"] = {
+                    "token": one_time_invitation_token,
+                    "email": _invitation.email,
+                }
                 django_messages.success(
                     request,
                     "Invitation created. Copy the token now; it will not be displayed again.",
                 )
+                return redirect("etg_access_control_centre")
         elif action == "revoke_invitation":
             try:
                 revoke_staff_invitation(
