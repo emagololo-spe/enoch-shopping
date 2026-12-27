@@ -576,3 +576,39 @@ class ProductImagePublicDeliveryTests(APITestCase):
         self.asset.save()
         with self.assertRaises(ProductImageDeliveryError):
             open_public_product_image(self.product.pk, self.image.pk)
+
+
+    def test_public_delivery_verifies_private_object_integrity_before_streaming(self):
+        from io import BytesIO
+        from unittest.mock import Mock, patch
+        from django.test import override_settings
+        from .public_media import open_public_product_image
+
+        body = BytesIO(b"approved-public-image")
+        client = Mock()
+        client.head_object.return_value = {
+            "ContentLength": self.asset.file_size_bytes,
+            "Metadata": {"sha256": self.asset.sha256_checksum},
+            "ETag": '"safe-etag"',
+        }
+        client.get_object.return_value = {"Body": body}
+        with override_settings(ETG_MEDIA_STORAGE_BUCKET="test-private-bucket"), patch(
+            "catalog.public_media._build_s3_client", return_value=client,
+        ), patch(
+            "catalog.public_media.verify_general_media_storage",
+            return_value={"ready": True},
+        ):
+            asset, returned_body = open_public_product_image(
+                self.product.pk, self.image.pk,
+            )
+        self.assertEqual(asset.pk, self.asset.pk)
+        self.assertIs(returned_body, body)
+        client.head_object.assert_called_once_with(
+            Bucket="test-private-bucket",
+            Key="media-quarantine/public-image",
+        )
+        client.get_object.assert_called_once_with(
+            Bucket="test-private-bucket",
+            Key="media-quarantine/public-image",
+            IfMatch='"safe-etag"',
+        )
