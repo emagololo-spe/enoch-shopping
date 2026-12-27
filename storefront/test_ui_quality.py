@@ -27,6 +27,13 @@ class StorefrontTemplateQualityTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, "```")
 
+    def test_account_page_does_not_link_profile_management_to_itself(self):
+        response = self.client.get(reverse("storefront:account"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Profile editing is not available yet")
+        self.assertNotContains(response, 'href="/account/"')
+
     def test_seller_directory_uses_marketplace_product_branding(self):
         response = self.client.get(reverse("storefront:sellers"))
 
