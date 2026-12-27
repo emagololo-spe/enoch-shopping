@@ -462,3 +462,57 @@ class ShipmentAssignmentEvent(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("Shipment assignment events cannot be deleted.")
+
+class DeliveryTariff(models.Model):
+    """Owner-managed, effective-dated policy inputs for road-distance delivery quotes."""
+
+    name = models.CharField(max_length=120, unique=True)
+    zone = models.ForeignKey(
+        ShippingZone, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="delivery_tariffs",
+    )
+    currency = models.CharField(max_length=3, default="UGX")
+    base_fee = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    rate_per_km = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    minimum_fee = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    max_service_distance_km = models.DecimalField(max_digits=9, decimal_places=3)
+    effective_from = models.DateField(default=timezone.localdate)
+    effective_until = models.DateField(null=True, blank=True)
+    active = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-effective_from", "name"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(base_fee__gte=0), name="ship_tariff_base_nonnegative"),
+            models.CheckConstraint(condition=models.Q(rate_per_km__gte=0), name="ship_tariff_rate_nonnegative"),
+            models.CheckConstraint(condition=models.Q(minimum_fee__gte=0), name="ship_tariff_min_nonnegative"),
+            models.CheckConstraint(condition=models.Q(max_service_distance_km__gt=0), name="ship_tariff_max_distance_positive"),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        errors = {}
+        if self.currency != (self.currency or "").upper() or len(self.currency or "") != 3:
+            errors["currency"] = "Use a three-letter uppercase currency code, such as UGX."
+        if self.effective_until and self.effective_until < self.effective_from:
+            errors["effective_until"] = "The end date cannot be earlier than the start date."
+        for field in ("base_fee", "rate_per_km", "minimum_fee"):
+            value = getattr(self, field)
+            if value is not None and value < 0:
+                errors[field] = "Tariff amounts cannot be negative."
+        if self.max_service_distance_km is not None and self.max_service_distance_km <= 0:
+            errors["max_service_distance_km"] = "Maximum service distance must be greater than zero."
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        zone_name = self.zone.name if self.zone_id else "All zones"
+        return f"{self.name} ({zone_name}, {self.currency})"
+
