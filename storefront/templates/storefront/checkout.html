@@ -4,6 +4,7 @@
 {% block title %}Checkout — Enock Shopping Center{% endblock %}
 
 {% block content %}
+<style>.checkout-unavailable{margin:12px 0 0;padding:12px;border:1px solid #f3d6a4;border-radius:10px;background:#fffaeb;color:#854d0e;font-size:13px;line-height:1.55}.checkout-button:disabled{opacity:.65;cursor:not-allowed}</style>
 
 <section class="section page checkout-page">
 
@@ -509,13 +510,16 @@
                 type="button"
                 id="placeOrderButton"
                 class="primary checkout-button"
+                disabled
+                aria-describedby="checkoutUnavailableNotice"
             >
-
                 <i class="fa-solid fa-lock"></i>
-
-                Continue to Payment
-
+                Checkout is not available yet
             </button>
+
+            <p id="checkoutUnavailableNotice" class="checkout-unavailable" role="status">
+                This checkout is a preview. Orders cannot be placed and no payment will be collected yet.
+            </p>
 
 
             <div class="secure-checkout">
@@ -620,31 +624,8 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
 
-    /*
-     * Continue to payment.
-     *
-     * This currently connects to the existing storefront
-     * payment page. Backend order creation can be connected
-     * here later without changing the design.
-     */
-
-    const paymentButton =
-        document.getElementById("placeOrderButton");
-
-    if (paymentButton) {
-
-        paymentButton.addEventListener(
-            "click",
-            function () {
-
-                window.location.href =
-                    "{% url 'storefront:payment' %}";
-
-            }
-        );
-
-    }
-
+    // Checkout is intentionally disabled until server-side order
+    // creation, stock/price validation and payment confirmation exist.
 
     /*
      * Highlight selected payment method.
