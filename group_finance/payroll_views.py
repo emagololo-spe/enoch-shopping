@@ -105,6 +105,16 @@ class FinancePaymentProfileVerificationView(APIView):
     permission_classes = [ETGFinanceSupervisorPermission]
     etg_sensitive_action = True
 
+    def get(self, request):
+        profiles = EmployeePaymentProfile.objects.select_related(
+            "user", "verified_by"
+        ).order_by("is_verified", "user__username")
+        return Response([{
+            "employee_id": profile.user_id,
+            "employee": profile.user.get_full_name() or profile.user.username,
+            **_profile_data(profile),
+        } for profile in profiles])
+
     @transaction.atomic
     def post(self, request, user_id):
         profile = EmployeePaymentProfile.objects.select_for_update().filter(user_id=user_id).first()
@@ -115,6 +125,10 @@ class FinancePaymentProfileVerificationView(APIView):
             return Response({"detail": "A valid opaque recipient reference from the payout provider is required."}, status=400)
         if profile.user_id == request.user.pk:
             return Response({"detail": "You cannot verify your own payroll destination."}, status=403)
+        if EmployeePaymentProfile.objects.filter(
+            provider_recipient_reference=recipient_reference, is_verified=True
+        ).exclude(pk=profile.pk).exists():
+            return Response({"detail": "This provider recipient reference is already linked to another staff member."}, status=409)
         profile.provider_recipient_reference = recipient_reference
         profile.is_verified = True
         profile.verified_by = request.user
