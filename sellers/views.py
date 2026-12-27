@@ -29,6 +29,31 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
         # The serializer makes verification status and commission rate read-only.
         serializer.save(user=self.request.user)
 
+    @action(detail=True, methods=["get", "patch"], url_path="store-location")
+    def store_location(self, request, pk=None):
+        seller = self.get_object()
+        is_owner = seller.user_id == request.user.id
+        can_review = (
+            has_division_access(request.user, "shopping", "supervisor")
+            or has_division_access(request.user, "logistics", "supervisor")
+        )
+        if not (is_owner or can_review):
+            return Response({"detail": "This collection-point location is private to the seller and authorised ETG staff."}, status=403)
+        if request.method == "PATCH":
+            if not (is_owner or has_division_access(request.user, "shopping", "supervisor")):
+                return Response({"detail": "Only the seller or an authorised Shopping supervisor can edit this location."}, status=403)
+            serializer = self.get_serializer(seller, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            seller = serializer.save()
+        return Response({
+            "seller_id": seller.pk,
+            "store_address": seller.store_address,
+            "store_latitude": str(seller.store_latitude) if seller.store_latitude is not None else None,
+            "store_longitude": str(seller.store_longitude) if seller.store_longitude is not None else None,
+            "verified": seller.store_location_verified,
+            "verified_at": seller.store_location_verified_at,
+        })
+
     @action(detail=True, methods=["post"], url_path="verify-store-location")
     def verify_store_location(self, request, pk=None):
         if not (
