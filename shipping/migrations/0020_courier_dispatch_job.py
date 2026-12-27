@@ -30,9 +30,9 @@ class Migration(migrations.Migration):
             model_name="courierdispatchjob",
             constraint=models.CheckConstraint(
                 condition=(
-                    models.Q(("status", "open"), ("accepted_by__isnull", True), ("accepted_at__isnull", True))
-                    | models.Q(("status", "accepted"), ("accepted_by__isnull", False), ("accepted_at__isnull", False))
-                    | models.Q(("status", "cancelled"))
+                    models.Q(status="open", accepted_by__isnull=True, accepted_at__isnull=True)
+                    | models.Q(status="accepted", accepted_by__isnull=False, accepted_at__isnull=False)
+                    | models.Q(status="cancelled")
                 ),
                 name="ship_courier_job_state_valid",
             ),
