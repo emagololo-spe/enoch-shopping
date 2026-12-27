@@ -90,3 +90,19 @@ Status: **implemented in code; awaiting CI and domain setup**.
 - No DNS, domain purchase, production environment variables or deployment changes have been made.
 
 Next: verify the host-routing tests in CI, then implement independent root-scoped manifests/service workers with a strict static-shell cache allowlist. Private account, admin, API, order, message and payment responses must remain network-only.
+
+
+## Host-routing regression tests — 2026-12-27
+
+Added discoverable Django tests in `storefront/test_host_routing.py` for:
+
+- ETG host selection of `config.urls`.
+- Shopping host selection of `config.shopping_urls`, including a host with an HTTPS port.
+- Unconfigured host retaining the default URLConf.
+- Shopping root resolving to the marketplace homepage rather than the ETG dashboard.
+- ETG root continuing to resolve to the ETG dashboard.
+- Django session cookies remaining host-only (`SESSION_COOKIE_DOMAIN` unset).
+
+The tests are placed inside the installed `storefront` app so Django's normal test discovery includes them. CI for the new test commits has been triggered; the final result must be checked before this host-routing layer is marked verified.
+
+Important boundary: URLConf separation is not a separate user database or independent authentication backend. Host-only browser sessions provide origin separation when the two HTTPS hostnames are actually configured. ETG authorization must still be enforced by server-side staff permissions. No custom domain, DNS, Render environment variable, deployment or production database was changed.
