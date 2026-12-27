@@ -25,16 +25,7 @@ class Migration(migrations.Migration):
                 ("created_by", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="etg_objectives_created", to=settings.AUTH_USER_MODEL)),
                 ("owner", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="etg_objectives_owned", to=settings.AUTH_USER_MODEL)),
             ],
-            options={
-                "ordering": ("target_date", "-updated_at", "-pk"),
-                "indexes": [
-                    models.Index(fields=["division", "status"], name="etg_obj_div_status_idx"),
-                    models.Index(fields=["owner", "status"], name="etg_obj_owner_status_idx"),
-                ],
-                "constraints": [
-                    models.CheckConstraint(condition=models.Q(("progress_percent__gte", 0), ("progress_percent__lte", 100)), name="etg_objective_progress_0_100"),
-                ],
-            },
+            options={"ordering": ("target_date", "-updated_at", "-pk")},
         ),
         migrations.CreateModel(
             name="ETGStrategicObjectiveEvent",
@@ -49,5 +40,20 @@ class Migration(migrations.Migration):
                 ("objective", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="events", to="users.etgstrategicobjective")),
             ],
             options={"ordering": ("occurred_at", "pk")},
+        ),
+        migrations.AddIndex(
+            model_name="etgstrategicobjective",
+            index=models.Index(fields=["division", "status"], name="etg_obj_div_status_idx"),
+        ),
+        migrations.AddIndex(
+            model_name="etgstrategicobjective",
+            index=models.Index(fields=["owner", "status"], name="etg_obj_owner_status_idx"),
+        ),
+        migrations.AddConstraint(
+            model_name="etgstrategicobjective",
+            constraint=models.CheckConstraint(
+                condition=models.Q(progress_percent__gte=0, progress_percent__lte=100),
+                name="etg_objective_progress_0_100",
+            ),
         ),
     ]
