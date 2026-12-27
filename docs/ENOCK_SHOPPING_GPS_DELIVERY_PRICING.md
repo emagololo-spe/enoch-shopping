@@ -58,3 +58,16 @@ For an order with items from different sellers, create a seller-scoped fulfilmen
 6. Automated tests for permissions, spoofed client fees, multiple sellers, stale quotes, route failures, order totals and payment amount matching.
 7. Configure and contract-test a routing provider; review availability, pricing, privacy terms and Uganda road coverage.
 8. Complete staging/sandbox tests and obtain explicit owner approval before production migration, deployment or real-money collection.
+
+
+## Seller collection-point location workflow (foundation)
+- [x] Add seller store address, latitude and longitude fields to SellerProfile.
+- [x] Allow the authenticated seller owner to submit/update their own collection-point address and GPS coordinates through the existing seller profile API.
+- [x] Validate latitude/longitude ranges and require both coordinates together.
+- [x] Keep verification status, verifier and timestamp read-only to sellers.
+- [x] Add an audited verification endpoint for ETG Logistics or Shopping supervisors and Group Owner.
+- [x] Invalidate prior verification automatically whenever seller address or coordinates change.
+- [x] Add seller location API/security tests.
+- [ ] Add an interactive browser GPS/map-pin capture experience and consent explanation in seller dashboard.
+- [ ] Add equivalent manual pin/address entry for customers and consent-driven browser geolocation.
+- [ ] Implement owner-controlled tariffs, route quote API, multiple seller delivery legs and order snapshots.
