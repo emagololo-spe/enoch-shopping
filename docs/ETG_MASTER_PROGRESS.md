@@ -3695,3 +3695,8 @@ The CI rerun exposed one remaining assertion mismatch: the performance test fixt
 ## Application Health & Quality Centre — initial slice
 
 Implemented a staff-only read-only overview at `/business-os/health/`. It checks database connectivity with a read-only query, inspects unapplied migration state without running migrations, and reports email, media-storage and cache configuration without exposing secrets. Worker and external-provider health remain explicitly unverified until heartbeat/probe mechanisms exist. The public `/health/` route remains a minimal liveness endpoint. Access, cache-control and disclosure boundaries are covered in `config/test_health.py`; scope and remaining work are documented in `docs/ETG_HEALTH_QUALITY_CENTRE.md`. This is an initial operational visibility slice, not a complete monitoring platform.
+
+
+## Health Centre access hardening and ETG naming correction
+
+Restricted `/business-os/health/` to ETG superusers, infrastructure supervisors/owners, and Business OS owners using the central division access policy. Ordinary staff and customers are denied; the dashboard link is hidden unless the signed-in account has the same scope. Added regression coverage for ordinary staff denial and superuser access. Also corrected the ETG dashboard's server-provided site name to `ELEVATE TECHNOLOGIES GROUP` and extended the dashboard branding regression test. CI verification for these latest commits is pending.
