@@ -15,9 +15,21 @@ class OrderTaxSnapshotSerializer(serializers.ModelSerializer):
         read_only_fields = tuple(field.name for field in OrderTaxSnapshot._meta.fields)
 
 
+
+class OrderDeliveryLegSerializer(serializers.ModelSerializer):
+    seller_name = serializers.CharField(source="seller.store_name", read_only=True)
+
+    class Meta:
+        from shipping.models import OrderDeliveryLeg
+        model = OrderDeliveryLeg
+        fields = ["id", "seller_name", "currency", "distance_km", "fee", "created_at"]
+        read_only_fields = fields
+
+
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
     tax_snapshot = OrderTaxSnapshotSerializer(read_only=True)
+    delivery_legs = OrderDeliveryLegSerializer(many=True, read_only=True)
     shipment_summary = serializers.SerializerMethodField()
 
     class Meta:
