@@ -11,14 +11,14 @@ class SellerProfileAdmin(admin.ModelAdmin):
     list_display = (
         "store_name", "user", "status", "commission_rate",
         "commission_agreement_approved", "commission_agreement_reference",
-        "country_code",
+        "country_code", "store_location_verified",
     )
-    list_filter = ("status", "commission_agreement_approved", "country_code")
+    list_filter = ("status", "commission_agreement_approved", "country_code", "store_location_verified")
     search_fields = (
         "store_name", "user__username", "user__email",
         "commission_agreement_reference",
     )
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("created_at", "updated_at", "store_location_verified", "store_location_verified_at", "store_location_verified_by")
     actions = ("approve_commission_agreement", "revoke_commission_agreement")
 
     @admin.action(description="Approve commission agreement when an agreement reference is recorded")
