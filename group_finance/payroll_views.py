@@ -78,7 +78,7 @@ class EmployeePaymentProfileSelfView(APIView):
         if method not in EmployeePaymentProfile.Method.values or not masked:
             return Response({"detail": "Choose MTN MoMo, Airtel Money or bank transfer and provide a masked destination."}, status=400)
         import re
-        if len(re.sub(r"\D", "", masked)) > 6:
+        if len(re.sub(r"\D", "", masked)) > 8:
             return Response({"detail": "Enter a masked destination only; do not submit a full phone or bank account number."}, status=400)
         profile, created = EmployeePaymentProfile.objects.select_for_update().get_or_create(
             user=request.user,
