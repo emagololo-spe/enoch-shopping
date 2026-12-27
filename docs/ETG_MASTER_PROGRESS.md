@@ -3988,3 +3988,14 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Added private `GET/PATCH /api/sellers/{id}/store-location/` endpoint for seller owners and authorised ETG staff.
 - Exact address and coordinates are write-only in public seller profile representations and cannot be scraped from seller directory/profile APIs.
 - Added tests for public redaction and cross-customer denial.
+
+## 2026-12-27 — Delivery tariff and QR workflow audit
+
+- Added owner-managed `shipping.DeliveryTariff` configuration with zone/currency, base fee, per-kilometre rate, minimum fee, maximum service distance and effective dates.
+- New tariffs default inactive. Django admin management is restricted to Group Owner/superuser and admin changes are auditable.
+- Added migration `shipping.0015_delivery_tariff` and model tests for tariff validation. Migration is committed only and has not been applied to any database.
+- This is a policy/configuration foundation only: route quotation, multi-seller delivery legs, quote snapshots, checkout fee collection and finance posting remain unimplemented.
+- Audited QR implementation: shipment QR + shipment-bound OTP verification exists, including staff scanner console, native browser QR scanning with manual fallback, customer/shipment binding and delivery-proof gating. Automated tests cover the core workflow.
+- Payment-receipt QR verification is not currently established. Added `docs/ENOCK_SHOPPING_QR_VERIFICATION.md` to keep shipment verification separate from a future public-safe payment receipt verifier.
+- CI must be checked for the exact latest branch commit before reporting test success. No production migration, deployment or live payment action was performed.
+
