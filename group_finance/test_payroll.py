@@ -1,0 +1,168 @@
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.utils import timezone
+from rest_framework.test import APITestCase
+
+from .models import (
+    EmployeePaymentProfile, PayrollLine, PayrollRun, StaffCompensation,
+)
+
+User = get_user_model()
+
+
+class ETGPayrollWorkflowTests(APITestCase):
+    def setUp(self):
+        self.creator = User.objects.create_user(
+            username="payroll-creator", email="payroll-creator@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.approver = User.objects.create_user(
+            username="payroll-approver", email="payroll-approver@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.payer = User.objects.create_user(
+            username="payroll-payer", email="payroll-payer@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.employee = User.objects.create_user(
+            username="etg-employee", email="etg-employee@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        staff_group = Group.objects.create(name="ETG:DIVISION:finance:staff")
+        supervisor_group = Group.objects.create(name="ETG:DIVISION:finance:supervisor")
+        self.creator.groups.add(staff_group)
+        self.approver.groups.add(supervisor_group)
+        self.payer.groups.add(supervisor_group)
+
+    def _create_compensation(self):
+        self.client.force_authenticate(self.creator)
+        response = self.client.post(
+            "/api/admin/group-finance/staff/compensation/",
+            {
+                "employee_id": self.employee.pk,
+                "base_salary": "850000.00",
+                "currency": "UGX",
+                "effective_from": "2026-12-01",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        return StaffCompensation.objects.get(pk=response.data["id"])
+
+    def _verified_payment_profile(self):
+        return EmployeePaymentProfile.objects.create(
+            user=self.employee,
+            method=EmployeePaymentProfile.Method.MTN_MOMO,
+            masked_destination="+256 7XX XXX 123",
+            provider_recipient_reference="recipient-test-001",
+            is_verified=True,
+            verified_by=self.approver,
+            verified_at=timezone.now(),
+        )
+
+    def test_employee_can_submit_only_masked_payroll_destination(self):
+        self.client.force_authenticate(self.employee)
+        response = self.client.put(
+            "/api/admin/group-finance/staff/payment-profile/",
+            {"method": "mtn_momo", "masked_destination": "+256 7XX XXX 123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        profile = EmployeePaymentProfile.objects.get(user=self.employee)
+        self.assertFalse(profile.is_verified)
+        self.assertEqual(profile.provider_recipient_reference, "")
+
+    def test_full_mobile_number_is_rejected_as_payroll_destination(self):
+        self.client.force_authenticate(self.employee)
+        response = self.client.put(
+            "/api/admin/group-finance/staff/payment-profile/",
+            {"method": "mtn_momo", "masked_destination": "+256700123456"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_salary_terms_require_independent_approval(self):
+        item = self._create_compensation()
+        self.client.force_authenticate(self.creator)
+        response = self.client.post(
+            f"/api/admin/group-finance/staff/compensation/{item.pk}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.client.force_authenticate(self.approver)
+        response = self.client.post(
+            f"/api/admin/group-finance/staff/compensation/{item.pk}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        item.refresh_from_db()
+        self.assertEqual(item.approved_by_id, self.approver.pk)
+
+    def test_payroll_requires_verified_destinations_and_separate_approver_and_payer(self):
+        item = self._create_compensation()
+        self.client.force_authenticate(self.approver)
+        approved_comp = self.client.post(
+            f"/api/admin/group-finance/staff/compensation/{item.pk}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(approved_comp.status_code, 200, approved_comp.data)
+
+        self.client.force_authenticate(self.creator)
+        created = self.client.post(
+            "/api/admin/group-finance/payroll/runs/",
+            {
+                "period_start": "2026-12-01",
+                "period_end": "2026-12-31",
+                "pay_date": "2027-01-05",
+                "currency": "UGX",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        run_id = created.data["id"]
+
+        self.client.force_authenticate(self.approver)
+        blocked = self.client.post(
+            f"/api/admin/group-finance/payroll/runs/{run_id}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(blocked.status_code, 400)
+        self._verified_payment_profile()
+        approved = self.client.post(
+            f"/api/admin/group-finance/payroll/runs/{run_id}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(approved.status_code, 200, approved.data)
+        line_id = approved.data["lines"][0]["id"]
+
+        self.client.force_authenticate(self.approver)
+        self.assertEqual(self.client.post(
+            f"/api/admin/group-finance/payroll/lines/{line_id}/settle/",
+            {"payment_reference": "SALARY-001", "evidence_reference": "BANK-STATEMENT-001"},
+            format="json",
+        ).status_code, 403)
+
+        self.client.force_authenticate(self.payer)
+        settled = self.client.post(
+            f"/api/admin/group-finance/payroll/lines/{line_id}/settle/",
+            {"payment_reference": "SALARY-001", "evidence_reference": "BANK-STATEMENT-001"},
+            format="json",
+        )
+        self.assertEqual(settled.status_code, 200, settled.data)
+        run = PayrollRun.objects.get(pk=run_id)
+        self.assertEqual(run.status, PayrollRun.Status.PAID)
+        self.assertEqual(run.lines.get().status, PayrollLine.Status.PAID)
+
+    def test_creator_cannot_approve_own_salary_terms(self):
+        item = self._create_compensation()
+        self.client.force_authenticate(self.approver)
+        item.approved_by = self.creator
+        item.approved_at = timezone.now()
+        item.save()
+        response = self.client.post(
+            f"/api/admin/group-finance/staff/compensation/{item.pk}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(response.status_code, 400)
