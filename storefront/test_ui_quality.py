@@ -18,6 +18,7 @@ class StorefrontTemplateQualityTests(TestCase):
             "storefront:checkout",
             "storefront:payment",
             "storefront:account",
+            "storefront:wishlist",
         )
 
         for route_name in routes:
@@ -25,3 +26,35 @@ class StorefrontTemplateQualityTests(TestCase):
                 response = self.client.get(reverse(route_name))
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, "```")
+
+    def test_seller_directory_uses_marketplace_product_branding(self):
+        response = self.client.get(reverse("storefront:sellers"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ENOCK SHOPPING MARKETPLACE")
+        self.assertNotContains(response, "ETG MARKETPLACE")
+
+    def test_product_detail_has_a_keyboard_skip_link(self):
+        from catalog.models import Category, Product
+
+        category = Category.objects.create(
+            name="UI Test Category",
+            slug="ui-test-category",
+        )
+        product = Product.objects.create(
+            name="UI Test Product",
+            slug="ui-test-product",
+            sku="UI-TEST-PRODUCT-001",
+            category=category,
+            price="1000.00",
+            currency="UGX",
+            stock_quantity=1,
+            status=Product.Status.ACTIVE,
+        )
+        response = self.client.get(
+            reverse("storefront:product_detail", args=[product.slug])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="#product-main"')
+        self.assertContains(response, 'id="product-main"')
