@@ -3764,3 +3764,14 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Registered ETG tasks in Django admin and made task-event records read-only there; the application-level event model also blocks edits and deletion.
 - Added tests for valid assignment, division-scope enforcement, assignee-only status updates and append-only task events.
 - CI, migration consistency and browser verification are pending for the latest branch commit. No production migration, deployment, payment activation or external integration was performed.
+
+## ETG staff attendance and leave — first implementation slice (2026-12-27)
+
+- Added `ETGStaffAttendance` with one record per staff member per local work date, check-in and check-out timestamps, and a uniqueness constraint.
+- Added `ETGStaffLeaveRequest` with date validation, reason, pending/approved/rejected/withdrawn states and reviewer details.
+- Added append-only `ETGStaffLeaveEvent` history for submissions, withdrawals and owner decisions.
+- Added `/business-os/people/` self-service centre. Active ETG staff can check in/out and submit or withdraw pending leave requests. Only the group superuser can view all staff records and approve/decline leave.
+- Added overlap checks for pending/approved leave and maximum 90-day request duration. Attendance is staff-entered and does not collect GPS or background device activity.
+- Added migration `users.0009_etg_staff_attendance_leave`, responsive interface, dashboard navigation and read-only Django admin views.
+- Added tests for duplicate daily attendance, check-out, leave submission/approval, access control, date/overlap validation and append-only events.
+- CI and migration checks are pending for the latest commit. No production migrations, deployment, or payment activation were performed.
