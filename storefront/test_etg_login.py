@@ -24,7 +24,8 @@ class ETGStaffLoginTests(TestCase):
     def test_etg_login_page_is_a_distinct_staff_portal(self):
         response = self.client.get(reverse("storefront:etg_login"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "GROUP TECHNOLOGY WORKSPACE")
+        self.assertContains(response, "STAFF ACCESS")
+        self.assertContains(response, "ELEVATE TECHNOLOGIES GROUP")
         self.assertContains(response, "Enock Shopping customer and seller accounts cannot access this portal")
 
     def test_staff_can_sign_in_using_email(self):
