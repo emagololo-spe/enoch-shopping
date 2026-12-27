@@ -647,6 +647,10 @@ class CourierDispatchJob(models.Model):
                 ),
                 name="ship_courier_job_state_valid",
             )
+            ,models.UniqueConstraint(
+                fields=["accepted_by"], condition=models.Q(status="accepted"),
+                name="ship_courier_one_active_job",
+            )
         ]
 
     def __str__(self):
