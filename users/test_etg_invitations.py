@@ -9,7 +9,7 @@ from users.etg_invitations import (
     issue_staff_invitation,
     revoke_staff_invitation,
 )
-from users.models import (User, ETGAccountProfile, ETGStaffInvitation, ETGStaffInvitationEvent, ETGStaffTask, ETGStaffTaskEvent)
+from users.models import (User, ETGAccountProfile, ETGStaffInvitation, ETGStaffInvitationEvent, ETGStaffTask, ETGStaffTaskEvent, ETGStaffAttendance, ETGStaffLeaveRequest, ETGStaffLeaveEvent)
 
 
 class ETGStaffInvitationServiceTests(TestCase):
@@ -481,6 +481,113 @@ class ETGStaffTaskCentreTests(TestCase):
         )
         event = ETGStaffTaskEvent.objects.create(
             task=task, actor=self.owner, action="created", new_status="todo",
+        )
+        with self.assertRaises(ValidationError):
+            event.save()
+        with self.assertRaises(ValidationError):
+            event.delete()
+
+class ETGStaffPeopleCentreTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_superuser(
+            username="people-owner", email="people-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="people-staff", email="people-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+            role=User.Role.CUSTOMER,
+        )
+        self.today = timezone.localdate()
+
+    def test_staff_can_check_in_once_and_check_out(self):
+        self.client.force_login(self.staff)
+        response = self.client.post("/business-os/people/", {"action": "check_in"})
+        self.assertRedirects(response, "/business-os/people/")
+        attendance = ETGStaffAttendance.objects.get(staff_member=self.staff, work_date=self.today)
+        self.assertIsNotNone(attendance.checked_in_at)
+        response = self.client.post("/business-os/people/", {"action": "check_in"})
+        self.assertRedirects(response, "/business-os/people/")
+        self.assertEqual(ETGStaffAttendance.objects.filter(staff_member=self.staff, work_date=self.today).count(), 1)
+        response = self.client.post("/business-os/people/", {"action": "check_out"})
+        self.assertRedirects(response, "/business-os/people/")
+        attendance.refresh_from_db()
+        self.assertIsNotNone(attendance.checked_out_at)
+
+    def test_staff_can_submit_leave_and_owner_can_approve(self):
+        self.client.force_login(self.staff)
+        start = self.today + timedelta(days=3)
+        end = self.today + timedelta(days=5)
+        response = self.client.post("/business-os/people/", {
+            "action": "request_leave", "start_date": start.isoformat(),
+            "end_date": end.isoformat(), "reason": "Family responsibility.",
+        })
+        self.assertRedirects(response, "/business-os/people/")
+        leave = ETGStaffLeaveRequest.objects.get(staff_member=self.staff)
+        self.assertEqual(leave.status, ETGStaffLeaveRequest.Status.PENDING)
+        self.assertEqual(leave.events.get().action, "submitted")
+
+        self.client.force_login(self.owner)
+        response = self.client.post("/business-os/people/", {
+            "action": "review_leave", "request_id": str(leave.pk),
+            "decision": "approved", "review_note": "Approved by management.",
+        })
+        self.assertRedirects(response, "/business-os/people/")
+        leave.refresh_from_db()
+        self.assertEqual(leave.status, ETGStaffLeaveRequest.Status.APPROVED)
+        self.assertEqual(leave.reviewed_by, self.owner)
+        self.assertEqual(leave.events.count(), 2)
+
+    def test_staff_cannot_review_leave_requests(self):
+        leave = ETGStaffLeaveRequest.objects.create(
+            staff_member=self.staff, start_date=self.today + timedelta(days=2),
+            end_date=self.today + timedelta(days=2), reason="Personal appointment.",
+        )
+        self.client.force_login(self.staff)
+        response = self.client.post("/business-os/people/", {
+            "action": "review_leave", "request_id": str(leave.pk),
+            "decision": "approved",
+        })
+        self.assertEqual(response.status_code, 403)
+        leave.refresh_from_db()
+        self.assertEqual(leave.status, ETGStaffLeaveRequest.Status.PENDING)
+
+    def test_leave_request_rejects_past_or_overlapping_dates(self):
+        self.client.force_login(self.staff)
+        response = self.client.post("/business-os/people/", {
+            "action": "request_leave", "start_date": (self.today - timedelta(days=1)).isoformat(),
+            "end_date": self.today.isoformat(), "reason": "Past leave.",
+        })
+        self.assertRedirects(response, "/business-os/people/")
+        self.assertFalse(ETGStaffLeaveRequest.objects.exists())
+        start = self.today + timedelta(days=4)
+        ETGStaffLeaveRequest.objects.create(
+            staff_member=self.staff, start_date=start,
+            end_date=start + timedelta(days=1), reason="Existing request.",
+        )
+        response = self.client.post("/business-os/people/", {
+            "action": "request_leave", "start_date": start.isoformat(),
+            "end_date": (start + timedelta(days=2)).isoformat(), "reason": "Overlapping request.",
+        })
+        self.assertRedirects(response, "/business-os/people/")
+        self.assertEqual(ETGStaffLeaveRequest.objects.count(), 1)
+
+    def test_offboarded_customer_cannot_access_people_centre(self):
+        self.staff.is_staff = False
+        self.staff.save(update_fields=("is_staff",))
+        self.client.force_login(self.staff)
+        response = self.client.get("/business-os/people/")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.staff.role, User.Role.CUSTOMER)
+
+    def test_leave_events_are_append_only(self):
+        leave = ETGStaffLeaveRequest.objects.create(
+            staff_member=self.staff, start_date=self.today + timedelta(days=2),
+            end_date=self.today + timedelta(days=2), reason="Appointment.",
+        )
+        event = ETGStaffLeaveEvent.objects.create(
+            request=leave, actor=self.staff, action="submitted",
+            new_status=ETGStaffLeaveRequest.Status.PENDING,
         )
         with self.assertRaises(ValidationError):
             event.save()
