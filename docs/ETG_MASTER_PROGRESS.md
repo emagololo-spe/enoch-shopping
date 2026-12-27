@@ -3737,3 +3737,11 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Codespaces must pull the branch and rebuild the devcontainer once to apply configuration changes.
 - CI for the new Codespaces commits is running; do not claim it passed until the workflow for the latest branch SHA completes.
 - No Render settings, production database, production migrations, payments or deployment were changed.
+
+## Reversible ETG staff offboarding — 2026-12-27
+
+- Added an owner-only, POST/CSRF-protected offboarding endpoint and an explicit typed confirmation phrase (`OFFBOARD`) in the staff directory.
+- Offboarding sets only `User.is_staff=False` and removes groups whose names begin `ETG:`. It preserves `is_active`, marketplace role, password, user identity, unrelated Django groups and all marketplace records.
+- Self-offboarding and all superuser targets are blocked. Non-owners cannot invoke the endpoint. Each successful action records a Django admin audit entry identifying the target and the ETG groups removed.
+- Added regression tests for customer-role preservation, unrelated group retention, audit logging, non-owner denial, self/superuser protection and required confirmation.
+- Verification is pending on GitHub Actions for the latest commit. No production database, migrations, payment activation or deployment was performed.
