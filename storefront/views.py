@@ -796,10 +796,22 @@ def product_detail(request, slug):
         slug=slug,
         status=Product.Status.ACTIVE,
     )
+    primary_image = (
+        product.images.filter(is_primary=True).first()
+        or product.images.first()
+    )
+    image_url = (
+        f"/api/catalog/products/{product.pk}/images/{primary_image.pk}/"
+        if primary_image else ""
+    )
     return render(
         request,
         "storefront/product_detail.html",
-        {"site_name": "Enock Shopping Center", "product": product},
+        {
+            "site_name": "Enock Shopping Center",
+            "product": product,
+            "primary_product_image_url": image_url,
+        },
     )
 
 
