@@ -82,3 +82,10 @@ For an order with items from different sellers, create a seller-scoped fulfilmen
 - [x] Add API tests for manual addresses, GPS consent, private ownership and invalid coordinates.
 - [ ] Add customer checkout UI with a clear explanation, browser geolocation permission request, map pin and manual address fallback.
 - [ ] Connect selected delivery location to a server-calculated route quote; do not trust browser distance or fee values.
+
+
+### Seller location privacy controls
+- Seller GPS coordinates and exact collection-point address are write-only in public seller profile representations.
+- A dedicated `/api/sellers/{id}/store-location/` endpoint exposes exact location only to the seller owner and authorised ETG Shopping/Logistics supervisors.
+- Location edits remain restricted to the seller owner or Shopping supervisor; verification is a separate audited supervisor action.
+- Automated tests cover public response redaction and cross-customer denial.
