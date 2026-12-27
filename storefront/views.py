@@ -165,7 +165,7 @@ def seller_directory(request):
             Q(store_name__icontains=query) | Q(description__icontains=query)
         )
     return render(request, "storefront/seller_directory.html", {
-        "site_name": "Discover ETG Sellers",
+        "site_name": "Discover Enock Shopping Sellers",
         "sellers": sellers,
         "search_query": query,
     })
