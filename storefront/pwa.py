@@ -63,6 +63,7 @@ self.addEventListener("fetch", (event) => {{
 """
     response = HttpResponse(script, content_type="application/javascript; charset=utf-8")
     response["Service-Worker-Allowed"] = "/"
-    response["Cache-Control"] = "no-cache"
+    response["Cache-Control"] = "no-store"
+    response["Vary"] = "Host"
     response["X-Content-Type-Options"] = "nosniff"
     return response
