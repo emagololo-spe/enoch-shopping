@@ -453,3 +453,29 @@ def etg_access_control_centre(request):
         "one_time_invitation_token": one_time_invitation_token,
         "invitation_email": invitation_email,
     })
+
+
+@login_required
+def etg_invitation_accept(request):
+    """Accept a staff invitation only for the signed-in, email-verified account."""
+    from django.core.exceptions import ValidationError
+    from .etg_invitations import accept_staff_invitation
+
+    if request.method == "POST":
+        try:
+            accept_staff_invitation(
+                user=request.user,
+                token=(request.POST.get("token") or "").strip(),
+            )
+        except ValidationError:
+            django_messages.error(
+                request,
+                "This invitation is invalid, expired, already used, revoked, or does not match your verified email.",
+            )
+        else:
+            django_messages.success(
+                request,
+                "Your ETG staff access is active. Sign in to the ETG workspace to continue.",
+            )
+            return redirect("storefront:etg_dashboard")
+    return render(request, "users/etg_invitation_accept.html")
