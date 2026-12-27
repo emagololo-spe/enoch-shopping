@@ -1,6 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.crypto import get_random_string
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
@@ -219,6 +220,28 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                     eligibility_event="payment_confirmed",
                     actor=request.user,
                 )
+                # Delivery income is recognised separately from product sales
+                # only after authenticated provider confirmation. A missing
+                # Finance map must not undo a real provider-confirmed payment.
+                if order.delivery_legs.exists():
+                    from group_finance.services import post_marketplace_delivery_fee_entry
+                    from group_finance.models import FinanceAuditEvent
+                    try:
+                        post_marketplace_delivery_fee_entry(order, request.user)
+                    except DjangoValidationError as exc:
+                        FinanceAuditEvent.objects.create(
+                            entity_type="order",
+                            object_id=order.pk,
+                            action="delivery_fee_posting_pending",
+                            actor=request.user,
+                            note="Provider payment was confirmed; delivery-fee ledger recognition requires Finance configuration or review.",
+                            metadata={
+                                "order_reference": str(order.pk),
+                                "currency": order.currency,
+                                "delivery_fee": str(order.shipping_fee),
+                                "reason": str(exc)[:500],
+                            },
+                        )
                 # Notify each seller only after provider status, amount,
                 # currency and external reference have all been verified.
                 # Do not expose the buyer's address, phone or delivery data.
