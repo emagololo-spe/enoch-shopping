@@ -631,7 +631,7 @@ class EmployeePaymentProfile(models.Model):
         if self.user_id and (not self.user.is_staff or not self.user.is_active or self.user.is_superuser):
             raise ValidationError("Only an active ETG staff account can have a payroll payment profile.")
         digits = re.sub(r"\D", "", self.masked_destination or "")
-        if len(digits) > 6:
+        if len(digits) > 8:
             raise ValidationError("Store only a masked destination, never a full phone or bank account number.")
         if self.is_verified and not (
             self.verified_by_id and self.verified_at and self.provider_recipient_reference.strip()
