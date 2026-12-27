@@ -420,6 +420,7 @@ def page(request, template):
 
 
 
+@staff_member_required
 @ensure_csrf_cookie
 def etg_dashboard(request):
     """
