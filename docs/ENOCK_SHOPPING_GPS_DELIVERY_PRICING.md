@@ -99,3 +99,13 @@ For an order with items from different sellers, create a seller-scoped fulfilmen
 - Automated model tests cover valid UGX configuration, negative values, invalid currency/date range and distance limits.
 - This is configuration only: no quote endpoint, route-provider call, order delivery leg, accepted quote snapshot or checkout charge has been connected yet.
 
+## Server-side customer delivery quote endpoint (new foundation)
+- Added `POST /api/shipping/delivery-quotes/` for authenticated customers.
+- Request accepts only `seller_id` and `delivery_location_id` as quote selectors. Any client-supplied distance or fee is ignored.
+- The service loads seller coordinates from the verified seller profile and customer coordinates from that customer's own saved location. It requires explicit, timestamped GPS consent and a verified seller collection point.
+- The service selects an active owner tariff matching seller currency and country zone, calls the configured HTTPS road-routing provider, enforces the tariff's maximum service distance and calculates the fee on the server.
+- A successful request creates an immutable `DeliveryQuote` snapshot containing seller/customer/location/tariff references, road distance, duration, currency, fee, routing provider and 15-minute expiry.
+- Quote responses do not expose exact seller/customer coordinates or addresses. Customers cannot quote against another customer's saved location.
+- Added `shipping.0016_delivery_quote`, quote tests and a read-only Group Owner audit view for quote records.
+- No live routing provider is configured by this code change. Without `ETG_ROUTING_API_BASE_URL`, quote creation fails closed. This endpoint does not yet attach a quote to an order, aggregate multi-seller legs, change checkout totals, or initiate/confirm payments.
+
