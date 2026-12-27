@@ -2071,3 +2071,30 @@ class IndependentApplicationHostRoutingTests(TestCase):
         from django.conf import settings
 
         self.assertIsNone(getattr(settings, "SESSION_COOKIE_DOMAIN", None))
+
+
+class ETGServiceHubTests(TestCase):
+    def test_public_service_hub_lists_portfolio_and_truthful_status(self):
+        response = self.client.get(reverse("storefront:etg_service_hub"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ETG Services")
+        self.assertContains(response, "Enock Shopping")
+        self.assertContains(response, "ETG Business Manager")
+        self.assertContains(response, "Planned")
+        self.assertContains(response, "not yet complete")
+        self.assertNotContains(response, 'href="/business-os/"')
+
+    def test_authorised_staff_can_navigate_to_business_os_from_hub(self):
+        staff = User.objects.create_user(
+            username="service-hub-staff",
+            email="service-hub-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+
+        response = self.client.get(reverse("storefront:etg_service_hub"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="/business-os/"')
