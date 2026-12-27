@@ -413,6 +413,29 @@ def etg_access_control_centre(request):
             else:
                 django_messages.success(request, "Pending invitation revoked.")
                 return redirect("etg_access_control_centre")
+        elif action in {"grant_hr_admin", "revoke_hr_admin"}:
+            if not is_group_owner:
+                raise PermissionDenied
+            target = get_object_or_404(
+                User, pk=request.POST.get("user_id"), is_staff=True,
+                is_active=True, is_superuser=False,
+            )
+            hr_group, _created = Group.objects.get_or_create(name=HR_ADMIN_GROUP)
+            if action == "grant_hr_admin":
+                target.groups.add(hr_group)
+                outcome = "granted"
+            else:
+                target.groups.remove(hr_group)
+                outcome = "revoked"
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(User).pk,
+                object_id=str(target.pk), object_repr=str(target)[:200],
+                action_flag=CHANGE,
+                change_message=f"ETG HR administrator authority {outcome}; target_user_id={target.pk}.",
+            )
+            django_messages.success(request, f"HR administrator authority {outcome} for {target.username}.")
+            return redirect("etg_access_control_centre")
         else:
             if not is_group_owner:
                 raise PermissionDenied
@@ -463,6 +486,7 @@ def etg_access_control_centre(request):
                 })
     return render(request, "users/etg_access_control_centre.html", {
         "staff_members": staff,
+        "hr_admins": staff.filter(groups__name=HR_ADMIN_GROUP).distinct(),
         "divisions": DIVISIONS,
         "division_roles": DIVISION_ROLES,
         "assignments": assignments,
