@@ -155,3 +155,13 @@ The strategic portfolio, product boundaries, phased rollout, inclusion requireme
 - [ ] Each product is labelled Planned/In development/Implemented/Tested/Live/External dependency; no planned feature is represented as operational.
 
 The roadmap does not authorize production deployment, database migrations, real-money transactions, stored-value wallets, lending or external communications. Those remain separately approval-gated.
+
+
+### Product registry and service hub
+- [ ] Verify CI for the service hub implementation on the exact latest branch commit.
+- [x] Central catalogue for 15 product areas with maturity labels, audience, division, availability notes and optional destinations.
+- [x] Public ETG service hub at `/services/` with responsive product cards and honest availability information.
+- [x] Staff-only Business OS destination is not linked to unauthorised public visitors from the catalogue; destination authorization remains independently enforced.
+- [x] ETG dashboard links to the service hub.
+- [ ] Add product owners, division governance, data classification, risk/dependency registers and formal launch approval per product.
+- [ ] Drive global search and navigation from the central catalogue without exposing restricted workspace data.
