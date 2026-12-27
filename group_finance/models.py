@@ -617,9 +617,18 @@ class EmployeePaymentProfile(models.Model):
     verified_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider_recipient_reference"],
+                condition=models.Q(is_verified=True) & ~models.Q(provider_recipient_reference=""),
+                name="etg_verified_recipient_ref_unique",
+            ),
+        ]
+
     def clean(self):
         import re
-        if self.user_id and (not self.user.is_staff or self.user.is_superuser):
+        if self.user_id and (not self.user.is_staff or not self.user.is_active or self.user.is_superuser):
             raise ValidationError("Only an active ETG staff account can have a payroll payment profile.")
         digits = re.sub(r"\D", "", self.masked_destination or "")
         if len(digits) > 6:
@@ -775,6 +784,11 @@ class PayrollLine(models.Model):
             models.CheckConstraint(condition=models.Q(gross_amount__gt=0), name="etg_payroll_gross_positive"),
             models.CheckConstraint(condition=models.Q(deductions__gte=0), name="etg_payroll_deductions_nonnegative"),
             models.CheckConstraint(condition=models.Q(net_amount__gte=0), name="etg_payroll_net_nonnegative"),
+            models.UniqueConstraint(
+                fields=["payment_reference"],
+                condition=~models.Q(payment_reference=""),
+                name="etg_payroll_payment_ref_unique",
+            ),
         ]
 
     def clean(self):
