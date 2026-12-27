@@ -2,11 +2,13 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from . import views
+from .pwa import service_worker
 
 
 app_name = "storefront"
 
 urlpatterns = [
+    path("service-worker.js", service_worker, name="pwa_service_worker"),
     # ETG is the group-level landing page. The original shopping homepage
     # remains available as the Marketplace division.
     path("", views.etg_dashboard, name="etg_dashboard"),
