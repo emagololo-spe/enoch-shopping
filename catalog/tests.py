@@ -133,3 +133,102 @@ class ShoppingDivisionCatalogPermissionTests(APITestCase):
             "name": "Supervisor category", "slug": "supervisor-category",
         }, format="json")
         self.assertEqual(response.status_code, 201)
+
+
+
+class ProductImageAssociationTests(APITestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from integrations.models import GeneralMediaAsset
+        self.user = User.objects.create_user(
+            username="image-owner", email="image-owner@example.test",
+            password="test-password-123",
+        )
+        self.other_user = User.objects.create_user(
+            username="other-image-owner", email="other-image-owner@example.test",
+            password="test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="image-staff", is_staff=True,
+            password="test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.user, store_name="Image Owner Store",
+            store_slug="image-owner-store",
+        )
+        self.category = Category.objects.create(
+            name="Image Association", slug="image-association",
+        )
+        self.product = Product.objects.create(
+            name="Seller Image Product", slug="seller-image-product",
+            category=self.category, seller=self.seller,
+            sku="SELLER-IMAGE-001", price="12000.00",
+            status=Product.Status.ACTIVE,
+        )
+        now = timezone.now()
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.PRODUCT_IMAGE,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/product-image-001",
+            sha256_checksum="a" * 64,
+            content_type="image/jpeg",
+            file_size_bytes=1024,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+            scanned_at=now,
+            moderation_reviewed_at=now,
+            released_at=now,
+            owner=self.user,
+            created_by=self.user,
+        )
+
+    def test_seller_can_attach_only_their_released_product_image(self):
+        from .models import ProductImage
+        image = ProductImage.objects.create(
+            product=self.product, asset=self.asset, created_by=self.user,
+            is_primary=True,
+        )
+        self.assertEqual(image.product_id, self.product.pk)
+        self.assertEqual(self.product.images.get().asset_id, self.asset.pk)
+
+    def test_seller_cannot_attach_another_users_image(self):
+        from django.core.exceptions import ValidationError
+        from integrations.models import GeneralMediaAsset
+        from .models import ProductImage
+        self.asset.owner = self.other_user
+        self.asset.save()
+        with self.assertRaises(ValidationError):
+            ProductImage.objects.create(
+                product=self.product, asset=self.asset, created_by=self.user,
+            )
+
+    def test_unreleased_media_cannot_be_attached(self):
+        from django.core.exceptions import ValidationError
+        from integrations.models import GeneralMediaAsset
+        from .models import ProductImage
+        self.asset.processing_status = GeneralMediaAsset.ProcessingStatus.CLEAN
+        self.asset.released_at = None
+        self.asset.save()
+        with self.assertRaises(ValidationError):
+            ProductImage.objects.create(
+                product=self.product, asset=self.asset, created_by=self.user,
+            )
+
+    def test_platform_product_image_requires_staff_actor(self):
+        from django.core.exceptions import ValidationError
+        from .models import ProductImage
+        platform_product = Product.objects.create(
+            name="Platform Image Product", slug="platform-image-product",
+            category=self.category, sku="PLATFORM-IMAGE-001",
+            price="15000.00", status=Product.Status.ACTIVE,
+        )
+        self.asset.owner = None
+        self.asset.save()
+        with self.assertRaises(ValidationError):
+            ProductImage.objects.create(
+                product=platform_product, asset=self.asset, created_by=self.user,
+            )
+        image = ProductImage.objects.create(
+            product=platform_product, asset=self.asset, created_by=self.staff,
+        )
+        self.assertTrue(image.pk)
