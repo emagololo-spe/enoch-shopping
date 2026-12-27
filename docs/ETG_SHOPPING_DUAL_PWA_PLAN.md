@@ -158,3 +158,22 @@ Next: verify the new authentication tests in CI, then add an owner-controlled st
 Added tests proving that public API registration always creates a normal marketplace customer even if a client submits forged `role=admin`, `is_staff=true` or `is_superuser=true` fields. The public registration endpoint explicitly assigns the customer role, and the user serializer keeps role and verification flags read-only. The test suite now protects this boundary against accidental future changes.
 
 This does not create ETG staff accounts. ETG staff must be created by an authorised owner through a separate, audited onboarding workflow. CI for the newest commit must pass before this security boundary is considered verified.
+
+
+## ETG access-control CI correction — 2026-12-27
+
+The first full CI run after enforcing staff-only ETG dashboard/profile access
+found older dashboard tests still authenticating ordinary customer accounts or
+requesting the protected dashboard anonymously. The application-level
+authorization checks behaved as intended; those tests were updated to use
+staff fixtures where they inspect ETG dashboard content and to expect the
+dedicated ETG login redirect for anonymous/customer requests.
+
+The ETG profile separation tests now use a staff-enabled account while
+continuing to assert that its marketplace role remains CUSTOMER. The
+delivery-KPI dashboard test now authenticates an ETG staff account as well.
+This is test alignment, not a relaxation of the staff-only access rule.
+
+Verification status: Django system check and migration checks passed on the
+previous CI run. The updated automated suite is running against the latest
+test commits; do not mark the security change verified until that run passes.
