@@ -124,7 +124,7 @@ Status: first-pass source review; browser/device visual verification and automat
 - The endpoint returns only the catalogue association ID and state; it does not expose a storage key or media URL.
 - Primary-image selection clears the previous primary association within a database transaction.
 - Added API regression tests for successful attachment, cross-product asset denial and unreleased asset denial.
-- Public product-image delivery remains the next security gate. Product images are not yet wired into public catalogue pages, and the upload feature flag remains off.
+- Public product-image delivery was subsequently added and is described below. The upload feature flag remains off.
 
 
 
@@ -135,4 +135,13 @@ Status: first-pass source review; browser/device visual verification and automat
 - Every request rechecks product-image asset type, exact product parent binding, released processing state, approved moderation, scan/moderation/release timestamps, JPEG/PNG/WebP content type, private quarantine storage reference and safe object-key shape.
 - Before streaming, the service verifies the private bucket security configuration and compares stored object size and SHA-256 metadata with the database record. It uses a private S3 object stream; it never creates a signed URL or returns a storage key.
 - Responses use the recorded allow-listed image content type, inline disposition, short revalidation cache, `nosniff`, no-referrer and sandbox headers.
-- The upload feature flag remains disabled. Public catalogue templates are not yet wired to this endpoint; do not enable live uploads until object storage and the malware-scanning worker are provisioned and verified.
+- The upload feature flag remains disabled. The product detail page now displays the primary released image (or the first released association when no primary is set) through this endpoint, and retains the honest unavailable-photo placeholder when no image association exists. Do not enable live uploads until object storage and the malware-scanning worker are provisioned and verified.
+
+
+### Product detail image integration
+
+- The public product detail view selects the primary associated image, falling back to the first associated image when no primary image is marked.
+- The page renders that image only through the secure public delivery endpoint; it never renders a storage URL or object key.
+- Products without an associated released image retain the accessible `Product photo not available yet` placeholder.
+- Added UI regression coverage for the public image URL, accessible image alt text and placeholder fallback. Added service coverage for active-product/release gates and private-object size/SHA-256/ETag integrity checks.
+- CI for these newest changes is still pending; do not treat the implementation as production-verified until the latest workflow runs pass.
