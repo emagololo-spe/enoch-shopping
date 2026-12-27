@@ -1,5 +1,10 @@
 from django.urls import path
 
+from .payroll_views import (
+    EmployeePaymentProfileSelfView, FinancePaymentProfileVerificationView,
+    StaffCompensationListCreateView, StaffCompensationApproveView,
+    PayrollRunListCreateView, PayrollRunApproveView, PayrollLineSettleView,
+)
 from .views import (
     DivisionListView, ExpenseCategoryListView, BudgetListCreateView, FinanceOperationsQueueView, SellerPayoutReviewView, SellerPayoutSettleView,
     BudgetApproveView, ExpenseListCreateView, ExpenseReviewView,
@@ -9,6 +14,13 @@ from .views import (
 )
 
 urlpatterns = [
+    path("staff/payment-profile/", EmployeePaymentProfileSelfView.as_view(), name="etg-staff-payment-profile"),
+    path("staff/payment-profiles/<int:user_id>/verify/", FinancePaymentProfileVerificationView.as_view(), name="etg-staff-payment-profile-verify"),
+    path("staff/compensation/", StaffCompensationListCreateView.as_view(), name="etg-staff-compensation"),
+    path("staff/compensation/<int:pk>/approve/", StaffCompensationApproveView.as_view(), name="etg-staff-compensation-approve"),
+    path("payroll/runs/", PayrollRunListCreateView.as_view(), name="etg-payroll-runs"),
+    path("payroll/runs/<int:pk>/approve/", PayrollRunApproveView.as_view(), name="etg-payroll-run-approve"),
+    path("payroll/lines/<int:pk>/settle/", PayrollLineSettleView.as_view(), name="etg-payroll-line-settle"),
     path("operations/queues/", FinanceOperationsQueueView.as_view(), name="group-finance-operations-queues"),
     path("seller-payouts/<int:pk>/review/", SellerPayoutReviewView.as_view(), name="group-finance-seller-payout-review"),
     path("seller-payouts/<int:pk>/settle/", SellerPayoutSettleView.as_view(), name="group-finance-seller-payout-settle"),
