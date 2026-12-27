@@ -3946,3 +3946,16 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - ChatGPT's role is to prepare and analyse marketing materials; no publishing, customer contact, paid advertising or spending occurs without explicit approval.
 - No external accounts were created, no content was published and no advertising spend was made.
 - This is a strategy/documentation milestone, not a live marketing campaign.
+
+
+## 2026-12-27 — Enock Shopping GPS delivery pricing foundation
+
+- Inspected the existing shipping, seller, order and payment code before implementation.
+- Confirmed Shipment already stores origin/destination GPS coordinates, Order already has a shipping_fee field, but checkout currently sets shipping_fee to zero.
+- Confirmed payment initialization uses Order.total, so a verified delivery quote can be included in central collection after checkout integration.
+- Added shipping/distance.py: coordinate validation, configured HTTPS OSRM-compatible road routing, fail-closed no-route/provider handling and deterministic transport fee calculation.
+- Added shipping/test_distance.py covering invalid coordinates, missing/insecure routing configuration, route parsing, no-route behaviour, minimum fee and rounding.
+- Added docs/ENOCK_SHOPPING_GPS_DELIVERY_PRICING.md covering customer consent, seller pins, multi-seller delivery legs, pricing governance, finance separation, privacy and launch gates.
+- Updated ETG_FULL_SYSTEM_COMPLETION_REQUIREMENTS.md.
+- Current status: calculation foundation committed; not integrated into seller profiles, customer checkout, order quote snapshots, finance ledger or payment flow. No routing provider or tariff is configured. No live GPS collection, payment activation, deployment or migration was performed.
+- Commits: 65132f144062bfee7e481b46a5cb7a698e191b3c; 9c015f611b2039f50e8f4aadda23775facf93421; 87fb8507151a5ce8b1058c7c467e2d678ed3ddde.
