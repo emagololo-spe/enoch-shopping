@@ -645,7 +645,7 @@ class StaffCompensation(models.Model):
     class Frequency(models.TextChoices):
         MONTHLY = "monthly", "Monthly"
 
-    employee = models.OneToOneField(
+    employee = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
         related_name="etg_compensation",
     )
@@ -668,6 +668,14 @@ class StaffCompensation(models.Model):
     approved_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["employee"], condition=models.Q(is_active=True),
+                name="etg_one_active_compensation_per_staff",
+            ),
+        ]
 
     def clean(self):
         if self.employee_id and (not self.employee.is_staff or self.employee.is_superuser):
