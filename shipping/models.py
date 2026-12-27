@@ -4,6 +4,52 @@ from django.utils import timezone
 import uuid
 
 
+class CustomerDeliveryLocation(models.Model):
+    """A customer's saved delivery address and optional consented GPS pin."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="delivery_locations",
+    )
+    label = models.CharField(max_length=80, blank=True)
+    address = models.CharField(max_length=500)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    gps_consent = models.BooleanField(default=False)
+    gps_consent_at = models.DateTimeField(null=True, blank=True)
+    gps_consent_version = models.CharField(max_length=24, blank=True, default="delivery-location-v1")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "-pk"]
+
+    def save(self, *args, **kwargs):
+        from decimal import Decimal
+        from django.core.exceptions import ValidationError
+
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValidationError("Latitude and longitude must be supplied together.")
+        if self.latitude is not None:
+            if not Decimal("-90") <= self.latitude <= Decimal("90"):
+                raise ValidationError({"latitude": "Latitude must be between -90 and 90."})
+            if not Decimal("-180") <= self.longitude <= Decimal("180"):
+                raise ValidationError({"longitude": "Longitude must be between -180 and 180."})
+            if not self.gps_consent:
+                raise ValidationError({"gps_consent": "Explicit consent is required to store GPS coordinates."})
+            if not self.gps_consent_at:
+                self.gps_consent_at = timezone.now()
+        else:
+            self.gps_consent = False
+            self.gps_consent_at = None
+        if not self.gps_consent:
+            self.gps_consent_at = None
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.label or 'Delivery address'} — {self.user_id}"
+
+
 class ShippingZone(models.Model):
     name = models.CharField(max_length=120)
     country_codes = models.JSONField(default=list)
