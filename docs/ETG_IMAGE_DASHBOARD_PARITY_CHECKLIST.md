@@ -655,3 +655,15 @@ This checklist describes the target product, not a claim that every pictured cap
 - The ETG profile has its own group display name, job title, division, bio, language and time-zone fields.
 - Shared sign-in does not grant ETG roles and does not merge marketplace customer/seller data.
 - Regression tests cover authentication and profile-data separation; awaiting CI result.
+
+
+## Official ETG identity and logo integration (2026-12-27)
+
+- [x] Adopted the current legal/product brand name **ELEVATE TECHNOLOGIES GROUP (ETG)**; the former “ENOCK TECHNOLOGIES GROUP” wording is not used as the company name.
+- [x] Added a scalable ETG globe/orbit/ETG-lettermark SVG at `storefront/static/storefront/pwa/etg-logo.svg`, with the corrected company name and official slogan “Building Technology. Connecting Africa. Empowering the World.”
+- [x] Replaced the ETG dashboard header placeholder with the official logo asset.
+- [x] Replaced the ETG staff sign-in placeholder with the same logo asset.
+- [x] Updated the ETG PWA app icon to a matching globe/orbit ETG mark and aligned its manifest description with the official slogan.
+- [x] Updated the ETG dashboard footer slogan.
+- [ ] Visual verification at desktop and mobile breakpoints, plus CI on the exact commit, remains pending.
+- [ ] Enock Shopping branding remains separate; the ETG logo is not substituted for the Shopping product logo.
