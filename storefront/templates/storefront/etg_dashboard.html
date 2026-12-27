@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#2563eb">
   <title>ETG Global Dashboard | ELEVATE TECHNOLOGIES GROUP</title>
   <meta name="description" content="ELEVATE TECHNOLOGIES GROUP — Elevating the World Through Technology.">
+  <link rel="manifest" href="{% static "storefront/pwa/etg.webmanifest" %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -285,5 +286,10 @@
     </main>
   </div>
 </div>
+  <script>
+    if ("serviceWorker" in navigator && window.isSecureContext) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js", {scope: "/" }).catch(() => {}));
+    }
+  </script>
 </body>
 </html>
