@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import Count, F, Max, Q
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
+from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -22,6 +23,54 @@ from .serializers import (
     ReturnRequestSerializer,
     CustomerDeliveryLocationSerializer,
 )
+
+
+
+
+class CustomerDeliveryQuoteCreateView(APIView):
+    """Create a short-lived delivery quote from verified server-side location data."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from .distance import DistanceQuoteError
+        from .quotes import create_customer_delivery_quote
+
+        seller_id = request.data.get("seller_id")
+        location_id = request.data.get("delivery_location_id")
+        if seller_id in (None, "") or location_id in (None, ""):
+            return Response(
+                {"detail": "seller_id and delivery_location_id are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            quote = create_customer_delivery_quote(
+                customer=request.user,
+                seller_id=seller_id,
+                delivery_location_id=location_id,
+            )
+        except DistanceQuoteError as exc:
+            detail = str(exc)
+            unavailable = any(
+                marker in detail.lower()
+                for marker in ("routing is not configured", "routing service", "no drivable route")
+            )
+            return Response(
+                {"detail": detail},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE if unavailable else status.HTTP_400_BAD_REQUEST,
+            )
+        return Response(
+            {
+                "quote_reference": str(quote.reference),
+                "seller_id": quote.seller_id,
+                "distance_km": str(quote.distance_km),
+                "duration_seconds": quote.duration_seconds,
+                "currency": quote.currency,
+                "delivery_fee": str(quote.fee),
+                "expires_at": quote.expires_at.isoformat(),
+                "message": "This is a delivery quote only. It has not been added to an order or charged.",
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class CustomerDeliveryLocationViewSet(viewsets.ModelViewSet):
