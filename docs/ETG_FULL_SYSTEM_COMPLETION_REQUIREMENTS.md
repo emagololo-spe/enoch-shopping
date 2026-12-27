@@ -197,3 +197,20 @@ Implementation detail: see `docs/ENOCK_SHOPPING_GPS_DELIVERY_PRICING.md`. The ro
 - [x] Add private customer delivery-location API with optional GPS coordinates, explicit consent timestamp and customer-only access. Checkout UI and order linking remain pending.
 
 - [x] Keep seller collection-point coordinates and exact address private from public seller profile responses; expose them only through a seller-owner/authorised-staff endpoint.
+
+
+### Independent delivery partner network
+- [x] Add authenticated self-registration for independent delivery partner applicants using their existing Enock Shopping account.
+- [x] Capture applicant identity/contact, service area, transport method and applicable licence/vehicle registration information.
+- [x] Require terms acceptance and create applications in pending-review state.
+- [x] Add private applicant status retrieval and Group Owner-only approve/reject decisions with audit logging.
+- [x] Add a responsive customer-facing application/status page at `/delivery-partner/` and signed-in navigation entry.
+- [ ] Complete identity, phone and document verification with privacy-safe evidence retention and human review.
+- [ ] Create an independent courier identity and dispatch model that does not require every partner to be an ETG employee or an external fleet company.
+- [ ] Publish available delivery jobs and implement race-safe job acceptance, cancellation, reassignment and partner suspension.
+- [ ] Integrate existing shipment-specific QR/OTP and separate delivery proof with the independent courier's assigned job.
+- [ ] Create verified payout destinations and a distinct courier payable ledger, separating courier earnings from ETG delivery revenue and seller earnings.
+- [ ] Integrate provider-supported disbursements, sandbox reconciliation, retries/idempotency and Finance approval before any automatic live payment.
+- [ ] Verify exact-commit CI and stage the full workflow before production migration or launch.
+
+Application approval alone does not grant job access or trigger payment. No real-money payout or production migration is enabled.
