@@ -570,3 +570,44 @@ class DeliveryQuote(models.Model):
     def __str__(self):
         return f"Delivery quote {self.reference} ({self.currency} {self.fee})"
 
+class OrderDeliveryLeg(models.Model):
+    """Immutable per-seller delivery charge attached to a customer order."""
+
+    order = models.ForeignKey(
+        "orders.Order", on_delete=models.PROTECT, related_name="delivery_legs"
+    )
+    seller = models.ForeignKey(
+        "sellers.SellerProfile", on_delete=models.PROTECT, related_name="order_delivery_legs"
+    )
+    quote = models.OneToOneField(
+        DeliveryQuote, on_delete=models.PROTECT, related_name="order_delivery_leg"
+    )
+    currency = models.CharField(max_length=3)
+    distance_km = models.DecimalField(max_digits=10, decimal_places=3)
+    fee = models.DecimalField(max_digits=14, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["order", "seller"], name="ship_order_seller_delivery_once"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Order delivery charge records are immutable.")
+        if self.quote_id and (
+            self.quote.seller_id != self.seller_id
+            or self.quote.currency != self.currency
+            or self.quote.distance_km != self.distance_km
+            or self.quote.fee != self.fee
+        ):
+            raise ValueError("Order delivery charge must match its accepted quote snapshot.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Order delivery charge records cannot be deleted.")
+
+    def __str__(self):
+        return f"Order #{self.order_id} delivery from {self.seller_id}: {self.currency} {self.fee}"
+
