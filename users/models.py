@@ -299,3 +299,92 @@ class ETGStaffTaskEvent(models.Model):
 
     def __str__(self):
         return f"Task #{self.task_id}: {self.action}"
+
+class ETGStaffAttendance(models.Model):
+    """Staff-entered daily attendance; no location tracking or background monitoring."""
+    staff_member = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_attendance_records"
+    )
+    work_date = models.DateField()
+    checked_in_at = models.DateTimeField()
+    checked_out_at = models.DateTimeField(null=True, blank=True)
+    staff_note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-work_date", "-checked_in_at")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("staff_member", "work_date"),
+                name="etg_one_attendance_per_day",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("work_date", "staff_member"), name="etg_att_date_user_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.staff_member.username} — {self.work_date}"
+
+
+class ETGStaffLeaveRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+
+    staff_member = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_leave_requests"
+    )
+    start_date = models.DateField()
+    end_date = models.DateField()
+    reason = models.CharField(max_length=1500)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="etg_leave_reviews",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=1000, blank=True)
+
+    class Meta:
+        ordering = ("-submitted_at",)
+        indexes = [
+            models.Index(fields=("status", "start_date"), name="etg_leave_status_start_idx"),
+            models.Index(fields=("staff_member", "start_date"), name="etg_leave_user_start_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.staff_member.username}: {self.start_date} to {self.end_date}"
+
+
+class ETGStaffLeaveEvent(models.Model):
+    request = models.ForeignKey(
+        ETGStaffLeaveRequest, on_delete=models.PROTECT, related_name="events"
+    )
+    actor = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_leave_events"
+    )
+    action = models.CharField(max_length=20)
+    previous_status = models.CharField(max_length=12, blank=True)
+    new_status = models.CharField(max_length=12)
+    note = models.CharField(max_length=1000, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("occurred_at", "pk")
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        if self.pk:
+            raise ValidationError("ETG leave events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError("ETG leave events cannot be deleted.")
+
+    def __str__(self):
+        return f"Leave request #{self.request_id}: {self.action}"
