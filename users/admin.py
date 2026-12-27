@@ -119,6 +119,32 @@ class ETGStaffLeaveRequestAdmin(admin.ModelAdmin):
     search_fields = ("staff_member__username", "staff_member__email", "reason")
     readonly_fields = tuple(field.name for field in ETGStaffLeaveRequest._meta.fields)
 
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ETGStaffLeaveRequest)
+class ETGStaffLeaveRequestAdmin(admin.ModelAdmin):
+    list_display = ("staff_member", "start_date", "end_date", "status", "reviewed_by", "submitted_at")
+    list_filter = ("status", "start_date")
+    search_fields = ("staff_member__username", "staff_member__email", "reason")
+    readonly_fields = tuple(field.name for field in ETGStaffLeaveRequest._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(ETGStaffLeaveEvent)
 class ETGStaffLeaveEventAdmin(admin.ModelAdmin):
