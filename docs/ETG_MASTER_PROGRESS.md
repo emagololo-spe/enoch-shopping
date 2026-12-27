@@ -3959,3 +3959,15 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Updated ETG_FULL_SYSTEM_COMPLETION_REQUIREMENTS.md.
 - Current status: calculation foundation committed; not integrated into seller profiles, customer checkout, order quote snapshots, finance ledger or payment flow. No routing provider or tariff is configured. No live GPS collection, payment activation, deployment or migration was performed.
 - Commits: 65132f144062bfee7e481b46a5cb7a698e191b3c; 9c015f611b2039f50e8f4aadda23775facf93421; 87fb8507151a5ce8b1058c7c467e2d678ed3ddde.
+
+
+## 2026-12-27 — Seller store GPS location workflow
+
+- Added seller collection-point address, latitude and longitude to SellerProfile with paired-coordinate and geographic-range validation.
+- Seller owners can submit or update only their own store location through the existing seller profile API.
+- Verification fields are read-only to sellers. ETG Logistics/Shopping supervisors and Group Owner can verify a submitted location through `POST /api/sellers/{id}/verify-store-location/`.
+- Verification records verifier and timestamp in the seller profile and writes a Django admin audit log entry.
+- Any later address or coordinate change clears verification and requires review again.
+- Added tests for seller location submission, prevention of self-verification, authorised verification/audit and invalidation after location changes.
+- Added migration `sellers.0007_seller_store_gps_location`. Migration is committed only; it has not been applied to any database.
+- Still not implemented: browser GPS/map capture, customer delivery pin/consent, pricing policy, route quotation API, multiple seller legs, order quote snapshots and checkout/payment integration.
