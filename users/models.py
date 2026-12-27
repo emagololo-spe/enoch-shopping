@@ -230,3 +230,72 @@ class ETGInvitationAttempt(models.Model):
         indexes = [
             models.Index(fields=("remote_hash", "occurred_at"), name="etg_inv_try_ip_time_idx"),
         ]
+
+class ETGStaffTask(models.Model):
+    """A group-level work item, separate from marketplace orders and seller tasks."""
+
+    class Status(models.TextChoices):
+        TODO = "todo", "To do"
+        IN_PROGRESS = "in_progress", "In progress"
+        BLOCKED = "blocked", "Blocked"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class Priority(models.TextChoices):
+        LOW = "low", "Low"
+        NORMAL = "normal", "Normal"
+        HIGH = "high", "High"
+        URGENT = "urgent", "Urgent"
+
+    title = models.CharField(max_length=180)
+    description = models.TextField(max_length=3000, blank=True)
+    division = models.CharField(max_length=40)
+    assigned_to = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_tasks_assigned"
+    )
+    created_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_tasks_created"
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.TODO)
+    priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.NORMAL)
+    due_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("due_date", "-created_at", "-pk")
+        indexes = [
+            models.Index(fields=("division", "status"), name="etg_task_div_status_idx"),
+            models.Index(fields=("assigned_to", "status"), name="etg_task_user_status_idx"),
+        ]
+
+    def __str__(self):
+        return self.title
+
+
+class ETGStaffTaskEvent(models.Model):
+    """Append-only history of ETG task creation and status/assignment changes."""
+    task = models.ForeignKey(ETGStaffTask, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="etg_task_events")
+    action = models.CharField(max_length=30)
+    previous_status = models.CharField(max_length=20, blank=True)
+    new_status = models.CharField(max_length=20, blank=True)
+    note = models.CharField(max_length=1000, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("occurred_at", "pk")
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        if self.pk:
+            raise ValidationError("ETG task events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError("ETG task events cannot be deleted.")
+
+    def __str__(self):
+        return f"Task #{self.task_id}: {self.action}"
