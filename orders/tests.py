@@ -43,6 +43,9 @@ class MarketplaceCheckoutTests(APITestCase):
         seller.store_address = "Seller collection point, Kampala"
         seller.store_latitude = Decimal("0.300000")
         seller.store_longitude = Decimal("32.500000")
+        seller.save()
+        # A location edit invalidates verification; the reviewer verifies the
+        # saved point in a separate action, matching the real workflow.
         seller.store_location_verified = True
         seller.store_location_verified_at = timezone.now()
         seller.store_location_verified_by = verifier
