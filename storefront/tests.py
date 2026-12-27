@@ -1983,3 +1983,37 @@ class ETGAndMarketplaceProfileSeparationTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.role, User.Role.CUSTOMER)
         self.assertEqual(self.user.email, "etg-profile@example.test")
+
+
+class IndependentApplicationHostRoutingTests(TestCase):
+    def test_shopping_host_serves_marketplace_at_its_own_root(self):
+        from django.test import override_settings
+
+        with override_settings(
+            ALLOWED_HOSTS=["shop.example.test", "etg.example.test"],
+            SHOPPING_APP_HOST="shop.example.test",
+            ETG_APP_HOST="etg.example.test",
+        ):
+            response = self.client.get("/", HTTP_HOST="shop.example.test")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Enock Shopping Center")
+        self.assertNotContains(response, "ETG Global Dashboard")
+
+    def test_etg_host_keeps_group_dashboard_at_its_own_root(self):
+        from django.test import override_settings
+
+        with override_settings(
+            ALLOWED_HOSTS=["shop.example.test", "etg.example.test"],
+            SHOPPING_APP_HOST="shop.example.test",
+            ETG_APP_HOST="etg.example.test",
+        ):
+            response = self.client.get("/", HTTP_HOST="etg.example.test")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ELEVATE TECHNOLOGIES GROUP")
+
+    def test_session_cookie_is_not_shared_across_parent_domain(self):
+        from django.conf import settings
+
+        self.assertIsNone(getattr(settings, "SESSION_COOKIE_DOMAIN", None))
