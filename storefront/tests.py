@@ -173,6 +173,11 @@ class ETGBusinessOSTests(TestCase):
 
     def test_dashboard_counts_active_delivery_partners_only(self):
         from shipping.models import DeliveryPartner
+        staff = User.objects.create_user(
+            username="etg-delivery-kpi-staff", email="etg-delivery-kpi-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(staff)
         DeliveryPartner.objects.create(name="Active ETG Courier", code="active-etg-courier", active=True)
         DeliveryPartner.objects.create(name="Inactive ETG Courier", code="inactive-etg-courier", active=False)
         response = self.client.get(reverse("storefront:etg_dashboard"))
