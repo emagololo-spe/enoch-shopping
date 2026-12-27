@@ -3700,3 +3700,8 @@ Implemented a staff-only read-only overview at `/business-os/health/`. It checks
 ## Health Centre access hardening and ETG naming correction
 
 Restricted `/business-os/health/` to ETG superusers, infrastructure supervisors/owners, and Business OS owners using the central division access policy. Ordinary staff and customers are denied; the dashboard link is hidden unless the signed-in account has the same scope. Added regression coverage for ordinary staff denial and superuser access. Also corrected the ETG dashboard's server-provided site name to `ELEVATE TECHNOLOGIES GROUP` and extended the dashboard branding regression test. CI verification for these latest commits is pending.
+
+
+## ETG staff operations — directory foundation
+
+Added a read-only ETG staff directory to the owner-only Division Access Control Centre. It lists active staff accounts, optional ETG profile position/division, assigned ETG division groups, account creation date and last sign-in. Account suspension, employment-status changes, profile editing and offboarding remain separate audited workflows. Added a rendering regression assertion and documented the directory data boundary. CI validation is pending.
