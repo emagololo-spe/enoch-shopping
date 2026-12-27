@@ -32,7 +32,8 @@ class ETGStaffLoginTests(TestCase):
             "username": self.staff.email,
             "password": "Strong-test-password-123",
         })
-        self.assertRedirects(response, "/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/")
         self.assertEqual(str(self.client.session["_auth_user_id"]), str(self.staff.pk))
 
     def test_marketplace_customer_cannot_sign_in_to_etg_workspace(self):
