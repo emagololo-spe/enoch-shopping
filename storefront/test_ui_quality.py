@@ -121,7 +121,7 @@ class StorefrontTemplateQualityTests(TestCase):
         from django.utils import timezone
         from django.contrib.auth import get_user_model
         from integrations.models import GeneralMediaAsset
-        from catalog.models import ProductImage
+        from catalog.models import Category, Product, ProductImage
         from sellers.models import SellerProfile
         User = get_user_model()
         user = User.objects.create_user(
