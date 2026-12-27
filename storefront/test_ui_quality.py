@@ -27,6 +27,17 @@ class StorefrontTemplateQualityTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, "```")
 
+    def test_checkout_is_truthfully_disabled_until_order_creation_exists(self):
+        response = self.client.get(reverse("storefront:checkout"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="placeOrderButton"')
+        self.assertContains(response, "Checkout is not available yet")
+        self.assertContains(response, "Orders cannot be placed")
+        self.assertContains(response, "disabled")
+        self.assertNotContains(response, "window.location.href =")
+        self.assertNotContains(response, "Continue to Payment")
+
     def test_account_page_does_not_link_profile_management_to_itself(self):
         response = self.client.get(reverse("storefront:account"))
 
