@@ -77,3 +77,10 @@ Status: first-pass source review; browser/device visual verification and automat
 - Confirmed that the current retrieval service requires authentication and owner/staff access. It is not a public catalogue image endpoint.
 - Product model currently has no image or media relation. A future implementation should use a relational association to a released `PRODUCT_IMAGE` asset, enforce seller ownership and active product publication, and create a narrowly scoped public delivery view that never serves quarantine assets. Use fixed safe image content types, `X-Content-Type-Options: nosniff`, conservative cache policy and access-safe object streaming; do not expose bucket keys or general signed URLs.
 - Release blocker: `ETG_MEDIA_STORAGE_ENABLED` is off by default and durable object storage plus scanner configuration must be provisioned and verified before seller uploads can be enabled.
+
+
+## Product detail image-state improvement
+
+- Product detail now labels the current illustration as `Product photo unavailable` and displays `Product photo not available yet`; it no longer leaves visitors to mistake the decorative placeholder for an actual product photograph.
+- Added a regression test covering the accessible placeholder label and visible explanation.
+- This is an honest fallback only. Real product photos remain blocked on the secure Product-to-released-media association and public delivery workflow described above.
