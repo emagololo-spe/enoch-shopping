@@ -12,7 +12,7 @@ from rest_framework.response import Response
 
 from .permissions import ETGLogisticsDispatchPermission
 
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
+from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 from .services import transition_shipment
 from .serializers import (
     ShippingZoneSerializer,
@@ -20,7 +20,21 @@ from .serializers import (
     ShipmentLocationSerializer,
     ShipmentEventSerializer,
     ReturnRequestSerializer,
+    CustomerDeliveryLocationSerializer,
 )
+
+
+class CustomerDeliveryLocationViewSet(viewsets.ModelViewSet):
+    """Authenticated customers manage only their own saved delivery locations."""
+    serializer_class = CustomerDeliveryLocationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return CustomerDeliveryLocation.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
 
 
 class ShippingZoneViewSet(viewsets.ReadOnlyModelViewSet):
