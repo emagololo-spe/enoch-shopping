@@ -1,5 +1,6 @@
 
 from django.conf import settings
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -9,7 +10,7 @@ from rest_framework.views import APIView
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.exceptions import PermissionDenied
 
-from .models import Category, Product
+from .models import Category, Product, ProductImage
 from .serializers import CategorySerializer, ProductSerializer
 from .permissions import CatalogWritePermission, CategoryWritePermission
 from users.access_control import has_division_access
@@ -182,4 +183,90 @@ class ProductImageUploadView(APIView):
                 "moderation_status": asset.moderation_status,
             },
             status=status.HTTP_202_ACCEPTED,
+        )
+
+
+
+class ProductImageAttachView(APIView):
+    """Attach only a released image uploaded for this exact seller product."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, product_id):
+        from sellers.models import SellerProfile
+        from integrations.models import GeneralMediaAsset
+
+        try:
+            seller = request.user.seller_profile
+        except SellerProfile.DoesNotExist:
+            return Response(
+                {"detail": "A seller account is required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if seller.status != SellerProfile.Status.VERIFIED:
+            return Response(
+                {"detail": "Your seller account must be verified."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        product = get_object_or_404(
+            Product.objects.select_related("seller"),
+            pk=product_id,
+            seller=seller,
+            status=Product.Status.ACTIVE,
+        )
+        asset_id = request.data.get("asset_id")
+        if not asset_id:
+            return Response(
+                {"detail": "Provide the released quarantine asset_id."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        asset = get_object_or_404(
+            GeneralMediaAsset,
+            pk=asset_id,
+            asset_type=GeneralMediaAsset.AssetType.PRODUCT_IMAGE,
+            owner=request.user,
+            created_by=request.user,
+            parent_type="catalog_product",
+            parent_id=product.pk,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+        )
+        if not (
+            asset.scanned_at and asset.moderation_reviewed_at
+            and asset.released_at
+            and asset.content_type in {"image/jpeg", "image/png", "image/webp"}
+            and asset.storage_backend == "s3-media-quarantine"
+        ):
+            return Response(
+                {"detail": "The image has not completed all safety and release checks."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        primary_value = request.data.get("is_primary", False)
+        is_primary = str(primary_value).lower() in {"1", "true", "yes"}
+        try:
+            with transaction.atomic():
+                if is_primary:
+                    ProductImage.objects.filter(
+                        product=product, is_primary=True
+                    ).update(is_primary=False)
+                image = ProductImage.objects.create(
+                    product=product,
+                    asset=asset,
+                    created_by=request.user,
+                    is_primary=is_primary,
+                )
+        except Exception:
+            return Response(
+                {"detail": "The image could not be attached. Check that it is released and not already in use."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(
+            {
+                "detail": "Released product image attached.",
+                "image_id": image.pk,
+                "product_id": product.pk,
+                "is_primary": image.is_primary,
+            },
+            status=status.HTTP_201_CREATED,
         )
