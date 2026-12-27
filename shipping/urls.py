@@ -1,5 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
+from .courier_dispatch import CourierJobAcceptView, CourierJobBoardView, CourierJobPublishView
 from .views import DeliveryPartnerApplicationView, DeliveryPartnerApplicationReviewView, CustomerDeliveryQuoteCreateView, CustomerDeliveryLocationViewSet, ShippingZoneViewSet, ShipmentViewSet, ReturnRequestViewSet, PublicTrackingViewSet, SellerItemFulfilmentViewSet
 
 router = DefaultRouter()
@@ -11,6 +12,9 @@ router.register(r"public", PublicTrackingViewSet, basename="public-tracking")
 router.register(r"seller-fulfilments", SellerItemFulfilmentViewSet, basename="seller-item-fulfilment")
 
 urlpatterns = [
+    path("courier/jobs/", CourierJobBoardView.as_view(), name="courier-job-board"),
+    path("courier/jobs/publish/", CourierJobPublishView.as_view(), name="courier-job-publish"),
+    path("courier/jobs/<int:job_id>/accept/", CourierJobAcceptView.as_view(), name="courier-job-accept"),
     path("delivery-partners/applications/", DeliveryPartnerApplicationView.as_view(), name="delivery-partner-application"),
     path("delivery-partners/applications/<int:application_id>/review/", DeliveryPartnerApplicationReviewView.as_view(), name="delivery-partner-application-review"),
     path("delivery-quotes/", CustomerDeliveryQuoteCreateView.as_view(), name="customer-delivery-quote"),
