@@ -9,7 +9,7 @@ class PwaHostIsolationTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
 
-    @override_settings(SHOPPING_APP_HOST="shop.example.test")
+    @override_settings(SHOPPING_APP_HOST="shop.example.test", ALLOWED_HOSTS=["shop.example.test", "etg.example.test", "localhost"])
     def test_shopping_host_gets_shopping_worker_and_root_scope(self):
         request = self.factory.get("/service-worker.js", HTTP_HOST="shop.example.test")
         response = service_worker(request)
@@ -28,7 +28,7 @@ class PwaHostIsolationTests(SimpleTestCase):
         self.assertIn("/etg-offline.html", body)
         self.assertNotIn("etg-shopping-shell-v1", body)
 
-    @override_settings(SHOPPING_APP_HOST="")
+    @override_settings(SHOPPING_APP_HOST="", ALLOWED_HOSTS=["localhost"])
     def test_shopping_worker_is_not_assumed_without_configured_host(self):
         request = self.factory.get("/service-worker.js", HTTP_HOST="localhost")
         response = service_worker(request)
