@@ -3801,3 +3801,17 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - New migration: `users.0010_etg_strategic_objectives`. It must be applied only to the isolated Codespaces development database after reviewing the migration graph; do not run production migrations.
 - Status: implementation committed; exact-HEAD CI verification pending. Do not call this module production-ready until the full workflow passes on the latest commit.
 
+
+
+## Customer self-service account recovery — 2026-12-27
+
+- Connected the sign-in page's Forgot password link directly to the password reset form.
+- Added the complete Django password recovery sequence: request, neutral confirmation, token confirmation, password update and completion.
+- Added dedicated responsive templates and branded reset email subject/body.
+- Uses Django's one-time, expiring password reset token mechanism and configured password validators.
+- Unknown email addresses receive the same confirmation response as known addresses to reduce account enumeration.
+- Added regression tests for sign-in link, email delivery, unknown email privacy, token-based password change and invalid token handling.
+- Local DEBUG email backend is console output; production uses SMTP. Production recovery email is not operational until valid SMTP host, port, sender, credentials and TLS settings are configured in the hosting environment and tested.
+- No public route grants ETG staff or administrator privileges.
+- Status: code committed; exact latest-commit CI verification pending.
+
