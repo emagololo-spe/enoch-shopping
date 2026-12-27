@@ -35,8 +35,6 @@ class SellerProfileSerializer(serializers.ModelSerializer):
             "store_address",
             "store_latitude",
             "store_longitude",
-            "store_location_verified",
-            "store_location_verified_at",
             "status",
             "commission_rate",
             "commission_agreement_reference",
