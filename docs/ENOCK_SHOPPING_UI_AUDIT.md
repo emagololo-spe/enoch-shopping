@@ -49,6 +49,11 @@ Status: first-pass source review; browser/device visual verification and automat
 - Keep payment, refunds, wallet and order placement online-only. Never present a redirect or client-side message as proof of payment.
 - Verify all marketplace claims (seller coverage, delivery, secure payment availability and product availability) against implemented services.
 
+## Public image fail-closed regression coverage
+
+- Added a service-level regression test proving public delivery rejects malformed quarantine object keys, absolute object keys, non-image content types, pending moderation, malformed SHA-256 metadata and empty files before attempting object-store access.
+- This supplements the active-product, release-state, private-object size/checksum and ETag checks. It does not replace live bucket security verification or production monitoring.
+
 ## Verification status
 
 - Latest branch commit at this audit update: `26bae6791e35a13e30f94cb2928a79137c7dbed1`.
