@@ -167,6 +167,8 @@ class ETGStaffInvitationPageTests(TestCase):
         response = self.client.get("/business-os/access-control/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Invite a new ETG staff member")
+        self.assertContains(response, "ETG staff directory")
+        self.assertContains(response, "Last sign-in")
 
     def test_owner_can_issue_token_once_from_access_centre(self):
         self.client.force_login(self.owner)
