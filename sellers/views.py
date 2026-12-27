@@ -1,4 +1,7 @@
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import F, Sum
+from django.utils import timezone
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
@@ -10,6 +13,7 @@ from orders.models import Order, OrderItem
 from .models import SellerProfile
 from .permissions import SellerOwnerOrReadOnly
 from .serializers import SellerProfileSerializer
+from users.access_control import has_division_access
 
 
 class SellerProfileViewSet(viewsets.ModelViewSet):
@@ -24,6 +28,41 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("You already have a seller profile.")
         # The serializer makes verification status and commission rate read-only.
         serializer.save(user=self.request.user)
+
+    @action(detail=True, methods=["post"], url_path="verify-store-location")
+    def verify_store_location(self, request, pk=None):
+        if not (
+            has_division_access(request.user, "logistics", "supervisor")
+            or has_division_access(request.user, "shopping", "supervisor")
+        ):
+            return Response(
+                {"detail": "Only an authorised Shopping or Logistics supervisor can verify seller collection points."},
+                status=403,
+            )
+        seller = self.get_object()
+        if not seller.store_address.strip() or seller.store_latitude is None or seller.store_longitude is None:
+            return Response(
+                {"detail": "The seller must submit a store address and both GPS coordinates first."},
+                status=400,
+            )
+        seller.store_location_verified = True
+        seller.store_location_verified_at = timezone.now()
+        seller.store_location_verified_by = request.user
+        seller.save()
+        LogEntry.objects.create(
+            user_id=request.user.pk,
+            content_type=ContentType.objects.get_for_model(SellerProfile),
+            object_id=str(seller.pk),
+            object_repr=str(seller),
+            action_flag=CHANGE,
+            change_message="Verified seller store collection-point address and GPS coordinates.",
+        )
+        return Response({
+            "verified": True,
+            "seller_id": seller.pk,
+            "verified_at": seller.store_location_verified_at,
+            "detail": "Seller collection point verified. A later location edit will require verification again.",
+        })
 
     @action(detail=False, methods=["get"], url_path="dashboard")
     def dashboard(self, request):
