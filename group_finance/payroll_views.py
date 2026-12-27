@@ -275,6 +275,14 @@ class PayrollLineSettleView(APIView):
     etg_sensitive_action = True
 
     def post(self, request, pk):
+        run = PayrollRun.objects.filter(lines__pk=pk).only(
+            "created_by_id", "approved_by_id"
+        ).first()
+        if run and request.user.pk in {run.created_by_id, run.approved_by_id}:
+            return Response(
+                {"detail": "The payroll creator or approver cannot settle its payments."},
+                status=403,
+            )
         try:
             line = settle_payroll_line(
                 line_id=pk, actor=request.user,
