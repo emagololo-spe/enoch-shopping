@@ -106,3 +106,17 @@ Added discoverable Django tests in `storefront/test_host_routing.py` for:
 The tests are placed inside the installed `storefront` app so Django's normal test discovery includes them. CI for the new test commits has been triggered; the final result must be checked before this host-routing layer is marked verified.
 
 Important boundary: URLConf separation is not a separate user database or independent authentication backend. Host-only browser sessions provide origin separation when the two HTTPS hostnames are actually configured. ETG authorization must still be enforced by server-side staff permissions. No custom domain, DNS, Render environment variable, deployment or production database was changed.
+
+
+## Independent PWA shell implementation — 2026-12-27
+
+Status: **domain-independent code added; CI and browser verification pending**.
+
+- Added separate ETG and Enock Shopping web manifests and distinct SVG app icons.
+- Added a root-scoped `/service-worker.js` response. The worker selects a separate cache namespace and offline fallback according to the configured Shopping hostname.
+- Service workers cache only their own offline fallback and same-origin static assets. Navigations are network-only; the worker never stores HTML responses, API data, accounts, staff pages, orders, messages, checkout or payment responses.
+- Shopping service-worker registration remains disabled until `SHOPPING_APP_HOST` is configured. ETG uses the default ETG worker on the ETG host.
+- Offline pages clearly state that no private dashboard data is available offline and that a Shopping cart is not an order or stock reservation.
+- Added host-isolation tests for worker selection, cache namespaces, root scope headers and Shopping registration gating.
+
+Release limitations: separate installation and offline behaviour still require two configured HTTPS hostnames, static collection, passing CI, and Android Chrome/browser verification. The SVG icons and manifest metadata are scaffolding, not proof of installability. No domain, DNS, environment variables or production deployment were changed.
