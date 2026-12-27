@@ -423,6 +423,8 @@ def page(request, template):
 @staff_member_required(login_url="/etg/login/")
 @ensure_csrf_cookie
 def etg_dashboard(request):
+    from users.access_control import has_division_access
+
     """
     ETG group landing dashboard with real, permission-scoped marketplace metrics.
     """
@@ -552,7 +554,12 @@ def etg_dashboard(request):
         request,
         "storefront/etg_dashboard.html",
         {
-            "site_name": "ENOCK TECHNOLOGIES GROUP",
+            "site_name": "ELEVATE TECHNOLOGIES GROUP",
+            "can_view_health_centre": request.user.is_authenticated and (
+                request.user.is_superuser
+                or has_division_access(request.user, "infrastructure", "supervisor")
+                or has_division_access(request.user, "business-os", "owner")
+            ),
             "currency": "UGX",
             "paid_sales_rows": paid_sales_rows,
             "paid_order_customers": paid_order_customers,
