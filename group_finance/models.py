@@ -833,3 +833,47 @@ class PayrollEvent(models.Model):
 
     def __str__(self):
         return f"Payroll #{self.run_id}: {self.action}"
+
+class DeliveryFeePostingMap(models.Model):
+    """ETG ledger accounts for delivery fees collected with marketplace orders."""
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_active"],
+                condition=models.Q(is_active=True),
+                name="etg_one_active_delivery_fee_map",
+            ),
+        ]
+
+    clearing_asset_account = models.ForeignKey(
+        LedgerAccount, on_delete=models.PROTECT,
+        related_name="delivery_fee_clearing_maps",
+    )
+    delivery_income_account = models.ForeignKey(
+        LedgerAccount, on_delete=models.PROTECT,
+        related_name="delivery_fee_income_maps",
+    )
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        accounts = [self.clearing_asset_account, self.delivery_income_account]
+        if any(account is None for account in accounts):
+            return
+        if self.clearing_asset_account_id == self.delivery_income_account_id:
+            raise ValidationError("Delivery clearing and income accounts must be different.")
+        if any(not account.is_active for account in accounts):
+            raise ValidationError("Delivery fee posting maps require active accounts.")
+        if self.clearing_asset_account.account_type != LedgerAccount.AccountType.ASSET:
+            raise ValidationError("The delivery clearing account must be an asset account.")
+        if self.delivery_income_account.account_type != LedgerAccount.AccountType.INCOME:
+            raise ValidationError("The delivery income account must be an income account.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return "Delivery fee clearing and income posting map"
+
