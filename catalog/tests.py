@@ -397,3 +397,73 @@ class ProductImageUploadAPITests(APITestCase):
         self.assertEqual(store.call_args.kwargs["owner"], self.user)
         self.assertEqual(store.call_args.kwargs["parent_type"], "catalog_product")
         self.assertEqual(store.call_args.kwargs["parent_id"], self.product.pk)
+
+
+
+class ProductImageAttachAPITests(APITestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from integrations.models import GeneralMediaAsset
+        self.user = User.objects.create_user(
+            username="attach-image-seller", password="test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.user, store_name="Attach Image Store",
+            store_slug="attach-image-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        self.category = Category.objects.create(
+            name="Attach Image Category", slug="attach-image-category",
+        )
+        self.product = Product.objects.create(
+            name="Attach Image Product", slug="attach-image-product",
+            category=self.category, seller=self.seller,
+            sku="ATTACH-IMAGE-001", price="10000.00",
+            status=Product.Status.ACTIVE,
+        )
+        now = timezone.now()
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.PRODUCT_IMAGE,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/attach-image",
+            sha256_checksum="b" * 64, content_type="image/jpeg",
+            file_size_bytes=1024,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+            scanned_at=now, moderation_reviewed_at=now, released_at=now,
+            owner=self.user, created_by=self.user,
+            parent_type="catalog_product", parent_id=self.product.pk,
+        )
+        self.client.force_authenticate(self.user)
+        self.url = f"/api/catalog/products/{self.product.pk}/images/attach/"
+
+    def test_seller_can_attach_released_image_for_their_product(self):
+        response = self.client.post(
+            self.url, {"asset_id": self.asset.pk, "is_primary": True},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertTrue(self.product.images.get().is_primary)
+
+    def test_seller_cannot_attach_asset_uploaded_for_another_product(self):
+        other_product = Product.objects.create(
+            name="Other Attach Product", slug="other-attach-product",
+            category=self.category, seller=self.seller,
+            sku="ATTACH-IMAGE-002", price="11000.00",
+            status=Product.Status.ACTIVE,
+        )
+        response = self.client.post(
+            f"/api/catalog/products/{other_product.pk}/images/attach/",
+            {"asset_id": self.asset.pk}, format="json",
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_seller_cannot_attach_unreleased_asset(self):
+        from integrations.models import GeneralMediaAsset
+        self.asset.processing_status = GeneralMediaAsset.ProcessingStatus.CLEAN
+        self.asset.released_at = None
+        self.asset.save()
+        response = self.client.post(
+            self.url, {"asset_id": self.asset.pk}, format="json",
+        )
+        self.assertEqual(response.status_code, 404)
