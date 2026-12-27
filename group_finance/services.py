@@ -642,3 +642,61 @@ def settle_seller_payout_with_evidence(
         },
     )
     return payout
+
+@transaction.atomic
+def post_marketplace_delivery_fee_entry(order, actor):
+    """Recognise centrally collected delivery fees once payment is verified.
+
+    The function is idempotent per order. If Finance has not configured its
+    posting map, it raises ValidationError so the caller can record a pending
+    finance exception without reversing the provider-confirmed payment.
+    """
+    from .models import DeliveryFeePostingMap
+
+    locked_order = order.__class__.objects.select_for_update().get(pk=order.pk)
+    legs = list(locked_order.delivery_legs.select_related("seller").order_by("pk"))
+    if not legs:
+        return None
+    currencies = {leg.currency for leg in legs}
+    if len(currencies) != 1 or next(iter(currencies)) != locked_order.currency:
+        raise ValidationError("Delivery fee legs do not reconcile to the order currency.")
+    amount = sum((leg.fee for leg in legs), Decimal("0.00")).quantize(Decimal("0.01"))
+    if amount <= 0:
+        return None
+
+    reference = f"AUTO-DELIVERY-FEE-ORDER-{locked_order.pk}"
+    existing = JournalEntry.objects.filter(reference=reference).first()
+    if existing:
+        if existing.status != JournalEntry.Status.POSTED:
+            raise ValidationError("A delivery fee journal exists but is not posted; Finance review is required.")
+        return existing
+
+    mapping = DeliveryFeePostingMap.objects.select_for_update().select_related(
+        "clearing_asset_account", "delivery_income_account"
+    ).filter(is_active=True).first()
+    if mapping is None:
+        raise ValidationError("No active ETG delivery fee posting map is configured.")
+    if not mapping.clearing_asset_account.is_active or not mapping.delivery_income_account.is_active:
+        raise ValidationError("Delivery fee posting accounts must remain active.")
+
+    journal = JournalEntry.objects.create(
+        reference=reference,
+        entry_date=timezone.localdate(),
+        description=f"Central delivery fees for Enock Shopping order #{locked_order.pk}",
+        currency=locked_order.currency,
+        created_by=actor,
+    )
+    JournalLine.objects.bulk_create([
+        JournalLine(
+            journal=journal, account=mapping.clearing_asset_account,
+            debit=amount, credit=Decimal("0.00"),
+            memo=f"Delivery fees collected centrally for order #{locked_order.pk}",
+        ),
+        JournalLine(
+            journal=journal, account=mapping.delivery_income_account,
+            debit=Decimal("0.00"), credit=amount,
+            memo=f"Delivery income for order #{locked_order.pk}",
+        ),
+    ])
+    return post_journal_entry(journal.pk, actor)
+
