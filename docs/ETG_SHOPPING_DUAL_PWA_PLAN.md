@@ -151,3 +151,10 @@ Status: **implemented in code; CI verification pending**.
 Important architecture boundary: ETG and Shopping still share the Django user table and password identity records. The separate login page and staff-only authorization separate the workspace experience, not the underlying identity database. Host-only cookies provide independent browser sessions only after the two HTTPS hostnames are configured. Staff accounts must be provisioned by an authorised owner; public marketplace registration never grants ETG staff status.
 
 Next: verify the new authentication tests in CI, then add an owner-controlled staff onboarding workflow with invitation expiry, one-time token hashing, explicit staff approval and audit history. Do not expose an ETG public registration form or automatically promote marketplace users.
+
+
+## Marketplace registration privilege-boundary regression tests — 2026-12-27
+
+Added tests proving that public API registration always creates a normal marketplace customer even if a client submits forged `role=admin`, `is_staff=true` or `is_superuser=true` fields. The public registration endpoint explicitly assigns the customer role, and the user serializer keeps role and verification flags read-only. The test suite now protects this boundary against accidental future changes.
+
+This does not create ETG staff accounts. ETG staff must be created by an authorised owner through a separate, audited onboarding workflow. CI for the newest commit must pass before this security boundary is considered verified.
