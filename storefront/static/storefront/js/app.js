@@ -614,6 +614,57 @@ function openWishlist() {
   `);
 }
 
+/*
+ * Page-level wishlist adapters used by wishlist.html.
+ * Wishlist membership is kept in this browser; product details are
+ * refreshed from the public catalogue before rendering.
+ */
+async function loadWishlist() {
+  if (!state.products.length) {
+    await loadProducts();
+  }
+
+  return state.products.filter(product =>
+    state.wishlist.includes(Number(product.id))
+  );
+}
+
+async function removeFromWishlist(productId) {
+  const id = Number(productId);
+  const before = state.wishlist.length;
+  state.wishlist = state.wishlist.filter(savedId => Number(savedId) !== id);
+
+  if (state.wishlist.length === before) {
+    return { ok: false, message: "This product was not in your saved list." };
+  }
+
+  save();
+  renderProducts();
+  return { ok: true };
+}
+
+async function clearWishlist() {
+  state.wishlist = [];
+  save();
+  renderProducts();
+  return { ok: true };
+}
+
+async function addToCart(product) {
+  const productId = Number(
+    product && typeof product === "object" ? product.id ?? product.product_id : product
+  );
+  const existing = state.cart.find(item => Number(item.product_id) === productId);
+  const previousQuantity = existing ? Number(existing.quantity) : 0;
+
+  addCart(productId);
+
+  const updated = state.cart.find(item => Number(item.product_id) === productId);
+  return {
+    ok: Boolean(updated && Number(updated.quantity) > previousQuantity)
+  };
+}
+
 /* ============================================================
    CART
    ============================================================ */
@@ -1436,6 +1487,10 @@ Object.assign(window, {
   handleSearchSubmit,
   toggleWish,
   openWishlist,
+  loadWishlist,
+  removeFromWishlist,
+  clearWishlist,
+  addToCart,
   addCart,
   changeQty,
   removeFromCart,
