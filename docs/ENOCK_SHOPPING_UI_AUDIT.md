@@ -84,3 +84,12 @@ Status: first-pass source review; browser/device visual verification and automat
 - Product detail now labels the current illustration as `Product photo unavailable` and displays `Product photo not available yet`; it no longer leaves visitors to mistake the decorative placeholder for an actual product photograph.
 - Added a regression test covering the accessible placeholder label and visible explanation.
 - This is an honest fallback only. Real product photos remain blocked on the secure Product-to-released-media association and public delivery workflow described above.
+
+
+## Product image association foundation
+
+- Added `catalog.ProductImage`, a relational association to the existing `integrations.GeneralMediaAsset`; the asset is one-to-one so a released media object cannot be silently reused across unrelated catalogue listings.
+- Association validation requires the existing `PRODUCT_IMAGE` category, released processing state, approved moderation, scan/review/release timestamps, supported JPEG/PNG/WebP content type and the existing private media storage backend.
+- Seller-owned products can only use assets owned by that seller account and attached by that same account. Platform-owned products require a staff actor, with an asset owner that is either unset or that staff actor.
+- Added a conditional database constraint to permit at most one primary image per product, plus regression tests for valid seller attachment, cross-seller rejection, unreleased-media rejection and staff-only platform product attachment.
+- This is a data-model foundation only. It does not enable seller uploads, public image delivery or checkout. Those remain blocked until the upload/scanner/storage lifecycle and public delivery audit path are completed and verified.
