@@ -3786,3 +3786,18 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Staff identity/profile details are limited to the group superuser; non-owner staff receive 403.
 - Added dashboard navigation visible only to the superuser and tests for aggregation, owner-only access and invalid date handling.
 - CI verification for the latest commits is pending. No production migration, deployment, payroll integration or employment decision automation was enabled.
+
+
+## Strategic objectives and project governance — 2026-12-27
+
+- Added the ETG Strategic Objectives register at `/business-os/objectives/`.
+- Group owner can create division objectives and assign them only to active staff who already hold staff-level access in that division.
+- Assigned staff can view and update only their own objectives; group owner can review the full register.
+- Progress is constrained to 0–100 by application validation and a database check constraint.
+- Only the group owner can formally mark an objective 100% complete; staff can report active or at-risk progress.
+- Objective creation and progress changes produce append-only event records.
+- Objective ownership and division membership are separate from ETG profile text and marketplace roles.
+- Added focused regression tests for assignment scope, progress updates, event immutability, owner-only completion, cross-staff isolation and customer denial.
+- New migration: `users.0010_etg_strategic_objectives`. It must be applied only to the isolated Codespaces development database after reviewing the migration graph; do not run production migrations.
+- Status: implementation committed; exact-HEAD CI verification pending. Do not call this module production-ready until the full workflow passes on the latest commit.
+
