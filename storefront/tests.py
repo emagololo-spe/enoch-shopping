@@ -7,6 +7,15 @@ User = get_user_model()
 
 
 class ETGDashboardRoutingTests(TestCase):
+    def setUp(self):
+        staff = User.objects.create_user(
+            username="etg-dashboard-routing-staff",
+            email="etg-dashboard-routing-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+
     def test_root_displays_the_etg_group_dashboard(self):
         response = self.client.get(reverse("storefront:etg_dashboard"))
 
@@ -91,7 +100,7 @@ class ETGBusinessOSTests(TestCase):
         User = get_user_model()
         current = User.objects.create_user(
             username="dashboard-inbox-owner", email="dashboard-inbox-owner@example.test",
-            password="Strong-test-password-123",
+            password="Strong-test-password-123", is_staff=True,
         )
         other = User.objects.create_user(
             username="dashboard-inbox-other", email="dashboard-inbox-other@example.test",
@@ -182,7 +191,7 @@ class ETGBusinessOSTests(TestCase):
         User = get_user_model()
         seller_user = User.objects.create_user(
             username="kpi-wallet-owner", email="kpi-wallet-owner@example.test",
-            password="Strong-test-password-123",
+            password="Strong-test-password-123", is_staff=True,
         )
         buyer = User.objects.create_user(
             username="kpi-wallet-buyer", email="kpi-wallet-buyer@example.test",
@@ -242,7 +251,7 @@ class ETGBusinessOSTests(TestCase):
 
         other = User.objects.create_user(
             username="kpi-wallet-outsider", email="kpi-wallet-outsider@example.test",
-            password="Strong-test-password-123",
+            password="Strong-test-password-123", is_staff=True,
         )
         self.client.force_login(other)
         other_response = self.client.get(reverse("storefront:etg_dashboard"))
@@ -259,6 +268,7 @@ class ETGBusinessOSTests(TestCase):
             username="dashboard-paid-customer",
             email="dashboard-paid@example.test",
             password="test-password-123",
+            is_staff=True,
         )
         Order.objects.create(
             user=customer,
@@ -537,6 +547,7 @@ class ETGDashboardNotificationTests(TestCase):
             username="dashboard-notification-owner",
             email="dashboard-notification-owner@example.test",
             password="Strong-test-password-123",
+            is_staff=True,
         )
         other = User.objects.create_user(
             username="dashboard-notification-other",
@@ -577,8 +588,7 @@ class ETGDashboardNotificationTests(TestCase):
         )
         response = self.client.get(reverse("storefront:etg_dashboard"))
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Sign in to view your private notifications.")
+        self.assertRedirects(response, "/etg/login/?next=/")
         self.assertNotContains(response, "Private notification body.")
 
 
@@ -598,7 +608,7 @@ class ETGMessagingWorkspacePageTests(TestCase):
     def test_anonymous_user_is_redirected_from_messaging_workspace(self):
         response = self.client.get("/messages/")
         self.assertEqual(response.status_code, 302)
-        self.assertIn("/login/", response.url)
+        self.assertIn("/etg/login/", response.url)
 
 
 
@@ -1260,6 +1270,13 @@ class StaffFulfilmentDashboardSummaryTests(TestCase):
 
 class EtgDashboardLogisticsNavigationTests(TestCase):
     def test_dashboard_exposes_logistics_division_and_customer_tracking_link(self):
+        staff = get_user_model().objects.create_user(
+            username="etg-logistics-public-nav-staff",
+            email="etg-logistics-public-nav-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "ETG Logistics")
@@ -1288,7 +1305,8 @@ class EtgDashboardCommissionOverviewTests(TestCase):
 
         User = get_user_model()
         self.owner = User.objects.create_user(
-            username="etg-commission-owner", email="etg-commission-owner@example.test"
+            username="etg-commission-owner", email="etg-commission-owner@example.test",
+            is_staff=True,
         )
         self.other_owner = User.objects.create_user(
             username="etg-commission-other", email="etg-commission-other@example.test"
@@ -1372,11 +1390,9 @@ class EtgDashboardCommissionOverviewTests(TestCase):
         self.assertIsNone(response.context["commission_seller_profile"])
         self.assertContains(response, "verified seller profile is required")
 
-    def test_anonymous_visitor_gets_sign_in_prompt_not_financial_data(self):
+    def test_anonymous_visitor_is_redirected_to_etg_sign_in(self):
         response = self.client.get("/")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["commission_rows"], [])
-        self.assertContains(response, "Sign in as a verified seller")
+        self.assertRedirects(response, "/etg/login/?next=/")
         self.assertNotContains(response, "5,000.00")
 
 
@@ -1490,11 +1506,8 @@ class EtgDashboardFinanceNavigationTests(TestCase):
         )
         self.client.force_login(customer)
         response = self.client.get("/")
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, "/etg/login/?next=/")
         self.assertNotContains(response, "/business-os/financial-control/")
-        self.assertNotContains(response, "/business-os/ledger-reconciliation/")
-        self.assertNotContains(response, "/business-os/finance-reconciliation/")
-        self.assertNotContains(response, "/business-os/advertising/billing/")
 
 
 class EtgDashboardGlobalConnectNavigationTests(TestCase):
@@ -1506,9 +1519,7 @@ class EtgDashboardGlobalConnectNavigationTests(TestCase):
         )
         self.client.force_login(customer)
         response = self.client.get("/")
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'href="/integrations/"')
-        self.assertNotContains(response, 'href="/integrations/business-os/"')
+        self.assertRedirects(response, "/etg/login/?next=/")
 
     def test_staff_dashboard_exposes_integration_management(self):
         staff = get_user_model().objects.create_user(
@@ -1568,6 +1579,13 @@ class EtgNewsPublicationTests(TestCase):
 
 
 class ETGDashboardVisionAndTrustTests(TestCase):
+    def setUp(self):
+        staff = get_user_model().objects.create_user(
+            username="etg-vision-staff", email="etg-vision-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(staff)
+
     def test_vision_conversion_and_trust_panels_are_visible(self):
         response = self.client.get(reverse("storefront:etg_dashboard"))
         self.assertEqual(response.status_code, 200)
@@ -1583,6 +1601,13 @@ class ETGDashboardVisionAndTrustTests(TestCase):
 
 
 class ETGDashboardAIAssistantStatusTests(TestCase):
+    def setUp(self):
+        staff = get_user_model().objects.create_user(
+            username="etg-ai-status-staff", email="etg-ai-status-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(staff)
+
     def test_dashboard_shows_actual_unconfigured_ai_provider_state(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
@@ -1599,6 +1624,7 @@ class ETGDashboardAIAssistantStatusTests(TestCase):
             username="etg-dashboard-ai-consent",
             email="etg-dashboard-ai-consent@example.test",
             password="Strong-test-password-123",
+            is_staff=True,
         )
         AIDataConsent.objects.create(
             user=customer,
@@ -1633,6 +1659,12 @@ class ETGDashboardGlobalConnectStatusTests(TestCase):
             provider=connected_provider, status=IntegrationConnection.Status.AVAILABLE,
         )
         record_successful_connection_check(connected.pk, verifier=lambda _connection: True)
+        response = self.client.get("/")
+        staff = get_user_model().objects.create_user(
+            username="etg-connect-status-staff", email="etg-connect-status-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(staff)
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         social = next(
@@ -1950,6 +1982,7 @@ class ETGAndMarketplaceProfileSeparationTests(TestCase):
             email="etg-profile@example.test",
             password="Strong-test-password-123",
             role=User.Role.CUSTOMER,
+            is_staff=True,
         )
 
     def test_etg_profile_is_separate_and_requires_sign_in(self):
@@ -2008,6 +2041,11 @@ class IndependentApplicationHostRoutingTests(TestCase):
             SHOPPING_APP_HOST="shop.example.test",
             ETG_APP_HOST="etg.example.test",
         ):
+            staff = get_user_model().objects.create_user(
+                username="etg-host-root-staff", email="etg-host-root-staff@example.test",
+                password="Strong-test-password-123", is_staff=True,
+            )
+            self.client.force_login(staff)
             response = self.client.get("/", HTTP_HOST="etg.example.test")
 
         self.assertEqual(response.status_code, 200)
