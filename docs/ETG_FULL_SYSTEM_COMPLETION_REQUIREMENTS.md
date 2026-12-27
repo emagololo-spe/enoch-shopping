@@ -193,3 +193,5 @@ Implementation detail: see `docs/ENOCK_SHOPPING_GPS_DELIVERY_PRICING.md`. The ro
 - [x] Add seller store address/GPS fields, seller-owner update API, staff verification and verification invalidation on location edits. See `docs/ENOCK_SHOPPING_GPS_DELIVERY_PRICING.md`.
 
 - [x] Add private customer delivery-location API with optional GPS coordinates, explicit consent timestamp and customer-only access. Checkout UI and order linking remain pending.
+
+- [x] Keep seller collection-point coordinates and exact address private from public seller profile responses; expose them only through a seller-owner/authorised-staff endpoint.
