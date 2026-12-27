@@ -488,7 +488,7 @@ class DeliveryTariff(models.Model):
             models.CheckConstraint(condition=models.Q(base_fee__gte=0), name="ship_tariff_base_nonnegative"),
             models.CheckConstraint(condition=models.Q(rate_per_km__gte=0), name="ship_tariff_rate_nonnegative"),
             models.CheckConstraint(condition=models.Q(minimum_fee__gte=0), name="ship_tariff_min_nonnegative"),
-            models.CheckConstraint(condition=models.Q(max_service_distance_km__gt=0), name="ship_tariff_max_distance_positive"),
+            models.CheckConstraint(condition=models.Q(max_service_distance_km__gt=0), name="ship_tariff_maxdist_pos"),
         ]
 
     def clean(self):
