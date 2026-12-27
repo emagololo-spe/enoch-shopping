@@ -2098,3 +2098,42 @@ class ETGServiceHubTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'href="/business-os/"')
+
+
+class ETGProductGovernanceTests(TestCase):
+    def test_service_hub_is_public_but_hides_staff_workspace(self):
+        response = self.client.get(reverse("storefront:etg_service_hub"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ETG Services")
+        self.assertNotContains(response, 'href="/business-os/"')
+
+    def test_ordinary_staff_cannot_access_group_owner_governance(self):
+        staff = User.objects.create_user(
+            username="governance-staff",
+            email="governance-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+
+        response = self.client.get(reverse("storefront:etg_product_governance"))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_group_owner_can_review_unassigned_products_and_launch_gates(self):
+        owner = User.objects.create_superuser(
+            username="governance-owner",
+            email="governance-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(owner)
+
+        response = self.client.get(reverse("storefront:etg_product_governance"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Product Governance")
+        self.assertContains(response, "Not yet appointed")
+        self.assertContains(response, "Group Owner")
+        self.assertContains(response, "explicitly approved the launch")
+        self.assertContains(response, "Enock Shopping")
