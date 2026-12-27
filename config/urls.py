@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
-from config.health import health
+from config.health import etg_health_centre, health
 from admin_api import dashboard, finance_dashboard
 from users.views import (customer_security_center, customer_privacy_centre, withdraw_customer_privacy_request, customer_privacy_request_queue, etg_access_control_centre, etg_invitation_accept)
 from shipping.views import shipment_verification_console, driver_operations_portal
@@ -33,6 +33,7 @@ urlpatterns = [
     path("", include("storefront.urls")),
     path("admin/", admin.site.urls),
     path("health/", health),
+    path("business-os/health/", etg_health_centre, name="etg_health_centre"),
     path("api/admin/dashboard/", dashboard),
     path("api/admin/finance/", finance_dashboard),
     path("api/admin/general-media/", general_media_moderation_api, name="general_media_moderation_api"),
