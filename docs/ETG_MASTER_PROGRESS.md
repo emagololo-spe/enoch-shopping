@@ -3775,3 +3775,4 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Added migration `users.0009_etg_staff_attendance_leave`, responsive interface, dashboard navigation and read-only Django admin views.
 - Added tests for duplicate daily attendance, check-out, leave submission/approval, access control, date/overlap validation and append-only events.
 - CI and migration checks are pending for the latest commit. No production migrations, deployment, or payment activation were performed.
+- Hardened attendance check-out when no check-in exists, serialized concurrent leave submissions per staff account, and restricted Django admin attendance/leave records to read-only access. Added tests for staff privacy boundaries, owner visibility and the missing check-in edge case.
