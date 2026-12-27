@@ -3915,3 +3915,15 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - No database migration was needed. No deployment, provider activation, or real-money operation was performed.
 - Verification status: GitHub Actions has been queued/in progress for the new code commits; do not mark the feature tested until the exact latest branch SHA has a successful CI run.
 - Next: use the registry as the single source for division navigation/search, then add product ownership, lifecycle governance and product-specific launch gates. Avoid adding duplicate dashboard cards or claiming a service is live based on a route alone.
+
+
+## Product governance register — 2026-12-27
+
+- Added Group Owner-only read-only product governance page at `/business-os/product-governance/`.
+- Added a shared governance register for the 15 product areas, showing division, audience, maturity, accountable authority, unassigned product owner and common launch acceptance gates.
+- Product owners are deliberately shown as “Not yet appointed”; no staff member has been assigned or given new authority by this change.
+- Group Owner retains final appointment and launch approval. Ordinary staff receive HTTP 403 for the governance page; product destinations must continue enforcing their own access checks.
+- Corrected the service hub access decorator so the catalogue is publicly discoverable, while restricted Business OS destinations remain hidden from public users and independently protected at destination.
+- Added regression tests for public catalogue access, staff denial and Group Owner governance access.
+- No schema migration was needed. CI verification for exact latest commit `e857c8dabb3a263b6ef44c2aba167c52c3c7bb64` is queued/pending; feature is not yet marked tested.
+- Next: create an audited, delegated product-owner appointment workflow with Group Owner approval, division scope, conflict-of-interest checks and immutable history. Only then expose owner management actions.
