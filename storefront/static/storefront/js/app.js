@@ -1545,6 +1545,13 @@ window.addEventListener("hashchange", () => {
 });
 
 window.addEventListener("storage", event => {
+  if (event.key === "enock_shopping_owner") {
+    loadMe().catch(error => {
+      console.warn("Unable to refresh marketplace account state:", error);
+    });
+    return;
+  }
+
   if (event.key === "enock_cart" || event.key === "enock_wishlist") {
     state.cart = readStorage("enock_cart", []);
     state.wishlist = readStorage("enock_wishlist", []);
