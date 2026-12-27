@@ -4,7 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from config.health import etg_health_centre, health
 from admin_api import dashboard, finance_dashboard
-from users.views import (customer_security_center, customer_privacy_centre, withdraw_customer_privacy_request, customer_privacy_request_queue, etg_access_control_centre, etg_invitation_accept, etg_staff_profile_update, etg_staff_offboard, etg_staff_task_centre)
+from users.views import (customer_security_center, customer_privacy_centre, withdraw_customer_privacy_request, customer_privacy_request_queue, etg_access_control_centre, etg_invitation_accept, etg_staff_profile_update, etg_staff_offboard, etg_staff_task_centre, etg_staff_people_centre)
 from shipping.views import shipment_verification_console, driver_operations_portal
 from advertising.views import (staff_campaign_moderation, staff_campaign_billing, advertiser_campaign_center, advertiser_campaign_invoice, public_advertising_media, advertising_media_access_audit)
 from integrations.views import (general_media_moderation_center, general_media_moderation_api, general_media_moderation_action_api)
@@ -15,6 +15,7 @@ urlpatterns = [
     path("business-os/staff/<int:user_id>/profile/", etg_staff_profile_update, name="etg_staff_profile_update"),
     path("business-os/staff/<int:user_id>/offboard/", etg_staff_offboard, name="etg_staff_offboard"),
     path("business-os/tasks/", etg_staff_task_centre, name="etg_staff_task_centre"),
+    path("business-os/people/", etg_staff_people_centre, name="etg_staff_people_centre"),
     path("etg/invitations/accept/", etg_invitation_accept, name="etg_invitation_accept"),
     path("account/privacy/", customer_privacy_centre, name="customer_privacy_centre"),
     path("business-os/privacy-requests/", customer_privacy_request_queue, name="customer_privacy_request_queue"),
