@@ -51,11 +51,11 @@ Status: first-pass source review; browser/device visual verification and automat
 
 ## Verification status
 
-- Source edits committed to GitHub: yes.
-- Latest branch commit checked: `154aae84963f0cb15060f045c7040f1518c19729`.
-- GitHub Actions for the latest commit: push run `52070919495` completed successfully; pull-request run `52070932911` also completed successfully. A second pull-request run `52070934507` was still in progress at the time of review.
-- Earlier full-suite run on commit `b9a33bf1e61b25053fa08fbb7fe3fde4ef63b5b7` passed Django system checks, migration checks and 692 automated tests. Do not treat that earlier test count as proof that the later checkout changes have run in the same test suite; use the latest completed workflow result for release decisions.
+- Latest branch commit at this audit update: `26bae6791e35a13e30f94cb2928a79137c7dbed1`.
+- GitHub Actions for product-image association model and migration commit `4e760fb826ca464208142ea42deaaab8bc058159`: completed successfully (runs `52071758354` and `52071748628`).
+- CI for subsequent seller upload API and target-binding changes is still running; latest push run `52072180312` is in progress. Do not treat earlier successful checks as proof that the newest upload API has passed.
 - Live browser screenshots/device verification: pending.
+- Real private object-storage, ClamAV worker and production upload configuration: not provisioned or verified in this code change.
 - Production deployment or live payment activation: not performed.
 
 
