@@ -18,7 +18,7 @@ Status: first-pass source review; browser/device visual verification and automat
 |---|---|---|
 | Shared layout and navigation | `storefront/templates/storefront/base.html` | Existing responsive header, search, desktop navigation and mobile bottom navigation. Added a keyboard skip link and main-content target. |
 | Marketplace homepage | `storefront/templates/storefront/home.html`, `storefront/views.py` | Modern responsive hero, search, category/product sections and empty-product styling. Product results are filtered to active listings. Some global-marketplace wording should be checked against actual seller coverage before launch. |
-| Customer account | `storefront/templates/storefront/account.html` | Removed accidental Markdown fences. Account experience still needs runtime verification and data binding checks. |
+| Customer account | `storefront/templates/storefront/account.html` | Removed accidental Markdown fences. Replaced a misleading self-link with an honest “Profile editing is not available yet” state. Security Centre link points to a registered customer security route. Account experience still needs browser verification. |
 | Sign in | `storefront/templates/storefront/login.html` | Source contains a complete-looking responsive form and client-side validation. Removed accidental Markdown fences that were being emitted as page text. Server-side login behavior still needs integration testing. |
 | Cart | `storefront/templates/storefront/cart.html` | Large responsive cart interface with loading/empty/error handling and JavaScript cart integration hooks. Removed accidental Markdown fences. Backend/API behavior needs runtime verification. |
 | Checkout | `storefront/templates/storefront/checkout.html` | Layout is present, but source review found no HTML form around delivery fields and no checkout POST endpoint; the page button navigates to the generic payment page. This is not a verified order-placement flow. Do not treat this screen as production-ready checkout. |
@@ -34,7 +34,8 @@ Status: first-pass source review; browser/device visual verification and automat
 3. Renamed seller dashboard branding to Enock Shopping Seller Centre, keeping it distinct from the ETG group workspace.
 4. Restored the full wishlist page after identifying accidental truncation; aligned its primary colors with the marketplace palette.
 5. Connected wishlist page actions to the existing local wishlist/cart state in `app.js`.
-6. Added regression tests in `storefront/test_ui_quality.py` for skip links, template fences, seller branding, product detail accessibility and wishlist page states.
+6. Added regression tests in `storefront/test_ui_quality.py` for skip links, template fences, seller branding, product detail accessibility, wishlist states and the account page's profile navigation.
+7. Added an Enock Shopping local-storage owner marker. Cart and wishlist state is cleared when the browser switches between guest and signed-in marketplace identities, including successful sign-out; other tabs refresh account state when the owner marker changes. Guest shopping data is not silently merged into another customer's account.
 
 ## Known gaps and release gates
 
@@ -43,7 +44,7 @@ Status: first-pass source review; browser/device visual verification and automat
 - Complete browser checks at narrow mobile, tablet and desktop widths, including keyboard-only navigation and screen-reader labels.
 - Review product cards, seller directory/storefront, customer account, order history and seller dashboard in a browser at mobile and desktop widths.
 - Add real product media support: the Product model currently has no image field, so product detail currently displays an intentional placeholder rather than a product photograph.
-- Decide whether wishlist should remain browser-local or be synchronised to signed-in customer accounts; do not imply cross-device sync until a protected server-side wishlist endpoint exists.
+- Cart and wishlist remain browser-local, not server-synchronised. Identity switching clears the previous local state for privacy; implement protected server-side cart/wishlist persistence before offering cross-device sync.
 - Connect checkout to a real server-side order-creation flow with authoritative stock/price validation, CSRF protection, idempotency and clear pending/confirmed states.
 - Keep payment, refunds, wallet and order placement online-only. Never present a redirect or client-side message as proof of payment.
 - Verify all marketplace claims (seller coverage, delivery, secure payment availability and product availability) against implemented services.
@@ -52,6 +53,6 @@ Status: first-pass source review; browser/device visual verification and automat
 
 - Source edits committed to GitHub: yes.
 - Automated tests executed in this environment: no.
-- GitHub Actions result checked after the final UI commits: pending.
+- GitHub Actions: the previous audit commit passed Django system and migration checks while automated tests were still running; the final account/storage commits need their own completed CI result.
 - Live browser screenshots/device verification: pending.
 - Production deployment or live payment activation: not performed.
