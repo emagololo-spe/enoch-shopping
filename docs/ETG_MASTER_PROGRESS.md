@@ -4044,3 +4044,13 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Approval is not yet a dispatch credential, job assignment, verified payout destination or permission to receive automatic transfers. No identity document uploads or raw bank/mobile-money numbers are collected in this stage.
 - Next: connect approved applicants to the independent dispatch/job pool, add provider-verified payout recipient profiles, courier earnings/payable ledger, customer-confirmed QR/OTP completion, and sandboxed disbursement adapter.
 - No production migration, deployment or live payout was performed. Exact-commit CI verification is pending.
+
+
+## 2026-12-27 — Delivery partner application page
+
+- Added the authenticated mobile-friendly Enock Shopping page at `/delivery-partner/`; it is linked from the signed-in Shopping navigation.
+- Applicants can submit their application through the page using their existing Shopping account, then return to see the private application status and any review note.
+- The form adapts licence and vehicle-registration requirements to motorised transport options and explains that application approval does not guarantee jobs, employee status or payout activation.
+- Added page tests for login protection, form rendering, successful submission and duplicate-submission protection.
+- Delivery partner registration and review are now represented in both the API and customer-facing page. Dispatch/job pool, assignment, delivery proof integration and payout remain unimplemented.
+- Latest branch CI is running; do not treat the page or migration as verified until the exact current commit's workflow succeeds.
