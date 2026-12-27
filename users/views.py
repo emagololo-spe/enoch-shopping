@@ -353,44 +353,82 @@ def customer_privacy_request_queue(request):
 
 @login_required
 def etg_access_control_centre(request):
-    """Owner-only UI for granting and revoking scoped ETG division groups."""
+    """Owner-only UI for scoped access and controlled ETG staff invitations."""
     from django.contrib.admin.models import CHANGE, LogEntry
     from django.contrib.auth.models import Group
     from django.contrib.contenttypes.models import ContentType
-    from django.core.exceptions import PermissionDenied
+    from django.core.exceptions import PermissionDenied, ValidationError
     from .access_control import DIVISIONS, DIVISION_ROLES, division_group_name
+    from .etg_invitations import issue_staff_invitation, revoke_staff_invitation
+    from .models import ETGStaffInvitation
+
     if not request.user.is_superuser:
         raise PermissionDenied
 
+    one_time_invitation_token = ""
+    invitation_email = ""
     if request.method == "POST":
         action = request.POST.get("action")
-        target = get_object_or_404(User, pk=request.POST.get("user_id"), is_staff=True, is_active=True)
-        division = request.POST.get("division", "")
-        role = request.POST.get("role", "")
-        try:
-            group_name = division_group_name(division, role)
-        except ValueError:
-            django_messages.error(request, "Choose a valid ETG division and access role.")
-            return redirect("etg_access_control_centre")
-        group, _created = Group.objects.get_or_create(name=group_name)
-        if action == "grant":
-            target.groups.add(group)
-            outcome = "granted"
-        elif action == "revoke":
-            target.groups.remove(group)
-            outcome = "revoked"
+        if action == "issue_invitation":
+            invitation_email = request.POST.get("email", "")
+            try:
+                _invitation, one_time_invitation_token = issue_staff_invitation(
+                    owner=request.user,
+                    email=invitation_email,
+                    division=request.POST.get("division", ""),
+                    role=request.POST.get("role", ""),
+                )
+            except (ValidationError, PermissionError) as exc:
+                django_messages.error(request, str(exc))
+            else:
+                django_messages.success(
+                    request,
+                    "Invitation created. Copy the token now; it will not be displayed again.",
+                )
+        elif action == "revoke_invitation":
+            try:
+                revoke_staff_invitation(
+                    owner=request.user,
+                    invitation_id=request.POST.get("invitation_id"),
+                )
+            except (ValidationError, PermissionError, ETGStaffInvitation.DoesNotExist) as exc:
+                django_messages.error(request, str(exc))
+            else:
+                django_messages.success(request, "Pending invitation revoked.")
+                return redirect("etg_access_control_centre")
         else:
-            django_messages.error(request, "Choose a valid access-control action.")
+            target = get_object_or_404(
+                User, pk=request.POST.get("user_id"), is_staff=True, is_active=True
+            )
+            division = request.POST.get("division", "")
+            role = request.POST.get("role", "")
+            try:
+                group_name = division_group_name(division, role)
+            except ValueError:
+                django_messages.error(request, "Choose a valid ETG division and access role.")
+                return redirect("etg_access_control_centre")
+            group, _created = Group.objects.get_or_create(name=group_name)
+            if action == "grant":
+                target.groups.add(group)
+                outcome = "granted"
+            elif action == "revoke":
+                target.groups.remove(group)
+                outcome = "revoked"
+            else:
+                django_messages.error(request, "Choose a valid access-control action.")
+                return redirect("etg_access_control_centre")
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(User).pk,
+                object_id=str(target.pk), object_repr=str(target)[:200],
+                action_flag=CHANGE,
+                change_message=f"ETG division access {outcome}: division={division}; role={role}; target_user_id={target.pk}.",
+            )
+            django_messages.success(
+                request,
+                f"{role.title()} access {outcome} for {target.username} in {dict(DIVISIONS)[division]}.",
+            )
             return redirect("etg_access_control_centre")
-        LogEntry.objects.log_action(
-            user_id=request.user.pk,
-            content_type_id=ContentType.objects.get_for_model(User).pk,
-            object_id=str(target.pk), object_repr=str(target)[:200],
-            action_flag=CHANGE,
-            change_message=f"ETG division access {outcome}: division={division}; role={role}; target_user_id={target.pk}.",
-        )
-        django_messages.success(request, f"{role.title()} access {outcome} for {target.username} in {dict(DIVISIONS)[division]}.")
-        return redirect("etg_access_control_centre")
 
     staff = User.objects.filter(is_staff=True, is_active=True).prefetch_related("groups").order_by("username")
     assignments = []
@@ -409,4 +447,9 @@ def etg_access_control_centre(request):
         "divisions": DIVISIONS,
         "division_roles": DIVISION_ROLES,
         "assignments": assignments,
+        "invitations": ETGStaffInvitation.objects.filter(
+            accepted_at__isnull=True, revoked_at__isnull=True
+        ).select_related("invited_by").order_by("-created_at")[:50],
+        "one_time_invitation_token": one_time_invitation_token,
+        "invitation_email": invitation_email,
     })
