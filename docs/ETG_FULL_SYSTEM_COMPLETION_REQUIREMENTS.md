@@ -1,7 +1,7 @@
 # ETG Full-System Completion Requirements
 
 **Parent company:** ELEVATE TECHNOLOGIES GROUP (ETG)  
-**Brand promise:** Elevating the World Through Technology.  
+**Official slogan:** Building Technology. Connecting Africa. Empowering the World.  
 **Repository:** https://github.com/emagololo-spe/enoch-shopping  
 **Active development branch:** solid-invention  
 **Deployment target:** Render (production changes require separate approval)
@@ -135,3 +135,23 @@ A requirement is not complete merely because a page, model, button or placeholde
 5. Commit to `solid-invention`; verify the exact commit with GitHub Actions.
 6. Record completed, partial, planned and external dependencies honestly.
 7. Continue to the next unfinished dependency. Do not mark the entire system complete until all applicable gates have passed and external launch prerequisites are satisfied.
+
+
+## Global product ecosystem requirements
+
+The strategic portfolio, product boundaries, phased rollout, inclusion requirements, revenue principles, measures and delivery governance are defined in `docs/ETG_GLOBAL_PRODUCT_VISION_AND_ROADMAP.md`. That document is part of this master acceptance register.
+
+- [ ] Connected ETG service hub with independently usable product workspaces.
+- [ ] ETG One identity experience only after SSO/session threat review; product-specific authorization remains mandatory.
+- [ ] ETG AI Assistant with transparent AI disclosure, data minimisation, grounded knowledge, human handoff and no autonomous high-impact decisions.
+- [ ] Enock Shopping buyer/seller journeys, buyer protection, refunds, disputes and safe central settlement.
+- [ ] ETG Business Manager: stock, sales, receipts, expenses, invoices and reporting.
+- [ ] ETG Academy and Careers with verified providers/employers and transparent certificate/job legitimacy.
+- [ ] ETG Logistics and Agriculture with verified partners and operational exception handling.
+- [ ] ETG Trust & Protection, Global Trade, Connect, Energy & Connectivity and Developer Platform only as individually scoped products with documented dependencies.
+- [ ] Low-bandwidth, low-cost Android, accessibility and localisation tests across representative devices and networks.
+- [ ] Product registry records status, owner, audience, data boundaries, access policy, dependencies and acceptance criteria.
+- [ ] Pilot metrics measure repeat use, successful tasks, satisfaction, merchant outcomes, reliability, accessibility and safety—not downloads alone.
+- [ ] Each product is labelled Planned/In development/Implemented/Tested/Live/External dependency; no planned feature is represented as operational.
+
+The roadmap does not authorize production deployment, database migrations, real-money transactions, stored-value wallets, lending or external communications. Those remain separately approval-gated.
