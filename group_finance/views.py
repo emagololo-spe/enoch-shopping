@@ -12,7 +12,8 @@ from rest_framework.views import APIView
 from .permissions import ETGFinancePermission
 
 from commissions.models import CommissionEntry, RefundAdjustment
-from orders.models import RefundRequest
+from orders.models import Order, RefundRequest
+from payments.models import Payment
 from sellers.models import SellerPayout
 
 from .models import AccountingPeriod, JournalLine, BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent, LedgerAccount, JournalEntry
@@ -21,7 +22,7 @@ from .serializers import (
     BudgetSerializer, ExpenseSerializer, FinanceAuditEventSerializer, IncomeRecordSerializer, AssetRecordSerializer, AssetEventSerializer,
     LedgerAccountSerializer, JournalEntryWriteSerializer, JournalEntryReadSerializer,
 )
-from .services import approve_budget, review_expense, settle_expense, review_income_record, review_asset_event, post_journal_entry, close_accounting_period
+from .services import approve_budget, review_expense, settle_expense, review_income_record, review_asset_event, post_journal_entry, close_accounting_period, post_marketplace_delivery_fee_entry
 
 
 ZERO = Decimal("0.00")
@@ -851,3 +852,44 @@ class AccountingPeriodCloseView(StaffAPIView):
             "closing_journals": closing_refs,
             "message": "Period closed. Posted closing journals are immutable; corrections require reversal journals.",
         })
+
+class DeliveryFeePostingView(StaffAPIView):
+    """Finance-supervisor retry for delivery fees pending ledger configuration."""
+
+    etg_sensitive_action = True
+
+    def post(self, request, order_id):
+        order = Order.objects.filter(pk=order_id).first()
+        if order is None:
+            return Response({"detail": "Order not found."}, status=404)
+        if not Payment.objects.filter(
+            order=order, status=Payment.Status.SUCCEEDED
+        ).exists():
+            return Response(
+                {"detail": "Delivery fees can be recognised only after authenticated payment confirmation."},
+                status=409,
+            )
+        if not order.delivery_legs.exists():
+            return Response({"detail": "This order has no seller delivery fees."}, status=409)
+        try:
+            journal = post_marketplace_delivery_fee_entry(order, request.user)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        FinanceAuditEvent.objects.create(
+            entity_type="order", object_id=order.pk,
+            action="delivery_fee_posted", actor=request.user,
+            note="Finance recognised centrally collected delivery fees in the general ledger.",
+            metadata={
+                "journal_reference": journal.reference,
+                "currency": journal.currency,
+                "delivery_fee": str(order.shipping_fee),
+            },
+        )
+        return Response({
+            "order_id": order.pk,
+            "journal_reference": journal.reference,
+            "status": journal.status,
+            "currency": journal.currency,
+            "delivery_fee": str(order.shipping_fee),
+        }, status=200)
+
