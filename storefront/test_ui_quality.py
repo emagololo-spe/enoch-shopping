@@ -77,6 +77,30 @@ class StorefrontTemplateQualityTests(TestCase):
         self.assertContains(response, 'href="#product-main"')
         self.assertContains(response, 'id="product-main"')
 
+    def test_product_detail_labels_missing_product_photo_honestly(self):
+        from catalog.models import Category, Product
+
+        category = Category.objects.create(
+            name="Photo Test Category",
+            slug="photo-test-category",
+        )
+        product = Product.objects.create(
+            name="Photo Test Product",
+            slug="photo-test-product",
+            sku="PHOTO-TEST-PRODUCT-001",
+            category=category,
+            price="1000.00",
+            currency="UGX",
+            status=Product.Status.ACTIVE,
+        )
+        response = self.client.get(
+            reverse("storefront:product_detail", args=[product.slug])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'aria-label="Product photo unavailable"')
+        self.assertContains(response, "Product photo not available yet")
+
     def test_wishlist_page_exposes_loading_empty_error_and_product_states(self):
         response = self.client.get(reverse("storefront:wishlist"))
 
