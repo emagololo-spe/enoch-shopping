@@ -9,7 +9,7 @@ from users.etg_invitations import (
     issue_staff_invitation,
     revoke_staff_invitation,
 )
-from users.models import User, ETGStaffInvitation, ETGStaffInvitationEvent
+from users.models import User, ETGAccountProfile, ETGStaffInvitation, ETGStaffInvitationEvent
 
 
 class ETGStaffInvitationServiceTests(TestCase):
@@ -225,3 +225,40 @@ class ETGStaffInvitationPageTests(TestCase):
         invitation.refresh_from_db()
         self.assertTrue(self.staff_candidate.is_staff)
         self.assertIsNotNone(invitation.accepted_at)
+
+    def test_staff_directory_lists_only_active_staff_and_safe_profile_fields(self):
+        active_staff = User.objects.create_user(
+            username="directory-active-staff",
+            email="directory-active@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        ETGAccountProfile.objects.create(
+            user=active_staff,
+            job_title="Operations Lead",
+            division="Infrastructure",
+        )
+        inactive_staff = User.objects.create_user(
+            username="directory-inactive-staff",
+            email="directory-inactive@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+            is_active=False,
+        )
+        marketplace_customer = User.objects.create_user(
+            username="directory-marketplace-customer",
+            email="directory-customer@example.test",
+            password="Strong-test-password-123",
+        )
+
+        self.client.force_login(self.owner)
+        response = self.client.get("/business-os/access-control/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "directory-active-staff")
+        self.assertContains(response, "directory-active@example.test")
+        self.assertContains(response, "Operations Lead")
+        self.assertContains(response, "Infrastructure")
+        self.assertNotContains(response, "directory-inactive-staff")
+        self.assertNotContains(response, "directory-marketplace-customer")
+
