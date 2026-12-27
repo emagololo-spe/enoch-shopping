@@ -3971,3 +3971,14 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Added tests for seller location submission, prevention of self-verification, authorised verification/audit and invalidation after location changes.
 - Added migration `sellers.0007_seller_store_gps_location`. Migration is committed only; it has not been applied to any database.
 - Still not implemented: browser GPS/map capture, customer delivery pin/consent, pricing policy, route quotation API, multiple seller legs, order quote snapshots and checkout/payment integration.
+
+
+## 2026-12-27 — Customer delivery location and GPS consent foundation
+
+- Added `shipping.CustomerDeliveryLocation` and migration `shipping.0014_customer_delivery_location`.
+- Added authenticated customer API at `/api/shipping/delivery-locations/` for creating, listing, updating and deleting only the signed-in customer's saved delivery locations.
+- Manual address-only delivery locations are supported without GPS consent.
+- GPS coordinates require explicit consent; the server records the consent timestamp and consent text version. Coordinates are range-checked and must be supplied as a pair.
+- Added tests for manual address entry, GPS consent enforcement, timestamp recording, cross-customer privacy and invalid coordinate rejection.
+- No browser GPS prompt, map component, checkout integration, route quote, delivery tariff or payment change has been enabled.
+- Migration is committed only and has not been applied to any database.
