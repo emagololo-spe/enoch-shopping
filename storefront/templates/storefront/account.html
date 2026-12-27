@@ -6,8 +6,6 @@
 {% block content %}
 
 <section class="section page account-page">
-
-```
 <!-- Page Header -->
 <div class="page-header">
 
@@ -57,13 +55,9 @@
                 contact details and account preferences.
             </p>
 
-            <a
-                href="{% url 'storefront:account' %}"
-                class="account-link"
-            >
-                Manage profile
-                <span>→</span>
-            </a>
+            <span class="account-link" aria-disabled="true">
+                Profile editing is not available yet
+            </span>
 
         </div>
 
@@ -390,8 +384,6 @@
     </a>
 
 </div>
-```
-
 </section>
 
 {% endblock %}
