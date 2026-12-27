@@ -504,6 +504,157 @@ def etg_invitation_accept(request):
 
 
 @login_required(login_url="/etg/login/")
+def etg_staff_people_centre(request):
+    """Self-service attendance and leave; only the group owner sees all staff records."""
+    from datetime import date
+    from django.core.exceptions import PermissionDenied
+    from django.db import IntegrityError, transaction
+    from django.shortcuts import get_object_or_404
+    from django.utils import timezone
+    from .models import ETGStaffAttendance, ETGStaffLeaveRequest, ETGStaffLeaveEvent
+
+    if not request.user.is_staff or not request.user.is_active:
+        raise PermissionDenied
+
+    today = timezone.localdate()
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+
+        if action in {"check_in", "check_out"}:
+            if action == "check_in":
+                try:
+                    attendance, created = ETGStaffAttendance.objects.get_or_create(
+                        staff_member=request.user,
+                        work_date=today,
+                        defaults={"checked_in_at": timezone.now()},
+                    )
+                except IntegrityError:
+                    created = False
+                if not created:
+                    django_messages.error(request, "You already have an attendance record for today.")
+                else:
+                    django_messages.success(request, "Your check-in time has been recorded.")
+            else:
+                with transaction.atomic():
+                    attendance = get_object_or_404(
+                        ETGStaffAttendance.objects.select_for_update(),
+                        staff_member=request.user, work_date=today,
+                    )
+                    if attendance.checked_out_at:
+                        django_messages.error(request, "You have already checked out today.")
+                    elif attendance.checked_in_at > timezone.now():
+                        django_messages.error(request, "Check-out cannot be earlier than check-in.")
+                    else:
+                        attendance.checked_out_at = timezone.now()
+                        attendance.save(update_fields=("checked_out_at",))
+                        django_messages.success(request, "Your check-out time has been recorded.")
+            return redirect("etg_staff_people_centre")
+
+        if action == "request_leave":
+            try:
+                start_date = date.fromisoformat((request.POST.get("start_date") or "").strip())
+                end_date = date.fromisoformat((request.POST.get("end_date") or "").strip())
+            except ValueError:
+                django_messages.error(request, "Enter valid leave start and end dates.")
+                return redirect("etg_staff_people_centre")
+            reason = (request.POST.get("reason") or "").strip()
+            if start_date < today or end_date < start_date or (end_date - start_date).days > 89 or not reason or len(reason) > 1500:
+                django_messages.error(request, "Check the leave dates and provide a reason (maximum 90 days).")
+                return redirect("etg_staff_people_centre")
+            overlap = ETGStaffLeaveRequest.objects.filter(
+                staff_member=request.user,
+                status__in=(ETGStaffLeaveRequest.Status.PENDING, ETGStaffLeaveRequest.Status.APPROVED),
+                start_date__lte=end_date, end_date__gte=start_date,
+            ).exists()
+            if overlap:
+                django_messages.error(request, "You already have a pending or approved leave request covering those dates.")
+                return redirect("etg_staff_people_centre")
+            with transaction.atomic():
+                leave_request = ETGStaffLeaveRequest.objects.create(
+                    staff_member=request.user, start_date=start_date,
+                    end_date=end_date, reason=reason,
+                )
+                ETGStaffLeaveEvent.objects.create(
+                    request=leave_request, actor=request.user, action="submitted",
+                    new_status=leave_request.status, note="Leave request submitted.",
+                )
+            django_messages.success(request, "Your leave request has been submitted for owner review.")
+            return redirect("etg_staff_people_centre")
+
+        if action == "withdraw_leave":
+            with transaction.atomic():
+                leave_request = get_object_or_404(
+                    ETGStaffLeaveRequest.objects.select_for_update(),
+                    pk=request.POST.get("request_id"), staff_member=request.user,
+                    status=ETGStaffLeaveRequest.Status.PENDING,
+                )
+                previous = leave_request.status
+                leave_request.status = ETGStaffLeaveRequest.Status.WITHDRAWN
+                leave_request.reviewed_at = timezone.now()
+                leave_request.save(update_fields=("status", "reviewed_at"))
+                ETGStaffLeaveEvent.objects.create(
+                    request=leave_request, actor=request.user, action="withdrawn",
+                    previous_status=previous, new_status=leave_request.status,
+                    note="Withdrawn by requesting staff member.",
+                )
+            django_messages.success(request, "Your pending leave request was withdrawn.")
+            return redirect("etg_staff_people_centre")
+
+        if action == "review_leave":
+            if not request.user.is_superuser:
+                raise PermissionDenied
+            decision = (request.POST.get("decision") or "").strip()
+            note = (request.POST.get("review_note") or "").strip()
+            if decision not in {ETGStaffLeaveRequest.Status.APPROVED, ETGStaffLeaveRequest.Status.REJECTED} or len(note) > 1000:
+                django_messages.error(request, "Choose approve or reject and keep the note under 1,000 characters.")
+                return redirect("etg_staff_people_centre")
+            with transaction.atomic():
+                leave_request = get_object_or_404(
+                    ETGStaffLeaveRequest.objects.select_for_update(),
+                    pk=request.POST.get("request_id"),
+                    status=ETGStaffLeaveRequest.Status.PENDING,
+                )
+                previous = leave_request.status
+                leave_request.status = decision
+                leave_request.reviewed_by = request.user
+                leave_request.reviewed_at = timezone.now()
+                leave_request.review_note = note
+                leave_request.save(update_fields=("status", "reviewed_by", "reviewed_at", "review_note"))
+                ETGStaffLeaveEvent.objects.create(
+                    request=leave_request, actor=request.user, action="reviewed",
+                    previous_status=previous, new_status=decision, note=note,
+                )
+            django_messages.success(request, "Leave request decision recorded.")
+            return redirect("etg_staff_people_centre")
+
+        django_messages.error(request, "Choose a valid staff operations action.")
+        return redirect("etg_staff_people_centre")
+
+    if request.user.is_superuser:
+        attendance_records = ETGStaffAttendance.objects.select_related("staff_member").all()[:100]
+        leave_requests = ETGStaffLeaveRequest.objects.select_related("staff_member", "reviewed_by").all()[:100]
+    else:
+        attendance_records = ETGStaffAttendance.objects.filter(
+            staff_member=request.user
+        ).order_by("-work_date")[:30]
+        leave_requests = ETGStaffLeaveRequest.objects.filter(
+            staff_member=request.user
+        ).select_related("reviewed_by")[:30]
+    today_attendance = ETGStaffAttendance.objects.filter(
+        staff_member=request.user, work_date=today
+    ).first()
+    return render(request, "users/etg_staff_people_centre.html", {
+        "today": today,
+        "today_attendance": today_attendance,
+        "attendance_records": attendance_records,
+        "leave_requests": leave_requests,
+        "can_review_leave": request.user.is_superuser,
+    })
+
+
+
+@login_required(login_url="/etg/login/")
 def etg_staff_task_centre(request):
     """Owner-managed ETG tasks; assigned staff may update only their own task status."""
     from django.core.exceptions import PermissionDenied, ValidationError
