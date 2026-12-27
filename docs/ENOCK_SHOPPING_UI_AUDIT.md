@@ -43,7 +43,7 @@ Status: first-pass source review; browser/device visual verification and automat
 - Verify the host-specific URL routing and template names against the two-app host configuration.
 - Complete browser checks at narrow mobile, tablet and desktop widths, including keyboard-only navigation and screen-reader labels.
 - Review product cards, seller directory/storefront, customer account, order history and seller dashboard in a browser at mobile and desktop widths.
-- Add real product media support: the Product model currently has no image field, so product detail currently displays an intentional placeholder rather than a product photograph.
+- Product photos are not yet connected to catalogue records. `GeneralMediaAsset.AssetType.PRODUCT_IMAGE` and the private quarantine, malware-scan, moderation and release services already exist, but `Product` has no media relationship and the current retrieval service is authenticated owner/staff-only. Do not expose quarantine objects or create public image URLs. Next implementation must add a validated product-to-released-media association, verify seller ownership and product status, and add a narrowly scoped public delivery path that serves only released, approved, malware-scan-clean product images with safe content headers. Keep admin/API/seller uploads disabled until these gates and durable object storage are verified.
 - Cart and wishlist remain browser-local, not server-synchronised. Identity switching clears the previous local state for privacy; implement protected server-side cart/wishlist persistence before offering cross-device sync.
 - Connect checkout to a real server-side order-creation flow with authoritative stock/price validation, CSRF protection, idempotency and clear pending/confirmed states.
 - Keep payment, refunds, wallet and order placement online-only. Never present a redirect or client-side message as proof of payment.
@@ -52,8 +52,9 @@ Status: first-pass source review; browser/device visual verification and automat
 ## Verification status
 
 - Source edits committed to GitHub: yes.
-- Automated tests executed in this environment: no.
-- GitHub Actions on the earlier audit commit: Django system and migration checks passed; the full suite ran 691 tests and failed one UI regression test because the account template still rendered two literal Markdown fences. The current branch account template has been re-fetched and verified to contain zero fences, and a regression test now checks that the profile card does not link back to itself. The later account/storage commits have not yet received a completed CI result.
+- Latest branch commit checked: `154aae84963f0cb15060f045c7040f1518c19729`.
+- GitHub Actions for the latest commit: push run `52070919495` completed successfully; pull-request run `52070932911` also completed successfully. A second pull-request run `52070934507` was still in progress at the time of review.
+- Earlier full-suite run on commit `b9a33bf1e61b25053fa08fbb7fe3fde4ef63b5b7` passed Django system checks, migration checks and 692 automated tests. Do not treat that earlier test count as proof that the later checkout changes have run in the same test suite; use the latest completed workflow result for release decisions.
 - Live browser screenshots/device verification: pending.
 - Production deployment or live payment activation: not performed.
 
@@ -66,3 +67,13 @@ Status: first-pass source review; browser/device visual verification and automat
 - Payment choices remain visual previews only; no payment is initiated by this page.
 - Added a regression test for the disabled CTA, customer notice and absence of client-side payment navigation.
 - Remaining work before checkout activation: authenticated order creation, server-side price and stock revalidation, inventory reservation, idempotency, delivery validation, payment-provider integration, verified callbacks/webhooks, and clear pending/paid/failed states.
+
+
+## Product image implementation review
+
+- Confirmed that `integrations.models.GeneralMediaAsset.AssetType.PRODUCT_IMAGE` already exists; do not add a duplicate media category.
+- Confirmed that the general-media upload service accepts image categories only after private object-storage configuration, file-size enforcement, content-signature detection, SHA-256 calculation and bucket security verification.
+- Confirmed that malware scanning and moderation are separate gates. A clean scan alone does not publish an image; an authorised staff moderation decision and release transition are required.
+- Confirmed that the current retrieval service requires authentication and owner/staff access. It is not a public catalogue image endpoint.
+- Product model currently has no image or media relation. A future implementation should use a relational association to a released `PRODUCT_IMAGE` asset, enforce seller ownership and active product publication, and create a narrowly scoped public delivery view that never serves quarantine assets. Use fixed safe image content types, `X-Content-Type-Options: nosniff`, conservative cache policy and access-safe object streaming; do not expose bucket keys or general signed URLs.
+- Release blocker: `ETG_MEDIA_STORAGE_ENABLED` is off by default and durable object storage plus scanner configuration must be provisioned and verified before seller uploads can be enabled.
