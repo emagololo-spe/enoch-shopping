@@ -659,6 +659,106 @@ def etg_staff_people_centre(request):
 
 
 @login_required(login_url="/etg/login/")
+def etg_staff_performance_reports(request):
+    """Owner-only factual operational reports; no opaque employee scoring."""
+    from datetime import timedelta
+    from django.core.exceptions import PermissionDenied
+    from django.db.models import Count, Q
+    from django.utils import timezone
+    from .models import ETGStaffTask, ETGStaffAttendance, ETGStaffLeaveRequest
+    from .access_control import DIVISIONS
+
+    if not request.user.is_superuser:
+        raise PermissionDenied
+
+    today = timezone.localdate()
+    raw_start = (request.GET.get("start") or "").strip()
+    raw_end = (request.GET.get("end") or "").strip()
+    try:
+        end_date = timezone.datetime.strptime(raw_end, "%Y-%m-%d").date() if raw_end else today
+        start_date = timezone.datetime.strptime(raw_start, "%Y-%m-%d").date() if raw_start else end_date - timedelta(days=29)
+    except ValueError:
+        start_date, end_date = today - timedelta(days=29), today
+        django_messages.error(request, "Invalid report dates. Showing the latest 30 days.")
+    if end_date < start_date or (end_date - start_date).days > 365:
+        start_date, end_date = today - timedelta(days=29), today
+        django_messages.error(request, "Choose a valid date range of up to 366 days.")
+
+    staff = User.objects.filter(is_staff=True, is_active=True).select_related(
+        "etg_account_profile"
+    ).annotate(
+        tasks_created=Count(
+            "etg_tasks_assigned",
+            filter=Q(etg_tasks_assigned__created_at__date__gte=start_date,
+                     etg_tasks_assigned__created_at__date__lte=end_date),
+            distinct=True,
+        ),
+        tasks_completed=Count(
+            "etg_tasks_assigned",
+            filter=Q(etg_tasks_assigned__completed_at__date__gte=start_date,
+                     etg_tasks_assigned__completed_at__date__lte=end_date,
+                     etg_tasks_assigned__status=ETGStaffTask.Status.COMPLETED),
+            distinct=True,
+        ),
+        attendance_days=Count(
+            "etg_attendance_records",
+            filter=Q(etg_attendance_records__work_date__gte=start_date,
+                     etg_attendance_records__work_date__lte=end_date),
+            distinct=True,
+        ),
+        pending_leave=Count(
+            "etg_leave_requests",
+            filter=Q(etg_leave_requests__status=ETGStaffLeaveRequest.Status.PENDING),
+            distinct=True,
+        ),
+    ).order_by("username")
+
+    division_rows = []
+    for slug, label in DIVISIONS:
+        division_tasks = ETGStaffTask.objects.filter(
+            division=slug, created_at__date__gte=start_date,
+            created_at__date__lte=end_date,
+        )
+        division_rows.append({
+            "slug": slug,
+            "label": label,
+            "staff_count": sum(1 for member in staff if getattr(getattr(member, "etg_account_profile", None), "division", "") == slug),
+            "tasks_created": division_tasks.count(),
+            "tasks_completed": division_tasks.filter(
+                status=ETGStaffTask.Status.COMPLETED,
+                completed_at__date__gte=start_date,
+                completed_at__date__lte=end_date,
+            ).count(),
+            "open_tasks": ETGStaffTask.objects.filter(
+                division=slug,
+            ).exclude(status__in=(ETGStaffTask.Status.COMPLETED, ETGStaffTask.Status.CANCELLED)).count(),
+        })
+
+    context = {
+        "start_date": start_date,
+        "end_date": end_date,
+        "staff_rows": staff,
+        "division_rows": division_rows,
+        "total_staff": staff.count(),
+        "total_tasks_created": ETGStaffTask.objects.filter(
+            created_at__date__gte=start_date, created_at__date__lte=end_date
+        ).count(),
+        "total_tasks_completed": ETGStaffTask.objects.filter(
+            status=ETGStaffTask.Status.COMPLETED,
+            completed_at__date__gte=start_date, completed_at__date__lte=end_date,
+        ).count(),
+        "total_attendance": ETGStaffAttendance.objects.filter(
+            work_date__gte=start_date, work_date__lte=end_date
+        ).count(),
+        "pending_leave_count": ETGStaffLeaveRequest.objects.filter(
+            status=ETGStaffLeaveRequest.Status.PENDING
+        ).count(),
+    }
+    return render(request, "users/etg_staff_performance_reports.html", context)
+
+
+
+@login_required(login_url="/etg/login/")
 def etg_staff_task_centre(request):
     """Owner-managed ETG tasks; assigned staff may update only their own task status."""
     from django.core.exceptions import PermissionDenied, ValidationError
