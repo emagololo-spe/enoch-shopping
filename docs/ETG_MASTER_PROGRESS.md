@@ -4054,3 +4054,8 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Added page tests for login protection, form rendering, successful submission and duplicate-submission protection.
 - Delivery partner registration and review are now represented in both the API and customer-facing page. Dispatch/job pool, assignment, delivery proof integration and payout remain unimplemented.
 - Latest branch CI is running; do not treat the page or migration as verified until the exact current commit's workflow succeeds.
+
+
+## Independent courier dispatch foundation — 2026-12-27
+
+Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with migration `shipping.0020_courier_dispatch_job`. Group Owner / Logistics supervisor can publish eligible shipments to the approved independent courier pool. Approved couriers can view open jobs and accept one active job transactionally. Database constraints enforce one job per shipment and one active job per independent courier. The open board omits private seller/customer addresses and GPS pins; only the accepted courier receives exact collection/delivery details. Existing fleet dispatch assignments are checked to prevent duplicate allocation. API and tests are in `shipping/courier_dispatch.py` and `shipping/test_courier_dispatch.py`. Migration is not applied. Courier progress/completion, customer-facing tracking, payout ledger and automatic provider disbursement remain unimplemented; QR/OTP and delivery proof remain mandatory and separate. See `docs/ETG_INDEPENDENT_COURIER_DISPATCH.md`.
