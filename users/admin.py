@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import (User, CustomerVerificationCredential, OneTimeCode, CustomerDataRightsRequest, CustomerDataRightsEvent, ETGStaffTask, ETGStaffTaskEvent)
+from .models import (User, CustomerVerificationCredential, OneTimeCode, CustomerDataRightsRequest, CustomerDataRightsEvent, ETGStaffTask, ETGStaffTaskEvent, ETGStaffAttendance, ETGStaffLeaveRequest, ETGStaffLeaveEvent)
 admin.site.register(User, UserAdmin)
 
 
@@ -94,6 +94,37 @@ class ETGStaffTaskEventAdmin(admin.ModelAdmin):
     list_filter = ("action", "new_status", "occurred_at")
     search_fields = ("task__title", "actor__username", "note")
     readonly_fields = tuple(field.name for field in ETGStaffTaskEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+@admin.register(ETGStaffAttendance)
+class ETGStaffAttendanceAdmin(admin.ModelAdmin):
+    list_display = ("staff_member", "work_date", "checked_in_at", "checked_out_at")
+    list_filter = ("work_date",)
+    search_fields = ("staff_member__username", "staff_member__email")
+    readonly_fields = tuple(field.name for field in ETGStaffAttendance._meta.fields)
+
+
+@admin.register(ETGStaffLeaveRequest)
+class ETGStaffLeaveRequestAdmin(admin.ModelAdmin):
+    list_display = ("staff_member", "start_date", "end_date", "status", "reviewed_by", "submitted_at")
+    list_filter = ("status", "start_date")
+    search_fields = ("staff_member__username", "staff_member__email", "reason")
+    readonly_fields = tuple(field.name for field in ETGStaffLeaveRequest._meta.fields)
+
+
+@admin.register(ETGStaffLeaveEvent)
+class ETGStaffLeaveEventAdmin(admin.ModelAdmin):
+    list_display = ("request", "actor", "action", "previous_status", "new_status", "occurred_at")
+    list_filter = ("action", "new_status", "occurred_at")
+    readonly_fields = tuple(field.name for field in ETGStaffLeaveEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
