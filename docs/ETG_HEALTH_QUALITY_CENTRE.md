@@ -25,6 +25,10 @@ The public `/health/` endpoint remains a minimal liveness response and exposes n
 - The page does not write to the database, run migrations, trigger jobs, change settings or deploy services.
 - A configured integration is not the same as a tested, operational integration.
 
+## Staff operations directory
+
+The owner-only Division Access Control page includes a read-only directory of active ETG staff accounts, optional ETG profile job title/division, ETG division group names, account creation date and last sign-in. It does not expose passwords, verification tokens, customer orders or seller financial data. Account suspension, staff offboarding, profile editing and access revocation remain separate audited workflows.
+
 ## Not yet implemented
 
 - Authenticated worker heartbeat and stale-heartbeat detection.
