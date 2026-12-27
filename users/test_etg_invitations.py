@@ -9,7 +9,7 @@ from users.etg_invitations import (
     issue_staff_invitation,
     revoke_staff_invitation,
 )
-from users.models import User, ETGAccountProfile, ETGStaffInvitation, ETGStaffInvitationEvent
+from users.models import (User, ETGAccountProfile, ETGStaffInvitation, ETGStaffInvitationEvent, ETGStaffTask, ETGStaffTaskEvent)
 
 
 class ETGStaffInvitationServiceTests(TestCase):
@@ -398,3 +398,91 @@ class ETGStaffOffboardingTests(TestCase):
         self.assertRedirects(response, "/business-os/access-control/")
         self.staff_customer.refresh_from_db()
         self.assertTrue(self.staff_customer.is_staff)
+
+class ETGStaffTaskCentreTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        self.owner = User.objects.create_superuser(
+            username="task-owner", email="task-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.assignee = User.objects.create_user(
+            username="task-assignee", email="task-assignee@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.other_staff = User.objects.create_user(
+            username="task-other", email="task-other@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        finance_group = Group.objects.create(name="ETG:DIVISION:finance:staff")
+        self.assignee.groups.add(finance_group)
+
+    def test_owner_can_create_task_for_staff_with_division_access(self):
+        self.client.force_login(self.owner)
+        response = self.client.post("/business-os/tasks/", {
+            "action": "create", "title": "Prepare monthly report",
+            "description": "Reconcile the finance summary.",
+            "division": "finance", "assigned_to": str(self.assignee.pk),
+            "priority": "high", "due_date": "",
+        })
+        self.assertRedirects(response, "/business-os/tasks/")
+        task = ETGStaffTask.objects.get(title="Prepare monthly report")
+        self.assertEqual(task.assigned_to, self.assignee)
+        self.assertEqual(task.created_by, self.owner)
+        self.assertEqual(task.status, ETGStaffTask.Status.TODO)
+        self.assertEqual(task.events.get().action, "created")
+
+    def test_owner_cannot_assign_task_to_staff_without_division_scope(self):
+        self.client.force_login(self.owner)
+        response = self.client.post("/business-os/tasks/", {
+            "action": "create", "title": "Restricted assignment",
+            "division": "finance", "assigned_to": str(self.other_staff.pk),
+            "priority": "normal",
+        })
+        self.assertRedirects(response, "/business-os/tasks/")
+        self.assertFalse(ETGStaffTask.objects.filter(title="Restricted assignment").exists())
+
+    def test_assignee_can_update_only_their_task_and_event_is_recorded(self):
+        task = ETGStaffTask.objects.create(
+            title="Monthly report", division="finance",
+            assigned_to=self.assignee, created_by=self.owner,
+        )
+        self.client.force_login(self.assignee)
+        response = self.client.post("/business-os/tasks/", {
+            "action": "update_status", "task_id": str(task.pk),
+            "status": "in_progress", "note": "Started reconciliation.",
+        })
+        self.assertRedirects(response, "/business-os/tasks/")
+        task.refresh_from_db()
+        self.assertEqual(task.status, ETGStaffTask.Status.IN_PROGRESS)
+        event = task.events.get(action="status_updated")
+        self.assertEqual(event.actor, self.assignee)
+        self.assertEqual(event.previous_status, ETGStaffTask.Status.TODO)
+        self.assertEqual(event.new_status, ETGStaffTask.Status.IN_PROGRESS)
+
+    def test_staff_cannot_update_another_persons_task(self):
+        task = ETGStaffTask.objects.create(
+            title="Private assignment", division="finance",
+            assigned_to=self.assignee, created_by=self.owner,
+        )
+        self.client.force_login(self.other_staff)
+        response = self.client.post("/business-os/tasks/", {
+            "action": "update_status", "task_id": str(task.pk),
+            "status": "completed",
+        })
+        self.assertEqual(response.status_code, 403)
+        task.refresh_from_db()
+        self.assertEqual(task.status, ETGStaffTask.Status.TODO)
+
+    def test_task_event_cannot_be_edited_or_deleted(self):
+        task = ETGStaffTask.objects.create(
+            title="Audit trail", division="finance",
+            assigned_to=self.assignee, created_by=self.owner,
+        )
+        event = ETGStaffTaskEvent.objects.create(
+            task=task, actor=self.owner, action="created", new_status="todo",
+        )
+        with self.assertRaises(ValidationError):
+            event.save()
+        with self.assertRaises(ValidationError):
+            event.delete()
