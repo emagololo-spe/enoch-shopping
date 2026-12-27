@@ -3,7 +3,7 @@
 {% block content %}
 <div class="container py-4">
   <header class="mb-4">
-    <p class="text-primary fw-bold small mb-2">ETG MARKETPLACE</p>
+    <p class="text-primary fw-bold small mb-2">ENOCK SHOPPING MARKETPLACE</p>
     <h1 class="fw-bold">Discover verified sellers</h1>
     <p class="text-secondary">Explore independent businesses and their product collections.</p>
   </header>
@@ -18,7 +18,7 @@
           <div class="card-body">
             <span class="badge text-bg-success mb-2">Verified seller</span>
             <h2 class="h5 fw-bold">{{ seller.store_name }}</h2>
-            <p class="text-secondary">{{ seller.description|default:"Discover products from this ETG marketplace seller."|truncatewords:28 }}</p>
+            <p class="text-secondary">{{ seller.description|default:"Discover products from this Enock Shopping seller."|truncatewords:28 }}</p>
             <a class="btn btn-outline-primary" href="{% url 'storefront:seller_storefront' seller.store_slug %}">Visit store</a>
           </div>
         </article>
