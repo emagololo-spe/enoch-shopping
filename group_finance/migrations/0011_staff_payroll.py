@@ -40,8 +40,9 @@ class Migration(migrations.Migration):
                 ("updated_at", models.DateTimeField(auto_now=True)),
                 ("approved_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name="approved_etg_compensation", to=settings.AUTH_USER_MODEL)),
                 ("created_by", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="created_etg_compensation", to=settings.AUTH_USER_MODEL)),
-                ("employee", models.OneToOneField(on_delete=django.db.models.deletion.PROTECT, related_name="etg_compensation", to=settings.AUTH_USER_MODEL)),
+                ("employee", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="etg_compensation", to=settings.AUTH_USER_MODEL)),
             ],
+            options={"constraints": [models.UniqueConstraint(condition=models.Q(("is_active", True)), fields=("employee",), name="etg_one_active_compensation_per_staff")]},
         ),
         migrations.CreateModel(
             name="PayrollRun",
