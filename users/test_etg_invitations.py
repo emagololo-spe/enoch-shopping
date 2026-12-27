@@ -695,3 +695,72 @@ class ETGStaffPerformanceReportTests(TestCase):
             (response.context["end_date"] - response.context["start_date"]).days,
             29,
         )
+
+
+
+class ETGHRAdministratorAppointmentTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        self.owner = User.objects.create_superuser(
+            username="hr-appointment-owner", email="hr-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="hr-candidate", email="hr-candidate@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.customer = User.objects.create_user(
+            username="hr-customer", email="hr-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.hr_group, _ = Group.objects.get_or_create(name="ETG:GROUP:HR")
+
+    def test_owner_can_appoint_and_remove_hr_administrator_with_audit(self):
+        from django.contrib.admin.models import LogEntry
+        self.client.force_login(self.owner)
+        response = self.client.post("/business-os/access-control/", {
+            "action": "grant_hr_admin", "user_id": self.staff.pk,
+        })
+        self.assertRedirects(response, "/business-os/access-control/")
+        self.assertTrue(self.staff.groups.filter(pk=self.hr_group.pk).exists())
+        self.assertTrue(LogEntry.objects.filter(
+            user=self.owner, object_id=str(self.staff.pk),
+            change_message__contains="HR administrator authority granted",
+        ).exists())
+        response = self.client.post("/business-os/access-control/", {
+            "action": "revoke_hr_admin", "user_id": self.staff.pk,
+        })
+        self.assertRedirects(response, "/business-os/access-control/")
+        self.assertFalse(self.staff.groups.filter(pk=self.hr_group.pk).exists())
+        self.assertTrue(LogEntry.objects.filter(
+            user=self.owner, object_id=str(self.staff.pk),
+            change_message__contains="HR administrator authority revoked",
+        ).exists())
+
+    def test_non_owner_cannot_appoint_hr_administrator(self):
+        self.client.force_login(self.staff)
+        response = self.client.post("/business-os/access-control/", {
+            "action": "grant_hr_admin", "user_id": self.customer.pk,
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(self.customer.groups.filter(pk=self.hr_group.pk).exists())
+
+    def test_customer_cannot_appoint_hr_administrator(self):
+        self.client.force_login(self.customer)
+        response = self.client.post("/business-os/access-control/", {
+            "action": "grant_hr_admin", "user_id": self.staff.pk,
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(self.staff.groups.filter(pk=self.hr_group.pk).exists())
+
+    def test_superuser_cannot_be_added_as_hr_administrator(self):
+        protected = User.objects.create_superuser(
+            username="hr-protected-owner", email="hr-protected@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(self.owner)
+        response = self.client.post("/business-os/access-control/", {
+            "action": "grant_hr_admin", "user_id": protected.pk,
+        })
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(protected.groups.filter(pk=self.hr_group.pk).exists())
