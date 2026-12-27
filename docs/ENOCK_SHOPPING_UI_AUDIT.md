@@ -24,21 +24,26 @@ Status: first-pass source review; browser/device visual verification and automat
 | Checkout | `storefront/templates/storefront/checkout.html` | Layout is present, but source review found no HTML form around delivery fields and no checkout POST endpoint; the page button navigates to the generic payment page. This is not a verified order-placement flow. Do not treat this screen as production-ready checkout. |
 | Payment | `storefront/templates/storefront/payment.html` | Removed accidental Markdown fences. Payment provider and transaction completion must be verified against server-side payment integration before enabling live payment claims. |
 | Seller centre | `storefront/templates/storefront/seller_dashboard.html` | Renamed the page title and eyebrow to Enock Shopping Seller Centre so it is not confused with the separate ETG group workspace. |
-| Orders and wishlist | `storefront/templates/storefront/orders.html`, `storefront/templates/storefront/wishlist.html` | Orders page is currently a compact loading placeholder that depends on JavaScript/API completion; wishlist needs deeper runtime review. |
+| Orders | `storefront/templates/storefront/orders.html`, `storefront/static/storefront/js/app.js` | The page shows a loading state and calls the existing `loadOrdersPage()` API flow. Real authenticated order retrieval still needs runtime verification. |
+| Wishlist | `storefront/templates/storefront/wishlist.html`, `storefront/static/storefront/js/app.js` | Restored the complete 1,394-line wishlist interface after finding that the file had been truncated to 17 lines. Added page adapters for catalogue-backed display, local removal, clear and add-to-cart actions. Wishlist membership is browser-local, not account-synchronised. |
 
 ## Changes made in this pass
 
 1. Removed literal Markdown code fences from cart, login, checkout, payment and account templates.
 2. Added a keyboard-accessible “Skip to main content” link to the shared marketplace layout.
 3. Renamed seller dashboard branding to Enock Shopping Seller Centre, keeping it distinct from the ETG group workspace.
-4. Added regression tests in `storefront/test_ui_quality.py` for the skip link and absence of Markdown fences on core storefront routes, including the account page.
+4. Restored the full wishlist page after identifying accidental truncation; aligned its primary colors with the marketplace palette.
+5. Connected wishlist page actions to the existing local wishlist/cart state in `app.js`.
+6. Added regression tests in `storefront/test_ui_quality.py` for skip links, template fences, seller branding, product detail accessibility and wishlist page states.
 
 ## Known gaps and release gates
 
 - Run Django checks, template rendering tests and the full test suite in Codespaces or CI; no test result is claimed by this document.
 - Verify the host-specific URL routing and template names against the two-app host configuration.
 - Complete browser checks at narrow mobile, tablet and desktop widths, including keyboard-only navigation and screen-reader labels.
-- Review product cards, product details, seller directory/storefront, customer account, order history, wishlist and seller dashboard.
+- Review product cards, seller directory/storefront, customer account, order history and seller dashboard in a browser at mobile and desktop widths.
+- Add real product media support: the Product model currently has no image field, so product detail currently displays an intentional placeholder rather than a product photograph.
+- Decide whether wishlist should remain browser-local or be synchronised to signed-in customer accounts; do not imply cross-device sync until a protected server-side wishlist endpoint exists.
 - Connect checkout to a real server-side order-creation flow with authoritative stock/price validation, CSRF protection, idempotency and clear pending/confirmed states.
 - Keep payment, refunds, wallet and order placement online-only. Never present a redirect or client-side message as proof of payment.
 - Verify all marketplace claims (seller coverage, delivery, secure payment availability and product availability) against implemented services.
