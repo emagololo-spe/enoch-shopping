@@ -54,7 +54,7 @@ self.addEventListener("fetch", (event) => {{
       if (cached) return cached;
       const response = await fetch(request);
       if (response.ok && response.type === "basic") {{
-        event.waitUntil(cache.put(request, response.clone()));
+        await cache.put(request, response.clone());
       }}
       return response;
     }})());
