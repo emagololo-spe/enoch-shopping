@@ -77,3 +77,16 @@ routing, app shells, manifests, service workers and offline storage are not yet
 implemented. The domain decision is the remaining prerequisite for enabling the
 two production origins; domain-independent tests and scaffolding can be built
 before that decision.
+
+
+## Implementation progress — host routing foundation
+
+Status: **implemented in code; awaiting CI and domain setup**.
+
+- Added optional `ETG_APP_HOST` and `SHOPPING_APP_HOST` settings. They are blank by default, so existing deployments keep their current routing.
+- Added host-routing middleware. When configured, the ETG host uses the existing ETG root dashboard and the Shopping host uses the marketplace homepage at `/`.
+- Added a dedicated Shopping URLConf while retaining the existing shared API, health and admin URL patterns.
+- Added tests for both host roots and for the default host-only session-cookie policy.
+- No DNS, domain purchase, production environment variables or deployment changes have been made.
+
+Next: verify the host-routing tests in CI, then implement independent root-scoped manifests/service workers with a strict static-shell cache allowlist. Private account, admin, API, order, message and payment responses must remain network-only.
