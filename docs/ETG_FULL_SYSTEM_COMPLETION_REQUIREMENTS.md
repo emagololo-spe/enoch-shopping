@@ -214,3 +214,19 @@ Implementation detail: see `docs/ENOCK_SHOPPING_GPS_DELIVERY_PRICING.md`. The ro
 - [ ] Verify exact-commit CI and stage the full workflow before production migration or launch.
 
 Application approval alone does not grant job access or trigger payment. No real-money payout or production migration is enabled.
+
+
+## Independent delivery partner dispatch acceptance gates
+
+- [x] Approved independent courier application exists separately from ETG staff employment.
+- [x] Group Owner / Logistics supervisor can publish eligible shipments to the independent courier pool.
+- [x] Approved courier can view open jobs and accept a single active job.
+- [x] Database constraints and transactional acceptance prevent duplicate courier/job allocation.
+- [x] Open job listings hide exact customer and seller addresses/GPS coordinates; accepted courier alone receives those details.
+- [x] Dispatch publication and acceptance have append-only audit events.
+- [ ] Courier collection/transit/delivery workflow with safe status transitions and exception handling.
+- [ ] Customer-visible assigned courier details and consent-aware tracking.
+- [ ] Preserve and integrate shipment-bound QR + OTP verification and independent delivery-proof workflow for courier completion.
+- [ ] Courier earnings ledger, fee split and Finance approval/reconciliation.
+- [ ] Verified provider-recipient profile and automatic payout adapter, sandbox tests and owner approval.
+- [ ] Courier dispute, cancellation, reassignment, refunds/chargebacks and payout-hold controls.
