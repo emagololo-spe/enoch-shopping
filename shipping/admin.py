@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import DeliveryTariff, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
+from .models import DeliveryQuote, DeliveryTariff, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 
 
 @admin.register(ShippingZone)
@@ -232,4 +232,20 @@ class DeliveryTariffAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser
+
+@admin.register(DeliveryQuote)
+class DeliveryQuoteAdmin(admin.ModelAdmin):
+    list_display = ["reference", "customer", "seller", "distance_km", "currency", "fee", "expires_at", "created_at"]
+    list_filter = ["currency", "routing_provider", "created_at"]
+    search_fields = ["reference", "customer__username", "seller__store_name"]
+    readonly_fields = tuple(field.name for field in DeliveryQuote._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
