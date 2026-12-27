@@ -191,6 +191,23 @@ class ETGStaffInvitationPageTests(TestCase):
         self.assertNotContains(refreshed_page, "New invitation token")
         self.assertEqual(ETGStaffInvitation.objects.filter(email=self.staff_candidate.email).count(), 1)
 
+
+    def test_invitation_acceptance_is_rate_limited_per_network_address(self):
+        from users.etg_invitations import record_invitation_attempt
+        for _ in range(10):
+            self.assertTrue(record_invitation_attempt(remote_addr="192.0.2.10"))
+        self.assertFalse(record_invitation_attempt(remote_addr="192.0.2.10"))
+        self.assertTrue(record_invitation_attempt(remote_addr="192.0.2.11"))
+
+    def test_rate_limited_invitation_post_returns_429(self):
+        from users.etg_invitations import record_invitation_attempt
+        for _ in range(10):
+            record_invitation_attempt(remote_addr="127.0.0.1")
+        self.client.force_login(self.staff_candidate)
+        response = self.client.post("/etg/invitations/accept/", {"token": "invalid"})
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(ETGStaffInvitation.objects.count(), 0)
+
     def test_authenticated_user_can_accept_matching_verified_invitation(self):
         from users.etg_invitations import issue_staff_invitation
         invitation, token = issue_staff_invitation(
