@@ -17,6 +17,7 @@ class StorefrontTemplateQualityTests(TestCase):
             "storefront:login",
             "storefront:checkout",
             "storefront:payment",
+            "storefront:account",
         )
 
         for route_name in routes:
