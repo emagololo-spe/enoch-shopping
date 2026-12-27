@@ -1,0 +1,24 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172554">
+  <title>Application Health &amp; Quality Centre | ETG</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f4f7fc;color:#172033;font:14px Inter,system-ui,Arial,sans-serif}.top{background:#fff;border-bottom:1px solid #e5eaf2;padding:14px 5%;display:flex;align-items:center;justify-content:space-between;gap:16px}.logo{width:230px;max-height:58px;object-fit:contain;object-position:left center}.back{color:#2563eb;text-decoration:none;font-weight:700;font-size:12px}.wrap{max-width:1100px;margin:30px auto;padding:0 18px}.eyebrow{font-size:10px;letter-spacing:1.5px;color:#4f46e5;font-weight:800}.head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}.head h1{font-size:clamp(23px,4vw,32px);letter-spacing:-1px;margin:8px 0}.muted{color:#667085;line-height:1.6}.stamp{font-size:11px;color:#667085;background:#fff;border:1px solid #e5eaf2;border-radius:10px;padding:10px 12px}.summary{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0}.pill{background:#fff;border:1px solid #e5eaf2;border-radius:12px;padding:14px 17px;min-width:150px}.pill strong{display:block;font-size:22px;margin-bottom:3px}.pill span{font-size:11px;color:#667085}.list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.item{background:#fff;border:1px solid #e5eaf2;border-radius:15px;padding:17px}.item h2{font-size:14px;margin:0 0 8px}.item p{font-size:12px;line-height:1.6;color:#667085;margin:0}.status{display:inline-block;border-radius:20px;padding:5px 9px;font-size:10px;font-weight:800;text-transform:uppercase;margin-bottom:11px}.ok,.configured{background:#eaf7ef;color:#187344}.attention{background:#fff4e5;color:#9a5700}.unknown{background:#eef2f7;color:#596579}.notice{margin-top:18px;padding:14px 16px;border-radius:12px;background:#eef4ff;color:#344b80;font-size:11px;line-height:1.7}.foot{margin:22px 0;color:#8792a5;font-size:10px}@media(max-width:650px){.list{grid-template-columns:1fr}.logo{width:185px}.wrap{margin:22px auto}.head{display:block}.stamp{display:inline-block;margin-top:12px}}
+  </style>
+</head>
+<body>
+<header class="top"><a href="/"><img class="logo" src="{% static 'storefront/pwa/etg-logo.svg' %}" alt="ELEVATE TECHNOLOGIES GROUP"></a><a class="back" href="/">← ETG Dashboard</a></header>
+<main class="wrap">
+  <div class="head"><div><div class="eyebrow">BUSINESS OS · OPERATIONS</div><h1>Application Health &amp; Quality Centre</h1><p class="muted">A read-only overview of application readiness and operational dependencies.</p></div><div class="stamp">Last checked: {{ checked_at|date:"d M Y, H:i:s T" }}</div></div>
+  <section class="summary" aria-label="Health summary"><div class="pill"><strong>{{ checks|length }}</strong><span>Checks displayed</span></div><div class="pill"><strong>{{ attention_count }}</strong><span>Items needing attention</span></div><div class="pill"><strong>{{ unknown_count }}</strong><span>Not yet verified</span></div></section>
+  <section class="list" aria-label="System checks">
+    {% for item in checks %}<article class="item"><span class="status {{ item.status }}">{{ item.status }}</span><h2>{{ item.label }}</h2><p>{{ item.detail }}</p></article>{% endfor %}
+  </section>
+  <div class="notice"><strong>Safety boundary:</strong> This page performs read-only checks. It does not run database migrations, change settings, expose credentials, trigger deployments, or claim that an external provider is live. Worker and integration health remain unverified until authenticated heartbeat and provider checks are implemented.</div>
+  <footer class="foot">ELEVATE TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
+</main>
+</body>
+</html>
