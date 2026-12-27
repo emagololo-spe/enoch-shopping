@@ -166,4 +166,4 @@ class StorefrontTemplateQualityTests(TestCase):
         self.assertContains(response, 'alt="UI Image Product"')
         self.assertContains(response, "data-product-image")
         self.assertContains(response, "Product photo not available yet")
-        self.assertNotContains(response, "aria-label=\\"Product photo unavailable\\"")
+        self.assertNotIn('aria-label="Product photo unavailable"', response.content.decode())
