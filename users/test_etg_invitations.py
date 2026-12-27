@@ -316,3 +316,85 @@ class ETGStaffProfileManagementTests(TestCase):
         })
         self.assertRedirects(response, "/business-os/access-control/")
         self.assertFalse(ETGAccountProfile.objects.filter(user=self.staff).exists())
+
+class ETGStaffOffboardingTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        self.owner = User.objects.create_superuser(
+            username="offboard-owner", email="offboard-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff_customer = User.objects.create_user(
+            username="offboard-customer", email="offboard-customer@example.test",
+            password="Strong-test-password-123", is_staff=True,
+            role=User.Role.CUSTOMER,
+        )
+        self.etg_group = Group.objects.create(name="ETG:DIVISION:finance:staff")
+        self.other_group = Group.objects.create(name="Community:Members")
+        self.staff_customer.groups.add(self.etg_group, self.other_group)
+
+    def test_owner_offboards_etg_access_but_preserves_marketplace_account(self):
+        from django.contrib.admin.models import LogEntry
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            f"/business-os/staff/{self.staff_customer.pk}/offboard/",
+            {"confirmation": "OFFBOARD"},
+        )
+        self.assertRedirects(response, "/business-os/access-control/")
+        self.staff_customer.refresh_from_db()
+        self.assertFalse(self.staff_customer.is_staff)
+        self.assertTrue(self.staff_customer.is_active)
+        self.assertFalse(self.staff_customer.is_superuser)
+        self.assertEqual(self.staff_customer.role, User.Role.CUSTOMER)
+        self.assertFalse(self.staff_customer.groups.filter(name__startswith="ETG:").exists())
+        self.assertTrue(self.staff_customer.groups.filter(pk=self.other_group.pk).exists())
+        self.assertTrue(LogEntry.objects.filter(
+            user=self.owner, object_id=str(self.staff_customer.pk),
+            change_message__contains="marketplace account and data retained",
+        ).exists())
+
+    def test_non_owner_cannot_offboard_staff(self):
+        self.client.force_login(self.staff_customer)
+        response = self.client.post(
+            f"/business-os/staff/{self.staff_customer.pk}/offboard/",
+            {"confirmation": "OFFBOARD"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.staff_customer.refresh_from_db()
+        self.assertTrue(self.staff_customer.is_staff)
+
+    def test_self_offboarding_is_blocked(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            f"/business-os/staff/{self.owner.pk}/offboard/",
+            {"confirmation": "OFFBOARD"},
+        )
+        self.assertRedirects(response, "/business-os/access-control/")
+        self.owner.refresh_from_db()
+        self.assertTrue(self.owner.is_staff)
+        self.assertTrue(self.owner.is_superuser)
+
+    def test_superuser_target_is_protected(self):
+        protected = User.objects.create_superuser(
+            username="protected-owner", email="protected-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            f"/business-os/staff/{protected.pk}/offboard/",
+            {"confirmation": "OFFBOARD"},
+        )
+        self.assertRedirects(response, "/business-os/access-control/")
+        protected.refresh_from_db()
+        self.assertTrue(protected.is_staff)
+        self.assertTrue(protected.is_superuser)
+
+    def test_confirmation_phrase_is_required(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            f"/business-os/staff/{self.staff_customer.pk}/offboard/",
+            {"confirmation": "remove"},
+        )
+        self.assertRedirects(response, "/business-os/access-control/")
+        self.staff_customer.refresh_from_db()
+        self.assertTrue(self.staff_customer.is_staff)
