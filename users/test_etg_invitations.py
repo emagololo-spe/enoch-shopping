@@ -633,3 +633,65 @@ class ETGStaffPeopleCentreTests(TestCase):
         response = self.client.post("/business-os/people/", {"action": "check_out"})
         self.assertRedirects(response, "/business-os/people/")
         self.assertFalse(ETGStaffAttendance.objects.filter(staff_member=self.staff).exists())
+
+class ETGStaffPerformanceReportTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_superuser(
+            username="report-owner", email="report-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="report-staff", email="report-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+            role=User.Role.CUSTOMER,
+        )
+        ETGAccountProfile.objects.create(
+            user=self.staff, display_name="Report Staff", division="finance"
+        )
+
+    def test_owner_can_view_aggregated_staff_and_division_report(self):
+        now = timezone.now()
+        completed = ETGStaffTask.objects.create(
+            title="Reconcile weekly report", division="finance",
+            assigned_to=self.staff, created_by=self.owner,
+            status=ETGStaffTask.Status.COMPLETED,
+            completed_at=now,
+        )
+        ETGStaffTask.objects.create(
+            title="Prepare finance checklist", division="finance",
+            assigned_to=self.staff, created_by=self.owner,
+            status=ETGStaffTask.Status.IN_PROGRESS,
+        )
+        ETGStaffAttendance.objects.create(
+            staff_member=self.staff, work_date=timezone.localdate(),
+            checked_in_at=now,
+        )
+        self.client.force_login(self.owner)
+        response = self.client.get("/business-os/performance/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_staff"], 2)
+        self.assertEqual(response.context["total_tasks_created"], 2)
+        self.assertEqual(response.context["total_tasks_completed"], 1)
+        self.assertEqual(response.context["total_attendance"], 1)
+        finance = next(row for row in response.context["division_rows"] if row["slug"] == "finance")
+        self.assertEqual(finance["staff_count"], 1)
+        self.assertEqual(finance["tasks_created"], 2)
+        self.assertEqual(finance["tasks_completed"], 1)
+        staff_row = next(row for row in response.context["staff_rows"] if row.pk == self.staff.pk)
+        self.assertEqual(staff_row.tasks_created, 2)
+        self.assertEqual(staff_row.tasks_completed, 1)
+        self.assertContains(response, "Report Staff")
+
+    def test_non_owner_etg_staff_cannot_view_group_performance_reports(self):
+        self.client.force_login(self.staff)
+        response = self.client.get("/business-os/performance/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_invalid_report_date_range_falls_back_safely(self):
+        self.client.force_login(self.owner)
+        response = self.client.get("/business-os/performance/?start=not-a-date&end=also-invalid")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            (response.context["end_date"] - response.context["start_date"]).days,
+            29,
+        )
