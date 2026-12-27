@@ -965,14 +965,15 @@ def staff_infrastructure_operations_center(request):
 
 @staff_member_required(login_url="/etg/login/")
 def etg_account_profile(request):
-    """Group-level profile; deliberately independent of marketplace customer/seller profiles."""
+    """Group-level profile; division access is derived from server-controlled permissions."""
+    from users.access_control import DIVISIONS, GLOBAL_ADMIN_GROUP
     from users.models import ETGAccountProfile
 
     profile, _ = ETGAccountProfile.objects.get_or_create(user=request.user)
     if request.method == "POST":
         profile.display_name = request.POST.get("display_name", "").strip()[:120]
         profile.job_title = request.POST.get("job_title", "").strip()[:120]
-        profile.division = request.POST.get("division", "").strip()[:80]
+        # Never accept a division claim from this self-service profile form.
         profile.bio = request.POST.get("bio", "").strip()[:500]
         language = request.POST.get("preferred_language", "en").strip()
         profile.preferred_language = language if language in {"en", "lg", "sw"} else "en"
@@ -981,6 +982,19 @@ def etg_account_profile(request):
         profile.save()
         messages.success(request, "Your ETG group profile has been updated.")
         return redirect("storefront:etg_account_profile")
+
+    if request.user.is_superuser or request.user.groups.filter(name=GLOBAL_ADMIN_GROUP).exists():
+        authorized_divisions = [label for _slug, label in DIVISIONS]
+    else:
+        assigned_names = set(request.user.groups.values_list("name", flat=True))
+        authorized_divisions = [
+            label for slug, label in DIVISIONS
+            if any(
+                f"ETG:DIVISION:{slug}:{role}" in assigned_names
+                for role in ("owner", "supervisor", "staff", "viewer")
+            )
+        ]
     return render(request, "storefront/etg_account_profile.html", {
         "etg_profile": profile,
+        "authorized_divisions": authorized_divisions,
     })
