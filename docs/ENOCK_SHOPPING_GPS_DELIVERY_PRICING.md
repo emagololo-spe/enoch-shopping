@@ -108,4 +108,6 @@ For an order with items from different sellers, create a seller-scoped fulfilmen
 - Quote responses do not expose exact seller/customer coordinates or addresses. Customers cannot quote against another customer's saved location.
 - Added `shipping.0016_delivery_quote`, quote tests and a read-only Group Owner audit view for quote records.
 - No live routing provider is configured by this code change. Without `ETG_ROUTING_API_BASE_URL`, quote creation fails closed. This endpoint does not yet attach a quote to an order, aggregate multi-seller legs, change checkout totals, or initiate/confirm payments.
+- Follow-up hardening: each quote now snapshots the exact seller-origin and customer-destination coordinates used by the routing call, plus the tariff base fee, per-kilometre rate and minimum fee. This preserves the pricing inputs even if either saved location or the live tariff is later edited.
+- Migration `shipping.0017_delivery_quote_snapshots` backfills these fields from the linked seller, customer location and tariff. It deliberately stops if an existing quote lacks the GPS inputs required to make a truthful historical snapshot; such records must be reviewed rather than assigned invented coordinates.
 
