@@ -53,6 +53,6 @@ Status: first-pass source review; browser/device visual verification and automat
 
 - Source edits committed to GitHub: yes.
 - Automated tests executed in this environment: no.
-- GitHub Actions: the previous audit commit passed Django system and migration checks while automated tests were still running; the final account/storage commits need their own completed CI result.
+- GitHub Actions on the earlier audit commit: Django system and migration checks passed; the full suite ran 691 tests and failed one UI regression test because the account template still rendered two literal Markdown fences. The current branch account template has been re-fetched and verified to contain zero fences, and a regression test now checks that the profile card does not link back to itself. The later account/storage commits have not yet received a completed CI result.
 - Live browser screenshots/device verification: pending.
 - Production deployment or live payment activation: not performed.
