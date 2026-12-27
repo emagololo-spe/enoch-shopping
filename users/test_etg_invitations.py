@@ -262,3 +262,57 @@ class ETGStaffInvitationPageTests(TestCase):
         self.assertNotContains(response, "directory-inactive-staff")
         self.assertNotContains(response, "directory-marketplace-customer")
 
+
+
+class ETGStaffProfileManagementTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_superuser(
+            username="profile-owner", email="profile-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="profile-staff", email="profile-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+            role=User.Role.CUSTOMER,
+        )
+
+    def test_owner_can_update_only_safe_etg_profile_fields_with_audit(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(f"/business-os/staff/{self.staff.pk}/profile/", {
+            "display_name": "Staff Display",
+            "job_title": "Infrastructure Analyst",
+            "division": "infrastructure",
+            "bio": "Supports ETG infrastructure operations.",
+        })
+        self.assertRedirects(response, "/business-os/access-control/")
+        profile = ETGAccountProfile.objects.get(user=self.staff)
+        self.assertEqual(profile.display_name, "Staff Display")
+        self.assertEqual(profile.job_title, "Infrastructure Analyst")
+        self.assertEqual(profile.division, "infrastructure")
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.is_staff)
+        self.assertFalse(self.staff.is_superuser)
+        self.assertEqual(self.staff.role, User.Role.CUSTOMER)
+        from django.contrib.admin.models import LogEntry
+        self.assertTrue(LogEntry.objects.filter(
+            user=self.owner, object_id=str(profile.pk),
+            change_message__contains="job_title",
+        ).exists())
+
+    def test_non_owner_cannot_update_etg_staff_profile(self):
+        self.client.force_login(self.staff)
+        response = self.client.post(f"/business-os/staff/{self.staff.pk}/profile/", {
+            "job_title": "Unauthorised",
+            "division": "finance",
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(ETGAccountProfile.objects.filter(user=self.staff).exists())
+
+    def test_invalid_division_is_rejected_without_profile_change(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(f"/business-os/staff/{self.staff.pk}/profile/", {
+            "job_title": "Analyst",
+            "division": "superuser",
+        })
+        self.assertRedirects(response, "/business-os/access-control/")
+        self.assertFalse(ETGAccountProfile.objects.filter(user=self.staff).exists())
