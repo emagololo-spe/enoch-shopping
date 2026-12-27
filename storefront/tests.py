@@ -1285,7 +1285,7 @@ class EtgDashboardLogisticsNavigationTests(TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "ETG Logistics")
-        self.assertContains(response, "/tracking/")
+        self.assertContains(response, "/business-os/fulfilment/")
 
     def test_staff_dashboard_links_logistics_to_staff_fulfilment_workspace(self):
         staff = get_user_model().objects.create_user(
