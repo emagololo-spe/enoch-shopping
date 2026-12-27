@@ -176,12 +176,20 @@ class ETGStaffInvitationPageTests(TestCase):
             "division": "finance",
             "role": "staff",
         })
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "New invitation token")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, "/business-os/access-control/")
         invitation = ETGStaffInvitation.objects.get(email=self.staff_candidate.email)
         self.assertEqual(invitation.invited_by, self.owner)
         self.assertEqual(invitation.division, "finance")
         self.assertEqual(invitation.role, "staff")
+
+        first_page = self.client.get(response.url)
+        self.assertEqual(first_page.status_code, 200)
+        self.assertContains(first_page, "New invitation token")
+        self.assertContains(first_page, "Copy the token now")
+        refreshed_page = self.client.get(response.url)
+        self.assertNotContains(refreshed_page, "New invitation token")
+        self.assertEqual(ETGStaffInvitation.objects.filter(email=self.staff_candidate.email).count(), 1)
 
     def test_authenticated_user_can_accept_matching_verified_invitation(self):
         from users.etg_invitations import issue_staff_invitation
