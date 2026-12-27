@@ -14,5 +14,5 @@ urlpatterns = [
 ] + [
     pattern
     for pattern in shared_urls.urlpatterns
-    if getattr(pattern, "name", None) != "etg_dashboard"
+    if getattr(pattern, "name", None) not in {"etg_dashboard", "etg_login"}
 ]
