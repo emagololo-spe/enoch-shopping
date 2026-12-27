@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import (User, CustomerVerificationCredential, OneTimeCode, CustomerDataRightsRequest, CustomerDataRightsEvent)
+from .models import (User, CustomerVerificationCredential, OneTimeCode, CustomerDataRightsRequest, CustomerDataRightsEvent, ETGStaffTask, ETGStaffTaskEvent)
 admin.site.register(User, UserAdmin)
 
 
@@ -70,6 +70,30 @@ class CustomerDataRightsEventAdmin(admin.ModelAdmin):
     list_filter = ("new_status", "occurred_at")
     search_fields = ("request__requester__username", "request__requester__email", "note")
     readonly_fields = ("request", "actor", "previous_status", "new_status", "note", "occurred_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+@admin.register(ETGStaffTask)
+class ETGStaffTaskAdmin(admin.ModelAdmin):
+    list_display = ("title", "division", "assigned_to", "status", "priority", "due_date", "updated_at")
+    list_filter = ("division", "status", "priority")
+    search_fields = ("title", "description", "assigned_to__username", "created_by__username")
+    readonly_fields = ("created_at", "updated_at", "completed_at")
+
+
+@admin.register(ETGStaffTaskEvent)
+class ETGStaffTaskEventAdmin(admin.ModelAdmin):
+    list_display = ("task", "actor", "action", "previous_status", "new_status", "occurred_at")
+    list_filter = ("action", "new_status", "occurred_at")
+    search_fields = ("task__title", "actor__username", "note")
+    readonly_fields = tuple(field.name for field in ETGStaffTaskEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
