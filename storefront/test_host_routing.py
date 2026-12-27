@@ -3,7 +3,7 @@ from django.conf import settings
 from types import SimpleNamespace
 
 from django.test import RequestFactory, SimpleTestCase, override_settings
-from django.urls import resolve
+from django.urls import Resolver404, resolve
 
 from config.middleware import AppHostRoutingMiddleware
 from storefront.views import etg_account_profile, etg_dashboard
@@ -59,6 +59,10 @@ class IndependentApplicationUrlTests(SimpleTestCase):
     def test_etg_root_remains_group_dashboard(self):
         match = resolve("/", urlconf="config.urls")
         self.assertEqual(match.url_name, "etg_dashboard")
+
+    def test_etg_staff_login_is_not_exposed_on_shopping_host(self):
+        with self.assertRaises(Resolver404):
+            resolve("/etg/login/", urlconf="config.shopping_urls")
 
     def test_session_cookie_is_host_only(self):
         self.assertIsNone(getattr(settings, "SESSION_COOKIE_DOMAIN", None))
