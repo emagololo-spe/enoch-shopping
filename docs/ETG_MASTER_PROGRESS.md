@@ -3903,3 +3903,15 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Linked the roadmap into `docs/ETG_FULL_SYSTEM_COMPLETION_REQUIREMENTS.md` and corrected the company brand line to the official slogan: “Building Technology. Connecting Africa. Empowering the World.”
 - This is a strategic requirements/documentation increment, not implementation of all listed products. Existing modules must be audited before adding duplicate features. The immediate next code slice is a product/division registry and service hub, after checking current routes/dashboard components.
 - No production deployment, migration, payment activation, external provider connection or real-money movement was performed. CI verification is pending for the new commits.
+
+
+## ETG product registry and service hub — 2026-12-27
+
+- Added a central code-backed portfolio catalogue in `storefront/etg_products.py` covering 15 ETG product areas, with division, audience, description, honest maturity label, availability note and optional destination.
+- Added public service hub at `/services/` using `storefront/etg_service_hub.html`; catalogue distinguishes existing foundations from planned products and does not imply every product is live.
+- Added `products_for_user()` so the Business OS destination is not exposed to unauthorised public visitors from the catalogue. Destination pages must still enforce their own server-side access checks.
+- Connected the ETG dashboard banner and division navigation to the service hub and aligned its copy with the official ETG slogan.
+- Added regression tests for public catalogue visibility and staff-only Business OS navigation.
+- No database migration was needed. No deployment, provider activation, or real-money operation was performed.
+- Verification status: GitHub Actions has been queued/in progress for the new code commits; do not mark the feature tested until the exact latest branch SHA has a successful CI run.
+- Next: use the registry as the single source for division navigation/search, then add product ownership, lifecycle governance and product-specific launch gates. Avoid adding duplicate dashboard cards or claiming a service is live based on a route alone.
