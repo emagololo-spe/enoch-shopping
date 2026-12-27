@@ -3927,3 +3927,11 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Added regression tests for public catalogue access, staff denial and Group Owner governance access.
 - No schema migration was needed. CI verification for exact latest commit `e857c8dabb3a263b6ef44c2aba167c52c3c7bb64` is queued/pending; feature is not yet marked tested.
 - Next: create an audited, delegated product-owner appointment workflow with Group Owner approval, division scope, conflict-of-interest checks and immutable history. Only then expose owner management actions.
+
+
+## Governance access regression correction — 2026-12-27
+
+- GitHub Actions exposed two regressions in the service-hub iteration: the service catalogue was redirecting anonymous visitors despite the intended public design, and the Business OS view was missing its staff-only decorator.
+- Corrected the service hub to be publicly discoverable while keeping staff destinations hidden for non-staff and enforcing access at the destination.
+- Restored `@staff_member_required` on the Business OS view so anonymous and ordinary customer requests are redirected to staff login.
+- These fixes are committed in `20628f44884775850fbfbbe021a46f7f44b56a63`. The exact latest commit's CI result remains pending; do not mark the feature tested until a successful full test run completes.
