@@ -16,8 +16,7 @@ class ETGHealthCentreTests(TestCase):
         )
         self.client.force_login(user)
         response = self.client.get("/business-os/health/")
-        self.assertEqual(response.status_code, 302)
-        self.assertIn("/etg/login/", response.url)
+        self.assertEqual(response.status_code, 403)
 
     def test_staff_can_view_read_only_health_overview(self):
         user = get_user_model().objects.create_user(
