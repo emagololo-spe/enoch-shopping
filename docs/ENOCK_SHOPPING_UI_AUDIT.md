@@ -113,3 +113,15 @@ Status: first-pass source review; browser/device visual verification and automat
 - Added a regression test for a missing scanner host. Uploads remain disabled by default and should stay disabled until the dedicated worker is deployed and its heartbeat/health is monitored.
 
 - Product-image association now also checks the upload's recorded `catalog_product` parent and exact product ID. A seller cannot reuse one released image across different listings, even when they own both products.
+
+
+
+## Seller released-image attachment API
+
+- Added authenticated seller endpoint: `POST /api/catalog/products/<product_id>/images/attach/`.
+- The seller must be verified and must own the active product.
+- The asset must be a released, approved `PRODUCT_IMAGE` uploaded by that same seller for that exact product, with scan, moderation and release timestamps present.
+- The endpoint returns only the catalogue association ID and state; it does not expose a storage key or media URL.
+- Primary-image selection clears the previous primary association within a database transaction.
+- Added API regression tests for successful attachment, cross-product asset denial and unreleased asset denial.
+- Public product-image delivery remains the next security gate. Product images are not yet wired into public catalogue pages, and the upload feature flag remains off.
