@@ -3776,3 +3776,13 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Added tests for duplicate daily attendance, check-out, leave submission/approval, access control, date/overlap validation and append-only events.
 - CI and migration checks are pending for the latest commit. No production migrations, deployment, or payment activation were performed.
 - Hardened attendance check-out when no check-in exists, serialized concurrent leave submissions per staff account, and restricted Django admin attendance/leave records to read-only access. Added tests for staff privacy boundaries, owner visibility and the missing check-in edge case.
+
+## ETG staff performance and division reporting — first implementation slice (2026-12-27)
+
+- Added owner-only report endpoint `/business-os/performance/` and responsive management report UI.
+- Added date filtering for a maximum 366-day period with safe fallback for malformed or reversed date ranges.
+- Reports active ETG staff, assigned tasks created in period, tasks completed in period, attendance records, current pending leave requests, and division-level staff/task/open-work counts.
+- Staff-level metrics are factual operational counts, not opaque employee scores. Reports explicitly warn against treating them as automatic ratings or employment decisions.
+- Staff identity/profile details are limited to the group superuser; non-owner staff receive 403.
+- Added dashboard navigation visible only to the superuser and tests for aggregation, owner-only access and invalid date handling.
+- CI verification for the latest commits is pending. No production migration, deployment, payroll integration or employment decision automation was enabled.
