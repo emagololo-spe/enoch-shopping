@@ -781,12 +781,10 @@
                         <div class="auth-password-label-row">
                             <label for="loginPassword">Password</label>
 
-                            {% if password_reset_url %}
-                            <a href="{{ password_reset_url }}"
+                            <a href="{% url 'storefront:password_reset' %}"
                                class="auth-forgot-link">
                                 Forgot password?
                             </a>
-                            {% endif %}
                         </div>
 
                         <div class="auth-input-wrapper">
