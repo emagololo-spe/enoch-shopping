@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
+from .models import DeliveryTariff, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 
 
 @admin.register(ShippingZone)
@@ -210,3 +210,26 @@ class ShipmentAssignmentEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+@admin.register(DeliveryTariff)
+class DeliveryTariffAdmin(admin.ModelAdmin):
+    list_display = ["name", "zone", "currency", "base_fee", "rate_per_km", "minimum_fee", "max_service_distance_km", "effective_from", "effective_until", "active"]
+    list_filter = ["active", "currency", "zone"]
+    search_fields = ["name", "zone__name"]
+    readonly_fields = ["created_at", "updated_at"]
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
