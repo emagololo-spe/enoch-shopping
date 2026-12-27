@@ -47,6 +47,21 @@ class ETGStaffInvitationServiceTests(TestCase):
                 division="finance", role="staff",
             )
 
+    def test_regular_staff_member_cannot_issue_invitation(self):
+        staff_member = User.objects.create_user(
+            username="ordinary-etg-staff",
+            email="ordinary-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        with self.assertRaises(PermissionError):
+            issue_staff_invitation(
+                owner=staff_member,
+                email="new-person@example.test",
+                division="finance",
+                role="viewer",
+            )
+
     def test_invalid_email_and_invitation_lifetime_are_rejected(self):
         with self.assertRaises(ValidationError):
             issue_staff_invitation(
