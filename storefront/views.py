@@ -21,7 +21,7 @@ from sellers.models import SellerProfile
 from commissions.models import CommissionEntry, RefundAdjustment
 from notifications.models import NewsAnnouncement, Notification
 from messaging.models import Message
-from shipping.models import DeliveryPartner
+from shipping.models import DeliveryPartner, DeliveryPartnerApplication
 from commissions.finance import seller_wallet_balances
 from .forms import SellerProductForm
 
@@ -1027,4 +1027,32 @@ def etg_account_profile(request):
     return render(request, "storefront/etg_account_profile.html", {
         "etg_profile": profile,
         "authorized_divisions": authorized_divisions,
+    })
+
+
+@login_required
+@ensure_csrf_cookie
+def delivery_partner_portal(request):
+    """Self-service application/status page for independent delivery partners."""
+    from shipping.serializers import DeliveryPartnerApplicationSerializer
+
+    application = DeliveryPartnerApplication.objects.filter(user=request.user).first()
+    if request.method == "POST":
+        if application is not None:
+            messages.info(request, "Your delivery partner application is already on record. Contact ETG Logistics if you need assistance.")
+            return redirect("storefront:delivery_partner_portal")
+        serializer = DeliveryPartnerApplicationSerializer(data=request.POST)
+        if serializer.is_valid():
+            application = serializer.save(user=request.user)
+            messages.success(request, "Your delivery partner application has been submitted for review.")
+            return redirect("storefront:delivery_partner_portal")
+        return render(request, "storefront/delivery_partner_portal.html", {
+            "application": application,
+            "form_errors": serializer.errors,
+            "form_data": request.POST,
+        }, status=400)
+    return render(request, "storefront/delivery_partner_portal.html", {
+        "application": application,
+        "form_errors": {},
+        "form_data": {},
     })
