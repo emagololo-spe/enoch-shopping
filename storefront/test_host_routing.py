@@ -1,9 +1,12 @@
 """Regression tests for independent ETG and Enock Shopping host applications."""
 from django.conf import settings
+from types import SimpleNamespace
+
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import resolve
 
 from config.middleware import AppHostRoutingMiddleware
+from storefront.views import etg_account_profile, etg_dashboard
 
 
 class AppHostRoutingMiddlewareTests(SimpleTestCase):
@@ -59,3 +62,25 @@ class IndependentApplicationUrlTests(SimpleTestCase):
 
     def test_session_cookie_is_host_only(self):
         self.assertIsNone(getattr(settings, "SESSION_COOKIE_DOMAIN", None))
+
+
+class EtgWorkspaceAccessTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.non_staff_user = SimpleNamespace(
+            is_authenticated=True,
+            is_active=True,
+            is_staff=False,
+        )
+
+    def test_non_staff_user_cannot_open_etg_dashboard(self):
+        request = self.factory.get("/")
+        request.user = self.non_staff_user
+        response = etg_dashboard(request)
+        self.assertEqual(response.status_code, 302)
+
+    def test_non_staff_user_cannot_open_etg_account_profile(self):
+        request = self.factory.get("/etg/account/")
+        request.user = self.non_staff_user
+        response = etg_account_profile(request)
+        self.assertEqual(response.status_code, 302)
