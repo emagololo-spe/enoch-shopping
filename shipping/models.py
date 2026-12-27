@@ -536,9 +536,18 @@ class DeliveryQuote(models.Model):
         DeliveryTariff, on_delete=models.PROTECT,
         related_name="delivery_quotes",
     )
+    # Private coordinate snapshots preserve the exact route inputs even if
+    # a customer later edits a saved address or a seller relocates.
+    origin_latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    origin_longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    destination_latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    destination_longitude = models.DecimalField(max_digits=9, decimal_places=6)
     distance_km = models.DecimalField(max_digits=10, decimal_places=3)
     duration_seconds = models.PositiveIntegerField(null=True, blank=True)
     currency = models.CharField(max_length=3)
+    base_fee_snapshot = models.DecimalField(max_digits=14, decimal_places=2)
+    rate_per_km_snapshot = models.DecimalField(max_digits=14, decimal_places=2)
+    minimum_fee_snapshot = models.DecimalField(max_digits=14, decimal_places=2)
     fee = models.DecimalField(max_digits=14, decimal_places=2)
     routing_provider = models.CharField(max_length=40)
     expires_at = models.DateTimeField()
