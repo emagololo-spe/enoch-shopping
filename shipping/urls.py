@@ -1,8 +1,9 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import ShippingZoneViewSet, ShipmentViewSet, ReturnRequestViewSet, PublicTrackingViewSet, SellerItemFulfilmentViewSet
+from .views import CustomerDeliveryLocationViewSet, ShippingZoneViewSet, ShipmentViewSet, ReturnRequestViewSet, PublicTrackingViewSet, SellerItemFulfilmentViewSet
 
 router = DefaultRouter()
+router.register(r"delivery-locations", CustomerDeliveryLocationViewSet, basename="customer-delivery-location")
 router.register(r"zones", ShippingZoneViewSet, basename="shipping-zone")
 router.register(r"shipments", ShipmentViewSet, basename="shipment")
 router.register(r"returns", ReturnRequestViewSet, basename="return-request")
