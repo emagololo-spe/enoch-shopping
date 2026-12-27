@@ -3999,3 +3999,14 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Payment-receipt QR verification is not currently established. Added `docs/ENOCK_SHOPPING_QR_VERIFICATION.md` to keep shipment verification separate from a future public-safe payment receipt verifier.
 - CI must be checked for the exact latest branch commit before reporting test success. No production migration, deployment or live payment action was performed.
 
+## 2026-12-27 — Secure customer delivery quote API
+
+- Added `shipping.quotes` service to calculate delivery prices only from verified seller collection coordinates, the authenticated customer's own GPS-consented delivery pin, active ETG tariffs and the configured road-routing provider.
+- Added authenticated `POST /api/shipping/delivery-quotes/`. The client supplies seller and saved-location IDs only; client-supplied distances and fees are not used.
+- Added immutable `DeliveryQuote` records with a random reference, road distance, route duration, tariff/currency/fee snapshot, provider and 15-minute expiry.
+- Quotes fail closed for unverified seller locations, another customer's pin, missing GPS consent, missing/inactive tariff, routing failures and distances beyond the tariff service limit.
+- Added automated tests for server-side pricing, client price tampering, cross-customer access, unverified seller location, missing GPS consent, inactive tariffs, maximum route distance, authentication and snapshot immutability.
+- Added a read-only Group Owner admin audit view. Added migration `shipping.0016_delivery_quote`; it is committed only and has not been applied to any database.
+- Still outstanding: configure and test the routing provider; connect quote references to checkout/order snapshots; aggregate multiple seller legs; add fee to order total and central payment amount; post delivery revenue/carrier payable/refund entries in ETG Finance; build browser GPS/map UI.
+- No live payment, deployment or production database operation was performed. Exact-commit CI verification is pending.
+
