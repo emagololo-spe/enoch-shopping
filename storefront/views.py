@@ -637,7 +637,6 @@ def global_search(request):
     })
 
 
-@staff_member_required
 def etg_service_hub(request):
     """Public catalogue of ETG products with honest availability and access states."""
     from .etg_products import products_for_user
@@ -647,6 +646,17 @@ def etg_service_hub(request):
         "products": products,
         "available_count": sum(1 for item in products if item["href"]),
         "planned_count": sum(1 for item in products if item["status"] == "planned"),
+    })
+
+
+@login_required
+def etg_product_governance(request):
+    """Read-only product accountability register; Group Owner only."""
+    if not request.user.is_superuser:
+        raise PermissionDenied("Only the Group Owner can access product governance.")
+    from .etg_products import governance_register
+    return render(request, "storefront/etg_product_governance.html", {
+        "products": governance_register(),
     })
 
 
