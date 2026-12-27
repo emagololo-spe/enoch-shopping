@@ -5,6 +5,14 @@ from .models import SellerProfile
 
 class SellerProfileSerializer(serializers.ModelSerializer):
     user_name = serializers.CharField(source="user.username", read_only=True)
+    # Exact collection-point details must never appear in public seller listings.
+    store_address = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    store_latitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, write_only=True, required=False, allow_null=True
+    )
+    store_longitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, write_only=True, required=False, allow_null=True
+    )
 
     def validate(self, attrs):
         instance = self.instance
