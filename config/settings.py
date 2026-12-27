@@ -64,6 +64,13 @@ for host in [
     if host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(host)
 
+# Optional independent application hostnames. Leave blank until domains exist.
+ETG_APP_HOST = os.getenv("ETG_APP_HOST", "").strip().lower().rstrip(".")
+SHOPPING_APP_HOST = os.getenv("SHOPPING_APP_HOST", "").strip().lower().rstrip(".")
+for app_host in (ETG_APP_HOST, SHOPPING_APP_HOST):
+    if app_host and app_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(app_host)
+
 
 # ============================================================
 # CSRF TRUSTED ORIGINS
@@ -89,6 +96,10 @@ if vercel_url:
     )
 
 # Remove duplicate origins
+for app_host in (ETG_APP_HOST, SHOPPING_APP_HOST):
+    if app_host:
+        CSRF_TRUSTED_ORIGINS.append(f"https://{app_host}")
+
 CSRF_TRUSTED_ORIGINS = list(
     dict.fromkeys(CSRF_TRUSTED_ORIGINS)
 )
@@ -141,6 +152,7 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "config.middleware.AppHostRoutingMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
