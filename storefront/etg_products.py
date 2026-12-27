@@ -198,3 +198,35 @@ def products_for_user(user):
             item["href"] = None
         entries.append(item)
     return entries
+
+
+# Shared launch gates are planning controls, not proof of approval or readiness.
+COMMON_LAUNCH_GATES = (
+    "Named accountable product owner appointed by the Group Owner",
+    "Product scope, user problem and operating support owner documented",
+    "Privacy/data classification and threat review completed",
+    "Server-side access controls and abuse protections tested",
+    "Normal, negative and boundary tests pass on the exact release commit",
+    "Support, complaints, incident response and rollback procedures ready",
+    "Legal, regulatory and partner approvals completed where applicable",
+    "Group Owner has explicitly approved the launch",
+)
+
+
+def governance_register():
+    """Return a read-only accountability and launch-readiness register."""
+    rows = []
+    for product in ETG_PRODUCTS:
+        item = dict(product)
+        item.update({
+            "owner": "Not yet appointed",
+            "accountable_authority": "Group Owner",
+            "management_rule": (
+                "Division leadership may manage only after documented delegation; "
+                "no self-appointment."
+            ),
+            "launch_gates": COMMON_LAUNCH_GATES,
+            "launch_approved": False,
+        })
+        rows.append(item)
+    return rows
