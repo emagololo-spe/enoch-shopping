@@ -230,3 +230,6 @@ Application approval alone does not grant job access or trigger payment. No real
 - [ ] Courier earnings ledger, fee split and Finance approval/reconciliation.
 - [ ] Verified provider-recipient profile and automatic payout adapter, sandbox tests and owner approval.
 - [ ] Courier dispute, cancellation, reassignment, refunds/chargebacks and payout-hold controls.
+
+- [ ] Structured service-area matching and courier eligibility filtering before a job is visible/claimable.
+- [ ] Verified identity and phone checks integrated into partner approval; current application review is manual.
