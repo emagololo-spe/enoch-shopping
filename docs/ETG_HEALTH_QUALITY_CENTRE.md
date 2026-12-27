@@ -1,0 +1,47 @@
+# ETG Application Health & Quality Centre
+
+## Purpose
+
+The staff-only Application Health & Quality Centre is available at `/business-os/health/`. It provides a read-only snapshot for authorised ETG staff.
+
+## Current checks
+
+- Database connectivity: a read-only `SELECT 1` query.
+- Migration state: Django's migration graph is inspected; no migration is executed.
+- Email backend: configuration presence is shown without exposing credentials; console-only email is marked for attention.
+- Private media: the feature flag is reported, but bucket access and malware scanning are not represented as verified.
+- Cache: configured backend is identified as configured only; no connectivity claim is made.
+- Background workers: unknown until an authenticated heartbeat mechanism exists.
+- External integrations: unknown until provider-specific authenticated health checks exist.
+
+The public `/health/` endpoint remains a minimal liveness response and exposes no diagnostic detail.
+
+## Security and safety
+
+- Dashboard requires an active Django staff account and redirects unauthorised visitors to the dedicated ETG staff login.
+- Responses are not cached.
+- No secrets, connection strings, hostnames, raw exception messages, customer data or financial data are displayed.
+- The page does not write to the database, run migrations, trigger jobs, change settings or deploy services.
+- A configured integration is not the same as a tested, operational integration.
+
+## Not yet implemented
+
+- Authenticated worker heartbeat and stale-heartbeat detection.
+- Provider-specific integration probes with strict timeouts.
+- Build/deployment status ingestion from GitHub Actions.
+- Backup inventory, last-success timestamps and restore-test evidence.
+- Incident acknowledgement, escalation and audit workflow.
+- Historical health snapshots and alert delivery.
+
+These items must be implemented with least-privilege credentials, bounded timeouts, rate limits and audit records. Do not expose health details on the public endpoint.
+
+## Validation
+
+Run:
+
+```bash
+python manage.py check
+python manage.py test config.test_health
+```
+
+Then verify staff and customer access in a development environment. Do not run production migrations or trigger deployment as part of this validation.
