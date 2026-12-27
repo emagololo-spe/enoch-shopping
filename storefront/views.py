@@ -638,6 +638,18 @@ def global_search(request):
 
 
 @staff_member_required
+def etg_service_hub(request):
+    """Public catalogue of ETG products with honest availability and access states."""
+    from .etg_products import products_for_user
+
+    products = products_for_user(request.user)
+    return render(request, "storefront/etg_service_hub.html", {
+        "products": products,
+        "available_count": sum(1 for item in products if item["href"]),
+        "planned_count": sum(1 for item in products if item["status"] == "planned"),
+    })
+
+
 def business_os(request):
     """
     Read-only ETG Business OS overview.
