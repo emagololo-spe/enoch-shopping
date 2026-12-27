@@ -1120,3 +1120,110 @@ class FinanceSellerPayoutWorkflowTests(APITestCase):
             entity_type="seller_payout", object_id=self.payout.pk,
             action="provider_payment_confirmed",
         ).exists())
+
+class DeliveryFeeLedgerRecognitionTests(APITestCase):
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from orders.models import Order
+        from sellers.models import SellerProfile
+        from shipping.models import (
+            CustomerDeliveryLocation, DeliveryQuote, DeliveryTariff, OrderDeliveryLeg,
+        )
+
+        User = get_user_model()
+        self.actor = User.objects.create_superuser(
+            username="delivery-ledger-owner",
+            email="delivery-ledger-owner@example.test",
+            password="strong-test-password",
+        )
+        self.customer = User.objects.create_user(
+            username="delivery-ledger-customer",
+            email="delivery-ledger-customer@example.test",
+            password="strong-test-password",
+        )
+        self.seller_user = User.objects.create_user(
+            username="delivery-ledger-seller",
+            email="delivery-ledger-seller@example.test",
+            password="strong-test-password",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.seller_user,
+            store_name="Delivery Ledger Store",
+            store_slug="delivery-ledger-store",
+            status=SellerProfile.Status.VERIFIED,
+            store_address="Kampala",
+            store_latitude="0.300000",
+            store_longitude="32.500000",
+            store_location_verified=True,
+            store_location_verified_at=timezone.now(),
+            store_location_verified_by=self.actor,
+        )
+        location = CustomerDeliveryLocation.objects.create(
+            user=self.customer, label="Home", address="Kampala",
+            latitude="0.400000", longitude="32.600000", gps_consent=True,
+        )
+        tariff = DeliveryTariff.objects.create(
+            name="Delivery ledger tariff", currency="UGX", active=True,
+        )
+        self.order = Order.objects.create(
+            user=self.customer, currency="UGX", subtotal="100000.00",
+            shipping_fee="3500.00", total="103500.00",
+            shipping_address="Kampala", shipping_country="Uganda",
+            payment_method="mtn_momo", status=Order.Status.PAID,
+        )
+        quote = DeliveryQuote.objects.create(
+            customer=self.customer, seller=self.seller, delivery_location=location,
+            tariff=tariff,
+            origin_latitude="0.300000", origin_longitude="32.500000",
+            destination_latitude="0.400000", destination_longitude="32.600000",
+            distance_km="5.000", duration_seconds=900, currency="UGX",
+            base_fee_snapshot="1000.00", rate_per_km_snapshot="500.00",
+            minimum_fee_snapshot="2000.00", fee="3500.00",
+            routing_provider="test",
+            expires_at=timezone.now() + timedelta(minutes=15),
+        )
+        OrderDeliveryLeg.objects.create(
+            order=self.order, seller=self.seller, quote=quote,
+            currency="UGX", distance_km="5.000", fee="3500.00",
+        )
+
+    def create_delivery_map(self):
+        from .models import DeliveryFeePostingMap
+        clearing = LedgerAccount.objects.create(
+            code="TEST-DELIVERY-CLEARING", name="Delivery clearing",
+            account_type="asset", normal_balance="debit",
+        )
+        income = LedgerAccount.objects.create(
+            code="TEST-DELIVERY-INCOME", name="Delivery income",
+            account_type="income", normal_balance="credit",
+        )
+        return DeliveryFeePostingMap.objects.create(
+            clearing_asset_account=clearing,
+            delivery_income_account=income,
+        )
+
+    def test_confirmed_delivery_fee_posts_balanced_journal_once(self):
+        from .services import post_marketplace_delivery_fee_entry
+        self.create_delivery_map()
+        journal = post_marketplace_delivery_fee_entry(self.order, self.actor)
+        self.assertEqual(journal.status, JournalEntry.Status.POSTED)
+        self.assertEqual(journal.reference, f"AUTO-DELIVERY-FEE-ORDER-{self.order.pk}")
+        lines = list(JournalLine.objects.filter(journal=journal).order_by("debit", "credit"))
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(sum((line.debit for line in lines), Decimal("0.00")), Decimal("3500.00"))
+        self.assertEqual(sum((line.credit for line in lines), Decimal("0.00")), Decimal("3500.00"))
+        second = post_marketplace_delivery_fee_entry(self.order, self.actor)
+        self.assertEqual(second.pk, journal.pk)
+        self.assertEqual(JournalEntry.objects.filter(reference=journal.reference).count(), 1)
+
+    def test_missing_delivery_map_is_a_finance_exception_not_a_false_posting(self):
+        from django.core.exceptions import ValidationError
+        from .services import post_marketplace_delivery_fee_entry
+        with self.assertRaisesMessage(ValidationError, "No active ETG delivery fee posting map"):
+            post_marketplace_delivery_fee_entry(self.order, self.actor)
+        self.assertFalse(JournalEntry.objects.filter(
+            reference=f"AUTO-DELIVERY-FEE-ORDER-{self.order.pk}"
+        ).exists())
+
+
