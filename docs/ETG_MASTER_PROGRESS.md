@@ -3890,3 +3890,16 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
   full-account-number rejection, independent salary approval, verified
   destination gating, and separate payroll creator/approver/payer roles.
 - GitHub Actions verification is pending for the latest branch commit.
+
+
+## Global ETG product vision and ecosystem roadmap — 2026-12-27
+
+- Added `docs/ETG_GLOBAL_PRODUCT_VISION_AND_ROADMAP.md` as the portfolio strategy and delivery guide for ETG One, AI Assistant, Enock Shopping, Wallet/Payments, Business Manager, Academy, Careers, Logistics, Agriculture, Trust & Protection, Global Trade, Connect, Energy & Connectivity and Developer Platform.
+- Defined the product architecture as one connected ecosystem with independently usable product workspaces. Shared navigation and consistent standards do not bypass product-specific authorization, privacy boundaries or independent support ownership.
+- Added low-bandwidth/low-cost Android, accessibility, localisation, transparent pricing, fraud protection, human support and privacy-by-design requirements.
+- Added differentiated concepts: guided business creation, verified earning opportunities, multimodal universal support with human handoff, fair marketplace practices and digital access.
+- Defined phased rollout: platform foundation; useful Uganda launch; everyday utility; regional services; global ecosystem.
+- Added measurable outcome categories and a governance rule requiring an owner, user problem, security/privacy review, negative tests, documentation and exact-commit CI before a feature is considered complete.
+- Linked the roadmap into `docs/ETG_FULL_SYSTEM_COMPLETION_REQUIREMENTS.md` and corrected the company brand line to the official slogan: “Building Technology. Connecting Africa. Empowering the World.”
+- This is a strategic requirements/documentation increment, not implementation of all listed products. Existing modules must be audited before adding duplicate features. The immediate next code slice is a product/division registry and service hub, after checking current routes/dashboard components.
+- No production deployment, migration, payment activation, external provider connection or real-money movement was performed. CI verification is pending for the new commits.
