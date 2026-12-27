@@ -189,3 +189,5 @@ The roadmap does not authorize production deployment, database migrations, real-
 - [ ] Complete staging tests and owner approval before production migration, deployment or live collection.
 
 Implementation detail: see `docs/ENOCK_SHOPPING_GPS_DELIVERY_PRICING.md`. The routing provider is not configured and checkout still charges no automatic delivery fee. This foundation does not make the feature live.
+
+- [x] Add seller store address/GPS fields, seller-owner update API, staff verification and verification invalidation on location edits. See `docs/ENOCK_SHOPPING_GPS_DELIVERY_PRICING.md`.
