@@ -13,4 +13,9 @@ class SellerOwnerOrReadOnly(BasePermission):
             return True
         if obj.user_id == request.user.id:
             return True
+        if getattr(view, "action", None) == "verify_store_location":
+            return (
+                has_division_access(request.user, "shopping", "supervisor")
+                or has_division_access(request.user, "logistics", "supervisor")
+            )
         return has_division_access(request.user, "shopping", "supervisor")
