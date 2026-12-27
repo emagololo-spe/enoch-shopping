@@ -110,20 +110,43 @@ function toast(message) {
 
 function save() {
   try {
-    localStorage.setItem(
-      "enock_cart",
-      JSON.stringify(state.cart)
-    );
-
-    localStorage.setItem(
-      "enock_wishlist",
-      JSON.stringify(state.wishlist)
-    );
+    localStorage.setItem("enock_cart", JSON.stringify(state.cart));
+    localStorage.setItem("enock_wishlist", JSON.stringify(state.wishlist));
   } catch {
     toast("Unable to save your cart in this browser.");
   }
 
   updateCounts();
+}
+
+/*
+ * Keep browser-local shopping data isolated between marketplace accounts.
+ * Guest data is not silently transferred into another customer's account.
+ * The owner marker is local to this Enock Shopping origin.
+ */
+function syncShoppingOwner(user) {
+  const identity = user && (user.id ?? user.email ?? user.username);
+  const nextOwner = identity ? `user:${String(identity).toLowerCase()}` : "guest";
+  let currentOwner = "";
+
+  try {
+    currentOwner = localStorage.getItem("enock_shopping_owner") || "";
+  } catch {
+    // Continue with a safe empty owner when browser storage is unavailable.
+  }
+
+  if (currentOwner === nextOwner) return;
+
+  state.cart = [];
+  state.wishlist = [];
+
+  try {
+    localStorage.setItem("enock_shopping_owner", nextOwner);
+  } catch {
+    // save() below reports storage failures without exposing another account's data.
+  }
+
+  save();
 }
 
 function updateCounts() {
@@ -957,6 +980,7 @@ async function loadMe() {
     state.user = user && (user.id || user.email || user.username)
       ? user
       : null;
+    syncShoppingOwner(state.user);
   } catch {
     state.user = null;
   }
@@ -1061,6 +1085,7 @@ async function doLogin(event) {
     });
 
     state.user = user;
+    syncShoppingOwner(state.user);
     hideModal();
     updateCounts();
     toast("Welcome back.");
@@ -1084,6 +1109,7 @@ async function doRegister(event) {
     });
 
     state.user = user;
+    syncShoppingOwner(state.user);
     hideModal();
     toast("Account created.");
   } catch (error) {
@@ -1100,6 +1126,7 @@ async function doLogout() {
     });
 
     state.user = null;
+    syncShoppingOwner(null);
     hideModal();
     toast("Signed out.");
   } catch (error) {
