@@ -180,6 +180,8 @@ class ProductImageAssociationTests(APITestCase):
             released_at=now,
             owner=self.user,
             created_by=self.user,
+            parent_type="catalog_product",
+            parent_id=self.product.pk,
         )
 
     def test_seller_can_attach_only_their_released_product_image(self):
@@ -200,6 +202,20 @@ class ProductImageAssociationTests(APITestCase):
         with self.assertRaises(ValidationError):
             ProductImage.objects.create(
                 product=self.product, asset=self.asset, created_by=self.user,
+            )
+
+    def test_image_cannot_be_reused_for_a_different_product(self):
+        from django.core.exceptions import ValidationError
+        from .models import ProductImage
+        other_product = Product.objects.create(
+            name="Second Seller Product", slug="second-seller-product",
+            category=self.category, seller=self.seller,
+            sku="SECOND-SELLER-IMAGE-001", price="14000.00",
+            status=Product.Status.ACTIVE,
+        )
+        with self.assertRaises(ValidationError):
+            ProductImage.objects.create(
+                product=other_product, asset=self.asset, created_by=self.user,
             )
 
     def test_unreleased_media_cannot_be_attached(self):
