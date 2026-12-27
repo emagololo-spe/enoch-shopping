@@ -125,3 +125,14 @@ Release limitations: separate installation and offline behaviour still require t
 ## ETG workspace access boundary — 2026-12-27
 
 The ETG group dashboard and ETG account profile now require Django staff authorization. A normal marketplace customer or seller account cannot open the ETG workspace merely by being authenticated. Added regression tests for both view guards. Marketplace pages retain their own normal customer/seller access rules.
+
+
+## Follow-up security hardening — 2026-12-27
+
+- The ETG dashboard and ETG account profile are now staff-only. Marketplace customer/seller authentication alone does not grant access to the ETG group workspace.
+- Shared storefront templates choose the Shopping manifest only on the configured Shopping host; otherwise they use the ETG manifest. The root service worker is registered on secure origins and selects its own host-specific cache namespace.
+- Service-worker static asset cache writes are awaited within the fetch handler, avoiding a late `waitUntil` lifecycle call.
+- The host-dependent service-worker script response now uses `Cache-Control: no-store` and `Vary: Host` so intermediaries should not reuse one application's worker script for the other hostname.
+- Regression tests cover non-staff denial for ETG dashboard/profile and host-specific worker headers.
+
+CI remains the release gate. Separate hostnames, staff account provisioning and real-device installation/offline verification are still pending.
