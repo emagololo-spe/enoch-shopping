@@ -5,6 +5,8 @@
 - An approved delivery partner applies through the existing authenticated Enock Shopping account. Approval is not employment and does not create an ETG staff account.
 - Authorised Group Owner / Logistics supervisor can publish an eligible processing or picked-up shipment to the independent courier pool.
 - Approved active couriers can view the open job board and accept one job.
+- Service-area matching is not automated yet: the current board is a controlled technical foundation, not a production-wide offer feed. Logistics must publish only shipments intended for the right operating area until structured zones and eligibility rules are implemented.
+- Application approval is a manual ETG review status; automated identity-document and phone verification integrations are not yet connected.
 - Acceptance is transactional and protected by a database uniqueness constraint: one active independent job per courier and one job record per shipment.
 - A courier who already has an active fleet-driver assignment cannot accept an independent job. A shipment with an active fleet assignment cannot be published or accepted through the independent pool.
 - The open board deliberately hides customer and seller addresses and exact GPS coordinates. Exact collection and delivery details are returned only to the courier who accepted that job.
