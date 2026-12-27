@@ -556,9 +556,6 @@ def etg_staff_task_centre(request):
             return redirect("etg_staff_task_centre")
 
         if action == "update_status":
-            task = get_object_or_404(ETGStaffTask.objects.select_for_update(), pk=request.POST.get("task_id"))
-            if task.assigned_to_id != request.user.pk and not request.user.is_superuser:
-                raise PermissionDenied
             new_status = (request.POST.get("status") or "").strip()
             allowed_statuses = {
                 ETGStaffTask.Status.TODO,
@@ -574,6 +571,11 @@ def etg_staff_task_centre(request):
                 django_messages.error(request, "Progress note must be 1,000 characters or fewer.")
                 return redirect("etg_staff_task_centre")
             with transaction.atomic():
+                task = get_object_or_404(
+                    ETGStaffTask.objects.select_for_update(), pk=request.POST.get("task_id")
+                )
+                if task.assigned_to_id != request.user.pk and not request.user.is_superuser:
+                    raise PermissionDenied
                 previous_status = task.status
                 task.status = new_status
                 task.completed_at = timezone.now() if new_status == ETGStaffTask.Status.COMPLETED else None
