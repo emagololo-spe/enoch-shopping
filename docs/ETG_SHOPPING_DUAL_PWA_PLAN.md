@@ -1,0 +1,79 @@
+# ETG and Enock Shopping — Independent PWA Implementation
+
+## Objective
+
+Deliver two independently installable Android-friendly web applications:
+
+- **ELEVATE TECHNOLOGIES GROUP (ETG):** group dashboard, Business OS, ETG staff
+  access and ETG account profile.
+- **Enock Shopping:** customer and seller marketplace, marketplace account,
+  catalogue, cart and commerce workflows.
+
+They may reuse the existing Django backend and approved shared services, but
+must have separate product identities, browser origins, login sessions,
+profiles, permissions, manifests, service workers and offline caches.
+
+## Architecture choice
+
+Use two HTTPS subdomains under a domain controlled by the owner. A shared Django
+Render service can serve both hosts using host-based URL configuration. Do not
+use only two routes on one hostname as the final security boundary: a root-scoped
+PWA service worker and same-host session cookie are origin-scoped, not separate
+product identities.
+
+The actual hostnames are configurable and intentionally not guessed. The owner
+must confirm or register a domain before production host routing is enabled.
+
+## Authentication and permissions
+
+- Leave Django session cookies host-only; never set the cookie domain to the
+  parent domain or wildcard.
+- Use HTTPS-only secure session cookies, HttpOnly and SameSite=Lax.
+- ETG staff authorization remains server-side and independent of profile fields.
+- Marketplace customer/seller roles do not grant ETG access.
+- Logging in or out of one origin must not change the other origin's session.
+- Never implement offline password validation or client-side privilege checks.
+
+## PWA design
+
+Each origin gets its own manifest, icons, app shell, root-scoped service worker,
+offline page and versioned cache namespace. The ETG cache must not be able to
+read or delete Shopping cache entries, and vice versa.
+
+Offline support is deliberately limited:
+
+- ETG: app shell and explicitly approved read-only dashboard shell. No offline
+  approvals, financial operations, access-control changes or staff actions.
+- Shopping: public cached catalogue and a local cart draft. No offline payment,
+  stock reservation or confirmed order.
+- Any future queued order intent remains visibly **Pending sync** until the
+  server authenticates the user, checks current price and stock, applies
+  idempotency, and accepts the order online.
+- Never cache account pages, staff/admin pages, private messages, login/logout,
+payment, checkout, order details or personal API responses.
+- Clear user-specific local state on logout/account switch.
+
+## Required verification
+
+1. Separate login and logout sessions on the two origins.
+2. Host routing and CSRF protection for both hosts.
+3. ETG staff-only access tests and marketplace role-boundary tests.
+4. Distinct PWA names, icons, manifests, service-worker scopes and caches.
+5. Offline shell and offline recovery on Android Chrome.
+6. Proof that sensitive endpoints are not cached.
+7. Order queue idempotency and stock/price revalidation before any order-sync
+   feature is enabled.
+
+## Release gates
+
+No production routing, DNS, custom-domain, migration or deployment change is
+made automatically. The owner first confirms the domain and approves the
+production setup. Until then, the current single-host app remains unchanged.
+
+## Status
+
+This document defines the approved implementation direction. Independent host
+routing, app shells, manifests, service workers and offline storage are not yet
+implemented. The domain decision is the remaining prerequisite for enabling the
+two production origins; domain-independent tests and scaffolding can be built
+before that decision.
