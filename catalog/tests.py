@@ -468,3 +468,111 @@ class ProductImageAttachAPITests(APITestCase):
             self.url, {"asset_id": self.asset.pk}, format="json",
         )
         self.assertEqual(response.status_code, 404)
+
+
+
+class ProductImagePublicDeliveryTests(APITestCase):
+    def setUp(self):
+        from django.utils import timezone
+        from integrations.models import GeneralMediaAsset
+        from .models import ProductImage
+        self.user = User.objects.create_user(
+            username="public-image-owner", password="test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.user, store_name="Public Image Store",
+            store_slug="public-image-store",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        self.category = Category.objects.create(
+            name="Public Image Category", slug="public-image-category",
+        )
+        self.product = Product.objects.create(
+            name="Public Image Product", slug="public-image-product",
+            category=self.category, seller=self.seller,
+            sku="PUBLIC-IMAGE-001", price="12000.00",
+            status=Product.Status.ACTIVE,
+        )
+        now = timezone.now()
+        self.asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.PRODUCT_IMAGE,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/public-image",
+            sha256_checksum="c" * 64, content_type="image/png",
+            file_size_bytes=16,
+            processing_status=GeneralMediaAsset.ProcessingStatus.RELEASED,
+            moderation_status=GeneralMediaAsset.ModerationStatus.APPROVED,
+            scanned_at=now, moderation_reviewed_at=now, released_at=now,
+            owner=self.user, created_by=self.user,
+            parent_type="catalog_product", parent_id=self.product.pk,
+        )
+        self.image = ProductImage.objects.create(
+            product=self.product, asset=self.asset, created_by=self.user,
+            is_primary=True,
+        )
+        self.url = (
+            f"/api/catalog/products/{self.product.pk}/images/{self.image.pk}/"
+        )
+
+    def test_public_endpoint_streams_only_the_verified_image_service_result(self):
+        from io import BytesIO
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        class Body:
+            def __init__(self):
+                self.stream = BytesIO(b"approved-image")
+                self.closed = False
+            def iter_chunks(self, chunk_size):
+                yield self.stream.read()
+            def close(self):
+                self.closed = True
+
+        body = Body()
+        asset = SimpleNamespace(
+            content_type="image/png", file_size_bytes=14,
+        )
+        with patch(
+            "catalog.public_media.open_public_product_image",
+            return_value=(asset, body),
+        ) as deliver:
+            response = self.client.get(self.url)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(b"".join(response.streaming_content), b"approved-image")
+        deliver.assert_called_once_with(self.product.pk, self.image.pk)
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(response["Referrer-Policy"], "no-referrer")
+        self.assertIn("sandbox", response["Content-Security-Policy"])
+        self.assertNotIn("private_object_key", response.headers)
+
+    def test_public_endpoint_returns_not_found_when_delivery_gate_fails(self):
+        from unittest.mock import patch
+        from .public_media import ProductImageDeliveryError
+        with patch(
+            "catalog.public_media.open_public_product_image",
+            side_effect=ProductImageDeliveryError("private internal detail"),
+        ):
+            response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 404)
+        self.assertNotContains(response, "private internal detail")
+
+    def test_public_delivery_service_rejects_inactive_product(self):
+        from .public_media import (
+            ProductImageDeliveryError, open_public_product_image,
+        )
+        self.product.status = Product.Status.ARCHIVED
+        self.product.save(update_fields=["status"])
+        with self.assertRaises(ProductImageDeliveryError):
+            open_public_product_image(self.product.pk, self.image.pk)
+
+    def test_public_delivery_service_rejects_unreleased_asset(self):
+        from integrations.models import GeneralMediaAsset
+        from .public_media import (
+            ProductImageDeliveryError, open_public_product_image,
+        )
+        self.asset.processing_status = GeneralMediaAsset.ProcessingStatus.CLEAN
+        self.asset.released_at = None
+        self.asset.save()
+        with self.assertRaises(ProductImageDeliveryError):
+            open_public_product_image(self.product.pk, self.image.pk)
