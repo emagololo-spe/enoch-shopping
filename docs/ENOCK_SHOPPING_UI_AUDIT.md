@@ -25,7 +25,6 @@ Status: first-pass source review; browser/device visual verification and automat
 | Payment | `storefront/templates/storefront/payment.html` | Removed accidental Markdown fences. Payment provider and transaction completion must be verified against server-side payment integration before enabling live payment claims. |
 | Seller centre | `storefront/templates/storefront/seller_dashboard.html` | Renamed the page title and eyebrow to Enock Shopping Seller Centre so it is not confused with the separate ETG group workspace. |
 | Orders and wishlist | `storefront/templates/storefront/orders.html`, `storefront/templates/storefront/wishlist.html` | Orders page is currently a compact loading placeholder that depends on JavaScript/API completion; wishlist needs deeper runtime review. |
-| Seller/customer account, product detail, order history | Not fully audited in this pass | Pending review. |
 
 ## Changes made in this pass
 
