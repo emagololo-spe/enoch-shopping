@@ -125,3 +125,14 @@ Status: first-pass source review; browser/device visual verification and automat
 - Primary-image selection clears the previous primary association within a database transaction.
 - Added API regression tests for successful attachment, cross-product asset denial and unreleased asset denial.
 - Public product-image delivery remains the next security gate. Product images are not yet wired into public catalogue pages, and the upload feature flag remains off.
+
+
+
+## Public product-image delivery security gate
+
+- Added public GET endpoint: `/api/catalog/products/<product_id>/images/<image_id>/`.
+- Delivery is limited to an image association whose product is still active.
+- Every request rechecks product-image asset type, exact product parent binding, released processing state, approved moderation, scan/moderation/release timestamps, JPEG/PNG/WebP content type, private quarantine storage reference and safe object-key shape.
+- Before streaming, the service verifies the private bucket security configuration and compares stored object size and SHA-256 metadata with the database record. It uses a private S3 object stream; it never creates a signed URL or returns a storage key.
+- Responses use the recorded allow-listed image content type, inline disposition, short revalidation cache, `nosniff`, no-referrer and sandbox headers.
+- The upload feature flag remains disabled. Public catalogue templates are not yet wired to this endpoint; do not enable live uploads until object storage and the malware-scanning worker are provisioned and verified.
