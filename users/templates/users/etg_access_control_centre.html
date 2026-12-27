@@ -8,6 +8,12 @@
 <header class="hero mb-3"><p class="small fw-bold mb-1">ETG BUSINESS OS · GROUP OWNER</p><h1 class="h2">Division Access Control</h1><p class="mb-0">Grant and revoke scoped division roles for active staff. The group owner retains full control; division roles do not grant Django superuser or platform-owner privileges.</p></header>
 {% if one_time_invitation_token %}<div class="panel mb-3 border border-success"><h2 class="h5">New invitation token — copy now</h2><p>Send this token securely to {{ invitation_email }}. It is displayed only in this response and is not stored in readable form. The recipient must sign in, verify this email address, then paste the token at <strong>/etg/invitations/accept/</strong>.</p><textarea class="form-control" rows="3" readonly>{{ one_time_invitation_token }}</textarea><p class="muted mb-0">Expires after 72 hours. Do not share this token publicly.</p></div>{% endif %}
 <div class="panel mb-3">
+<h2 class="h5">Group Owner · HR administrator appointments</h2>
+<p class="muted">Only the Group Owner can grant or revoke HR administrator authority. HR administrators may manage recruitment invitations, but cannot appoint HR administrators, grant division access, or become group owners.</p>
+<form method="post" class="row g-2 align-items-end">{% csrf_token %}<div class="col-12 col-md-8"><label class="form-label" for="hr-user-id">Active ETG staff member</label><select class="form-select" id="hr-user-id" name="user_id" required><option value="">Choose staff member</option>{% for member in staff_members %}{% if not member.is_superuser %}<option value="{{ member.pk }}">{{ member.username }} ({{ member.email }})</option>{% endif %}{% endfor %}</select></div><div class="col-6 col-md-2 d-grid"><button class="btn btn-primary" name="action" value="grant_hr_admin">Appoint HR</button></div><div class="col-6 col-md-2 d-grid"><button class="btn btn-outline-danger" name="action" value="revoke_hr_admin">Remove HR</button></div></form>
+<h3 class="h6 mt-3">Currently appointed HR administrators</h3><ul class="mb-0">{% for member in hr_admins %}<li>{{ member.username }} — {{ member.email }}</li>{% empty %}<li>No HR administrators appointed.</li>{% endfor %}</ul>
+</div>
+<div class="panel mb-3">
 <h2 class="h5">ETG staff directory</h2>
 <p class="muted">Read-only directory of active accounts with ETG staff privileges. Marketplace customer and seller records are not exposed here.</p>
 <div class="table-responsive"><table class="table table-sm align-middle">
