@@ -4022,3 +4022,14 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Platform-owned goods still have no verified distribution-point origin and are not charged a seller delivery leg. This needs a separate ETG fulfilment-origin policy before automatic delivery pricing can apply to them.
 - Checkout UI quote selection, live routing-provider configuration, ETG Finance delivery revenue/carrier payable entries, delivery-fee refund allocation and final exact-commit CI remain outstanding. No production migrations, deployment or live payments were performed.
 
+## 2026-12-27 — Delivery fee posting into ETG Finance
+
+- Added `DeliveryFeePostingMap` and migration `group_finance.0012_delivery_fee_posting_map` for the central clearing asset and separate delivery income account.
+- After authenticated payment confirmation, the payment workflow now attempts a balanced delivery-fee journal entry, separate from product proceeds and seller commission. The entry is idempotent per order.
+- Missing Finance configuration does not reverse a provider-confirmed payment; it creates a `delivery_fee_posting_pending` audit event for Finance follow-up.
+- Added Finance-supervisor retry endpoint `POST /api/admin/group-finance/delivery-fees/orders/{order_id}/post/`, requiring a successful payment record and existing delivery legs.
+- Added tests for balanced delivery-fee recognition, duplicate-post protection and missing-map handling.
+- Carrier payable/cost recognition and delivery-fee refund allocation remain outstanding. Finance must record verified carrier invoices/settlements separately; delivery fees are not automatically profit.
+- QR regression review: the shipment QR + shipment-bound OTP + separate delivery-proof workflow remains in place. GPS delivery quotes and Finance posting do not change shipment QR semantics. Payment-receipt QR remains a separate future feature.
+- Migration and test suite have not been run against the user's Codespace or production database. Exact-current-commit CI verification is pending.
+
