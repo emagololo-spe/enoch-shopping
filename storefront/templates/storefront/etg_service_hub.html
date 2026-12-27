@@ -1,0 +1,78 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>ETG Services | ELEVATE TECHNOLOGIES GROUP</title>
+  <meta name="description" content="Discover products and services from ELEVATE TECHNOLOGIES GROUP.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--blue:#2563eb;--purple:#7c3aed;--ink:#172033;--muted:#667085;--line:#e8edf5;--bg:#f5f7fc}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Inter,system-ui,sans-serif}
+    a{color:inherit;text-decoration:none}.wrap{max-width:1180px;margin:auto;padding:22px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:12px 0 24px}
+    .brand{font-weight:800;color:#2145a0;letter-spacing:-.4px}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.1px;margin-top:4px}
+    .nav{display:flex;gap:10px;flex-wrap:wrap}.nav a,.action{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 13px;font-weight:700;font-size:12px}
+    .hero{background:linear-gradient(120deg,#173b91,#5b35b5);color:#fff;border-radius:20px;padding:28px;margin-bottom:22px}
+    .eyebrow{font-size:10px;letter-spacing:1.5px;font-weight:800;color:#dbe5ff}.hero h1{font-size:clamp(25px,4vw,38px);margin:10px 0}.hero p{max-width:760px;color:#e5eaff;line-height:1.7;margin:0}
+    .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.stat{background:#ffffff18;border:1px solid #ffffff30;border-radius:10px;padding:9px 12px;font-size:11px}
+    .intro{display:flex;justify-content:space-between;align-items:end;gap:15px;margin:26px 0 13px}.intro h2{font-size:19px;margin:0}.intro p{font-size:12px;color:var(--muted);margin:6px 0 0}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+    .card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px;display:flex;flex-direction:column;min-height:220px}
+    .top{display:flex;justify-content:space-between;gap:10px;align-items:start}.division{font-size:10px;color:var(--blue);font-weight:800;text-transform:uppercase;letter-spacing:.7px}
+    .pill{font-size:9px;font-weight:800;padding:5px 8px;border-radius:30px;background:#f2f4f7;color:#475467;white-space:nowrap}
+    .pill.partial{background:#fff4df;color:#8a4b08}.pill.planned{background:#f2f4f7;color:#667085}.pill.external_dependency{background:#f1edff;color:#6941c6}
+    .card h3{font-size:15px;margin:14px 0 7px}.card p{font-size:11px;color:var(--muted);line-height:1.65;margin:0}.audience{font-size:10px;color:#475467;margin-top:12px}
+    .availability{font-size:10px;line-height:1.55;color:#667085;border-top:1px solid #edf0f5;padding-top:10px;margin-top:12px}
+    .card-foot{margin-top:auto;padding-top:14px}.open{display:inline-block;background:#edf3ff;color:#2145a0;border-radius:9px;padding:9px 11px;font-size:11px;font-weight:800}.locked{font-size:10px;color:#8a94a6}
+    footer{padding:25px 0 8px;color:#7b8799;font-size:10px;line-height:1.7}
+    @media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:560px){.wrap{padding:14px}.grid{grid-template-columns:1fr}.hero{padding:21px}.intro{display:block}.card{min-height:0}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/">ETG <small>BUILDING TECHNOLOGY. CONNECTING AFRICA. EMPOWERING THE WORLD.</small></a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="/">Global overview</a>
+      <a href="/marketplace/">Enock Shopping</a>
+      <a href="/support/">Help & support</a>
+    </nav>
+  </header>
+  <section class="hero">
+    <div class="eyebrow">ELEVATE TECHNOLOGIES GROUP</div>
+    <h1>One connected ecosystem. Many opportunities.</h1>
+    <p>Explore ETG products and workspaces. Each service is designed to solve a specific problem and can be used through its own workspace. We show clearly what is available today and what is still being built.</p>
+    <div class="stats">
+      <div class="stat"><strong>{{ products|length }}</strong> product areas in the portfolio</div>
+      <div class="stat"><strong>{{ available_count }}</strong> destinations currently linked</div>
+      <div class="stat"><strong>{{ planned_count }}</strong> future products planned</div>
+    </div>
+  </section>
+  <section>
+    <div class="intro"><div><h2>Explore ETG services</h2><p>Availability labels describe the current product foundation, not a promise that every feature is live.</p></div></div>
+    <div class="grid">
+      {% for product in products %}
+      <article class="card">
+        <div class="top"><span class="division">{{ product.division }}</span><span class="pill {{ product.status }}">{{ product.status_label }}</span></div>
+        <h3>{{ product.name }}</h3>
+        <p>{{ product.description }}</p>
+        <div class="audience">For: {{ product.audience }}</div>
+        <div class="availability">{{ product.availability }}</div>
+        <div class="card-foot">
+          {% if product.href %}<a class="open" href="{{ product.href }}">Open workspace <span aria-hidden="true">→</span></a>
+          {% else %}<span class="locked">Not open for general use yet</span>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  <footer>© {% now "Y" %} ELEVATE TECHNOLOGIES GROUP. Building Technology. Connecting Africa. Empowering the World. Product availability and access are subject to eligibility, regional support and service terms.</footer>
+</div>
+</body>
+</html>
