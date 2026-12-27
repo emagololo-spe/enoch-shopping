@@ -164,4 +164,6 @@ class StorefrontTemplateQualityTests(TestCase):
             f'src="/api/catalog/products/{product.pk}/images/{image.pk}/"',
         )
         self.assertContains(response, 'alt="UI Image Product"')
-        self.assertNotContains(response, "Product photo not available yet")
+        self.assertContains(response, "data-product-image")
+        self.assertContains(response, "Product photo not available yet")
+        self.assertNotContains(response, "aria-label=\\"Product photo unavailable\\"")
