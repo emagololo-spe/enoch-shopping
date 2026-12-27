@@ -274,3 +274,12 @@ class PayrollEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from .models import DeliveryFeePostingMap
+
+
+@admin.register(DeliveryFeePostingMap)
+class DeliveryFeePostingMapAdmin(admin.ModelAdmin):
+    list_display = ("clearing_asset_account", "delivery_income_account", "is_active", "updated_at")
+    list_filter = ("is_active",)
