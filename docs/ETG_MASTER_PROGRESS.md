@@ -3828,3 +3828,19 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - To appoint an HR administrator, the Group Owner must explicitly add the staff account to `ETG:GROUP:HR` using a controlled admin action. No public registration path can add this group.
 - Status: committed; latest-commit CI verification pending.
 
+
+
+
+## HR governance follow-up — 2026-12-27
+
+- Added a Group Owner-only HR administrator appointment panel to the ETG
+  Access Control Centre. The Group Owner can appoint or remove an existing
+  active, non-superuser ETG staff member; ordinary users and HR administrators
+  cannot change HR appointments.
+- Each appointment/removal writes a Django administrative audit entry with
+  actor, target and action. Superuser accounts are excluded from the target
+  selection and protected by the lookup.
+- HR administrators remain limited to invitation issue/revocation. Division
+  access grants and global administrator appointments remain Group Owner-only.
+- Added regression tests for appointment, removal, audit entries, non-owner
+  denial and superuser protection. CI verification is pending for this change.
