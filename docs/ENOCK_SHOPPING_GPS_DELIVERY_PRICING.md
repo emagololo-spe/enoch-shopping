@@ -71,3 +71,14 @@ For an order with items from different sellers, create a seller-scoped fulfilmen
 - [ ] Add an interactive browser GPS/map-pin capture experience and consent explanation in seller dashboard.
 - [ ] Add equivalent manual pin/address entry for customers and consent-driven browser geolocation.
 - [ ] Implement owner-controlled tariffs, route quote API, multiple seller delivery legs and order snapshots.
+
+
+## Customer delivery-location and GPS-consent API (foundation)
+- [x] Add authenticated customer-owned saved delivery locations with label and manual address.
+- [x] Support optional GPS latitude/longitude only when the customer explicitly submits GPS consent.
+- [x] Record consent timestamp server-side and keep the consent text version available for policy updates.
+- [x] Validate coordinate ranges and paired coordinate submission.
+- [x] Scope list/detail/update/delete operations to the authenticated customer; other customers cannot read or alter the location.
+- [x] Add API tests for manual addresses, GPS consent, private ownership and invalid coordinates.
+- [ ] Add customer checkout UI with a clear explanation, browser geolocation permission request, map pin and manual address fallback.
+- [ ] Connect selected delivery location to a server-calculated route quote; do not trust browser distance or fee values.
