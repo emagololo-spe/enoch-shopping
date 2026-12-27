@@ -388,3 +388,77 @@ class ETGStaffLeaveEvent(models.Model):
 
     def __str__(self):
         return f"Leave request #{self.request_id}: {self.action}"
+
+
+
+class ETGStrategicObjective(models.Model):
+    """A measurable division objective, separate from marketplace transactions."""
+
+    class Status(models.TextChoices):
+        PLANNED = "planned", "Planned"
+        ACTIVE = "active", "Active"
+        AT_RISK = "at_risk", "At risk"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    title = models.CharField(max_length=180)
+    description = models.TextField(max_length=3000, blank=True)
+    division = models.CharField(max_length=40)
+    owner = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_objectives_owned"
+    )
+    created_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_objectives_created"
+    )
+    target_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PLANNED)
+    progress_percent = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("target_date", "-updated_at", "-pk")
+        indexes = [
+            models.Index(fields=("division", "status"), name="etg_obj_div_status_idx"),
+            models.Index(fields=("owner", "status"), name="etg_obj_owner_status_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(progress_percent__gte=0, progress_percent__lte=100),
+                name="etg_objective_progress_0_100",
+            ),
+        ]
+
+    def __str__(self):
+        return self.title
+
+
+class ETGStrategicObjectiveEvent(models.Model):
+    """Append-only objective creation and progress history."""
+    objective = models.ForeignKey(
+        ETGStrategicObjective, on_delete=models.PROTECT, related_name="events"
+    )
+    actor = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_objective_events"
+    )
+    action = models.CharField(max_length=24)
+    previous_progress = models.PositiveSmallIntegerField(null=True, blank=True)
+    new_progress = models.PositiveSmallIntegerField()
+    note = models.CharField(max_length=1000, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("occurred_at", "pk")
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        if self.pk:
+            raise ValidationError("ETG objective events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError("ETG objective events cannot be deleted.")
+
+    def __str__(self):
+        return f"Objective #{self.objective_id}: {self.action}"
