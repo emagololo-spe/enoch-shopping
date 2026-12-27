@@ -613,6 +613,71 @@ class OrderDeliveryLeg(models.Model):
 
 
 
+class CourierDispatchJob(models.Model):
+    """A shipment offered to approved independent couriers; one courier can accept it."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open for acceptance"
+        ACCEPTED = "accepted", "Accepted by courier"
+        CANCELLED = "cancelled", "Cancelled"
+
+    shipment = models.OneToOneField(
+        Shipment, on_delete=models.PROTECT, related_name="courier_dispatch_job"
+    )
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN, db_index=True)
+    opened_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="courier_jobs_opened"
+    )
+    opened_at = models.DateTimeField(default=timezone.now)
+    accepted_by = models.ForeignKey(
+        DeliveryPartnerApplication, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="accepted_jobs",
+    )
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["opened_at", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="open", accepted_by__isnull=True, accepted_at__isnull=True)
+                    | models.Q(status="accepted", accepted_by__isnull=False, accepted_at__isnull=False)
+                    | models.Q(status="cancelled")
+                ),
+                name="ship_courier_job_state_valid",
+            )
+        ]
+
+    def __str__(self):
+        return f"Courier job for {self.shipment.tracking_number} ({self.status})"
+
+
+class CourierDispatchEvent(models.Model):
+    """Append-only audit trail for courier job publication, acceptance and cancellation."""
+
+    job = models.ForeignKey(CourierDispatchJob, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="courier_dispatch_events"
+    )
+    action = models.CharField(max_length=20, choices=[
+        ("opened", "Opened"), ("accepted", "Accepted"), ("cancelled", "Cancelled")
+    ])
+    detail = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Courier dispatch events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Courier dispatch events cannot be deleted.")
+
+
 class DeliveryPartnerApplication(models.Model):
     """Self-service application to join ETG's independent delivery network."""
     class Status(models.TextChoices):
