@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
@@ -27,6 +28,7 @@ def issue_staff_invitation(*, owner, email, division, role, lifetime_hours=DEFAU
     normalized_email = (email or "").strip().casefold()
     if not normalized_email:
         raise ValidationError({"email": "Enter an email address."})
+    validate_email(normalized_email)
     if division not in DIVISION_SLUGS or role not in DIVISION_ROLES:
         raise ValidationError("Choose a valid ETG division and role.")
     if not isinstance(lifetime_hours, int) or not 1 <= lifetime_hours <= 168:
