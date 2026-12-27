@@ -51,7 +51,7 @@ def _configuration_status():
 
 
 @never_cache
-@staff_member_required
+@staff_member_required(login_url="/etg/login/")
 def etg_health_centre(request):
     """Staff-only, read-only operational overview. Never runs migrations or writes data."""
     checks = [_database_status(), _migration_status(), *_configuration_status()]
