@@ -56,10 +56,11 @@ class StorefrontPasswordRecoveryTests(TestCase):
         )
         from urllib.parse import urlsplit
         path = urlsplit(link).path
-        confirm = self.client.get(path)
+        confirm = self.client.get(path, follow=True)
         self.assertEqual(confirm.status_code, 200)
         self.assertContains(confirm, "Choose a new password")
-        response = self.client.post(path, {
+        active_path = confirm.wsgi_request.path
+        response = self.client.post(active_path, {
             "new_password1": "New-Strong-password-456!",
             "new_password2": "New-Strong-password-456!",
         })
