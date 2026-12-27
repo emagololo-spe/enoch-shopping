@@ -3,6 +3,10 @@
 This roadmap distinguishes verified work from planned work. It is not a claim
 that future ETG divisions are deployed.
 
+**Official corporate identity:** ELEVATE TECHNOLOGIES GROUP (ETG). Official
+slogan: “Building Technology. Connecting Africa. Empowering the World.”
+Enock Shopping remains a distinct marketplace product under ETG.
+
 ## Phase 1 — Foundation and protection
 
 **In progress**
