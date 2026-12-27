@@ -89,6 +89,10 @@ class CustomerDeliveryQuoteApiTests(APITestCase):
         quote = DeliveryQuote.objects.get()
         self.assertEqual(quote.distance_km, Decimal("10.250"))
         self.assertEqual(quote.fee, Decimal("6125"))
+        self.assertEqual(quote.origin_latitude, self.seller.store_latitude)
+        self.assertEqual(quote.destination_latitude, self.location.latitude)
+        self.assertEqual(quote.base_fee_snapshot, Decimal("1000.00"))
+        self.assertEqual(quote.rate_per_km_snapshot, Decimal("500.00"))
         self.assertEqual(quote.currency, "UGX")
         self.assertEqual(response.data["delivery_fee"], "6125")
         self.assertEqual(response.data["distance_km"], "10.250")
@@ -209,8 +213,11 @@ class DeliveryQuoteSnapshotImmutabilityTests(TestCase):
         from datetime import timedelta
         quote = DeliveryQuote.objects.create(
             customer=customer, seller=seller, delivery_location=location,
-            tariff=tariff, distance_km=Decimal("2.000"), duration_seconds=120,
-            currency="UGX", fee=Decimal("1000"), routing_provider="test",
+            tariff=tariff, origin_latitude=Decimal("0.3"), origin_longitude=Decimal("32.5"),
+            destination_latitude=Decimal("0.4"), destination_longitude=Decimal("32.6"),
+            distance_km=Decimal("2.000"), duration_seconds=120, currency="UGX",
+            base_fee_snapshot=Decimal("0"), rate_per_km_snapshot=Decimal("0"),
+            minimum_fee_snapshot=Decimal("0"), fee=Decimal("1000"), routing_provider="test",
             expires_at=timezone.now() + timedelta(minutes=15),
         )
         quote.fee = Decimal("1")
