@@ -391,7 +391,7 @@ def etg_access_control_centre(request):
                     owner=request.user,
                     invitation_id=request.POST.get("invitation_id"),
                 )
-            except (ValidationError, PermissionError, ETGStaffInvitation.DoesNotExist) as exc:
+            except (ValidationError, PermissionError, ETGStaffInvitation.DoesNotExist, ValueError) as exc:
                 django_messages.error(request, str(exc))
             else:
                 django_messages.success(request, "Pending invitation revoked.")
