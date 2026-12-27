@@ -501,3 +501,63 @@ def etg_invitation_accept(request):
             )
             return redirect("storefront:etg_dashboard")
     return render(request, "users/etg_invitation_accept.html")
+
+
+@login_required
+@require_POST
+def etg_staff_profile_update(request, user_id):
+    """Owner-only edit of non-security ETG profile fields; account access is untouched."""
+    from django.contrib.admin.models import CHANGE, LogEntry
+    from django.contrib.contenttypes.models import ContentType
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from django.shortcuts import get_object_or_404
+    from .access_control import DIVISIONS
+    from .models import ETGAccountProfile
+
+    if not request.user.is_superuser:
+        raise PermissionDenied
+
+    target = get_object_or_404(User, pk=user_id, is_staff=True, is_active=True)
+    display_name = request.POST.get("display_name", "").strip()
+    job_title = request.POST.get("job_title", "").strip()
+    division = request.POST.get("division", "").strip()
+    bio = request.POST.get("bio", "").strip()
+    valid_divisions = {slug for slug, _label in DIVISIONS}
+    if (
+        len(display_name) > 120 or len(job_title) > 120 or len(bio) > 500
+        or (division and division not in valid_divisions)
+    ):
+        django_messages.error(request, "Check the profile fields and choose a valid ETG division.")
+        return redirect("etg_access_control_centre")
+
+    with transaction.atomic():
+        profile, _created = ETGAccountProfile.objects.select_for_update().get_or_create(user=target)
+        before = {
+            "display_name": profile.display_name,
+            "job_title": profile.job_title,
+            "division": profile.division,
+            "bio": profile.bio,
+        }
+        profile.display_name = display_name
+        profile.job_title = job_title
+        profile.division = division
+        profile.bio = bio
+        profile.save(update_fields=("display_name", "job_title", "division", "bio", "updated_at"))
+        after = {
+            "display_name": profile.display_name,
+            "job_title": profile.job_title,
+            "division": profile.division,
+            "bio": profile.bio,
+        }
+        if before != after:
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(ETGAccountProfile).pk,
+                object_id=str(profile.pk),
+                object_repr=str(profile)[:200],
+                action_flag=CHANGE,
+                change_message=f"ETG staff profile updated for user_id={target.pk}; fields={', '.join(k for k in after if before[k] != after[k])}.",
+            )
+    django_messages.success(request, f"ETG profile updated for {target.username}. Account permissions and marketplace details were not changed.")
+    return redirect("etg_access_control_centre")
