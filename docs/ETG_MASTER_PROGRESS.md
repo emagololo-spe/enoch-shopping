@@ -3753,3 +3753,13 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Updated `.devcontainer/start-dev-server.sh` to report the selected local database, display the migration plan, apply migrations to the isolated local SQLite DB, stop the stale Codespaces Django server on port 8000, and restart it with the same environment.
 - The script does not target Render/PostgreSQL or run production migrations. It only uses `.local-dev.sqlite3`.
 - Await GitHub Actions verification for the latest commit. User must pull the change and run the startup script or rebuild Codespace to apply it.
+
+## ETG staff task management — first implementation slice (2026-12-27)
+
+- Added `ETGStaffTask` and `ETGStaffTaskEvent` models with division, assignment, priority, optional due date, status, timestamps and append-only event history.
+- Added migration `users.0008_etg_staff_tasks`; it creates only ETG task tables and does not modify marketplace order, seller or customer tables.
+- Added `/business-os/tasks/`: group owner can create and assign tasks; selected assignees must be active ETG staff with staff-level access to the chosen division. Staff can view only tasks assigned to themselves and update only their own task status with an optional progress note.
+- Task status changes are transactionally locked and recorded as append-only events. Marketplace order records and customer/seller accounts are outside this workflow.
+- Added responsive mobile-first task centre UI and links from desktop/mobile ETG dashboard navigation.
+- Added tests for valid assignment, division-scope enforcement, assignee-only status updates and append-only task events.
+- CI, migration consistency and browser verification are pending for the latest branch commit. No production migration, deployment, payment activation or external integration was performed.
