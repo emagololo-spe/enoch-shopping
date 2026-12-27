@@ -47,6 +47,18 @@ class ETGStaffInvitationServiceTests(TestCase):
                 division="finance", role="staff",
             )
 
+    def test_invalid_email_and_invitation_lifetime_are_rejected(self):
+        with self.assertRaises(ValidationError):
+            issue_staff_invitation(
+                owner=self.owner, email="not-an-email",
+                division="finance", role="staff",
+            )
+        with self.assertRaises(ValidationError):
+            issue_staff_invitation(
+                owner=self.owner, email=self.customer.email,
+                division="finance", role="staff", lifetime_hours=0,
+            )
+
     def test_acceptance_preserves_marketplace_role_and_assigns_only_invited_scope(self):
         invitation, token = issue_staff_invitation(
             owner=self.owner, email=self.customer.email,
