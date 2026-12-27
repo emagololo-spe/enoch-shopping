@@ -19,7 +19,7 @@ class PwaHostIsolationTests(SimpleTestCase):
         self.assertEqual(response["Service-Worker-Allowed"], "/")
         self.assertEqual(response["Cache-Control"], "no-cache")
 
-    @override_settings(SHOPPING_APP_HOST="shop.example.test")
+    @override_settings(SHOPPING_APP_HOST="shop.example.test", ALLOWED_HOSTS=["shop.example.test", "etg.example.test", "localhost"])
     def test_etg_host_gets_independent_worker(self):
         request = self.factory.get("/service-worker.js", HTTP_HOST="etg.example.test")
         response = service_worker(request)
