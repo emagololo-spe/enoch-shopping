@@ -1,5 +1,32 @@
 from rest_framework import serializers
-from .models import ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, DeliveryProof, ReturnRequestEvent
+from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, DeliveryProof, ReturnRequestEvent
+
+
+class CustomerDeliveryLocationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CustomerDeliveryLocation
+        fields = [
+            "id", "label", "address", "latitude", "longitude",
+            "gps_consent", "gps_consent_at", "gps_consent_version",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "gps_consent_at", "gps_consent_version", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        instance = self.instance
+        latitude = attrs.get("latitude", getattr(instance, "latitude", None))
+        longitude = attrs.get("longitude", getattr(instance, "longitude", None))
+        consent = attrs.get("gps_consent", getattr(instance, "gps_consent", False))
+        if (latitude is None) != (longitude is None):
+            raise serializers.ValidationError({"latitude": "Provide both coordinates or neither."})
+        if latitude is not None:
+            if not consent:
+                raise serializers.ValidationError({"gps_consent": "Consent is required before storing a GPS pin."})
+            if not -90 <= float(latitude) <= 90:
+                raise serializers.ValidationError({"latitude": "Latitude must be between -90 and 90."})
+            if not -180 <= float(longitude) <= 180:
+                raise serializers.ValidationError({"longitude": "Longitude must be between -180 and 180."})
+        return attrs
 
 
 class ShippingZoneSerializer(serializers.ModelSerializer):
