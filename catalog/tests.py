@@ -239,6 +239,7 @@ class ProductImageAssociationTests(APITestCase):
             price="15000.00", status=Product.Status.ACTIVE,
         )
         self.asset.owner = None
+        self.asset.parent_id = platform_product.pk
         self.asset.save()
         with self.assertRaises(ValidationError):
             ProductImage.objects.create(
@@ -299,7 +300,7 @@ class ProductImageUploadAPITests(APITestCase):
         ):
             response = self.client.post(self.url, {}, format="multipart")
         self.assertEqual(response.status_code, 503)
-        self.assertIn("storage and malware scanning", response.data["detail"])
+        self.assertIn("private storage", response.data["detail"])
 
     def test_upload_requires_a_configured_scanner_host(self):
         from django.test import override_settings
