@@ -61,7 +61,7 @@ A requirement is not complete merely because a page, model, button or placeholde
 - [ ] Cart, checkout, order creation, stock reservation, idempotency and order lifecycle.
 - [ ] Delivery addresses/pins, fulfilment, shipment tracking, proof of delivery and exceptions.
 - [ ] Shipment QR + OTP verification is regression-tested; payment receipt QR must independently verify authenticated central payment records. Shipment QR/OTP source and tests exist; receipt QR remains outstanding.
-- [ ] Owner-controlled delivery tariffs, road-route quotes, per-seller delivery legs, immutable order quote snapshots and checkout/payment/finance integration (tariff model/admin and authenticated single-seller quote API with immutable quote records added; order/checkout/finance integration remains outstanding).
+- [ ] Owner-controlled delivery tariffs, road-route quotes, per-seller delivery legs, immutable order quote snapshots and checkout/payment/finance integration (tariff model/admin, authenticated quote API and per-seller checkout charge inclusion in Order.total added; checkout UI, routing configuration and Finance posting/refund allocation remain outstanding).
 - [ ] Customer/seller messaging, notifications, reviews, returns, refunds and disputes.
 - [ ] Mobile-first responsive UI, accessible forms, low-bandwidth performance and PWA offline boundaries.
 - [ ] No live checkout until the complete order, inventory, provider and reconciliation gates pass.
