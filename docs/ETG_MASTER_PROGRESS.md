@@ -4009,4 +4009,6 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - Added a read-only Group Owner admin audit view. Added migration `shipping.0016_delivery_quote`; it is committed only and has not been applied to any database.
 - Still outstanding: configure and test the routing provider; connect quote references to checkout/order snapshots; aggregate multiple seller legs; add fee to order total and central payment amount; post delivery revenue/carrier payable/refund entries in ETG Finance; build browser GPS/map UI.
 - No live payment, deployment or production database operation was performed. Exact-commit CI verification is pending.
+- Follow-up auditability hardening: delivery quotes now retain immutable snapshots of the exact seller/customer coordinates used and the base, per-kilometre and minimum tariff values. Added data-preserving migration `shipping.0017_delivery_quote_snapshots`; it refuses to invent missing historical GPS inputs.
+- Tariff selection now prefers an active seller-country-specific zone tariff and uses a global tariff only as fallback.
 
