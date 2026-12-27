@@ -537,11 +537,12 @@ def etg_staff_people_centre(request):
                     django_messages.success(request, "Your check-in time has been recorded.")
             else:
                 with transaction.atomic():
-                    attendance = get_object_or_404(
-                        ETGStaffAttendance.objects.select_for_update(),
+                    attendance = ETGStaffAttendance.objects.select_for_update().filter(
                         staff_member=request.user, work_date=today,
-                    )
-                    if attendance.checked_out_at:
+                    ).first()
+                    if attendance is None:
+                        django_messages.error(request, "Check in before recording a check-out.")
+                    elif attendance.checked_out_at:
                         django_messages.error(request, "You have already checked out today.")
                     elif attendance.checked_in_at > timezone.now():
                         django_messages.error(request, "Check-out cannot be earlier than check-in.")
@@ -562,15 +563,18 @@ def etg_staff_people_centre(request):
             if start_date < today or end_date < start_date or (end_date - start_date).days > 89 or not reason or len(reason) > 1500:
                 django_messages.error(request, "Check the leave dates and provide a reason (maximum 90 days).")
                 return redirect("etg_staff_people_centre")
-            overlap = ETGStaffLeaveRequest.objects.filter(
-                staff_member=request.user,
-                status__in=(ETGStaffLeaveRequest.Status.PENDING, ETGStaffLeaveRequest.Status.APPROVED),
-                start_date__lte=end_date, end_date__gte=start_date,
-            ).exists()
-            if overlap:
-                django_messages.error(request, "You already have a pending or approved leave request covering those dates.")
-                return redirect("etg_staff_people_centre")
             with transaction.atomic():
+                # Serialize submissions per staff member to prevent overlapping
+                # requests being created by simultaneous browser submissions.
+                User.objects.select_for_update().get(pk=request.user.pk)
+                overlap = ETGStaffLeaveRequest.objects.filter(
+                    staff_member=request.user,
+                    status__in=(ETGStaffLeaveRequest.Status.PENDING, ETGStaffLeaveRequest.Status.APPROVED),
+                    start_date__lte=end_date, end_date__gte=start_date,
+                ).exists()
+                if overlap:
+                    django_messages.error(request, "You already have a pending or approved leave request covering those dates.")
+                    return redirect("etg_staff_people_centre")
                 leave_request = ETGStaffLeaveRequest.objects.create(
                     staff_member=request.user, start_date=start_date,
                     end_date=end_date, reason=reason,
