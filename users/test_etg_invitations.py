@@ -593,3 +593,43 @@ class ETGStaffPeopleCentreTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+
+    def test_staff_can_only_see_their_own_attendance_and_leave(self):
+        other = User.objects.create_user(
+            username="other-people-staff", email="other-people-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        ETGStaffAttendance.objects.create(
+            staff_member=other, work_date=self.today,
+            checked_in_at=timezone.now(),
+        )
+        ETGStaffLeaveRequest.objects.create(
+            staff_member=other, start_date=self.today + timedelta(days=3),
+            end_date=self.today + timedelta(days=3), reason="Private leave.",
+        )
+        self.client.force_login(self.staff)
+        response = self.client.get("/business-os/people/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "other-people-staff")
+        self.assertNotContains(response, "Private leave.")
+
+    def test_owner_can_view_staff_attendance_and_leave(self):
+        ETGStaffAttendance.objects.create(
+            staff_member=self.staff, work_date=self.today,
+            checked_in_at=timezone.now(),
+        )
+        ETGStaffLeaveRequest.objects.create(
+            staff_member=self.staff, start_date=self.today + timedelta(days=3),
+            end_date=self.today + timedelta(days=3), reason="Owner-visible request.",
+        )
+        self.client.force_login(self.owner)
+        response = self.client.get("/business-os/people/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "people-staff")
+        self.assertContains(response, "Owner-visible request.")
+
+    def test_check_out_without_check_in_returns_helpful_redirect(self):
+        self.client.force_login(self.staff)
+        response = self.client.post("/business-os/people/", {"action": "check_out"})
+        self.assertRedirects(response, "/business-os/people/")
+        self.assertFalse(ETGStaffAttendance.objects.filter(staff_member=self.staff).exists())
