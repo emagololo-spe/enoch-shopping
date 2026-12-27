@@ -15,6 +15,7 @@ urlpatterns = [
     # remains available as the Marketplace division.
     path("", views.etg_dashboard, name="etg_dashboard"),
     path("services/", views.etg_service_hub, name="etg_service_hub"),
+    path("business-os/product-governance/", views.etg_product_governance, name="etg_product_governance"),
     path("search/", views.global_search, name="global_search"),
     path("news/", views.news_feed, name="news_feed"),
     path("business-os/", views.business_os, name="business_os"),
