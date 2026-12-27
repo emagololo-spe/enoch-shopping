@@ -52,6 +52,8 @@ class SellerProfileSerializer(serializers.ModelSerializer):
             "commission_rate",
             "commission_agreement_reference",
             "commission_agreement_approved",
+            "store_location_verified",
+            "store_location_verified_at",
             "created_at",
             "updated_at",
         ]
