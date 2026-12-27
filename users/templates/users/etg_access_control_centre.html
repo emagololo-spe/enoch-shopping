@@ -11,7 +11,7 @@
 <h2 class="h5">ETG staff directory</h2>
 <p class="muted">Read-only directory of active accounts with ETG staff privileges. Marketplace customer and seller records are not exposed here.</p>
 <div class="table-responsive"><table class="table table-sm align-middle">
-<thead><tr><th>Staff account</th><th>Position</th><th>Division</th><th>ETG access groups</th><th>Last sign-in</th><th>Account created</th></tr></thead>
+<thead><tr><th>Staff account</th><th>Position</th><th>Division</th><th>ETG access groups</th><th>Last sign-in</th><th>Account created</th><th>ETG access</th></tr></thead>
 <tbody>{% for member in staff_members %}
 <tr>
 <td><strong>{{ member.username }}</strong><br><span class="muted">{{ member.email }}</span><br><a class="btn btn-sm btn-outline-primary mt-1" href="#staff-profile-{{ member.pk }}">Edit ETG profile</a></td>
@@ -20,9 +20,10 @@
 <td>{% for group in member.groups.all %}{% if "ETG:DIVISION:" in group.name %}<span class="badge bg-light text-dark">{{ group.name }}</span>{% endif %}{% empty %}<span class="muted">No division role</span>{% endfor %}</td>
 <td>{{ member.last_login|date:"Y-m-d H:i"|default:"Never" }}</td>
 <td>{{ member.date_joined|date:"Y-m-d" }}</td>
+<td>{% if not member.is_superuser and member.pk != request.user.pk %}<form method="post" action="{% url 'etg_staff_offboard' member.pk %}" class="d-flex flex-column gap-1">{% csrf_token %}<input class="form-control form-control-sm" name="confirmation" aria-label="Type OFFBOARD to confirm" placeholder="Type OFFBOARD" required pattern="OFFBOARD"><button class="btn btn-sm btn-outline-danger" type="submit">Remove ETG access</button></form>{% else %}<span class="muted">Protected owner account</span>{% endif %}</td>
 </tr>
-{% empty %}<tr><td colspan="6">No active ETG staff accounts.</td></tr>{% endfor %}</tbody></table></div>
-<p class="muted mb-0">Read-only release. Account suspension, offboarding and profile edits require separate audited workflows.</p>
+{% empty %}<tr><td colspan="7">No active ETG staff accounts.</td></tr>{% endfor %}</tbody></table></div>
+<p class="muted mb-0">Offboarding removes ETG staff status and ETG groups only. It does not deactivate or delete the marketplace account, alter customer/seller role, or delete orders and messages. Superuser and your own account are protected. Every offboarding is audited.</p>
 </div>
 
 <div class="panel mb-3">
