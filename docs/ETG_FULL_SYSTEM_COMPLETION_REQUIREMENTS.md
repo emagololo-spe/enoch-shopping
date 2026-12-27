@@ -174,3 +174,18 @@ The roadmap does not authorize production deployment, database migrations, real-
 - [ ] Verify governance and service hub regression tests on the exact latest branch commit.
 - [ ] Implement owner appointment/delegation with Group Owner approval, division scope, no self-approval, revocation and immutable audit history.
 - [ ] Add product-specific risk, dependency, budget and launch approval workflows; no product is live solely because it appears in the registry.
+
+
+### GPS-based delivery distance and transport pricing
+- [x] Add a fail-closed road-routing and transport-fee calculation foundation in the shipping app.
+- [x] Validate geographic coordinates and accept road distance only from an explicitly configured HTTPS OSRM-compatible routing service.
+- [x] Reject unavailable routes rather than silently using straight-line estimates.
+- [x] Add unit tests for routing validation, provider failure, fee calculation, minimum fee and rounding.
+- [ ] Add verified seller store/collection-point GPS locations and customer-consented delivery pins.
+- [ ] Add owner-controlled delivery tariffs, zones, distance limits, quote expiry and multi-seller delivery legs.
+- [ ] Snapshot accepted delivery quotes on orders and include fees in checkout totals before payment initialization.
+- [ ] Separate transport income, carrier payable and delivery costs in ETG Finance; test refunds and reconciliation.
+- [ ] Configure and contract-test a routing provider with suitable Uganda coverage and privacy/availability terms.
+- [ ] Complete staging tests and owner approval before production migration, deployment or live collection.
+
+Implementation detail: see `docs/ENOCK_SHOPPING_GPS_DELIVERY_PRICING.md`. The routing provider is not configured and checkout still charges no automatic delivery fee. This foundation does not make the feature live.
