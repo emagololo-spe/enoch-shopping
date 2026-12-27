@@ -4,8 +4,9 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
+from django.http import StreamingHttpResponse
 from rest_framework.views import APIView
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.exceptions import PermissionDenied
@@ -270,3 +271,45 @@ class ProductImageAttachView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+
+class ProductImagePublicView(APIView):
+    """Publicly stream only active-product images that passed every release gate."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, product_id, image_id):
+        from .public_media import (
+            ProductImageDeliveryError,
+            open_public_product_image,
+        )
+        try:
+            asset, body = open_public_product_image(product_id, image_id)
+        except ProductImageDeliveryError:
+            return Response(
+                {"detail": "Product image is not available."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        def stream_image():
+            try:
+                for chunk in body.iter_chunks(chunk_size=64 * 1024):
+                    if chunk:
+                        yield chunk
+            finally:
+                close = getattr(body, "close", None)
+                if close:
+                    close()
+
+        response = StreamingHttpResponse(
+            stream_image(), content_type=asset.content_type,
+        )
+        response["Content-Length"] = str(asset.file_size_bytes)
+        response["Content-Disposition"] = "inline"
+        response["Cache-Control"] = "public, max-age=60, must-revalidate"
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Referrer-Policy"] = "no-referrer"
+        response["Content-Security-Policy"] = "sandbox"
+        return response
