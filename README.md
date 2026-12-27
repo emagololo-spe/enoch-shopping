@@ -25,24 +25,33 @@ Founded by Enock, Elevate Technologies Group (ETG) is built around the promise â
 - WhiteNoise production static files
 - Optional demo data command
 
-## Run locally
+## Run in GitHub Codespaces (recommended)
+
+Open this repository in GitHub Codespaces. The devcontainer automatically installs
+`requirements.txt`, starts Django on port 8000, forwards the port privately and
+opens the forwarded application in the browser.
+
+The Codespaces startup script uses a separate ignored SQLite database named
+`.local-dev.sqlite3`. Its migrations are local to that Codespace and do not
+touch Render or any production database. Startup output is written to
+`/tmp/etg-django.log`.
+
+If the browser does not open automatically, open the Codespaces **Ports** tab,
+find port **8000**, and choose **Open in Browser**. Do not browse to
+`0.0.0.0:8000`; that is the server bind address, not the browser URL.
+
+To start manually in a Codespaces terminal:
 
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-
-# Start PostgreSQL and configure DATABASE_URL, or use the included docker-compose.
-python manage.py makemigrations users sellers catalog cart orders reviews messaging localization payments shipping
-python manage.py migrate
-python manage.py seed_demo
-python manage.py runserver
+bash .devcontainer/start-dev-server.sh
 ```
 
-Open http://127.0.0.1:8000/
-
-Demo seller accounts are created by `seed_demo`; change their passwords before real use.
+For a traditional local computer, create a virtual environment and install
+dependencies with `pip install -r requirements.txt`, configure a disposable
+development database, then run Django on `127.0.0.1:8000`. Do not run
+`makemigrations` or migrations against a production database as part of local
+setup. Production database recovery and migration require a verified backup,
+rehearsal and explicit approval.
 
 ## API
 
