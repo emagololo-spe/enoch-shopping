@@ -2,6 +2,7 @@ from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -156,13 +157,9 @@ class ETGPayrollWorkflowTests(APITestCase):
         self.assertEqual(run.lines.get().status, PayrollLine.Status.PAID)
 
     def test_creator_cannot_approve_own_salary_terms(self):
+        from .payroll import approve_staff_compensation
         item = self._create_compensation()
-        self.client.force_authenticate(self.approver)
-        item.approved_by = self.creator
-        item.approved_at = timezone.now()
-        item.save()
-        response = self.client.post(
-            f"/api/admin/group-finance/staff/compensation/{item.pk}/approve/",
-            {}, format="json",
-        )
-        self.assertEqual(response.status_code, 400)
+        with self.assertRaises(ValidationError):
+            approve_staff_compensation(item.pk, self.creator)
+        item.refresh_from_db()
+        self.assertIsNone(item.approved_by_id)
