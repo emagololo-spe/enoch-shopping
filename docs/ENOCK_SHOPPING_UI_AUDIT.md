@@ -142,6 +142,6 @@ Status: first-pass source review; browser/device visual verification and automat
 
 - The public product detail view selects the primary associated image, falling back to the first associated image when no primary image is marked.
 - The page renders that image only through the secure public delivery endpoint; it never renders a storage URL or object key.
-- Products without an associated released image retain the accessible `Product photo not available yet` placeholder.
+- Products without an associated released image retain the accessible `Product photo not available yet` placeholder. If a previously released image becomes unavailable or fails to load, the detail page replaces the broken image with the same accessible placeholder.
 - Added UI regression coverage for the public image URL, accessible image alt text and placeholder fallback. Added service coverage for active-product/release gates and private-object size/SHA-256/ETag integrity checks.
 - CI for these newest changes is still pending; do not treat the implementation as production-verified until the latest workflow runs pass.
