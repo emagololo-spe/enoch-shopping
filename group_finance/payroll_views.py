@@ -284,6 +284,9 @@ class PayrollLineSettleView(APIView):
         except PayrollLine.DoesNotExist:
             return Response({"detail": "Payroll line not found."}, status=404)
         except DjangoValidationError as exc:
+            message = " ".join(exc.messages)
+            if "creator or approver cannot settle" in message:
+                return Response({"detail": exc.messages}, status=403)
             return Response({"detail": exc.messages}, status=400)
         return Response({
             "id": line.pk, "employee_id": line.employee_id,
