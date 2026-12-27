@@ -234,4 +234,12 @@ Security limitation: the invitee must already have an account and must verify it
 Verification: the previous baseline CI suite passed on commit `11d3450da06075ad886ae7e72d8a6dbcb12dd0c0`. Migration checks passed on commit `ccb03eb15226d243f2a3321973e2650c1f637cf3`; the complete invitation implementation is awaiting its own CI result.
 - Follow-up hardening: successful invitation issuance now uses Post/Redirect/Get, preventing a browser refresh from repeating the creation POST. The raw token is handed to the first redirected GET through a short-lived session value and removed from the session when displayed; a subsequent refresh does not display it again. A regression test checks the redirect, one-time display, and single invitation record.
 - Added persistent invitation-attempt throttling: up to 10 POST attempts per network address in a 15-minute rolling window. Only an HMAC digest of the server-provided remote address is stored; raw IP addresses and submitted tokens are not recorded. Attempts older than 24 hours are pruned during new submissions. Requests over the limit receive HTTP 429 with a wait message.
-- Remaining before production consideration: concurrency tests against PostgreSQL, full CI verification for the latest commits, and a configured secure invitation-delivery process. The token display remains a development/owner handoff, not an email workflow.
+- Remaining before production consideration: concurrency tests against PostgreSQL, full CI verification for the latest commits, and a configured secure invitation-delivery process.
+
+### ETG profile permission-boundary hardening (2026-12-27)
+
+- ETG self-service profile forms may update display name, job title, biography, language and time zone only.
+- A user-supplied division value is ignored. The profile now displays division labels derived from server-controlled ETG division groups; global ETG administrators see the full division list.
+- Regression tests verify that a staff user cannot assign themselves a division by editing their profile and that only a granted division is displayed.
+- This is a display/authorization clarity improvement; actual endpoint authorization continues to rely on `has_division_access` and scoped group checks, not profile text.
+ The token display remains a development/owner handoff, not an email workflow.
