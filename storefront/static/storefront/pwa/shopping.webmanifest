@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "Enock Shopping Center",
+  "short_name": "Enock Shop",
+  "description": "Shop. Sell. Discover.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {"src": "/static/storefront/pwa/shopping-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}
