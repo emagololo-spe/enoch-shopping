@@ -111,3 +111,5 @@ Status: first-pass source review; browser/device visual verification and automat
 - The seller upload endpoint now also requires a non-empty ClamAV scanner host and checks that the configured maximum image size does not exceed the scanner's maximum accepted file size. This avoids accepting images that the configured worker cannot scan.
 - Added explicit image/video upload size defaults in settings (5 MiB images, 100 MiB videos); these are limits, not evidence that storage or scanning services are provisioned.
 - Added a regression test for a missing scanner host. Uploads remain disabled by default and should stay disabled until the dedicated worker is deployed and its heartbeat/health is monitored.
+
+- Product-image association now also checks the upload's recorded `catalog_product` parent and exact product ID. A seller cannot reuse one released image across different listings, even when they own both products.
