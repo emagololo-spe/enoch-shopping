@@ -57,6 +57,7 @@
       {% if can_view_health_centre %}<a class="side-link" href="/business-os/health/"><i class="fa-solid fa-heart-pulse"></i> Application Health &amp; Quality</a>{% endif %}
       <a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a>
       <a class="side-link" href="/business-os/tasks/"><i class="fa-solid fa-list-check"></i> Staff Tasks</a>
+      <a class="side-link" href="/business-os/objectives/"><i class="fa-solid fa-bullseye"></i> Strategic Objectives</a>
       <a class="side-link" href="/business-os/people/"><i class="fa-solid fa-calendar-check"></i> Attendance &amp; Leave</a>
       {% if request.user.is_superuser %}<a class="side-link" href="/business-os/performance/"><i class="fa-solid fa-chart-column"></i> Staff Performance Reports</a>{% endif %}
       <a class="side-link" href="/business-os/financial-control/"><i class="fa-solid fa-chart-line"></i> ETG Financial Control</a>
@@ -85,7 +86,7 @@
       <details class="module-list" id="mobile-modules">
         <summary>Open ETG navigation and divisions</summary>
         <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}
-        <a class="side-link" href="/business-os/">Business OS</a><a class="side-link" href="/business-os/tasks/">Staff Tasks</a>
+        <a class="side-link" href="/business-os/">Business OS</a><a class="side-link" href="/business-os/tasks/">Staff Tasks</a><a class="side-link" href="/business-os/objectives/">Strategic Objectives</a>
         <a class="side-link" href="/business-os/financial-control/">ETG Financial Control</a>
         <a class="side-link" href="/business-os/finance-operations/">Refund &amp; Payout Queues</a>
         <a class="side-link" href="/business-os/ledger-reconciliation/">Ledger Reconciliation</a>
