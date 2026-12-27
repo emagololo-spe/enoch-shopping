@@ -89,3 +89,13 @@ For an order with items from different sellers, create a seller-scoped fulfilmen
 - A dedicated `/api/sellers/{id}/store-location/` endpoint exposes exact location only to the seller owner and authorised ETG Shopping/Logistics supervisors.
 - Location edits remain restricted to the seller owner or Shopping supervisor; verification is a separate audited supervisor action.
 - Automated tests cover public response redaction and cross-customer denial.
+
+## Owner-managed tariff configuration foundation (partial)
+- Added `shipping.DeliveryTariff` and migration `shipping.0015_delivery_tariff`.
+- Tariffs store a zone, three-letter currency, base fee, per-kilometre rate, minimum fee, maximum service distance and effective dates.
+- New tariffs default to inactive; no tariff is silently activated and no public rates are hardcoded.
+- Django admin tariff management is restricted to Group Owner/superuser. Admin changes are recorded through Django's admin log.
+- Model validation and database constraints reject negative prices and non-positive distance limits.
+- Automated model tests cover valid UGX configuration, negative values, invalid currency/date range and distance limits.
+- This is configuration only: no quote endpoint, route-provider call, order delivery leg, accepted quote snapshot or checkout charge has been connected yet.
+
