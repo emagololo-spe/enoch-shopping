@@ -503,6 +503,112 @@ def etg_invitation_accept(request):
     return render(request, "users/etg_invitation_accept.html")
 
 
+@login_required(login_url="/etg/login/")
+def etg_staff_task_centre(request):
+    """Owner-managed ETG tasks; assigned staff may update only their own task status."""
+    from django.core.exceptions import PermissionDenied, ValidationError
+    from django.db import transaction
+    from django.shortcuts import get_object_or_404
+    from django.utils import timezone
+    from .access_control import DIVISIONS, has_division_access
+    from .models import ETGStaffTask, ETGStaffTaskEvent
+
+    if not request.user.is_staff or not request.user.is_active:
+        raise PermissionDenied
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+        if action == "create":
+            if not request.user.is_superuser:
+                raise PermissionDenied
+            title = (request.POST.get("title") or "").strip()
+            description = (request.POST.get("description") or "").strip()
+            division = (request.POST.get("division") or "").strip()
+            assignee_id = (request.POST.get("assigned_to") or "").strip()
+            priority = (request.POST.get("priority") or ETGStaffTask.Priority.NORMAL).strip()
+            due_date_raw = (request.POST.get("due_date") or "").strip()
+            valid_divisions = {slug for slug, _label in DIVISIONS}
+            if not title or len(title) > 180 or len(description) > 3000 or division not in valid_divisions or priority not in ETGStaffTask.Priority.values:
+                django_messages.error(request, "Check the task title, description, division and priority.")
+                return redirect("etg_staff_task_centre")
+            assignee = get_object_or_404(User, pk=assignee_id, is_staff=True, is_active=True)
+            if not has_division_access(assignee, division, "staff"):
+                django_messages.error(request, "The selected staff member does not have staff-level access to that division.")
+                return redirect("etg_staff_task_centre")
+            due_date = None
+            if due_date_raw:
+                try:
+                    due_date = timezone.datetime.strptime(due_date_raw, "%Y-%m-%d").date()
+                except ValueError:
+                    django_messages.error(request, "Enter a valid due date.")
+                    return redirect("etg_staff_task_centre")
+            with transaction.atomic():
+                task = ETGStaffTask.objects.create(
+                    title=title, description=description, division=division,
+                    assigned_to=assignee, created_by=request.user,
+                    priority=priority, due_date=due_date,
+                )
+                ETGStaffTaskEvent.objects.create(
+                    task=task, actor=request.user, action="created",
+                    new_status=task.status, note="Task created and assigned.",
+                )
+            django_messages.success(request, f"Task assigned to {assignee.username}.")
+            return redirect("etg_staff_task_centre")
+
+        if action == "update_status":
+            task = get_object_or_404(ETGStaffTask.objects.select_for_update(), pk=request.POST.get("task_id"))
+            if task.assigned_to_id != request.user.pk and not request.user.is_superuser:
+                raise PermissionDenied
+            new_status = (request.POST.get("status") or "").strip()
+            allowed_statuses = {
+                ETGStaffTask.Status.TODO,
+                ETGStaffTask.Status.IN_PROGRESS,
+                ETGStaffTask.Status.BLOCKED,
+                ETGStaffTask.Status.COMPLETED,
+            }
+            if new_status not in allowed_statuses:
+                django_messages.error(request, "Choose a valid task progress status.")
+                return redirect("etg_staff_task_centre")
+            note = (request.POST.get("note") or "").strip()
+            if len(note) > 1000:
+                django_messages.error(request, "Progress note must be 1,000 characters or fewer.")
+                return redirect("etg_staff_task_centre")
+            with transaction.atomic():
+                previous_status = task.status
+                task.status = new_status
+                task.completed_at = timezone.now() if new_status == ETGStaffTask.Status.COMPLETED else None
+                task.save(update_fields=("status", "completed_at", "updated_at"))
+                if previous_status != new_status or note:
+                    ETGStaffTaskEvent.objects.create(
+                        task=task, actor=request.user, action="status_updated",
+                        previous_status=previous_status, new_status=new_status, note=note,
+                    )
+            django_messages.success(request, "Task progress updated.")
+            return redirect("etg_staff_task_centre")
+
+        django_messages.error(request, "Choose a valid task action.")
+        return redirect("etg_staff_task_centre")
+
+    if request.user.is_superuser:
+        tasks = ETGStaffTask.objects.select_related("assigned_to", "created_by").all()
+        staff_members = User.objects.filter(is_staff=True, is_active=True).order_by("username")
+    else:
+        tasks = ETGStaffTask.objects.filter(assigned_to=request.user).select_related("assigned_to", "created_by")
+        staff_members = User.objects.none()
+    tasks = tasks.order_by("due_date", "-created_at", "-pk")[:200]
+    task_ids = [task.pk for task in tasks]
+    events = ETGStaffTaskEvent.objects.filter(task_id__in=task_ids).select_related("actor", "task").order_by("-occurred_at")[:100]
+    return render(request, "users/etg_staff_task_centre.html", {
+        "tasks": tasks,
+        "staff_members": staff_members,
+        "divisions": DIVISIONS,
+        "events": events,
+        "status_choices": ETGStaffTask.Status.choices,
+        "priority_choices": ETGStaffTask.Priority.choices,
+        "can_assign_tasks": request.user.is_superuser,
+    })
+
+
 @login_required
 @require_POST
 def etg_staff_offboard(request, user_id):
