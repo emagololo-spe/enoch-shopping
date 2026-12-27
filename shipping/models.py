@@ -611,3 +611,40 @@ class OrderDeliveryLeg(models.Model):
     def __str__(self):
         return f"Order #{self.order_id} delivery from {self.seller_id}: {self.currency} {self.fee}"
 
+
+
+class DeliveryPartnerApplication(models.Model):
+    """Self-service application to join ETG's independent delivery network."""
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        SUSPENDED = "suspended", "Suspended"
+
+    class TransportMode(models.TextChoices):
+        MOTORCYCLE = "motorcycle", "Motorcycle"
+        BICYCLE = "bicycle", "Bicycle"
+        CAR = "car", "Car"
+        VAN = "van", "Van"
+        WALKING = "walking", "Walking"
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="delivery_partner_application")
+    full_name = models.CharField(max_length=160)
+    phone = models.CharField(max_length=40)
+    transport_mode = models.CharField(max_length=16, choices=TransportMode.choices)
+    service_area = models.CharField(max_length=160)
+    licence_number = models.CharField(max_length=80, blank=True)
+    vehicle_registration = models.CharField(max_length=40, blank=True)
+    terms_accepted = models.BooleanField(default=False)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    submitted_at = models.DateTimeField(default=timezone.now)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="delivery_partner_applications_reviewed")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.CharField(max_length=1000, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at", "-pk"]
+        constraints = [models.CheckConstraint(condition=models.Q(terms_accepted=True), name="ship_partner_terms_accepted")]
+
+    def __str__(self):
+        return f"{self.full_name} — {self.get_status_display()}"
