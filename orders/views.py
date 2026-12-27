@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from catalog.models import Product
 from payments.models import Payment
-from shipping.models import Shipment, ShipmentEvent, SellerItemFulfilment, SellerItemFulfilmentEvent
+from shipping.models import Shipment, ShipmentEvent, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryQuote, OrderDeliveryLeg
 from commissions.models import RefundAdjustment
 from group_finance.permissions import ETGFinanceSupervisorPermission
 from users.access_control import has_division_access
@@ -103,7 +103,68 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             subtotal += product.price * quantity
             prepared.append((product, quantity))
 
-        shipping_fee = Decimal("0.00")
+        # Marketplace seller items require one current, customer-owned quote per seller.
+        # Platform-owned catalogue items do not have seller collection points yet.
+        seller_ids = {product.seller_id for product, _quantity in prepared if product.seller_id}
+        raw_quote_references = request.data.get("delivery_quote_references", [])
+        if not isinstance(raw_quote_references, list):
+            return Response({"detail": "delivery_quote_references must be a list of quote references."}, status=400)
+        if len(raw_quote_references) != len(seller_ids):
+            if seller_ids:
+                return Response(
+                    {"detail": "A valid delivery quote is required for each marketplace seller. Create one quote per seller and submit its reference."},
+                    status=400,
+                )
+            if raw_quote_references:
+                return Response({"detail": "No delivery quotes are needed for this platform-owned order."}, status=400)
+
+        quote_references = []
+        try:
+            from uuid import UUID
+            quote_references = [UUID(str(value)) for value in raw_quote_references]
+        except (TypeError, ValueError, AttributeError):
+            return Response({"detail": "One or more delivery quote references are invalid."}, status=400)
+        if len(set(quote_references)) != len(quote_references):
+            return Response({"detail": "Duplicate delivery quote references are not allowed."}, status=400)
+
+        delivery_quotes = []
+        if seller_ids:
+            delivery_quotes = list(
+                DeliveryQuote.objects.select_for_update().filter(
+                    reference__in=quote_references,
+                    customer=request.user,
+                    expires_at__gt=timezone.now(),
+                    currency=currency,
+                ).select_related("seller", "delivery_location")
+            )
+            if len(delivery_quotes) != len(quote_references):
+                return Response({"detail": "A delivery quote is missing, expired, already used, or belongs to another customer/currency."}, status=400)
+            quotes_by_seller = {quote.seller_id: quote for quote in delivery_quotes}
+            if len(quotes_by_seller) != len(delivery_quotes) or set(quotes_by_seller) != seller_ids:
+                return Response({"detail": "Provide exactly one valid delivery quote for each seller in this order."}, status=400)
+
+            location_ids = {quote.delivery_location_id for quote in delivery_quotes}
+            if len(location_ids) != 1:
+                return Response({"detail": "All seller delivery quotes must use the same customer delivery location."}, status=400)
+            for quote in delivery_quotes:
+                seller = quote.seller
+                location = quote.delivery_location
+                if (
+                    seller.status != "verified"
+                    or not seller.store_location_verified
+                    or seller.store_latitude != quote.origin_latitude
+                    or seller.store_longitude != quote.origin_longitude
+                    or not location.gps_consent
+                    or location.latitude != quote.destination_latitude
+                    or location.longitude != quote.destination_longitude
+                    or location.address.strip().casefold() != address.casefold()
+                ):
+                    return Response(
+                        {"detail": "A seller or delivery location changed after quotation. Please request fresh delivery quotes."},
+                        status=400,
+                    )
+
+        shipping_fee = sum((quote.fee for quote in delivery_quotes), Decimal("0.00"))
         tax = Decimal("0.00")
         order = Order.objects.create(
             user=request.user, currency=currency or "UGX", subtotal=subtotal,
@@ -111,6 +172,15 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             shipping_address=address, shipping_country=country,
             payment_method=payment_method, notes=notes,
         )
+        for quote in delivery_quotes:
+            OrderDeliveryLeg.objects.create(
+                order=order,
+                seller=quote.seller,
+                quote=quote,
+                currency=quote.currency,
+                distance_km=quote.distance_km,
+                fee=quote.fee,
+            )
         OrderTaxSnapshot.objects.create(
             order=order,
             jurisdiction_country=country,
