@@ -1,17 +1,20 @@
 {
-  "name": "ETG Django Development",
+  "name": "ETG and Enock Shopping - Codespaces",
   "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
   "containerEnv": {
-    "DEBUG": "True"
+    "DEBUG": "True",
+    "TIME_ZONE": "Africa/Kampala"
   },
   "forwardPorts": [8000],
   "portsAttributes": {
     "8000": {
-      "label": "ETG Django development server",
-      "onAutoForward": "notify"
+      "label": "ETG and Enock Shopping",
+      "onAutoForward": "openBrowser",
+      "visibility": "private"
     }
   },
   "postCreateCommand": "python -m pip install --upgrade pip && python -m pip install -r requirements.txt",
+  "postStartCommand": "bash .devcontainer/start-dev-server.sh",
   "customizations": {
     "vscode": {
       "extensions": [
