@@ -420,7 +420,7 @@ def page(request, template):
 
 
 
-@staff_member_required
+@staff_member_required(login_url="/etg/login/")
 @ensure_csrf_cookie
 def etg_dashboard(request):
     """
@@ -963,7 +963,7 @@ def staff_infrastructure_operations_center(request):
     })
 
 
-@staff_member_required
+@staff_member_required(login_url="/etg/login/")
 def etg_account_profile(request):
     """Group-level profile; deliberately independent of marketplace customer/seller profiles."""
     from users.models import ETGAccountProfile
