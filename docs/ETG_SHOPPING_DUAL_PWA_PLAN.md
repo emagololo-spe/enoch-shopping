@@ -215,3 +215,20 @@ This section defines the next staff-onboarding increment. It is a design specifi
 - Add tests for owner-only issuance/revocation, invalid/expired/revoked/used tokens, token hashing, email mismatch, existing marketplace-account preservation, no superuser escalation, concurrent single-use acceptance, password validation and audit completeness.
 - Keep invitation delivery disabled until a verified email provider is configured. In development, expose the generated link only to the owner through a clearly marked local-only flow.
 - Keep ETG login, marketplace login, and host-scoped sessions separate. A separate invitation does not by itself create an independent user database.
+
+
+## ETG staff invitations — implementation progress (2026-12-27)
+
+Implemented on branch `solid-invention`:
+
+- Added `ETGStaffInvitation` and append-only `ETGStaffInvitationEvent` models with unique SHA-256 token digest, normalized email, division, role, issuer, expiry, acceptance and revocation fields.
+- Added migration `0006_etg_staff_invitations.py`.
+- Added owner-only service functions to issue, revoke and accept invitations. Raw high-entropy tokens are returned only at issuance; only their digest is persisted.
+- Acceptance requires an authenticated active account with a verified email matching the invitation. It uses a database transaction and row lock, preserves the existing marketplace role, never grants superuser status, activates only `is_staff`, and assigns only the invited division group.
+- Added the owner access-centre invitation form, pending invitation list and revocation action. The one-time token is shown to the owner in the issuance response; no automatic email provider is configured.
+- Added a signed-in invitation acceptance form where the invitee submits the token in a POST body rather than placing it in a URL.
+- Added service and page tests for hashing, owner-only issuance, email matching, verified email, single-use acceptance, expiry, revocation, division scoping, marketplace role preservation and immutable audit events.
+
+Security limitation: the invitee must already have an account and must verify its email before accepting. The invitation flow does not create accounts or send email. This avoids silently creating or elevating accounts before identity is established. The new migration must be applied in the development Codespace before testing these pages. Do not apply it to production until the full CI suite passes and deployment is explicitly approved.
+
+Verification: the previous baseline CI suite passed on commit `11d3450da06075ad886ae7e72d8a6dbcb12dd0c0`. Migration checks passed on commit `ccb03eb15226d243f2a3321973e2650c1f637cf3`; the complete invitation implementation is awaiting its own CI result.
