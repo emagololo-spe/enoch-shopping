@@ -187,9 +187,9 @@ class CustomerDeliveryQuoteApiTests(APITestCase):
 
 class DeliveryQuoteSnapshotImmutabilityTests(TestCase):
     def test_existing_quote_cannot_be_updated_or_deleted(self):
-        customer = User.objects.create_user(username="quote-immutable-customer")
-        seller_user = User.objects.create_user(username="quote-immutable-seller")
-        verifier = User.objects.create_superuser(username="quote-immutable-verifier")
+        customer = User.objects.create_user(username="quote-immutable-customer", email="quote-immutable-customer@example.test")
+        seller_user = User.objects.create_user(username="quote-immutable-seller", email="quote-immutable-seller@example.test")
+        verifier = User.objects.create_superuser(username="quote-immutable-verifier", email="quote-immutable-verifier@example.test")
         seller = SellerProfile.objects.create(
             user=seller_user,
             store_name="Immutable Quote Store",
