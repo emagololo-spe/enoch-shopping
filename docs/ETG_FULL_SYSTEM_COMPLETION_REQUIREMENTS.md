@@ -45,7 +45,7 @@ A requirement is not complete merely because a page, model, button or placeholde
 - [ ] Search, notifications, messages, preferences, help/support and accessibility workflows completed.
 
 ### Gate 2 — Business OS, roles and governance
-- [ ] Division directory and scoped dashboards for every approved division.
+- [ ] Division directory and scoped dashboards for every approved division.\n- [ ] Strategic objective register, accountable division owners, target dates, progress updates and append-only activity history (initial owner-led slice implemented; broader annual planning and approval workflow remain).
 - [ ] Role matrix for viewer, staff, supervisor, division owner and group administrator.
 - [ ] Every sensitive view/API checks authorization server-side and has negative tests.
 - [ ] Access grants/revocations, policy changes and administrative actions audited.
