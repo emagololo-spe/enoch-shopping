@@ -111,3 +111,31 @@ def accept_staff_invitation(*, user, token):
         note=f"Staff access activated for user_id={user.pk}",
     )
     return invitation
+
+INVITATION_ATTEMPT_LIMIT = 10
+INVITATION_ATTEMPT_WINDOW = timedelta(minutes=15)
+
+
+def record_invitation_attempt(*, remote_addr):
+    """Record a token submission and return False once the IP exceeds its window limit.
+
+    Only an HMAC digest of the network address is persisted; raw IP addresses are
+    never stored in the invitation-attempt table. REMOTE_ADDR must be supplied by
+    the web server, not copied from an untrusted forwarded header.
+    """
+    import hmac
+    from django.conf import settings
+    from .models import ETGInvitationAttempt
+
+    address = (remote_addr or "unknown").strip()[:128]
+    digest = hmac.new(
+        settings.SECRET_KEY.encode("utf-8"), address.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    now = timezone.now()
+    cutoff = now - INVITATION_ATTEMPT_WINDOW
+    ETGInvitationAttempt.objects.filter(occurred_at__lt=now - timedelta(days=1)).delete()
+    recent_count = ETGInvitationAttempt.objects.filter(
+        remote_hash=digest, occurred_at__gte=cutoff
+    ).count()
+    ETGInvitationAttempt.objects.create(remote_hash=digest)
+    return recent_count < INVITATION_ATTEMPT_LIMIT
