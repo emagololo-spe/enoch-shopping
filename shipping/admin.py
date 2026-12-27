@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
+from .models import DeliveryPartnerApplication, OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 
 
 @admin.register(ShippingZone)
@@ -265,3 +265,20 @@ class OrderDeliveryLegAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
+
+
+@admin.register(DeliveryPartnerApplication)
+class DeliveryPartnerApplicationAdmin(admin.ModelAdmin):
+    list_display = ["full_name", "phone", "transport_mode", "service_area", "status", "submitted_at"]
+    list_filter = ["status", "transport_mode", "submitted_at"]
+    search_fields = ["full_name", "phone", "service_area", "user__username"]
+    readonly_fields = ["user", "full_name", "phone", "transport_mode", "service_area", "licence_number", "vehicle_registration", "terms_accepted", "submitted_at", "reviewed_by", "reviewed_at", "review_note"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
