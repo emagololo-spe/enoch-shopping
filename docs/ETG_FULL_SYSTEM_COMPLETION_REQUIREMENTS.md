@@ -1,0 +1,137 @@
+# ETG Full-System Completion Requirements
+
+**Parent company:** ELEVATE TECHNOLOGIES GROUP (ETG)  
+**Brand promise:** Elevating the World Through Technology.  
+**Repository:** https://github.com/emagololo-spe/enoch-shopping  
+**Active development branch:** solid-invention  
+**Deployment target:** Render (production changes require separate approval)
+
+## Purpose and completion rule
+
+This register is the master acceptance checklist for completing the ETG group platform and its products. The existing dashboard image-parity checklist remains the detailed visual reference. This file groups all work into verifiable delivery gates.
+
+A requirement is not complete merely because a page, model, button or placeholder exists. Mark it **Complete** only when its workflow works end-to-end, permissions and failure cases are tested, documentation is current, and the exact branch commit passes CI. Mark provider, legal, domain, hardware or operational dependencies **External dependency** until actually provisioned and verified. Never represent planned integrations or divisions as live.
+
+## Product and identity boundaries
+
+- ETG is the parent-company Business OS and group workspace.
+- Enock Shopping is a separate marketplace product with its own customer/seller experience, catalogue, cart, orders, profile and support.
+- Other ETG products/divisions must have clear ownership, separate navigation and scoped permissions.
+- Current ETG and Shopping login experiences and profiles are distinct, but the Django user identity table is shared. Do not claim independent identity databases until deliberately migrated and tested.
+- Keep ETG and Shopping installable as separate PWAs on separate HTTPS hostnames when domains are configured.
+- Offline mode is limited to safe app-shell/public data and clearly marked local drafts. Payments, checkout, account changes, staff approvals, private messages, finance and privileged actions remain online-only.
+- A queued shopping action is not an order, stock reservation or payment until server acceptance.
+
+## Delivery gates
+
+### Gate 0 — Source, database and release safety
+- [ ] Exact branch/commit and CI status tracked for every change.
+- [ ] Reproducible Codespaces setup and complete hosting requirements maintained.
+- [ ] Django system checks, migration drift checks and full automated tests pass.
+- [ ] Current and legacy database schemas, migrations, backups and restore paths documented.
+- [ ] Legacy `shop_*` data migration mapped and rehearsed on restored disposable copies.
+- [ ] Production PostgreSQL state inspected read-only; no production migration without owner approval.
+- [ ] Build/deploy workflow cannot silently run unreviewed migrations.
+- [ ] Release, rollback and smoke-test instructions documented.
+
+### Gate 1 — ETG corporate workspace and identity
+- [ ] ETG dashboard matches every element in `ETG_IMAGE_DASHBOARD_PARITY_CHECKLIST.md`.
+- [ ] Separate ETG and Shopping navigation, login pages, profile records, manifests, service-worker caches and host-only sessions verified on configured HTTPS domains.
+- [ ] Staff onboarding, invitation, verified-email acceptance, revocation, expiry, audit and recovery workflows tested.
+- [ ] Owner and group-administrator responsibilities are explicit; emergency access and recovery are documented.
+- [ ] MFA/2FA, secure recovery, session management and suspicious-login controls implemented.
+- [ ] Profile data cannot grant access; division memberships come only from approved access-control operations.
+- [ ] Staff directory, job/position records, onboarding/offboarding and account deactivation controls completed.
+- [ ] Search, notifications, messages, preferences, help/support and accessibility workflows completed.
+
+### Gate 2 — Business OS, roles and governance
+- [ ] Division directory and scoped dashboards for every approved division.
+- [ ] Role matrix for viewer, staff, supervisor, division owner and group administrator.
+- [ ] Every sensitive view/API checks authorization server-side and has negative tests.
+- [ ] Access grants/revocations, policy changes and administrative actions audited.
+- [ ] Approval workflows support maker/checker separation for high-risk operations.
+- [ ] Central configuration, feature flags, product registry and operating procedures.
+- [ ] Application Health & Quality Centre aggregates safe runtime checks and CI status; it cannot execute arbitrary shell/code or self-deploy.
+- [ ] Operational incident, escalation, service-status and maintenance workflows.
+
+### Gate 3 — Enock Shopping marketplace
+- [ ] Customer registration, email/phone verification, sign-in, profile, privacy and account recovery.
+- [ ] Seller application, identity/business verification, approval, store setup and suspension.
+- [ ] Product catalogue, images, moderation, search, categories, stock and pricing.
+- [ ] Cart, checkout, order creation, stock reservation, idempotency and order lifecycle.
+- [ ] Delivery addresses/pins, fulfilment, shipment tracking, proof of delivery and exceptions.
+- [ ] Customer/seller messaging, notifications, reviews, returns, refunds and disputes.
+- [ ] Mobile-first responsive UI, accessible forms, low-bandwidth performance and PWA offline boundaries.
+- [ ] No live checkout until the complete order, inventory, provider and reconciliation gates pass.
+
+### Gate 4 — Finance, payments and Commission Exchange
+- [ ] Provider sandbox and production onboarding, secure credentials and signed webhook verification.
+- [ ] Idempotent payment intents, callback validation, reconciliation and refunds/reversals.
+- [ ] Immutable, currency-aware ledgers separating customer funds, seller liabilities and ETG revenue.
+- [ ] Explicit, approved commission agreements; no implicit default rates.
+- [ ] Seller settlement eligibility, payout approval, provider confirmation and statements.
+- [ ] Wallet, withdrawals, chargebacks, disputes, financial audit and fraud controls.
+- [ ] Maker/checker approvals, limits, exception queues and daily reconciliation.
+- [ ] Tax, accounting and regulatory review for Uganda and each later market.
+
+### Gate 5 — Group divisions and product portfolio
+- [ ] Business software: POS, inventory, purchasing, supplier/customer management, invoices and branches.
+- [ ] AI and automation: consent, data minimisation, division scopes, audit, rate limits, provider readiness and human approval for high-impact actions.
+- [ ] Education: course catalogue, enrolment, progress, assessments, certificates and instructor tools.
+- [ ] Digital services and marketing: service listings, bookings, contracts, delivery, billing and support.
+- [ ] Advertising: advertiser onboarding, moderation, rights, campaign delivery, billing, reporting and abuse controls.
+- [ ] Media/TV/radio/music/video: licensed content, rights, schedules, moderation, streaming and takedown workflows.
+- [ ] Logistics/transport: carrier onboarding, dispatch, tracking, delivery evidence, fleet and exception management.
+- [ ] International trade: verified parties, supplier/buyer due diligence, trade documents, compliance, contracts and logistics.
+- [ ] Global Connect: provider-specific OAuth, least-privilege scopes, secure token storage, health checks, revoke and audit.
+- [ ] Hardware and infrastructure: device management, support lifecycle, network operations and safe pilots.
+- [ ] Each division is labelled Planned/Partial/Live based on actual verified capability.
+
+### Gate 6 — Shared platform, reliability and security
+- [ ] API versioning, authentication, throttling, object-level authorization and documentation.
+- [ ] Central audit events, structured logs, monitoring, alerting and privacy-safe diagnostics.
+- [ ] Private object storage, malware scanning, quarantine, moderation, retention and deletion.
+- [ ] Background worker lifecycle, retries, idempotency, dead-letter handling and monitoring.
+- [ ] Database backups, tested restore, disaster recovery and recovery-time objectives.
+- [ ] Threat model, security testing, dependency review, secret scanning and incident response.
+- [ ] Privacy notices, consent, data access/export, correction, deletion and retention controls.
+- [ ] Accessibility, localisation, Uganda-first currency/time zone and low-bandwidth resilience.
+- [ ] Performance, load, concurrency and browser/device compatibility testing.
+
+### Gate 7 — Hosting, launch and operating readiness
+- [ ] Domain ownership and DNS for ETG and Shopping hostnames.
+- [ ] TLS/HTTPS, security headers, environment variables, database and object storage verified.
+- [ ] Email/SMS, payment, identity, maps, logistics, streaming and other providers configured only after onboarding.
+- [ ] Production migrations reviewed, backed up, rehearsed and explicitly approved.
+- [ ] Staging smoke tests, rollback plan, monitoring and support ownership.
+- [ ] Uganda pilot, merchant/customer feedback, incident exercises and acceptance sign-off.
+- [ ] Market-by-market legal, privacy, tax, consumer protection, payments and logistics readiness before expansion.
+
+## Current known status (2026-12-27)
+
+### Implemented foundations (not all yet CI-verified on latest branch tip)
+- Django modular-monolith foundation, ETG dashboard and Enock Shopping marketplace.
+- Separate ETG/Shopping host-routing and PWA foundations; independent HTTPS domains are not configured.
+- ETG staff login gate, group profile record and division-scoped access-control foundations.
+- Owner-issued, single-use invitation model/service/UI, token hashing, verified-email acceptance, audit events, revocation, one-time token display and persistent attempt throttling.
+- Latest ETG profile hardening ignores user-supplied division claims and displays only server-granted divisions.
+- Customer privacy/support, media quarantine, seller image moderation, logistics and other domain foundations are documented in the existing specialist checklists.
+- GitHub Actions checks include Django system check, migration consistency and automated tests.
+
+### Known incomplete or blocked
+- Latest CI for commit `a6966a03c535a9fe871244915d81110c0152b3b1` was still running when this register was created; do not claim the latest tests passed until completed.
+- The current app migration baseline has been tested on a fresh disposable database, but legacy `shop_*` data transfer and production PostgreSQL state are unresolved.
+- Separate ETG and Shopping account experiences do not yet mean separate user tables/password identities.
+- Production domains, provider credentials, secure invitation email, object storage/scanner, live payments, live media, maps/streaming and carrier connections require external setup.
+- PostgreSQL concurrency tests for invitation single-use and other financial/inventory workflows remain required.
+- Full division-specific dashboards, complete governance/approval, MFA, health centre, finance settlement and many portfolio products remain incomplete.
+- Do not deploy, migrate production, activate checkout/payments or publish external integrations without explicit approval and completed safety gates.
+
+## Working method
+1. Read this register and the specialist docs before each new development increment.
+2. Select one small, high-value vertical slice with customer and owner benefits.
+3. Inspect the existing implementation before editing; avoid duplicate models/routes.
+4. Implement complete code plus regression tests and update requirements/docs.
+5. Commit to `solid-invention`; verify the exact commit with GitHub Actions.
+6. Record completed, partial, planned and external dependencies honestly.
+7. Continue to the next unfinished dependency. Do not mark the entire system complete until all applicable gates have passed and external launch prerequisites are satisfied.
