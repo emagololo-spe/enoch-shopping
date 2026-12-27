@@ -3713,3 +3713,17 @@ Added a read-only ETG staff directory to the owner-only Division Access Control 
 - Added a regression test for the ETG staff directory: only active staff accounts are listed, and safe ETG job-title/division fields render; inactive staff and ordinary marketplace customers are excluded.
 - These changes are committed on `solid-invention`. CI must complete successfully on the new branch HEAD before this repair is considered verified. No production database, migration, deployment, or payment setting was changed.
 
+
+
+## ETG staff profile management — first implementation (2026-12-27)
+
+- Added an owner-only staff profile update endpoint at `/business-os/staff/<user_id>/profile/`, linked from the Division Access Control Centre.
+- The editor changes only ETG profile display name, job title, division (validated against the central ETG division registry), and short biography.
+- Updates are POST-only, CSRF-protected by Django middleware, restricted to the Django superuser/group owner, performed atomically, and recorded in Django's administrative LogEntry audit history when values change.
+- The workflow does not edit username, email, password, marketplace role, `is_staff`, `is_active`, `is_superuser`, or ETG access groups. It does not delete or suspend accounts or modify marketplace records.
+- Added regression tests for successful audited updates, non-owner denial, and invalid division rejection. CI must pass on the latest commit before this milestone is considered verified.
+- No model or migration changes, production database changes, deployment, or payment activation.
+
+### Follow-up boundary
+
+Staff suspension/offboarding remains a separate workflow. It must preserve the shared marketplace account and related records, revoke ETG group access with an audit event, prevent self-lockout and last-superuser removal, and require explicit owner confirmation. Do not implement account deletion as offboarding.
