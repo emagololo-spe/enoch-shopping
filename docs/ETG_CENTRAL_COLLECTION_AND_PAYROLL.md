@@ -1,0 +1,60 @@
+# ETG central collections, seller settlement and staff payroll
+
+## Commercial funds route
+
+Enock Shopping uses a central-collection model. Marketplace payment requests are sent through ETG's configured merchant credentials. The selected merchant account is the collection destination; seller split-payment or seller-controlled merchant routing is not used at checkout.
+
+1. Customer checks out and chooses MTN MoMo, Airtel Money or card.
+2. The order is created as pending and stock is reserved.
+3. The payment service creates one payment record per order and sends the collection request using ETG's merchant credentials.
+4. The order remains pending until the provider confirms the exact amount, currency and external reference.
+5. On verified success, the order is marked paid, stock reservations are consumed, and immutable commission snapshots are created for eligible verified sellers with approved commission agreements.
+6. The group-finance ledger records gross proceeds as a clearing asset, seller net earnings as a seller liability, and ETG commission as platform income.
+7. Sellers request withdrawals against approved, unreversed earnings. Finance reviews each request, checks refunds and liabilities, and records the externally completed payout with provider reference and settlement evidence. The payout journal reduces seller liability and central clearing.
+
+Platform-owned products do not create seller commission liabilities. Refunds must be provider-confirmed and posted as reversals before the available seller balance is calculated.
+
+## Important payment readiness limits
+
+- Provider credentials are environment configuration only; never place secrets in source, database fields, GitHub, or support messages.
+- The configured provider merchant account is the central collection endpoint. The application does not currently initiate seller disbursements automatically.
+- The payment webhook endpoint deliberately fails closed until provider-specific webhook signature/authentication and replay protection are implemented.
+- The current status-refresh implementation supports MTN MoMo; Airtel Money and card confirmation need provider-specific status/webhook verification before those methods can be advertised as fully live.
+- A provider request being accepted or a customer seeing a payment prompt is not proof of payment. Do not mark an order paid without authenticated, amount/currency/reference-matched confirmation.
+- Reconcile provider settlements against the central merchant statement and marketplace clearing ledger. Do not pay sellers from unverified order totals.
+- Test sandbox credentials and settlement statements before enabling live collection. Production activation and database migrations require the owner's separate approval.
+
+## Employee account and payroll route
+
+Every recruited ETG employee uses their existing ETG staff user account. Payroll records reference that same staff user; no duplicate payroll login is created.
+
+### Employee payout destination
+- Staff submits a payout method and masked display destination at PUT /api/admin/group-finance/staff/payment-profile/.
+- Full bank account numbers, full phone numbers, mobile-money PINs, OTPs and passwords are not stored by this feature.
+- Finance supervisor verifies the destination through the payout provider or bank onboarding process and records its opaque recipient reference at POST /api/admin/group-finance/staff/payment-profiles/{user_id}/verify/.
+- A staff member changing the masked destination automatically loses its previous verification and requires a new independent review.
+
+### Salary terms and payroll
+- Finance staff records salary terms at POST /api/admin/group-finance/staff/compensation/.
+- Another Finance supervisor approves the terms at POST /api/admin/group-finance/staff/compensation/{id}/approve/.
+- A draft payroll run is generated from approved active monthly salary terms at POST /api/admin/group-finance/payroll/runs/.
+- Payroll approval at POST /api/admin/group-finance/payroll/runs/{id}/approve/ is blocked until every included employee has a Finance-verified payout destination. The creator cannot approve their own run.
+- Each completed salary transfer is recorded at POST /api/admin/group-finance/payroll/lines/{id}/settle/ with a unique provider reference and evidence reference. The payroll creator and approver cannot settle the same run.
+- Payroll events and finance audit records are append-only. A run is marked paid only when every payroll line has evidenced settlement.
+
+### Not yet automated
+Payroll currently records approvals and evidence for transfers completed through a bank or mobile-money provider. It does not yet call a disbursement API or generate a payroll journal. Provider-specific disbursement onboarding, recipient validation, signed callbacks/status reconciliation, maker-checker payment execution, payslips, tax/statutory deductions and payroll journal mapping remain required before automatic salary payment can be enabled.
+
+## New payroll API
+
+| Purpose | Endpoint |
+|---|---|
+| Employee submits masked destination | PUT /api/admin/group-finance/staff/payment-profile/ |
+| Finance verifies destination | POST /api/admin/group-finance/staff/payment-profiles/{user_id}/verify/ |
+| List/create salary terms | GET/POST /api/admin/group-finance/staff/compensation/ |
+| Approve salary terms | POST /api/admin/group-finance/staff/compensation/{id}/approve/ |
+| List/create payroll runs | GET/POST /api/admin/group-finance/payroll/runs/ |
+| Approve payroll run | POST /api/admin/group-finance/payroll/runs/{id}/approve/ |
+| Record evidenced salary payment | POST /api/admin/group-finance/payroll/lines/{id}/settle/ |
+
+All Finance endpoints require the existing Finance division roles. Approvals and settlements require Finance supervisor access. The employee destination endpoint requires an active ETG staff account.
