@@ -496,8 +496,8 @@ class SellerStoreLocationTests(APITestCase):
 
 class SellerStoreLocationPrivacyTests(APITestCase):
     def setUp(self):
-        self.seller_user = User.objects.create_user(username="private-gps-seller")
-        self.other_user = User.objects.create_user(username="private-gps-other")
+        self.seller_user = User.objects.create_user(username="private-gps-seller", email="private-gps-seller@example.test")
+        self.other_user = User.objects.create_user(username="private-gps-other", email="private-gps-other@example.test")
         self.seller = SellerProfile.objects.create(
             user=self.seller_user, store_name="Private GPS Store", store_slug="private-gps-store",
             store_address="Private collection point",
