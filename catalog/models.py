@@ -1,6 +1,8 @@
 
 from decimal import Decimal
 
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import (
     MinValueValidator,
     MaxValueValidator,
@@ -110,3 +112,68 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+
+
+class ProductImage(models.Model):
+    """A catalogue image may reference only a fully released safe media asset."""
+
+    product = models.ForeignKey(
+        Product, on_delete=models.CASCADE, related_name="images",
+    )
+    asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset",
+        on_delete=models.PROTECT,
+        related_name="catalogue_image",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_catalogue_images",
+    )
+    is_primary = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-is_primary", "created_at", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("product",),
+                condition=models.Q(is_primary=True),
+                name="catalog_one_primary_image",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        asset = self.asset
+        if asset.asset_type != asset.AssetType.PRODUCT_IMAGE:
+            raise ValidationError({"asset": "Only product-image media can be attached to a product."})
+        if (
+            asset.processing_status != asset.ProcessingStatus.RELEASED
+            or asset.moderation_status != asset.ModerationStatus.APPROVED
+            or not asset.scanned_at
+            or not asset.moderation_reviewed_at
+            or not asset.released_at
+        ):
+            raise ValidationError({"asset": "The image must pass malware scanning, moderation and release before catalogue use."})
+        if asset.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+            raise ValidationError({"asset": "Only JPEG, PNG and WebP product images are supported."})
+        if asset.storage_backend != "s3-media-quarantine":
+            raise ValidationError({"asset": "The image must remain in the verified private media store."})
+        if self.product.seller_id:
+            seller_user_id = self.product.seller.user_id
+            if asset.owner_id != seller_user_id or self.created_by_id != seller_user_id:
+                raise ValidationError("A seller may attach only their own released image to their product.")
+        else:
+            if not self.created_by_id or not self.created_by.is_staff:
+                raise ValidationError("Only authorised staff may attach images to platform-owned products.")
+            if asset.owner_id not in (None, self.created_by_id):
+                raise ValidationError({"asset": "The platform image owner does not match the authorised staff actor."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Image for {self.product_id} (asset {self.asset_id})"
