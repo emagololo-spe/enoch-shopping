@@ -20,7 +20,7 @@
   <div class="crumb"><a href="/">ETG Workspace</a> / Account / Group Profile</div>
   <div class="intro"><div class="eyebrow">YOUR ETG IDENTITY</div><h1>ETG Group Profile</h1><p>Manage your identity across Enock Technologies Group divisions. This profile is separate from your Enock Shopping customer and seller profiles.</p></div>
   {% if messages %}<ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
-  <div class="notice"><strong><i class="fa-solid fa-shield-halved"></i> Separate profile, shared sign-in.</strong> Your ETG profile does not change your marketplace customer/seller role, store information, orders, wallet or commissions. Group access is granted separately by authorised ETG administrators.</div>
+  <div class="notice"><strong><i class="fa-solid fa-shield-halved"></i> Dedicated staff sign-in and separate group profile.</strong> ETG staff use the ETG sign-in portal. Your group profile does not change your marketplace customer/seller role, store information, orders, wallet or commissions. Group access is granted separately by authorised ETG administrators.</div>
   <div class="grid">
     <aside class="card identity">
       <div class="avatar">{{ etg_profile.display_name|default:request.user.get_full_name|default:request.user.username|slice:":1"|upper }}</div>
