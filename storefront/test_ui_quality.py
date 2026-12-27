@@ -58,3 +58,17 @@ class StorefrontTemplateQualityTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'href="#product-main"')
         self.assertContains(response, 'id="product-main"')
+
+    def test_wishlist_page_exposes_loading_empty_error_and_product_states(self):
+        response = self.client.get(reverse("storefront:wishlist"))
+
+        self.assertEqual(response.status_code, 200)
+        for element_id in (
+            "wishlistLoading",
+            "wishlistEmpty",
+            "wishlistError",
+            "wishlistProductTemplate",
+            "clearWishlistButton",
+        ):
+            with self.subTest(element_id=element_id):
+                self.assertContains(response, f'id="{element_id}"')
