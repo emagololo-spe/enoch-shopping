@@ -42,6 +42,19 @@ Every recruited ETG employee uses their existing ETG staff user account. Payroll
 - Each completed salary transfer is recorded at POST /api/admin/group-finance/payroll/lines/{id}/settle/ with a unique provider reference and evidence reference. The payroll creator and approver cannot settle the same run.
 - Payroll events and finance audit records are append-only. A run is marked paid only when every payroll line has evidenced settlement.
 
+### Provider onboarding research (Uganda)
+
+- MTN Uganda publicly lists separate MoMo Open API products for collections and disbursements. Its published product information also identifies transfer, transaction-status and account-holder-validation capabilities. ETG must obtain the dedicated Disbursement product subscription key and complete business KYC; collection credentials alone must never be reused as payout authorization. Uganda production configuration must use the MTN Uganda target environment and UGX, not the sandbox EUR defaults.
+- Airtel Uganda's Enterprise portal describes both collections and disbursements, including salary/wage payouts. Airtel's developer portal is country/product-specific; the exact Uganda disbursement API contract, authentication, callback verification, recipient validation and sandbox behaviour must be obtained from ETG's own approved developer application before implementation.
+- No provider endpoint, signature format, callback secret, status mapping or recipient reference format should be guessed from another country, provider, or collection API.
+- Initial integration must be sandbox-only and cover accepted, rejected, timeout, duplicate, delayed callback, invalid recipient, insufficient merchant funds and reconciliation cases. A transfer request accepted by the API is not proof that the recipient was credited.
+
+Official provider references:
+- MTN Uganda Open API product overview: https://www.mtn.co.ug/helppersonal/mtn-open-api/
+- MTN MoMo disbursement and validation overview: https://momodevelopercommunity.mtn.com/general-information-14/pay-enabling-seamless-payouts-for-all-business-to-business-and-to-customers-311
+- Airtel Uganda Enterprise collections and disbursements: https://enterprise.airtel.ug/about/at-a-glance
+- Airtel Africa developer portal: https://developers.airtel.africa/developer
+
 ### Not yet automated
 Payroll currently records approvals and evidence for transfers completed through a bank or mobile-money provider. It does not yet call a disbursement API or generate a payroll journal. Provider-specific disbursement onboarding, recipient validation, signed callbacks/status reconciliation, maker-checker payment execution, payslips, tax/statutory deductions and payroll journal mapping remain required before automatic salary payment can be enabled.
 
