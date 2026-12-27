@@ -300,7 +300,7 @@ class ProductImageUploadAPITests(APITestCase):
         ):
             response = self.client.post(self.url, {}, format="multipart")
         self.assertEqual(response.status_code, 503)
-        self.assertIn("private storage", response.data["detail"])
+        self.assertIn("Private storage", response.data["detail"])
 
     def test_upload_requires_a_configured_scanner_host(self):
         from django.test import override_settings
@@ -555,7 +555,7 @@ class ProductImagePublicDeliveryTests(APITestCase):
         ):
             response = self.client.get(self.url)
         self.assertEqual(response.status_code, 404)
-        self.assertNotContains(response, "private internal detail")
+        self.assertNotIn("private internal detail", response.content.decode())
 
     def test_public_delivery_service_rejects_inactive_product(self):
         from .public_media import (
