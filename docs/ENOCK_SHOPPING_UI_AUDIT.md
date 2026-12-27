@@ -2,7 +2,7 @@
 
 Branch reviewed: `solid-invention`
 Audit date: 2026-12-27
-Status: first-pass source review; browser/device visual verification and automated test execution are still pending.
+Status: source-level implementation review updated 2026-12-27. Latest automated CI runs for the current commit are still in progress; browser/device visual verification remains pending.
 
 ## Design standard
 
@@ -43,7 +43,7 @@ Status: first-pass source review; browser/device visual verification and automat
 - Verify the host-specific URL routing and template names against the two-app host configuration.
 - Complete browser checks at narrow mobile, tablet and desktop widths, including keyboard-only navigation and screen-reader labels.
 - Review product cards, seller directory/storefront, customer account, order history and seller dashboard in a browser at mobile and desktop widths.
-- Product photos are not yet connected to catalogue records. `GeneralMediaAsset.AssetType.PRODUCT_IMAGE` and the private quarantine, malware-scan, moderation and release services already exist, but `Product` has no media relationship and the current retrieval service is authenticated owner/staff-only. Do not expose quarantine objects or create public image URLs. Next implementation must add a validated product-to-released-media association, verify seller ownership and product status, and add a narrowly scoped public delivery path that serves only released, approved, malware-scan-clean product images with safe content headers. Keep admin/API/seller uploads disabled until these gates and durable object storage are verified.
+- Product photos are now connected through `catalog.ProductImage` to released `PRODUCT_IMAGE` assets. A narrowly scoped public endpoint serves only images that pass active-product, release, moderation, scan timestamp, content-type, private-storage and object-integrity checks. Seller uploads remain disabled by default until durable object storage and the malware-scanning worker are provisioned and verified.
 - Cart and wishlist remain browser-local, not server-synchronised. Identity switching clears the previous local state for privacy; implement protected server-side cart/wishlist persistence before offering cross-device sync.
 - Connect checkout to a real server-side order-creation flow with authoritative stock/price validation, CSRF protection, idempotency and clear pending/confirmed states.
 - Keep payment, refunds, wallet and order placement online-only. Never present a redirect or client-side message as proof of payment.
@@ -56,9 +56,8 @@ Status: first-pass source review; browser/device visual verification and automat
 
 ## Verification status
 
-- Latest branch commit at this audit update: `26bae6791e35a13e30f94cb2928a79137c7dbed1`.
-- GitHub Actions for product-image association model and migration commit `4e760fb826ca464208142ea42deaaab8bc058159`: completed successfully (runs `52071758354` and `52071748628`).
-- CI for subsequent seller upload API and target-binding changes is still running; latest push run `52072180312` is in progress. Do not treat earlier successful checks as proof that the newest upload API has passed.
+- Latest branch commit at the time of this audit update: `558778f5fc961f33110b6618330dea5e8cf80a9b`.
+- Earlier product-image association model/migration checks passed. CI for current commit `558778f5fc961f33110b6618330dea5e8cf80a9b` is still running (runs `52073446943` and `52073463220`): Django system check and migration-file check have passed; full automated tests have not yet completed. Do not treat earlier successful checks as proof that the latest commit passes.
 - Live browser screenshots/device verification: pending.
 - Real private object-storage, ClamAV worker and production upload configuration: not provisioned or verified in this code change.
 - Production deployment or live payment activation: not performed.
@@ -88,7 +87,7 @@ Status: first-pass source review; browser/device visual verification and automat
 
 - Product detail now labels the current illustration as `Product photo unavailable` and displays `Product photo not available yet`; it no longer leaves visitors to mistake the decorative placeholder for an actual product photograph.
 - Added a regression test covering the accessible placeholder label and visible explanation.
-- This is an honest fallback only. Real product photos remain blocked on the secure Product-to-released-media association and public delivery workflow described above.
+- This fallback remains for products without an associated released image or when image delivery fails. The secure association and public delivery workflow are now implemented at source level; live seller uploads remain blocked on external storage/scanner provisioning.
 
 
 ## Product image association foundation
@@ -97,7 +96,7 @@ Status: first-pass source review; browser/device visual verification and automat
 - Association validation requires the existing `PRODUCT_IMAGE` category, released processing state, approved moderation, scan/review/release timestamps, supported JPEG/PNG/WebP content type and the existing private media storage backend.
 - Seller-owned products can only use assets owned by that seller account and attached by that same account. Platform-owned products require a staff actor, with an asset owner that is either unset or that staff actor.
 - Added a conditional database constraint to permit at most one primary image per product, plus regression tests for valid seller attachment, cross-seller rejection, unreleased-media rejection and staff-only platform product attachment.
-- This is a data-model foundation only. It does not enable seller uploads, public image delivery or checkout. Those remain blocked until the upload/scanner/storage lifecycle and public delivery audit path are completed and verified.
+- The association is implemented and is used by the seller attach endpoint and public image delivery path. It does not enable seller uploads or checkout. Live uploads remain blocked until the upload/scanner/storage lifecycle is provisioned and verified.
 
 
 ## Seller product-image quarantine upload API
@@ -129,7 +128,7 @@ Status: first-pass source review; browser/device visual verification and automat
 - The endpoint returns only the catalogue association ID and state; it does not expose a storage key or media URL.
 - Primary-image selection clears the previous primary association within a database transaction.
 - Added API regression tests for successful attachment, cross-product asset denial and unreleased asset denial.
-- Public product-image delivery was subsequently added and is described below. The upload feature flag remains off.
+- Public product-image delivery is described below. The upload feature flag remains off.
 
 
 
