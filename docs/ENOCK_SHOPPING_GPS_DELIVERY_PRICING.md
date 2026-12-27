@@ -120,3 +120,12 @@ For an order with items from different sellers, create a seller-scoped fulfilmen
 - Added `shipping.0018_order_delivery_leg` and checkout tests for quote-required seller orders and fee inclusion. The quote-to-checkout integration is committed but must pass exact-commit CI before it is treated as verified.
 - Finance posting of delivery revenue and carrier payables, refund allocation for delivery charges, checkout UI for obtaining and selecting quotes, and real routing provider configuration remain outstanding.
 
+## ETG Finance delivery-fee recognition (new foundation)
+- Added `DeliveryFeePostingMap` with one active mapping from the central clearing asset account to a dedicated delivery-income account. Both accounts must be active, different and of the correct account types.
+- After authenticated provider confirmation marks the payment successful, ETG Finance creates a balanced, idempotent journal for the order's delivery legs: debit central clearing and credit delivery income. This is separate from product sales, seller commission and seller payable recognition.
+- If the Finance map is missing or the posting cannot be completed, the confirmed payment is not reversed. A Finance audit event records `delivery_fee_posting_pending`.
+- Finance supervisors can retry posting through `POST /api/admin/group-finance/delivery-fees/orders/{order_id}/post/`. The endpoint requires a successful payment record and existing delivery legs; duplicate requests return the same posted journal.
+- Added migration `group_finance.0012_delivery_fee_posting_map` and automated tests for balanced journal amounts, idempotency and missing-map behaviour.
+- Carrier expenses/payables are not automatically created yet. They must be recorded from verified carrier invoices or settlement evidence using the existing Finance expense and ledger workflows; delivery fee income must not be treated as carrier profit until those costs are recorded.
+- Shipment QR + OTP verification code was not replaced or repurposed by GPS or Finance changes. It remains a separate recipient-identity checkpoint; payment-receipt QR remains a separate future feature.
+
