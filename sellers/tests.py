@@ -390,3 +390,87 @@ class SellerPayoutAdminGovernanceTests(APITestCase):
         self.assertFalse(self.payout_admin.has_delete_permission(request))
         self.assertTrue(self.event_admin.has_view_permission(request))
         self.assertFalse(self.event_admin.has_change_permission(request))
+
+
+class SellerStoreLocationTests(APITestCase):
+    def setUp(self):
+        self.seller_user = User.objects.create_user(
+            username="gps-seller", email="gps-seller@example.test",
+            password="test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.seller_user, store_name="GPS Store", store_slug="gps-store",
+        )
+
+    def test_seller_can_submit_store_address_and_coordinates(self):
+        self.client.force_authenticate(self.seller_user)
+        response = self.client.patch(
+            f"/api/sellers/{self.seller.pk}/",
+            {
+                "store_address": "Nabiganda, Butaleja, Uganda",
+                "store_latitude": "0.932100",
+                "store_longitude": "33.950200",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.seller.refresh_from_db()
+        self.assertEqual(str(self.seller.store_latitude), "0.932100")
+        self.assertFalse(self.seller.store_location_verified)
+
+    def test_seller_cannot_self_verify_store_location(self):
+        self.client.force_authenticate(self.seller_user)
+        response = self.client.patch(
+            f"/api/sellers/{self.seller.pk}/",
+            {
+                "store_address": "Nabiganda, Butaleja, Uganda",
+                "store_latitude": "0.932100",
+                "store_longitude": "33.950200",
+                "store_location_verified": True,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.seller.refresh_from_db()
+        self.assertFalse(self.seller.store_location_verified)
+
+    def test_supervisor_can_verify_submitted_store_location_and_audit_it(self):
+        from django.contrib.admin.models import LogEntry
+        owner = User.objects.create_superuser(
+            username="gps-owner", email="gps-owner@example.test",
+            password="test-password-123",
+        )
+        self.seller.store_address = "Nabiganda, Butaleja, Uganda"
+        self.seller.store_latitude = "0.932100"
+        self.seller.store_longitude = "33.950200"
+        self.seller.save()
+        self.client.force_authenticate(owner)
+        response = self.client.post(f"/api/sellers/{self.seller.pk}/verify-store-location/")
+        self.assertEqual(response.status_code, 200)
+        self.seller.refresh_from_db()
+        self.assertTrue(self.seller.store_location_verified)
+        self.assertEqual(self.seller.store_location_verified_by, owner)
+        self.assertTrue(LogEntry.objects.filter(
+            object_id=str(self.seller.pk),
+            change_message__contains="Verified seller store",
+        ).exists())
+
+    def test_location_change_invalidates_previous_verification(self):
+        from django.utils import timezone
+        owner = User.objects.create_superuser(
+            username="gps-owner-change", email="gps-owner-change@example.test",
+            password="test-password-123",
+        )
+        self.seller.store_address = "Nabiganda, Butaleja, Uganda"
+        self.seller.store_latitude = "0.932100"
+        self.seller.store_longitude = "33.950200"
+        self.seller.store_location_verified = True
+        self.seller.store_location_verified_at = timezone.now()
+        self.seller.store_location_verified_by = owner
+        self.seller.save()
+        self.seller.store_latitude = "0.940000"
+        self.seller.save()
+        self.seller.refresh_from_db()
+        self.assertFalse(self.seller.store_location_verified)
+        self.assertIsNone(self.seller.store_location_verified_at)
+        self.assertIsNone(self.seller.store_location_verified_by)
