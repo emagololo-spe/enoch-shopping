@@ -104,3 +104,10 @@ Status: first-pass source review; browser/device visual verification and automat
 - The response explicitly tells the seller that the image is not visible until malware scanning, staff moderation and release finish.
 - Added API tests for the default-off switch, missing scanner configuration, unverified seller denial, cross-seller denial and accepted quarantine-only response.
 - The feature flag remains off. This repository change does not configure a real object-storage bucket, ClamAV service or background worker, and therefore does not make live uploads operational.
+
+
+### Upload configuration hardening
+
+- The seller upload endpoint now also requires a non-empty ClamAV scanner host and checks that the configured maximum image size does not exceed the scanner's maximum accepted file size. This avoids accepting images that the configured worker cannot scan.
+- Added explicit image/video upload size defaults in settings (5 MiB images, 100 MiB videos); these are limits, not evidence that storage or scanning services are provisioned.
+- Added a regression test for a missing scanner host. Uploads remain disabled by default and should stay disabled until the dedicated worker is deployed and its heartbeat/health is monitored.
