@@ -120,9 +120,14 @@ class ProductImageUploadView(APIView):
                 {"detail": "Product image uploads are not enabled yet."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        if not settings.ETG_MEDIA_STORAGE_ENABLED or not settings.ETG_MEDIA_SCAN_ENABLED:
+        if (
+            not settings.ETG_MEDIA_STORAGE_ENABLED
+            or not settings.ETG_MEDIA_SCAN_ENABLED
+            or not getattr(settings, "ETG_MEDIA_SCAN_CLAMAV_HOST", "")
+            or settings.ETG_MEDIA_IMAGE_MAX_BYTES > settings.ETG_MEDIA_SCAN_MAX_BYTES
+        ):
             return Response(
-                {"detail": "Secure image storage and malware scanning must both be enabled."},
+                {"detail": "Private storage, a configured malware scanner and compatible image-size limits are required."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         try:
