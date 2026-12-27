@@ -516,3 +516,48 @@ class DeliveryTariff(models.Model):
         zone_name = self.zone.name if self.zone_id else "All zones"
         return f"{self.name} ({zone_name}, {self.currency})"
 
+class DeliveryQuote(models.Model):
+    """Immutable, customer-specific snapshot of a server-calculated seller delivery quote."""
+
+    reference = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="enock_delivery_quotes",
+    )
+    seller = models.ForeignKey(
+        "sellers.SellerProfile", on_delete=models.PROTECT,
+        related_name="delivery_quotes",
+    )
+    delivery_location = models.ForeignKey(
+        CustomerDeliveryLocation, on_delete=models.PROTECT,
+        related_name="delivery_quotes",
+    )
+    tariff = models.ForeignKey(
+        DeliveryTariff, on_delete=models.PROTECT,
+        related_name="delivery_quotes",
+    )
+    distance_km = models.DecimalField(max_digits=10, decimal_places=3)
+    duration_seconds = models.PositiveIntegerField(null=True, blank=True)
+    currency = models.CharField(max_length=3)
+    fee = models.DecimalField(max_digits=14, decimal_places=2)
+    routing_provider = models.CharField(max_length=40)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["customer", "expires_at"], name="ship_quote_customer_exp_idx"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Delivery quote snapshots are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Delivery quote snapshots cannot be deleted.")
+
+    def __str__(self):
+        return f"Delivery quote {self.reference} ({self.currency} {self.fee})"
+
