@@ -2137,3 +2137,69 @@ class ETGProductGovernanceTests(TestCase):
         self.assertContains(response, "Group Owner")
         self.assertContains(response, "explicitly approved the launch")
         self.assertContains(response, "Enock Shopping")
+
+
+class DeliveryPartnerPortalPageTests(TestCase):
+    def test_portal_requires_login(self):
+        response = self.client.get(reverse("storefront:delivery_partner_portal"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_authenticated_customer_can_open_application_page(self):
+        user = User.objects.create_user(
+            username="delivery-portal-customer",
+            email="delivery-portal-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(user)
+        response = self.client.get(reverse("storefront:delivery_partner_portal"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Become an Enock Shopping Delivery Partner")
+        self.assertContains(response, "Submit application")
+        self.assertContains(response, "Bicycle")
+
+    def test_application_page_submits_partner_application(self):
+        from shipping.models import DeliveryPartnerApplication
+
+        user = User.objects.create_user(
+            username="delivery-portal-applicant",
+            email="delivery-portal-applicant@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(user)
+        response = self.client.post(reverse("storefront:delivery_partner_portal"), {
+            "full_name": "Portal Applicant",
+            "phone": "+256700000002",
+            "transport_mode": "bicycle",
+            "service_area": "Butaleja",
+            "terms_accepted": "true",
+        })
+        self.assertEqual(response.status_code, 302)
+        application = DeliveryPartnerApplication.objects.get(user=user)
+        self.assertEqual(application.status, DeliveryPartnerApplication.Status.PENDING)
+
+    def test_existing_application_cannot_be_replaced_by_second_submission(self):
+        from shipping.models import DeliveryPartnerApplication
+
+        user = User.objects.create_user(
+            username="delivery-portal-existing",
+            email="delivery-portal-existing@example.test",
+            password="Strong-test-password-123",
+        )
+        DeliveryPartnerApplication.objects.create(
+            user=user,
+            full_name="Existing Applicant",
+            phone="+256700000003",
+            transport_mode="bicycle",
+            service_area="Mbale",
+            terms_accepted=True,
+        )
+        self.client.force_login(user)
+        response = self.client.post(reverse("storefront:delivery_partner_portal"), {
+            "full_name": "Replacement Applicant",
+            "phone": "+256700000004",
+            "transport_mode": "bicycle",
+            "service_area": "Kampala",
+            "terms_accepted": "true",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(DeliveryPartnerApplication.objects.get(user=user).full_name, "Existing Applicant")
