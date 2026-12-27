@@ -219,3 +219,14 @@ class ETGStaffInvitationEvent(models.Model):
 
     def __str__(self):
         return f"Invitation #{self.invitation_id}: {self.action}"
+
+
+class ETGInvitationAttempt(models.Model):
+    """Privacy-preserving record used to throttle invitation-token submissions."""
+    remote_hash = models.CharField(max_length=64, db_index=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=("remote_hash", "occurred_at"), name="etg_inv_try_ip_time_idx"),
+        ]
