@@ -358,11 +358,13 @@ def etg_access_control_centre(request):
     from django.contrib.auth.models import Group
     from django.contrib.contenttypes.models import ContentType
     from django.core.exceptions import PermissionDenied, ValidationError
-    from .access_control import DIVISIONS, DIVISION_ROLES, division_group_name
+    from .access_control import DIVISIONS, DIVISION_ROLES, HR_ADMIN_GROUP, division_group_name
     from .etg_invitations import issue_staff_invitation, revoke_staff_invitation
     from .models import ETGStaffInvitation
 
-    if not request.user.is_superuser:
+    is_group_owner = request.user.is_superuser
+    is_hr_admin = (request.user.is_active and request.user.is_staff and request.user.groups.filter(name=HR_ADMIN_GROUP).exists())
+    if not (is_group_owner or is_hr_admin):
         raise PermissionDenied
 
     one_time_invitation_token = ""
@@ -412,6 +414,8 @@ def etg_access_control_centre(request):
                 django_messages.success(request, "Pending invitation revoked.")
                 return redirect("etg_access_control_centre")
         else:
+            if not is_group_owner:
+                raise PermissionDenied
             target = get_object_or_404(
                 User, pk=request.POST.get("user_id"), is_staff=True, is_active=True
             )
