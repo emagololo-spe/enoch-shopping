@@ -3815,3 +3815,16 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 - No public route grants ETG staff or administrator privileges.
 - Status: code committed; exact latest-commit CI verification pending.
 
+
+
+## Delegated HR recruitment authority — 2026-12-27
+
+- Added the explicit Django group `ETG:GROUP:HR` for delegated HR administrators.
+- Active staff members in that group can issue and revoke time-limited, single-use ETG staff invitations.
+- The Group Owner retains all invitation authority and remains the only role able to grant/revoke division access through the Access Control Centre.
+- HR access is restricted to invitation management; it does not grant division permissions, global administrator status, or superuser privileges.
+- Invitation records retain the issuing actor and append-only invitation event history.
+- Added tests for delegated HR issue/revoke, ordinary staff denial, inactive HR denial and retained owner authority.
+- To appoint an HR administrator, the Group Owner must explicitly add the staff account to `ETG:GROUP:HR` using a controlled admin action. No public registration path can add this group.
+- Status: committed; latest-commit CI verification pending.
+
