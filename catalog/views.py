@@ -1,5 +1,11 @@
 
-from rest_framework import viewsets
+from django.conf import settings
+from django.shortcuts import get_object_or_404
+from rest_framework import status, viewsets
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.exceptions import PermissionDenied
 
@@ -92,3 +98,83 @@ class ProductViewSet(viewsets.ModelViewSet):
 
         serializer.save(seller=seller)
 
+
+
+
+class ProductImageUploadView(APIView):
+    """Accept a seller image into private quarantine; never publish on upload."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, product_id):
+        from integrations.general_media_storage import (
+            GeneralMediaStorageError,
+            store_quarantined_general_media_upload,
+        )
+        from integrations.models import GeneralMediaAsset
+        from sellers.models import SellerProfile
+
+        if not getattr(settings, "ETG_PRODUCT_IMAGE_UPLOAD_ENABLED", False):
+            return Response(
+                {"detail": "Product image uploads are not enabled yet."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        if not settings.ETG_MEDIA_STORAGE_ENABLED or not settings.ETG_MEDIA_SCAN_ENABLED:
+            return Response(
+                {"detail": "Secure image storage and malware scanning must both be enabled."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        try:
+            seller = request.user.seller_profile
+        except SellerProfile.DoesNotExist:
+            return Response(
+                {"detail": "A seller account is required to upload product images."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if seller.status != SellerProfile.Status.VERIFIED:
+            return Response(
+                {"detail": "Your seller account must be verified before uploading product images."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        product = get_object_or_404(
+            Product.objects.select_related("seller"),
+            pk=product_id,
+            seller=seller,
+        )
+        if product.status != Product.Status.ACTIVE:
+            return Response(
+                {"detail": "Images can be uploaded only for active products."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        uploaded_file = request.FILES.get("image")
+        if uploaded_file is None:
+            return Response(
+                {"detail": "Choose an image file to upload using the image field."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            asset = store_quarantined_general_media_upload(
+                uploaded_file,
+                asset_type=GeneralMediaAsset.AssetType.PRODUCT_IMAGE,
+                owner=request.user,
+                created_by=request.user,
+                parent_type="catalog_product",
+                parent_id=product.pk,
+            )
+        except GeneralMediaStorageError as exc:
+            return Response(
+                {"detail": str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response(
+            {
+                "detail": "Image received in private quarantine. It is not visible in the catalogue until malware scanning, staff moderation and release are complete.",
+                "asset_id": asset.pk,
+                "processing_status": asset.processing_status,
+                "moderation_status": asset.moderation_status,
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
