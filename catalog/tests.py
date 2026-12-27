@@ -285,6 +285,18 @@ class ProductImageUploadAPITests(APITestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIn("storage and malware scanning", response.data["detail"])
 
+    def test_upload_requires_a_configured_scanner_host(self):
+        from django.test import override_settings
+        with override_settings(
+            ETG_PRODUCT_IMAGE_UPLOAD_ENABLED=True,
+            ETG_MEDIA_STORAGE_ENABLED=True,
+            ETG_MEDIA_SCAN_ENABLED=True,
+            ETG_MEDIA_SCAN_CLAMAV_HOST="",
+        ):
+            response = self.client.post(self.url, {}, format="multipart")
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("configured malware scanner", response.data["detail"])
+
     def test_unverified_seller_cannot_upload(self):
         from django.test import override_settings
         from sellers.models import SellerProfile
