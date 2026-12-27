@@ -18,7 +18,8 @@ The public `/health/` endpoint remains a minimal liveness response and exposes n
 
 ## Security and safety
 
-- Dashboard requires an active Django staff account and redirects unauthorised visitors to the dedicated ETG staff login.
+- Dashboard requires an active account with one of these scopes: ETG superuser, infrastructure supervisor/owner, or Business OS owner. Other staff and customers are denied; unauthorised visitors are redirected to the dedicated ETG staff login.
+- The ETG dashboard only displays the monitoring link to users with those same scopes.
 - Responses are not cached.
 - No secrets, connection strings, hostnames, raw exception messages, customer data or financial data are displayed.
 - The page does not write to the database, run migrations, trigger jobs, change settings or deploy services.
