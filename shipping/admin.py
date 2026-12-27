@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import DeliveryQuote, DeliveryTariff, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
+from .models import OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 
 
 @admin.register(ShippingZone)
@@ -239,6 +239,22 @@ class DeliveryQuoteAdmin(admin.ModelAdmin):
     list_filter = ["currency", "routing_provider", "created_at"]
     search_fields = ["reference", "customer__username", "seller__store_name"]
     readonly_fields = tuple(field.name for field in DeliveryQuote._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+@admin.register(OrderDeliveryLeg)
+class OrderDeliveryLegAdmin(admin.ModelAdmin):
+    list_display = ["order", "seller", "currency", "distance_km", "fee", "created_at"]
+    list_filter = ["currency", "created_at"]
+    search_fields = ["order__id", "seller__store_name", "quote__reference"]
+    readonly_fields = tuple(field.name for field in OrderDeliveryLeg._meta.fields)
 
     def has_add_permission(self, request):
         return False
