@@ -117,3 +117,61 @@ class ETGStaffInvitationServiceTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+
+
+class ETGStaffInvitationPageTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_superuser(
+            username="invitation-page-owner",
+            email="invitation-page-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff_candidate = User.objects.create_user(
+            username="invitation-page-candidate",
+            email="page-candidate@example.test",
+            password="Strong-test-password-123",
+            email_verified=True,
+        )
+
+    def test_only_group_owner_can_open_invitation_management(self):
+        self.client.force_login(self.staff_candidate)
+        self.assertEqual(self.client.get("/business-os/access-control/").status_code, 403)
+        self.client.force_login(self.owner)
+        response = self.client.get("/business-os/access-control/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Invite a new ETG staff member")
+
+    def test_owner_can_issue_token_once_from_access_centre(self):
+        self.client.force_login(self.owner)
+        response = self.client.post("/business-os/access-control/", {
+            "action": "issue_invitation",
+            "email": self.staff_candidate.email,
+            "division": "finance",
+            "role": "staff",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "New invitation token")
+        invitation = self.staff_candidate.etg_staff_invitations_accepted if hasattr(
+            self.staff_candidate, "etg_staff_invitations_accepted"
+        ) else None
+        self.assertTrue(
+            __import__("users.models", fromlist=["ETGStaffInvitation"]).ETGStaffInvitation.objects.filter(
+                email=self.staff_candidate.email
+            ).exists()
+        )
+
+    def test_authenticated_user_can_accept_matching_verified_invitation(self):
+        from users.etg_invitations import issue_staff_invitation
+        invitation, token = issue_staff_invitation(
+            owner=self.owner,
+            email=self.staff_candidate.email,
+            division="finance",
+            role="staff",
+        )
+        self.client.force_login(self.staff_candidate)
+        response = self.client.post("/etg/invitations/accept/", {"token": token})
+        self.assertRedirects(response, "/")
+        self.staff_candidate.refresh_from_db()
+        invitation.refresh_from_db()
+        self.assertTrue(self.staff_candidate.is_staff)
+        self.assertIsNotNone(invitation.accepted_at)
