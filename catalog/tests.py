@@ -612,3 +612,28 @@ class ProductImagePublicDeliveryTests(APITestCase):
             Key="media-quarantine/public-image",
             IfMatch='"safe-etag"',
         )
+
+    def test_public_delivery_fails_closed_for_corrupt_or_unapproved_asset_metadata(self):
+        from integrations.models import GeneralMediaAsset
+        from .public_media import (
+            ProductImageDeliveryError, open_public_product_image,
+        )
+
+        unsafe_values = (
+            ("private_object_key", "media-quarantine/../private/secret"),
+            ("private_object_key", "/media-quarantine/absolute-key"),
+            ("content_type", "text/html"),
+            ("moderation_status", GeneralMediaAsset.ModerationStatus.PENDING),
+            ("sha256_checksum", "not-a-sha256-checksum"),
+            ("file_size_bytes", 0),
+        )
+        for field, value in unsafe_values:
+            with self.subTest(field=field, value=value):
+                original = getattr(self.asset, field)
+                setattr(self.asset, field, value)
+                self.asset.save(update_fields=[field])
+                with self.assertRaises(ProductImageDeliveryError):
+                    open_public_product_image(self.product.pk, self.image.pk)
+                setattr(self.asset, field, original)
+                self.asset.save(update_fields=[field])
+
