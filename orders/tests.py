@@ -141,6 +141,33 @@ class MarketplaceCheckoutTests(APITestCase):
         self.assertEqual(len(response.data["delivery_legs"]), 1)
         self.assertEqual(response.data["delivery_legs"][0]["fee"], "3500.00")
 
+
+    def test_marketplace_seller_checkout_requires_a_valid_delivery_quote(self):
+        from sellers.models import SellerProfile
+        seller_user = User.objects.create_user(
+            username="checkout-seller-no-quote",
+            email="checkout-seller-no-quote@example.test",
+        )
+        seller = SellerProfile.objects.create(
+            user=seller_user,
+            store_name="Checkout Seller No Quote",
+            store_slug="checkout-seller-no-quote",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        self.product.seller = seller
+        self.product.save(update_fields=["seller"])
+        response = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 1}],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
+
     def test_checkout_rejects_unsupported_payment_method(self):
         response = self.client.post(
             reverse("orders-checkout"),
