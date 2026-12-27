@@ -256,3 +256,40 @@ class EtgDivisionAccessControlTests(TestCase):
         self.assertTrue(has_division_access(self.staff, "research", "supervisor"))
         self.customer.groups.add(global_group)
         self.assertFalse(has_division_access(self.customer, "research", "viewer"))
+
+
+
+class PublicRegistrationPrivilegeBoundaryTests(APITestCase):
+    def test_public_registration_always_creates_a_marketplace_customer(self):
+        response = self.client.post(
+            "/api/users/register/",
+            {
+                "email": "new-customer@example.test",
+                "password": "Strong-test-password-123",
+                "name": "New Customer",
+                "role": User.Role.ADMIN,
+                "is_staff": True,
+                "is_superuser": True,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        account = User.objects.get(email="new-customer@example.test")
+        self.assertEqual(account.role, User.Role.CUSTOMER)
+        self.assertFalse(account.is_staff)
+        self.assertFalse(account.is_superuser)
+
+    def test_public_registration_does_not_create_staff_for_admin_role_input(self):
+        response = self.client.post(
+            "/api/users/register/",
+            {
+                "email": "attempted-admin@example.test",
+                "password": "Strong-test-password-123",
+                "role": User.Role.ADMIN,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        account = User.objects.get(email="attempted-admin@example.test")
+        self.assertEqual(account.role, User.Role.CUSTOMER)
+        self.assertFalse(account.is_staff)
