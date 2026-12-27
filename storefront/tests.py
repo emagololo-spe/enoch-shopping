@@ -2015,10 +2015,21 @@ class ETGAndMarketplaceProfileSeparationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         profile = ETGAccountProfile.objects.get(user=self.user)
         self.assertEqual(profile.display_name, "Group Workspace Name")
-        self.assertEqual(profile.division, "Group Administration")
+        self.assertEqual(profile.division, "")
         self.user.refresh_from_db()
         self.assertEqual(self.user.role, User.Role.CUSTOMER)
         self.assertEqual(self.user.email, "etg-profile@example.test")
+        self.assertFalse(self.user.groups.filter(name__startswith="ETG:DIVISION:").exists())
+
+    def test_etg_profile_shows_only_server_granted_divisions(self):
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+
+        self.user.groups.add(Group.objects.create(name=division_group_name("finance", "staff")))
+        self.client.force_login(self.user)
+        response = self.client.get("/etg/account/")
+        self.assertContains(response, "Finance and Commission Exchange")
+        self.assertNotContains(response, "Cybersecurity and Digital Trust")
 
 
 class IndependentApplicationHostRoutingTests(TestCase):
