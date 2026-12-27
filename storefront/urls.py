@@ -3,12 +3,14 @@ from django.urls import path
 
 from . import views
 from .pwa import service_worker
+from users.etg_auth import ETGStaffLoginView
 
 
 app_name = "storefront"
 
 urlpatterns = [
     path("service-worker.js", service_worker, name="pwa_service_worker"),
+    path("etg/login/", ETGStaffLoginView.as_view(), name="etg_login"),
     # ETG is the group-level landing page. The original shopping homepage
     # remains available as the Marketplace division.
     path("", views.etg_dashboard, name="etg_dashboard"),
