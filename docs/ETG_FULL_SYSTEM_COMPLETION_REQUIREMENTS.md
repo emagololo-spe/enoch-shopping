@@ -321,3 +321,7 @@ Application approval alone does not grant job access or trigger payment. No real
 - [ ] Rehearse migrations on a disposable restored database and pass exact-head CI before owner approval.
 
 Design: `docs/ETG_DELIVERY_MARGIN_AND_COURIER_RECONCILIATION.md`. This design does not claim order-level delivery margin is implemented or that delivery-fee revenue is automatically payable to couriers.
+
+## Automated disbursement completion gate
+
+See `docs/ETG_PROVIDER_NEUTRAL_DISBURSEMENT_ENGINE.md` for the required shared disbursement lifecycle. Seller, courier and payroll payments must retain separate liabilities and journals while using a common provider transport layer. The engine must use immutable instructions/attempts/events, maker-checker release, verified opaque recipient references, strict idempotency, and a no-auto-retry rule for unknown provider outcomes. Authenticated status/callback evidence and exact amount/currency/recipient matching are required before source balances can be marked paid. MTN and Airtel Uganda sandbox contracts and credentials are prerequisites. No live transfer is permitted until tests, reconciliation, backups, compliance review and explicit Group Owner approval are complete.
