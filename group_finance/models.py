@@ -1034,7 +1034,7 @@ class DisbursementInstruction(models.Model):
                 raise ValidationError("Disbursement source and recipient snapshots are immutable.")
             if old.status != self.status:
                 allowed = {
-                    self.Status.AWAITING_APPROVAL: {self.Status.APPROVED, self.Status.CANCELLED},
+                    self.Status.AWAITING_APPROVAL: {self.Status.APPROVED},
                     self.Status.APPROVED: {self.Status.SUBMITTED, self.Status.CANCELLED},
                     self.Status.SUBMITTED: {self.Status.UNKNOWN, self.Status.SUCCEEDED, self.Status.FAILED},
                     self.Status.UNKNOWN: {self.Status.SUCCEEDED, self.Status.FAILED},
