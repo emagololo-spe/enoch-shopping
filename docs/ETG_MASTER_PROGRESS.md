@@ -4171,6 +4171,10 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - [x] The exact commit `1b2956855f54cea3824e803511984cb4ed0c15b1` passed the complete GitHub Actions pull-request CI workflow: Django system check, migration-file consistency and automated tests all succeeded (run 52392433788).
 - [ ] The separate push-triggered workflow for the same commit remains stuck in progress; it does not negate the successful pull-request run, but should be monitored.
 - [x] Added `docs/ENOCK_SHOPPING_COD_DEPOSIT_ALLOCATION_DESIGN.md` defining a safe expand-and-contract path for multiple deposits per COD order and one deposit funding multiple COD orders.
-- [ ] Implementation remains outstanding: allocation and allocation-event models, transactional balance reservations, independent allocation approval, aggregate full-funding confirmation, legacy backfill and Finance dashboard updates.
+- [x] Added immutable allocation/event models and migration `payments.0005_cod_deposit_allocations` with legacy one-to-one reconciliation backfill.
+- [x] Added transaction-locked deposit/reconciliation balance reservation, same-currency checks, available-balance calculations, independent allocation decision APIs and full aggregate funding gate.
+- [x] Updated Finance dashboard and read-only admin views for partial first deposits, additional deposit allocations and allocation decisions.
+- [x] Added regression tests for multiple deposits per order, one deposit across multiple orders, remaining balance and partial funding blocked from payment.
+- [ ] Exact latest-commit CI, duplicate/concurrency/reversal regression coverage and isolated migration backfill rehearsal remain outstanding.
 - [ ] Partial/excess, duplicate, reversed, ambiguous and concurrent allocation exceptions remain blocked from payment confirmation until the new allocation workflow is implemented and tested.
 - No production migration, COD activation, external bank integration, disbursement or real-money transfer is enabled.
