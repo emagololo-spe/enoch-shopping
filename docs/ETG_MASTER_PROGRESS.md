@@ -4081,6 +4081,14 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Added append-only earning events and read-only Django admin visibility.
 - Added courier-only GET /api/shipping/courier/earnings/; each courier sees only their own earning records and a clear notice that an earning is not proof of payout.
 - Duplicate delivery calls cannot create a second earning because the shipment relation is one-to-one and the service is idempotent.
-- The earning service does not initiate transfers, mark earnings paid, or create a carrier payment journal. Finance review, separate carrier payable posting, verified payout destination checks at approval/settlement, and provider disbursement remain future work.
+- The earning service does not initiate transfers, mark earnings paid, or create a carrier payment journal. Finance review, separate carrier payable posting, and payout settlement evidence remain future work. Courier payout destination self-service and Finance verification endpoints already exist; the courier must have a verified destination before any future approval/settlement workflow can proceed. Provider disbursement remains unimplemented.
 - COD orders without a matching successful central Payment record remain on hold; no assumed cash collection is treated as ETG-reconciled money.
-- New migration shipping.0020_courier_earning_ledger.py is not applied to any database.
+- Migration shipping.0024_courier_earning_ledger.py is not applied to any database; it follows the reconciled shipping migration chain.
+
+
+### Courier payout destination privacy regression tests — added, awaiting CI
+
+- Added tests covering approved-courier-only access, private ownership, masked-only destination entry, rejection of full account numbers and Finance-only field tampering, and automatic invalidation of prior verification after destination changes.
+- Updated seller payout fixtures to use DELIVERED orders, matching the actual rule that seller earnings are withdrawable only after delivery.
+- Latest commits: `bb57554609d5404267a4100f5c8e8a64478caee3` (seller payout fixture correction), `a705a27bcd0e6fbbff0afed9d8df5f89d3ca4601` (courier destination tests), `95070b172c6dede6a225ac85ff0ac8d2b1baf49a` (documentation correction).
+- GitHub Actions for the corrected fixtures and new tests is running; do not treat tests as passed until the latest branch-head run completes successfully.
