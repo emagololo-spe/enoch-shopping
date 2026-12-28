@@ -16,12 +16,25 @@ from .models import ETGStaffInvitation, ETGStaffInvitationEvent, ETGAccountProfi
 DEFAULT_INVITATION_HOURS = 72
 
 
-def _can_manage_invitations(actor):
+def _is_group_owner(actor):
     return (
         getattr(actor, "is_authenticated", False)
         and getattr(actor, "is_active", False)
-        and (actor.is_superuser or (actor.is_staff and actor.groups.filter(name=HR_ADMIN_GROUP).exists()))
+        and getattr(actor, "is_superuser", False)
     )
+
+
+def _is_hr_admin(actor):
+    return (
+        getattr(actor, "is_authenticated", False)
+        and getattr(actor, "is_active", False)
+        and getattr(actor, "is_staff", False)
+        and actor.groups.filter(name=HR_ADMIN_GROUP).exists()
+    )
+
+
+def _can_manage_invitations(actor):
+    return _is_group_owner(actor) or _is_hr_admin(actor)
 
 
 def _token_digest(token):
@@ -39,6 +52,10 @@ def issue_staff_invitation(*, owner, email, division, role, lifetime_hours=DEFAU
     validate_email(normalized_email)
     if division not in DIVISION_SLUGS or role not in DIVISION_ROLES:
         raise ValidationError("Choose a valid ETG division and role.")
+    # HR may recruit only ordinary staff/viewers. Division supervisors and
+    # owners are appointed directly by the Group Owner, never by HR invitations.
+    if _is_hr_admin(owner) and not _is_group_owner(owner) and role not in {"staff", "viewer"}:
+        raise PermissionError("HR invitations are limited to staff and viewer access. The Group Owner appoints supervisors and division owners.")
     if not isinstance(lifetime_hours, int) or not 1 <= lifetime_hours <= 168:
         raise ValidationError("Invitation lifetime must be between 1 and 168 hours.")
 
@@ -63,6 +80,9 @@ def revoke_staff_invitation(*, owner, invitation_id):
     if not _can_manage_invitations(owner):
         raise PermissionError("Only the ETG group owner or an authorized HR administrator can revoke staff invitations.")
     invitation = ETGStaffInvitation.objects.select_for_update().get(pk=invitation_id)
+    if _is_hr_admin(owner) and not _is_group_owner(owner):
+        if invitation.invited_by_id != owner.pk or invitation.role not in {"staff", "viewer"}:
+            raise PermissionError("HR may revoke only its own pending staff/viewer invitations.")
     if not invitation.is_pending:
         raise ValidationError("Only pending invitations can be revoked.")
     invitation.revoked_at = timezone.now()
