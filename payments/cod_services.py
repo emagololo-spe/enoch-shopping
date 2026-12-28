@@ -39,8 +39,8 @@ def submit_cod_cash_declaration(*, shipment_id, courier, amount, currency, colle
     evidence_reference = str(evidence_reference or "").strip()
     if amount <= 0 or currency != order.currency.upper() or not evidence_reference:
         raise ValidationError("A positive amount, the order currency and an evidence reference are required.")
-    if collected_at > timezone.now():
-        raise ValidationError("The cash collection time cannot be in the future.")
+    if collected_at > timezone.now() or collected_at < shipment.created_at:
+        raise ValidationError("Cash collection time must be within the shipment's delivery period and cannot be in the future.")
     return CODCashDeclaration.objects.create(
         order=order, shipment=shipment, courier=courier, declared_amount=amount,
         currency=currency, expected_order_total=order.total,
@@ -61,6 +61,8 @@ def record_cod_central_deposit(*, actor, provider, provider_reference, destinati
         raise ValidationError("The destination is not configured as an approved ETG COD collection account.")
     if not all((provider, provider_reference, statement_evidence_reference, currency)) or amount <= 0:
         raise ValidationError("Provider, unique deposit reference, positive amount, currency and statement evidence are required.")
+    if deposited_at > timezone.now():
+        raise ValidationError("A central deposit cannot have a future timestamp.")
     return CODDeposit.objects.create(
         provider=provider[:40], provider_reference=provider_reference[:160],
         destination_code=destination_code[:64], amount=amount, currency=currency,
