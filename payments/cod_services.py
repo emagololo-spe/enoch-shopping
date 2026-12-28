@@ -162,19 +162,22 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
     if not allocations:
         raise ValidationError("At least one deposit allocation is required.")
     from django.db.models import Sum
-    approved_total = item.allocations.filter(
-        status=CODDepositAllocation.Status.APPROVED
-    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
-    if approved_total != item.declaration.expected_order_total:
-        raise ValidationError("The order must be fully funded by independently approved allocations before payment confirmation.")
+    order = Order.objects.select_for_update().get(pk=declaration.order_id)
+    proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
+    if (
+        proof is None
+        or declaration.shipment.status != Shipment.Status.DELIVERED
+        or declaration.shipment.order_id != order.pk
+        or order.payment_method != "cash_on_delivery"
+    ):
+        raise ValidationError("The COD order, delivered shipment and delivery proof must still match.")
     for allocation in allocations:
         if allocation.deposit.deposited_at < declaration.collected_at:
             raise ValidationError("An allocated central deposit cannot predate cash collection.")
         if allocation.status == CODDepositAllocation.Status.PENDING:
             if actor.pk in {
                 allocation.created_by_id, allocation.deposit.recorded_by_id,
-                declaration.courier_id, getattr(proof, "recorded_by_id", None),
-                item.recorded_by_id,
+                declaration.courier_id, proof.recorded_by_id, item.recorded_by_id,
             }:
                 raise ValidationError("The allocation creator, deposit recorder, courier, delivery actor and reconciliation requester cannot approve.")
             if allocation.deposit.status != CODDeposit.Status.RECORDED:
@@ -203,15 +206,11 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
             raise ValidationError("An allocated deposit destination is not currently approved.")
         if allocation.provider_reference_snapshot != allocation.deposit.provider_reference or allocation.statement_evidence_snapshot != allocation.deposit.statement_evidence_reference:
             raise ValidationError("Allocated deposit evidence no longer matches its immutable snapshot.")
-    order = Order.objects.select_for_update().get(pk=declaration.order_id)
-    proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
-    if (
-        proof is None
-        or declaration.shipment.status != Shipment.Status.DELIVERED
-        or declaration.shipment.order_id != order.pk
-        or order.payment_method != "cash_on_delivery"
-    ):
-        raise ValidationError("The COD order, delivered shipment and delivery proof must still match.")
+    approved_total = item.allocations.filter(
+        status=CODDepositAllocation.Status.APPROVED
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    if approved_total != declaration.expected_order_total:
+        raise ValidationError("The order must be fully funded by independently approved allocations before payment confirmation.")
     earning = CourierEarning.objects.select_for_update().filter(
         shipment=declaration.shipment,
         courier_user=declaration.courier,
