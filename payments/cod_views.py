@@ -52,8 +52,15 @@ class CODDecisionInput(serializers.Serializer):
 
 
 def _reconciliation_data(item):
+    from django.db.models import Sum
+    active = item.allocations.filter(status__in=["pending", "approved"]).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    approved = item.allocations.filter(status="approved").aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    expected = item.declaration.expected_order_total
     return {
-        "id": item.pk, "order_id": item.declaration.order_id, "status": item.status, "amount": str(item.matched_amount),
+        "id": item.pk, "order_id": item.declaration.order_id, "status": item.status,
+        "amount": str(item.matched_amount), "allocated_amount": str(active),
+        "approved_amount": str(approved), "expected_order_total": str(expected),
+        "remaining_amount": str(max(Decimal("0"), expected - active)),
         "currency": item.currency, "declaration_id": item.declaration_id,
         "deposit_id": item.deposit_id,
         "allocations": [{
