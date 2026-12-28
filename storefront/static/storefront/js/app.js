@@ -940,44 +940,9 @@ function openCheckout() {
 
 async function submitCheckout(event) {
   event.preventDefault();
-
-  // Safety gate: the customer-facing quote and payment workflow is not yet
-  // enabled. Keep the cart intact and do not call the order API from this
-  // legacy modal until the complete checkout acceptance tests pass.
+  // Keep this legacy modal fail-closed until the customer delivery quote,
+  // stock reservation, payment confirmation and finance workflow is enabled.
   toast("Checkout is temporarily unavailable. Your cart has been saved.");
-  return;
-
-  const button = event.submitter;
-  if (button) button.disabled = true;
-
-  try {
-    const items = state.cart.map(item => ({
-      product_id: Number(item.product_id),
-      quantity: Number(item.quantity)
-    }));
-
-    const order = await api(CONFIG.checkoutUrl, {
-      method: "POST",
-      headers: { "X-CSRFToken": csrf() },
-      body: JSON.stringify({
-        items,
-        shipping_address: $("shipAddress").value.trim(),
-        shipping_country: $("shipCountry").value.trim(),
-        payment_method: $("paymentMethod").value
-      })
-    });
-
-    state.cart = [];
-    save();
-    hideModal();
-
-    toast(`Order #${order.id ?? ""} submitted successfully.`);
-    openOrders();
-  } catch (error) {
-    toast(error.message);
-  } finally {
-    if (button) button.disabled = false;
-  }
 }
 
 /* ============================================================
