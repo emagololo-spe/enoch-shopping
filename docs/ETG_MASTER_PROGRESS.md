@@ -4059,3 +4059,15 @@ Staff suspension/offboarding remains a separate workflow. It must preserve the s
 ## Independent courier dispatch foundation — 2026-12-27
 
 Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with migration `shipping.0020_courier_dispatch_job`. Group Owner / Logistics supervisor can publish eligible shipments to the approved independent courier pool. Approved couriers can view open jobs and accept one active job transactionally. Database constraints enforce one job per shipment and one active job per independent courier. The open board omits private seller/customer addresses and GPS pins; only the accepted courier receives exact collection/delivery details. Existing fleet dispatch assignments are checked to prevent duplicate allocation. API and tests are in `shipping/courier_dispatch.py` and `shipping/test_courier_dispatch.py`. Migration is not applied. Courier progress/completion, customer-facing tracking, payout ledger and automatic provider disbursement remain unimplemented; QR/OTP and delivery proof remain mandatory and separate. See `docs/ETG_INDEPENDENT_COURIER_DISPATCH.md`.
+
+
+## Enock Shopping — seller and courier payout destination foundation
+
+- Added private payout destination profiles for verified sellers and approved couriers.
+- Added Finance-supervisor verification endpoints with opaque recipient references and append-only Finance audit records.
+- Any payee destination change invalidates prior verification.
+- Seller payout requests now require a verified destination and include only approved commission entries from orders with authoritative DELIVERED status.
+- Finance rechecks the seller destination at payout review and settlement.
+- New migrations: sellers.0008 and shipping.0019. Not applied to any database.
+- Automated tests added for masked-only entry, seller/courier ownership, approval requirements, Finance verification and verification invalidation.
+- Still pending: courier earnings/payable ledger, courier rate approval, provider API verification/disbursement and full CI result.
