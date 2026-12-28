@@ -762,6 +762,10 @@ class CODCashServiceFlowTests(TestCase):
             ).count(),
             1,
         )
+        from group_finance.models import FinanceAuditEvent
+        self.assertEqual(FinanceAuditEvent.objects.filter(entity_type="cod_cash_declaration", action="submitted").count(), 1)
+        self.assertEqual(FinanceAuditEvent.objects.filter(entity_type="cod_deposit", action="recorded").count(), 1)
+        self.assertEqual(FinanceAuditEvent.objects.filter(entity_type="cod_reconciliation", action="approved").count(), 1)
 
     def test_cod_payment_cannot_be_confirmed_without_approved_reconciliation(self):
         from django.core.exceptions import ValidationError
