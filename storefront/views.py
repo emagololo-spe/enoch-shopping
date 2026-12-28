@@ -726,6 +726,7 @@ def business_os(request):
             "submitted_expense_count": Expense.objects.filter(status=Expense.Status.SUBMITTED).count(),
             "pending_asset_event_count": AssetEvent.objects.filter(status=AssetEvent.Status.PENDING).count(),
             "can_view_storage": has_division_access(request.user, "infrastructure", "viewer"),
+            "can_review_delivery_assessments": has_division_access(request.user, "logistics", "supervisor"),
             "draft_budget_count": Budget.objects.filter(status=Budget.Status.DRAFT).count(),
         },
     )
