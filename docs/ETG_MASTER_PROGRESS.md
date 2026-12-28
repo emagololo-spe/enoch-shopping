@@ -4195,3 +4195,7 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Latest COD allocation code checkpoint: `83b86eebdf0f07602ae40c6cd9e7618fdb4f7a10` (Finance dashboard now shows aggregate allocated/approved/remaining order balances). The full latest branch still requires a completed exact-head CI run; no production database was migrated.
 
 - Latest allocation regression-test commit: `60addd2c4616767024e2ffe831f84b6635896274`. The migration-only commit passed checks and tests, but that result does not validate the later service/API/UI changes. Exact branch-head CI remains pending.
+
+- [x] Added reconciliation lifecycle safeguards: final rejection is blocked after any deposit allocation is approved; pending allocations are released when a reconciliation is rejected; allocation decisions are blocked once their parent reconciliation is no longer pending.
+- [x] Added regression tests for approved-allocation rejection protection, late allocation decisions after reconciliation rejection, and deposit balance release after allocation rejection.
+- Latest COD lifecycle guard commits: `308b63fd99807e25ef07add5b07685741a75c6f6` (service safeguards) and `d42b7e7bee8c1f2b2f7eb031687db005e3e9ea0f` (release-balance tests). Exact latest-commit CI is not yet visible in GitHub Actions; do not treat the earlier migration-only passing run as validation of these changes.
