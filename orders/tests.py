@@ -1072,6 +1072,7 @@ class ManualDeliveryAssessmentRequestApiTests(APITestCase, ManualDeliveryAssessm
         self.assertEqual(ManualDeliveryAssessment.objects.count(), 1)  # only the inherited fixture
 
 
+
 class ManualDeliveryAssessmentLogisticsQueueTests(APITestCase, ManualDeliveryAssessmentFixtureMixin):
     def test_logistics_supervisor_can_view_pending_queue_only(self):
         from django.contrib.auth import get_user_model
@@ -1087,12 +1088,11 @@ class ManualDeliveryAssessmentLogisticsQueueTests(APITestCase, ManualDeliveryAss
             delivery_location=self.location, address_snapshot=self.location.address,
         )
         self.client.force_authenticate(supervisor)
-        response = self.client.get(reverse(
-            "manual-delivery-assessment-review", kwargs={"assessment_id": pending.pk}
-        ))
-        # The review endpoint's assessment_id is required for POST; queue is a
-        # collection endpoint, so request its collection URL directly.
-        self.assertEqual(response.status_code, 404)
+        response = self.client.get(reverse("manual-delivery-assessment-review-queue"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row["assessment_id"] for row in response.data], [pending.pk])
+        self.assertNotIn("customer_reference", response.data[0])
+        self.assertEqual(response.data[0]["address"], self.location.address)
 
     def test_logistics_viewer_cannot_access_assessment_queue(self):
         from django.contrib.auth import get_user_model
@@ -1102,5 +1102,5 @@ class ManualDeliveryAssessmentLogisticsQueueTests(APITestCase, ManualDeliveryAss
         )
         viewer.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:viewer"))
         self.client.force_authenticate(viewer)
-        response = self.client.get("/api/shipping/manual-delivery-assessments/")
+        response = self.client.get("/api/shipping/manual-delivery-assessments/review-queue/")
         self.assertEqual(response.status_code, 403)
