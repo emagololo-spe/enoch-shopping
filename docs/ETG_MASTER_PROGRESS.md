@@ -4306,3 +4306,11 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Finance Operations dashboard now includes a supervisor-only delivery allocation workspace: eligible paid/delivered source discovery, same-order/same-currency selection, pending allocation creation, and independent approve/reject controls with mandatory review notes.
 - Eligibility lists require confirmed order payment, delivered shipment proof, posted and reconciled source journals, and approved courier earnings. The API repeats all critical checks server-side; the dashboard is not a trust boundary.
 - Duplicate source pairs are rejected explicitly. Pending allocations reserve both source capacities until approved or rejected. No payout or bank/mobile-money transfer is initiated.
+
+
+### Mobile-money integration safety update
+- MTN MoMo collection token request was corrected to send X-Target-Environment and omit the unverified grant_type body; default currency is UGX.
+- Non-sandbox MTN hosts now require the explicit ETG_LIVE_MONEY_ENABLED=true switch. This does not itself authorise live money movement.
+- Airtel adapter is fail-closed pending verification against the merchant's approved Uganda developer-portal contract.
+- Added automated tests for the MTN token headers/body, the live-host gate, and Airtel fail-closed behaviour.
+- Actual provider sandbox credentials and sandbox access have not yet been confirmed. No provider requests or real transfers were made during this code change.
