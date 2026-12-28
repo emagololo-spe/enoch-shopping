@@ -325,3 +325,50 @@ Design: `docs/ETG_DELIVERY_MARGIN_AND_COURIER_RECONCILIATION.md`. This design do
 ## Automated disbursement completion gate
 
 See `docs/ETG_PROVIDER_NEUTRAL_DISBURSEMENT_ENGINE.md` for the required shared disbursement lifecycle. Seller, courier and payroll payments must retain separate liabilities and journals while using a common provider transport layer. The engine must use immutable instructions/attempts/events, maker-checker release, verified opaque recipient references, strict idempotency, and a no-auto-retry rule for unknown provider outcomes. Authenticated status/callback evidence and exact amount/currency/recipient matching are required before source balances can be marked paid. MTN and Airtel Uganda sandbox contracts and credentials are prerequisites. No live transfer is permitted until tests, reconciliation, backups, compliance review and explicit Group Owner approval are complete.
+
+
+## Research-informed commerce and adoption feature gate
+
+Detailed scope, research sources, priorities and safeguards:
+`docs/ETG_GLOBAL_COMMERCE_TRENDS_AND_FEATURE_ROADMAP.md`.
+
+### Enock Shopping customer adoption
+- [ ] Natural-language product search and useful filters/sorting; recommendations grounded in current product, price, stock and delivery data.
+- [ ] AI product comparison with explanations, privacy controls and human support; cart can be drafted but customer confirms every order and payment.
+- [ ] Verified-purchase reviews, customer product Q&A, seller storefront trust signals and moderation/appeal.
+- [ ] Shoppable short-form product videos, captions and low-data media variants.
+- [ ] Moderated live shopping with product cards and ordinary secure checkout.
+- [ ] Creator/affiliate storefronts and transparent, auditable referral commission attribution.
+- [ ] Unified stock/order source across approved online, seller, social and future POS channels.
+- [ ] Pickup/collection choices, accurate delivery estimates, shipment tracking, exception handling and return pickup where supported.
+- [ ] Second-hand/refurbished listings with condition grading; repair and buy-back/recycling only with verified operators.
+- [ ] Customer-visible return/refund/dispute policies, support escalation and buyer protection.
+- [ ] Mobile performance, accessibility and low-bandwidth tests on representative low-cost Android devices.
+
+### Payments, regional and global commerce
+- [ ] Uganda-first mobile-money/card provider integrations with authenticated confirmation, refunds, reconciliation and provider-specific compliance.
+- [ ] Local currency/payment method display and accurate exchange-rate source/time for supported markets.
+- [ ] Country-specific checkout, addresses, language, phone formats, support, taxes/duties and legal terms.
+- [ ] Cross-border shipping quotes and customs guidance only from verified data/providers; seller export-readiness tools.
+- [ ] Verified international sellers, trade and logistics partners with country-specific approval.
+- [ ] No stored-value wallet, lending or BNPL until legal, regulatory, provider and risk approval.
+
+### ETG ecosystem adoption
+- [ ] ETG Business Manager starter workflow for small merchants: POS, stock, receipts, orders and sales summaries.
+- [ ] ETG Academy practical seller, digital safety and business courses.
+- [ ] ETG Careers/ETG Earn verified opportunities, transparent eligibility/fees and scam reporting.
+- [ ] ETG Connect opt-in customer support/business messaging with consent, anti-spam and human escalation.
+- [ ] ETG Media educational/product demonstrations with moderation, rights and commercial disclosure.
+- [ ] Search/AI discoverability: structured product attributes, accurate stock freshness, canonical product pages and scoped merchant-approved feeds/APIs.
+- [ ] Privacy-conscious product analytics and marketing attribution; no sale of personal data or fake engagement.
+
+### Safety and release conditions
+- [ ] AI must not independently purchase, spend, change payout destinations, approve refunds/sellers, or make credit/employment/account-ban decisions.
+- [ ] Before checkout, show seller, product, quantity, delivery destination, delivery fee, full total, payment method and terms; require explicit customer confirmation.
+- [ ] Payment success must use authenticated provider evidence; screenshots or customer prompts alone are not proof.
+- [ ] Keep seller, courier and payroll liabilities separate and retain maker/checker Finance controls.
+- [ ] Feature maturity, operating owner, support, market coverage, tests, migration/rollback and exact-commit CI are recorded before launch.
+- [ ] Preserve current ETG and Enock Shopping login details and separate workspace flows.
+- [ ] No production deployment/migration, real-money activation, public publishing or paid campaign without explicit approval.
+
+All items above are research-informed requirements. They remain Planned until each implementation is tested and its market/provider dependencies are verified.
