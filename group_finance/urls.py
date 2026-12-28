@@ -14,7 +14,7 @@ from .payroll_views import (
 from .payout_destination_views import VerifySellerPayoutDestinationView, VerifyCourierPayoutDestinationView
 from .courier_earning_views import CourierEarningFinanceQueueView, CourierEarningHoldResolveView, CourierEarningReviewView, CourierEarningSettleView
 from .views import (
-    DivisionListView, DeliveryFeePostingView, ExpenseCategoryListView, BudgetListCreateView, FinanceOperationsQueueView, SellerPayoutReviewView, SellerPayoutSettleView,
+    DivisionListView, DeliveryFeePostingView, DeliveryCostDiscoveryView, ExpenseCategoryListView, BudgetListCreateView, FinanceOperationsQueueView, SellerPayoutReviewView, SellerPayoutSettleView,
     BudgetApproveView, SellerSettlementReadinessView, ExpenseListCreateView, ExpenseReviewView,
     ExpenseSettleView, FinanceAuditEventListView, GroupFinanceDashboardView,
     IncomeRecordListCreateView, IncomeRecordReviewView, AssetRecordListCreateView, AssetEventListCreateView, AssetEventReviewView,
@@ -70,5 +70,6 @@ urlpatterns = [
     path("ledger/periods/", AccountingPeriodListCreateView.as_view(), name="group-finance-accounting-periods"),
     path("ledger/periods/<int:pk>/close/", AccountingPeriodCloseView.as_view(), name="group-finance-accounting-period-close"),
     path("ledger/reconciliation/", LedgerReconciliationView.as_view(), name="group-finance-ledger-reconciliation"),
+    path("delivery-cost-discovery/", DeliveryCostDiscoveryView.as_view(), name="group-finance-delivery-cost-discovery"),
     path("audit-events/", FinanceAuditEventListView.as_view(), name="group-finance-audit-events"),
 ]
