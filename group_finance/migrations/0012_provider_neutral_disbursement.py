@@ -56,7 +56,7 @@ class Migration(migrations.Migration):
                 ("request_reference", models.CharField(max_length=100, unique=True)),
                 ("request_fingerprint", models.CharField(max_length=64)),
                 ("outcome", models.CharField(choices=[("submitted", "Submitted; awaiting provider result"), ("unknown", "Unknown outcome; no retry permitted"), ("succeeded", "Provider-confirmed success"), ("failed", "Provider-confirmed failure")], default="submitted", max_length=12)),
-                ("provider_transaction_reference", models.CharField(blank=True, max_length=180, unique=True)),
+                ("provider_transaction_reference", models.CharField(blank=True, max_length=180, null=True, unique=True)),
                 ("safe_provider_status", models.CharField(blank=True, max_length=64)),
                 ("started_at", models.DateTimeField(auto_now_add=True)),
                 ("resolved_at", models.DateTimeField(blank=True, null=True)),
