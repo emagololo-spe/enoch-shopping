@@ -34,3 +34,32 @@ The storefront checkout template is still a preview. Its order button is disable
 ## Safety and deployment boundary
 
 Do not enable public order placement, collect real payments, run production migrations, or deploy solely because the API tests pass. The customer interface and the full order/payment/finance workflow must pass acceptance tests first.
+
+## Verified API contract and manual-address gap (28 Dec 2026)
+
+### Existing API contract
+
+- Save/list customer locations: `/api/shipping/delivery-locations/` (authenticated; customer-scoped).
+- Create one seller quote: `POST /api/shipping/delivery-quotes/` with `seller_id` and `delivery_location_id`.
+- Quote response includes `quote_reference`, `seller_id`, `distance_km`, `duration_seconds`, `currency`, `delivery_fee`, and `expires_at`.
+- Quote creation currently requires a saved location with both coordinates, recorded GPS consent, and a verified seller pickup pin.
+- Checkout accepts `delivery_quote_references`: exactly one valid, unexpired, customer-owned quote for each marketplace seller. The server verifies the seller set and shared destination.
+- Product API exposes the seller relationship as the product `seller` field; the UI must derive seller IDs from refreshed server catalogue data, never from editable local cart prices.
+
+### Manual-address fallback is not yet a priced delivery path
+
+A customer may save an address without GPS, but the automatic road-distance quote service intentionally rejects that location. There is currently no verified manual-distance/manual-fee approval endpoint. Therefore:
+- Never fabricate a distance or delivery fee from an address string.
+- Never submit a marketplace order without the required valid quote for every seller.
+- The customer UI must clearly say that a manual-only address requires an ETG logistics review before a fee can be confirmed.
+- Next backend milestone: introduce an auditable manual delivery assessment workflow with staff permission, configured fee controls, expiry, customer-visible approval, immutable quote snapshots, and seller/order binding. Do not bypass the existing quote ownership, expiry, or checkout checks.
+
+### UI implementation sequence
+
+1. Render saved addresses from the authenticated locations endpoint.
+2. Add manual address creation without requesting geolocation.
+3. Add a separate, explicit GPS-consent action; call browser geolocation only after the customer activates it.
+4. Save the consented pin, then request one quote per distinct seller represented in the refreshed cart catalogue.
+5. Display per-seller quote fee, route distance, currency, expiry, and errors.
+6. For manual-only addresses, show “fee pending logistics review” and keep order placement unavailable until the manual assessment is approved and bound to the order.
+7. Keep the place-order action disabled until full server-side order, stock, payment, refund, and finance tests pass.
