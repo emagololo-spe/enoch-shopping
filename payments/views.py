@@ -197,75 +197,13 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                         "detail": "The order is no longer payable. Payment remains pending for manual review."
                     }, status=409)
 
-                payment.status = Payment.Status.SUCCEEDED
-                payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
-                payment.save(update_fields=["status", "metadata", "updated_at"])
-                PaymentEvent.objects.create(
+                from .services import confirm_verified_order_payment
+                confirm_verified_order_payment(
                     payment=payment,
-                    event_type=PaymentEvent.EventType.SUCCEEDED,
-                    previous_status=Payment.Status.PENDING,
-                    current_status=payment.status,
-                    provider_reference=payment.reference,
-                    note="Provider status, amount, currency and external reference matched.",
-                    safe_metadata={"provider_status": "SUCCESSFUL", "verification_result": "matched"},
-                )
-                if order.status == Order.Status.PENDING:
-                    order.status = Order.Status.PAID
-                    order.save(update_fields=["status", "updated_at"])
-                from orders.stock import consume_order_reservations
-                consume_order_reservations(order)
-                from commissions.services import record_order_commissions
-                record_order_commissions(
                     order=order,
-                    eligibility_event="payment_confirmed",
                     actor=request.user,
+                    provider_result=result,
                 )
-                # Delivery income is recognised separately from product sales
-                # only after authenticated provider confirmation. A missing
-                # Finance map must not undo a real provider-confirmed payment.
-                if order.delivery_legs.exists():
-                    from group_finance.services import post_marketplace_delivery_fee_entry
-                    from group_finance.models import FinanceAuditEvent
-                    try:
-                        post_marketplace_delivery_fee_entry(order, request.user)
-                    except DjangoValidationError as exc:
-                        FinanceAuditEvent.objects.create(
-                            entity_type="order",
-                            object_id=order.pk,
-                            action="delivery_fee_posting_pending",
-                            actor=request.user,
-                            note="Provider payment was confirmed; delivery-fee ledger recognition requires Finance configuration or review.",
-                            metadata={
-                                "order_reference": str(order.pk),
-                                "currency": order.currency,
-                                "delivery_fee": str(order.shipping_fee),
-                                "reason": str(exc)[:500],
-                            },
-                        )
-                # Notify each seller only after provider status, amount,
-                # currency and external reference have all been verified.
-                # Do not expose the buyer's address, phone or delivery data.
-                from notifications.services import create_notification
-                seller_profiles = (
-                    order.items.filter(product__seller__isnull=False)
-                    .values_list("product__seller_id", flat=True).distinct()
-                )
-                from sellers.models import SellerProfile
-                for seller in SellerProfile.objects.filter(
-                    pk__in=seller_profiles
-                ).select_related("user"):
-                    item_names = list(
-                        order.items.filter(product__seller=seller)
-                        .values_list("product_name", flat=True).distinct()
-                    )
-                    create_notification(
-                        seller.user,
-                        "Payment confirmed — prepare your order",
-                        f"Payment for order #{order.pk} is verified. You may begin preparation for: {', '.join(item_names[:5])}.",
-                        notification_type="order",
-                        related_id=order.pk,
-                        related_type="order",
-                    )
             elif provider_status in {"FAILED", "REJECTED"}:
                 payment.status = Payment.Status.FAILED
                 payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
