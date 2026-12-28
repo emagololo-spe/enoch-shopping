@@ -945,7 +945,7 @@ class ManualDeliveryAssessmentFixtureMixin:
             }, format="json",
         )
 
-class ManualDeliveryAssessmentCheckoutTests(APITestCase, ManualDeliveryAssessmentFixtureMixin):
+class ManualDeliveryAssessmentCheckoutTests(ManualDeliveryAssessmentFixtureMixin, APITestCase):
     def test_accepted_manual_assessment_is_included_in_order_total_without_fabricated_distance(self):
         from shipping.models import OrderDeliveryLeg
         response = self.checkout()
@@ -975,7 +975,7 @@ class ManualDeliveryAssessmentCheckoutTests(APITestCase, ManualDeliveryAssessmen
         self.assertEqual(Order.objects.count(), 0)
 
 
-class ManualDeliveryAssessmentCustomerLifecycleTests(APITestCase, ManualDeliveryAssessmentFixtureMixin):
+class ManualDeliveryAssessmentCustomerLifecycleTests(ManualDeliveryAssessmentFixtureMixin, APITestCase):
     def test_customer_can_list_only_own_assessments_with_status_and_events(self):
         from django.urls import reverse
         from shipping.models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
@@ -1021,7 +1021,7 @@ class ManualDeliveryAssessmentCustomerLifecycleTests(APITestCase, ManualDelivery
         self.assertEqual(response.status_code, 409)
 
 
-class ManualDeliveryAssessmentRequestApiTests(APITestCase, ManualDeliveryAssessmentFixtureMixin):
+class ManualDeliveryAssessmentRequestApiTests(ManualDeliveryAssessmentFixtureMixin, APITestCase):
     def test_customer_can_request_manual_assessment_for_own_saved_address(self):
         from django.urls import reverse
         from shipping.models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
@@ -1073,7 +1073,7 @@ class ManualDeliveryAssessmentRequestApiTests(APITestCase, ManualDeliveryAssessm
 
 
 
-class ManualDeliveryAssessmentLogisticsQueueTests(APITestCase, ManualDeliveryAssessmentFixtureMixin):
+class ManualDeliveryAssessmentLogisticsQueueTests(ManualDeliveryAssessmentFixtureMixin, APITestCase):
     def test_logistics_supervisor_can_view_pending_queue_only(self):
         from django.contrib.auth import get_user_model
         from django.contrib.auth.models import Group
