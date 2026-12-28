@@ -4256,3 +4256,17 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Added a read-only table in the Finance Operations workspace showing each seller/currency's delivered-order approved earnings, confirmed refund reversals, pending/processing/paid payout reservations, available balance for review, and payout destination verification state.
 - The report never combines currencies, excludes cancelled/failed reservations, masks destination details, and flags negative balances as Finance exceptions. It does not initiate payouts.
 - Added endpoint permission/limit tests and a dedicated calculation regression test. CI status must be checked against current branch head before marking verified.
+
+
+## Finance seller settlement readiness reporting — implementation handover (2026-12-29)
+
+- Read-only API: `GET /api/admin/group-finance/seller-settlement-readiness/`.
+- Finance supervisor only. Bounded limit 1–200 (default 100).
+- Computes balances by seller/currency: approved commission entries for delivered orders minus confirmed seller-net refund reversals minus pending/processing/paid payout reservations. Cancelled and failed payout requests do not reserve funds.
+- Displays masked destination and verification state only; opaque provider recipient references are excluded.
+- Negative balances are flagged; available-for-review is clamped at zero and no payout action is initiated.
+- Added Finance Operations workspace table and regression tests for supervisor access, limits, delivered earnings, refunds, payout reservations and private recipient data.
+- Relevant commits: `649d4d3`, `82c5489`, `fe941c0`, `119bc4a`, `6a9bf24`, `5d28787`, `8deb235`, `d9f38a0`, `72a650e`, `28be1d2`.
+- Latest code commit at this handover: `28be1d240202396fbbe0cc152a27dcf3a50dc735`. CI for this exact head is not yet confirmed; previous workflow runs were queued/in progress.
+- No schema migration, production database changes, live payment calls, disbursements or deployment.
+- Next: validate this endpoint and workspace in CI; then add Finance exception reporting for carrier costs/delivery-fee allocation and a seller/courier settlement reconciliation report. Keep external transfers disabled.
