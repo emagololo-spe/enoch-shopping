@@ -1429,3 +1429,120 @@ class DeliveryPartnerApplicationReviewView(APIView):
         LogEntry.objects.log_action(user_id=request.user.pk, content_type_id=ContentType.objects.get_for_model(application).pk, object_id=application.pk, object_repr=str(application)[:200], action_flag=CHANGE, change_message=f"Delivery partner application {decision}: {note[:500]}")
         from .serializers import DeliveryPartnerApplicationSerializer
         return Response(DeliveryPartnerApplicationSerializer(application).data)
+
+
+class ManualDeliveryAssessmentCreateView(APIView):
+    """Customer requests a fee-only assessment for a saved manual address."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from sellers.models import SellerProfile
+        from .models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        seller_id = request.data.get("seller_id")
+        location_id = request.data.get("delivery_location_id")
+        if not seller_id or not location_id:
+            return Response({"detail": "seller_id and delivery_location_id are required."}, status=400)
+        seller = SellerProfile.objects.filter(pk=seller_id, status=SellerProfile.Status.VERIFIED).first()
+        location = CustomerDeliveryLocation.objects.filter(pk=location_id, user=request.user).first()
+        if not seller or not location:
+            return Response({"detail": "Verified seller or your saved delivery location was not found."}, status=404)
+        if not location.address.strip():
+            return Response({"detail": "A manual delivery address is required."}, status=400)
+        if location.latitude is not None or location.longitude is not None:
+            return Response({"detail": "This request is for manual-address locations without GPS coordinates."}, status=400)
+        assessment = ManualDeliveryAssessment.objects.create(
+            customer=request.user, seller=seller, delivery_location=location,
+            address_snapshot=location.address.strip(),
+        )
+        ManualDeliveryAssessmentEvent.objects.create(
+            assessment=assessment, actor=request.user, action="requested",
+            detail="Customer requested manual-address delivery assessment.",
+        )
+        return Response({
+            "assessment_id": assessment.pk, "status": assessment.status,
+            "message": "Request submitted. No delivery distance or fee has been confirmed.",
+        }, status=201)
+
+
+class ManualDeliveryAssessmentReviewView(APIView):
+    """Logistics supervisor approves or rejects using owner-configured tariff fee."""
+    permission_classes = [ETGLogisticsDispatchPermission]
+
+    @transaction.atomic
+    def post(self, request, assessment_id):
+        from .models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        from .quotes import select_delivery_tariff
+        assessment = ManualDeliveryAssessment.objects.select_for_update().select_related(
+            "seller", "delivery_location"
+        ).filter(pk=assessment_id).first()
+        if assessment is None:
+            return Response({"detail": "Assessment not found."}, status=404)
+        if assessment.status != ManualDeliveryAssessment.Status.PENDING:
+            return Response({"detail": "Only pending assessments can be reviewed."}, status=409)
+        decision = str(request.data.get("decision", "")).lower()
+        note = str(request.data.get("note", "")).strip()[:1000]
+        if decision not in {"approve", "reject"}:
+            return Response({"detail": "decision must be approve or reject."}, status=400)
+        if len(note) < 5:
+            return Response({"detail": "Provide a review note of at least 5 characters."}, status=400)
+        assessment.reviewed_by = request.user
+        assessment.reviewed_at = timezone.now()
+        assessment.decision_note = note
+        if decision == "approve":
+            try:
+                tariff = select_delivery_tariff(seller=assessment.seller)
+            except Exception as exc:
+                return Response({"detail": str(exc)}, status=409)
+            if tariff.manual_address_fee is None:
+                return Response({"detail": "No owner-configured manual-address fee is active for this seller."}, status=409)
+            assessment.tariff = tariff
+            assessment.currency_snapshot = tariff.currency
+            assessment.fee_snapshot = tariff.manual_address_fee
+            assessment.status = ManualDeliveryAssessment.Status.APPROVED
+            assessment.expires_at = timezone.now() + timedelta(minutes=30)
+            event_action = "approved"
+        else:
+            assessment.status = ManualDeliveryAssessment.Status.REJECTED
+            event_action = "rejected"
+        assessment.save()
+        ManualDeliveryAssessmentEvent.objects.create(
+            assessment=assessment, actor=request.user, action=event_action, detail=note,
+        )
+        return Response({
+            "assessment_id": assessment.pk, "status": assessment.status,
+            "currency": assessment.currency_snapshot or None,
+            "delivery_fee": str(assessment.fee_snapshot) if assessment.fee_snapshot is not None else None,
+            "expires_at": assessment.expires_at.isoformat() if assessment.expires_at else None,
+        })
+
+
+class ManualDeliveryAssessmentAcceptView(APIView):
+    """Customer accepts the reviewed fee; this still does not place an order."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, assessment_id):
+        from .models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        assessment = ManualDeliveryAssessment.objects.select_for_update().filter(
+            pk=assessment_id, customer=request.user
+        ).first()
+        if assessment is None:
+            return Response({"detail": "Assessment not found."}, status=404)
+        if assessment.status != ManualDeliveryAssessment.Status.APPROVED:
+            return Response({"detail": "Only an approved assessment can be accepted."}, status=409)
+        if not assessment.expires_at or assessment.expires_at <= timezone.now():
+            return Response({"detail": "This assessment has expired. Request a new assessment."}, status=409)
+        if assessment.accepted_at:
+            return Response({"detail": "This assessment has already been accepted."}, status=409)
+        assessment.accepted_at = timezone.now()
+        assessment.save(update_fields=["accepted_at"])
+        ManualDeliveryAssessmentEvent.objects.create(
+            assessment=assessment, actor=request.user, action="accepted",
+            detail="Customer accepted the assessed delivery fee.",
+        )
+        return Response({
+            "assessment_id": assessment.pk, "status": assessment.status,
+            "accepted": True, "currency": assessment.currency_snapshot,
+            "delivery_fee": str(assessment.fee_snapshot),
+            "message": "Fee accepted and recorded. This has not placed an order or initiated payment.",
+        })
