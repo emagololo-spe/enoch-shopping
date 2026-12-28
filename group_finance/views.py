@@ -1040,6 +1040,105 @@ class DeliveryCostAllocationDecisionView(StaffAPIView):
                          "reviewed_at": allocation.reviewed_at})
 
 
+class DisbursementInstructionView(StaffAPIView):
+    """Finance-supervisor queue and preparation endpoint; no provider send action."""
+
+    permission_classes = [ETGFinanceSupervisorPermission]
+    etg_sensitive_action = True
+
+    def get(self, request):
+        from .models import DisbursementInstruction
+
+        try:
+            limit = int(request.query_params.get("limit", "100"))
+        except (TypeError, ValueError):
+            return Response({"detail": "Limit must be an integer between 1 and 200."}, status=400)
+        if not 1 <= limit <= 200:
+            return Response({"detail": "Limit must be between 1 and 200."}, status=400)
+        rows = DisbursementInstruction.objects.select_related(
+            "created_by", "approved_by", "submitted_by"
+        ).prefetch_related("events", "attempts").order_by("-created_at", "-pk")[:limit]
+        return Response({
+            "results": [{
+                "id": row.pk,
+                "source_kind": row.source_kind,
+                "source_id": row.source_id,
+                "source_reference": row.source_reference,
+                "amount": format(row.amount, ".2f"),
+                "currency": row.currency,
+                "provider": row.provider,
+                "recipient_masked": row.recipient_masked,
+                "status": row.status,
+                "created_by": row.created_by.username,
+                "approved_by": row.approved_by.username if row.approved_by_id else None,
+                "submitted_by": row.submitted_by.username if row.submitted_by_id else None,
+                "created_at": row.created_at,
+                "approved_at": row.approved_at,
+                "submitted_at": row.submitted_at,
+                "attempt_count": row.attempts.count(),
+                "events": [{
+                    "action": event.action, "detail": event.detail,
+                    "created_at": event.created_at,
+                } for event in row.events.all()],
+            } for row in rows],
+            "provider_submission_enabled": False,
+        })
+
+    def post(self, request):
+        from .disbursements import prepare_disbursement_instruction
+        from .models import DisbursementInstruction
+
+        try:
+            instruction = prepare_disbursement_instruction(
+                source_kind=request.data.get("source_kind", ""),
+                source_id=request.data.get("source_id"),
+                actor=request.user,
+                idempotency_key=request.data.get("idempotency_key"),
+            )
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        except Exception as exc:
+            from django.core.exceptions import ObjectDoesNotExist
+            if isinstance(exc, ObjectDoesNotExist):
+                return Response({"detail": "The payable source or verified recipient was not found."}, status=404)
+            if isinstance(exc, (ValueError, TypeError)):
+                return Response({"detail": str(exc)}, status=400)
+            raise
+        return Response({
+            "id": instruction.pk, "status": instruction.status,
+            "source_reference": instruction.source_reference,
+            "amount": format(instruction.amount, ".2f"),
+            "currency": instruction.currency, "provider": instruction.provider,
+            "recipient_masked": instruction.recipient_masked,
+            "provider_submission_enabled": False,
+        }, status=201)
+
+
+class DisbursementInstructionApproveView(StaffAPIView):
+    """Independent Finance-supervisor approval; this does not transfer money."""
+
+    permission_classes = [ETGFinanceSupervisorPermission]
+    etg_sensitive_action = True
+
+    def post(self, request, pk):
+        from .disbursements import approve_disbursement_instruction
+        from .models import DisbursementInstruction
+
+        try:
+            instruction = approve_disbursement_instruction(
+                instruction_id=pk, actor=request.user,
+            )
+        except DisbursementInstruction.DoesNotExist:
+            return Response({"detail": "Disbursement instruction not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response({
+            "id": instruction.pk, "status": instruction.status,
+            "approved_at": instruction.approved_at,
+            "provider_submission_enabled": False,
+        })
+
+
 class LedgerReconciliationView(StaffAPIView):
     etg_sensitive_action = True
     """Read-only source-to-ledger checks for marketplace financial events."""
