@@ -311,3 +311,13 @@ Application approval alone does not grant job access or trigger payment. No real
 - ETG Finance includes a supervisor-only seller settlement readiness report. It calculates delivered-order seller net commission less confirmed refund reversals and pending/processing/paid payout reservations, grouped by seller and currency. It is read-only, masks recipient data, flags negative balances, and does not initiate transfers.
 
 - Finance Operations must include a supervisor-only courier earning queue showing shipment/delivery/payment/rate evidence, hold state, verified masked destination and separately accounted courier payable. Resolve/review/settle controls must reuse guarded APIs and require independent Finance actors; the UI must never claim to initiate an external transfer.
+
+
+### Delivery-fee and courier-cost reconciliation
+- [ ] Build a read-only discovery report for paid delivery legs, delivery-fee journals, courier earning accrual/settlement journals and unmapped order/shipment relationships.
+- [ ] Add immutable delivery-leg-to-courier-earning allocation snapshots with transactional amount/currency caps, pending reservations, independent approval and append-only audit.
+- [ ] Reconcile delivery-fee refunds/reversals, courier accrual versus settlement and all unmapped/over-allocated exceptions without double-counting.
+- [ ] Add order/seller/shipment/courier Finance reporting and PostgreSQL concurrency, privacy, permission and no-double-counting tests.
+- [ ] Rehearse migrations on a disposable restored database and pass exact-head CI before owner approval.
+
+Design: `docs/ETG_DELIVERY_MARGIN_AND_COURIER_RECONCILIATION.md`. This design does not claim order-level delivery margin is implemented or that delivery-fee revenue is automatically payable to couriers.
