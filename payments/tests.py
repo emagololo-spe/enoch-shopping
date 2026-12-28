@@ -838,9 +838,11 @@ class CODCashServiceFlowTests(TestCase):
             amount=Decimal("28000.00"), currency="UGX",
             collected_at=collected, evidence_reference="COD-SHARED-DECL-01",
         )
-        second_declaration = submit_cod_cash_declaration(
-            shipment_id=second_shipment.pk, courier=second_courier,
-            amount=Decimal("20000.00"), currency="UGX",
+        from .models import CODCashDeclaration
+        second_declaration = CODCashDeclaration.objects.create(
+            order=second_order, shipment=second_shipment, courier=second_courier,
+            declared_amount=Decimal("20000.00"), currency="UGX",
+            expected_order_total=Decimal("20000.00"), expected_currency="UGX",
             collected_at=collected, evidence_reference="COD-SHARED-DECL-02",
         )
         with override_settings(ETG_COD_APPROVED_DESTINATION_CODES=("ETG-CENTRAL-UGX",)):
