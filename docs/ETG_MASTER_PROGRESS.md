@@ -4140,3 +4140,10 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Confirmation metadata stores only an allowlisted provider-status label; raw provider payloads, credentials and payer details are not copied into the verified-status field.
 - Added regression tests for provider-method mismatch and metadata redaction.
 - Full automated CI remains in progress; these latest hardening commits are not yet verified by a completed workflow run.
+### COD reconciliation record foundation
+- Added immutable `CODCashDeclaration` records that capture the courier, shipment, amount/currency and expected order total snapshot. A declaration is a claim only and does not create or confirm a payment.
+- Added immutable `CODDeposit` records for Finance-entered central deposit evidence, using an approved destination alias and unique provider reference; no bank account credentials are stored.
+- Added one-to-one `CODReconciliation` snapshots so a declaration and deposit cannot be allocated to multiple reconciliations, plus append-only `CODReconciliationEvent` records.
+- Database constraints require positive amounts and consistent pending/approved/rejected decision fields. Reconciliation records are not editable through Django admin; admin views are read-only.
+- Added tests for uniqueness, immutability, append-only events and decision-state constraints.
+- **Not yet implemented:** courier declaration endpoint, Finance deposit/reconciliation APIs, two-person approval service, shared payment confirmation integration for COD, and COD activation. No migration has been applied to any database.
