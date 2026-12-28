@@ -309,7 +309,7 @@ def reverse_cod_deposit(*, deposit_id, actor, note):
         raise ValidationError("The deposit recorder cannot reverse their own deposit.")
     if deposit.status != CODDeposit.Status.RECORDED:
         raise ValidationError("Only an available recorded deposit can be reversed.")
-    if CODReconciliation.objects.filter(deposit=deposit).exists() or CODDepositAllocation.objects.filter(
+    if CODDepositAllocation.objects.filter(
         deposit=deposit,
         status__in=[CODDepositAllocation.Status.PENDING, CODDepositAllocation.Status.APPROVED],
     ).exists():
