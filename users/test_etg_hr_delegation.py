@@ -68,6 +68,31 @@ class ETGDelegatedHRInvitationTests(TestCase):
         )
         self.assertEqual(invitation.invited_by, self.owner)
 
+    def test_hr_cannot_grant_division_owner_or_supervisor_access(self):
+        from django.test import Client
+        from .access_control import division_group_name
+        client = Client()
+        client.force_login(self.hr)
+        for role in ("supervisor", "owner"):
+            response = client.post("/business-os/access-control/", {
+                "action": "grant", "user_id": self.staff.pk,
+                "division": "finance", "role": role,
+            })
+            self.assertEqual(response.status_code, 403)
+            self.assertFalse(
+                self.staff.groups.filter(name=division_group_name("finance", role)).exists()
+            )
+
+    def test_hr_cannot_appoint_another_hr_administrator(self):
+        from django.test import Client
+        client = Client()
+        client.force_login(self.hr)
+        response = client.post("/business-os/access-control/", {
+            "action": "grant_hr_admin", "user_id": self.staff.pk,
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(self.staff.groups.filter(name=HR_ADMIN_GROUP).exists())
+
     def test_hr_sees_only_its_own_pending_invitations(self):
         issue_staff_invitation(
             owner=self.owner, email="owner-private@example.test",
