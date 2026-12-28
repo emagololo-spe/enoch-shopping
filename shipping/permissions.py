@@ -17,3 +17,14 @@ class ETGLogisticsDispatchPermission(BasePermission):
         else:
             minimum_role = "viewer"
         return has_division_access(request.user, "logistics", minimum_role)
+
+
+class ETGLogisticsSupervisorPermission(BasePermission):
+    """Only staff with explicit Logistics supervisor access may decide assessments."""
+    message = "You need ETG Logistics supervisor permission to review delivery assessments."
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user and request.user.is_authenticated and request.user.is_staff
+            and has_division_access(request.user, "logistics", "supervisor")
+        )
