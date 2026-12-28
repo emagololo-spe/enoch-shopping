@@ -4122,3 +4122,10 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Appends both courier earning and Finance audit events. It does not approve, accrue or pay the earning.
 - Cash-on-delivery is deliberately blocked pending a separate remittance and bank-deposit reconciliation workflow; a courier claim alone cannot release cash.
 - Added regression tests for late payment reconciliation, COD blocking and delivery-actor conflict. Exact-commit CI is pending.
+
+## Cash-on-Delivery remittance reconciliation design
+- Added `docs/ENOCK_SHOPPING_COD_REMITTANCE_RECONCILIATION.md`.
+- Defines courier cash declaration as unverified claim, separate custody handover, central deposit evidence, independent two-person Finance reconciliation, exact order/amount/currency matching, unique deposit allocation and append-only audit.
+- COD cannot create a successful Payment or release seller/courier settlement until independent deposit reconciliation invokes the same reusable verified-payment posting pathway used by online payments.
+- COD remains blocked from courier earning hold resolution; no COD reconciliation models/API, bank integration, production migration or payment activation has been implemented.
+- Next engineering step: extract and regression-test shared online payment-success posting service before implementing COD records and reconciliation endpoints.
