@@ -533,6 +533,34 @@ class VerifiedPaymentConfirmationServiceTests(TestCase):
         )
         self.assertEqual(second.pk, self.payment.pk)
 
+    def test_shared_confirmation_requires_payment_provider_to_match_order_method(self):
+        from django.core.exceptions import ValidationError
+        from payments.services import confirm_verified_order_payment
+
+        self.payment.provider = "airtel_money"
+        self.payment.save(update_fields=["provider", "updated_at"])
+        with self.assertRaises(ValidationError):
+            confirm_verified_order_payment(
+                payment=self.payment, order=self.order, actor=self.actor,
+                provider_result={"provider_status": "SUCCESSFUL"},
+            )
+        self.payment.refresh_from_db()
+        self.assertEqual(self.payment.status, Payment.Status.PENDING)
+
+    def test_confirmation_stores_only_allowlisted_provider_status(self):
+        from payments.services import confirm_verified_order_payment
+
+        confirm_verified_order_payment(
+            payment=self.payment, order=self.order, actor=self.actor,
+            provider_result={"provider_status": "SUCCESSFUL", "access_token": "secret", "payer": "private"},
+        )
+        self.payment.refresh_from_db()
+        self.assertEqual(
+            self.payment.metadata["verified_provider_status"],
+            {"status": "SUCCESSFUL"},
+        )
+        self.assertNotIn("access_token", str(self.payment.metadata))
+        self.assertNotIn("private", str(self.payment.metadata))
     def test_shared_confirmation_rejects_amount_mismatch(self):
         from django.core.exceptions import ValidationError
         from payments.services import confirm_verified_order_payment
