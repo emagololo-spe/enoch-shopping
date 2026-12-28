@@ -393,6 +393,11 @@ def add_cod_deposit_allocation(*, reconciliation_id, deposit_id, amount, actor):
 
 @transaction.atomic
 def decide_cod_deposit_allocation(*, allocation_id, actor, decision, note=""):
+    allocation_ref = CODDepositAllocation.objects.only(
+        "reconciliation_id", "deposit_id"
+    ).get(pk=allocation_id)
+    CODReconciliation.objects.select_for_update().get(pk=allocation_ref.reconciliation_id)
+    CODDeposit.objects.select_for_update().get(pk=allocation_ref.deposit_id)
     allocation = CODDepositAllocation.objects.select_for_update().select_related(
         "reconciliation__declaration__courier", "reconciliation__declaration__shipment",
         "deposit", "created_by"
@@ -419,11 +424,17 @@ def decide_cod_deposit_allocation(*, allocation_id, actor, decision, note=""):
         raise ValidationError("The central deposit cannot predate the courier's cash collection.")
     from django.db.models import Sum
     if decision == "approve":
-        other_approved = allocation.reconciliation.allocations.exclude(pk=allocation.pk).filter(
-            status=CODDepositAllocation.Status.APPROVED
+        deposit_reserved = CODDepositAllocation.objects.filter(
+            deposit=allocation.deposit,
+            status__in=[CODDepositAllocation.Status.PENDING, CODDepositAllocation.Status.APPROVED],
         ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
-        if other_approved + allocation.amount > declaration.expected_order_total:
-            raise ValidationError("Approved allocations would exceed the order total.")
+        order_reserved = allocation.reconciliation.allocations.filter(
+            status__in=[CODDepositAllocation.Status.PENDING, CODDepositAllocation.Status.APPROVED],
+        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        if deposit_reserved > allocation.deposit.amount:
+            raise ValidationError("Deposit reservations exceed the recorded central deposit.")
+        if order_reserved > declaration.expected_order_total:
+            raise ValidationError("Order reservations exceed the declared order total.")
         if allocation.deposit.destination_code not in _approved_destination_codes():
             raise ValidationError("The deposit destination is not currently an approved ETG central collection account.")
         if not allocation.statement_evidence_snapshot.strip():
