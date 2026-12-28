@@ -248,3 +248,13 @@ Application approval alone does not grant job access or trigger payment. No real
 - [ ] Create courier earnings and carrier payable ledger entries from completed assigned jobs and approved rates.
 - [ ] Add automated disbursement adapters, authenticated status callbacks, reconciliation and sandbox testing.
 - [ ] Run exact-commit CI and migration rehearsal before owner approval; no production migrations or real transfers are authorised.
+
+### Courier earning ledger foundation (implemented; Finance payout still pending)
+- [x] Configure effective-dated owner-approved courier rates by mode and currency with independent approval.
+- [x] Create one immutable earning snapshot per delivered shipment and assigned courier.
+- [x] Bind earning to the accepted fleet assignment or independent courier job and immutable delivery proof.
+- [x] Require exact successful order payment; hold earnings when payment or rate reconciliation is incomplete.
+- [x] Add append-only earning events and courier-only earnings history endpoint.
+- [ ] Add Finance review/approval, separate courier liability posting and available-balance reconciliation.
+- [ ] Add provider payout execution and settlement evidence workflow for couriers.
+- [ ] Add a controlled Finance process to resolve COD and other held earning exceptions.
