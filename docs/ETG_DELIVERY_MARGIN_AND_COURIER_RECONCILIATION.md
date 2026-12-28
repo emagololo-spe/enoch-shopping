@@ -112,3 +112,17 @@ This design does not activate a routing provider, payment collection, wallet, co
 
 ### Multi-seller journal check clarification
 The discovery report checks the order-level delivery-fee journal once against the order's total shipping fee, and separately verifies that the sum of immutable delivery legs equals that order total. It does not compare each seller leg individually against the full order journal. The currency-level difference between delivery-fee source totals and approved courier source totals is labelled as a source-total difference only, never as margin or profit.
+
+## 9. Implemented allocation foundation (not yet release-approved)
+
+The branch now contains:
+- `DeliveryCostAllocation`: immutable source pair, currency and amount; pending/approved/rejected state; independent reviewer and timestamp.
+- `DeliveryCostAllocationEvent`: append-only creation and decision evidence.
+- Finance-supervisor APIs:
+  - `GET/POST /api/admin/group-finance/delivery-cost-allocations/`
+  - `POST /api/admin/group-finance/delivery-cost-allocations/{id}/approve/`
+  - `POST /api/admin/group-finance/delivery-cost-allocations/{id}/reject/`
+- Transactional services lock both source rows, reserve pending plus approved amounts on both sides, prevent over-allocation, require same-order/same-currency sources, confirmed customer payment, and posted delivery-fee/courier-accrual journals. Creator cannot review their own allocation.
+- Rejected allocations release their reservations. Approved/rejected records and their events cannot be edited or deleted.
+
+This is a foundation, not a completed release. It does not execute money transfers, settle courier earnings, create delivery contribution journal entries or prove bank settlement. Required next checks: realistic end-to-end fixtures for multi-seller/multi-courier mappings, partial and over-allocation, concurrent requests on both source sides, actor separation, migration consistency on a disposable database, PostgreSQL CI, and backup/restore rehearsal.
