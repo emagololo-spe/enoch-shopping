@@ -4270,3 +4270,13 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Latest code commit at this handover: `28be1d240202396fbbe0cc152a27dcf3a50dc735`. CI for this exact head is not yet confirmed; previous workflow runs were queued/in progress.
 - No schema migration, production database changes, live payment calls, disbursements or deployment.
 - Next: validate this endpoint and workspace in CI; then add Finance exception reporting for carrier costs/delivery-fee allocation and a seller/courier settlement reconciliation report. Keep external transfers disabled.
+
+
+## Finance courier earnings and settlement workspace (2026-12-29)
+
+- Added the courier earning queue to the Finance Operations workspace using the existing supervisor-only API and existing hold-resolution, review and settlement-evidence endpoints.
+- Queue includes courier, shipment status, source type, transport mode, approved rate reference, earning amount/status, hold reason and masked payout destination. Opaque provider recipient tokens are never returned.
+- Actions are gated by current status: ON_HOLD → resolve for review; PENDING_REVIEW → approve/reject; APPROVED → record externally confirmed settlement evidence. PAID/CANCELLED records are excluded from the default open queue.
+- Backend remains authoritative for verified payment, delivery proof, approved rate, Finance-verified payout destination, independent approver/payer, destination verification snapshot, provider reference uniqueness and courier payable journal posting.
+- Courier expense/payable accounting is distinct from seller commission liability and customer delivery-fee income. No external transfer is initiated.
+- Added supervisor/unscoped-staff/customer queue permission tests and optimized destination loading. CI must be checked on exact latest branch head; no production migration/deployment.
