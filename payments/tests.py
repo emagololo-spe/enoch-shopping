@@ -204,7 +204,7 @@ class PaymentSecurityTests(APITestCase):
         from orders.models import OrderItem
         from sellers.models import SellerProfile
 
-        seller_user = User.objects.create_user(username="payment-ledger-seller")
+        seller_user = User.objects.create_user(username="payment-ledger-seller", email="payment-ledger-seller@example.test")
         seller = SellerProfile.objects.create(
             user=seller_user,
             store_name="Payment Ledger Store",
@@ -340,7 +340,7 @@ class MTNProviderIdempotencyTests(TestCase):
 
 class PaymentEventImmutabilityTests(TestCase):
     def setUp(self):
-        user = User.objects.create_user(username="payment-event-user")
+        user = User.objects.create_user(username="payment-event-user", email="payment-event-user@example.test")
         order = Order.objects.create(
             user=user,
             currency="UGX",
@@ -378,7 +378,7 @@ class PaymentEventImmutabilityTests(TestCase):
 
 class PaymentSerializerRedactionTests(TestCase):
     def setUp(self):
-        user = User.objects.create_user(username="payment-serializer-user")
+        user = User.objects.create_user(username="payment-serializer-user", email="payment-serializer-user@example.test")
         order = Order.objects.create(
             user=user,
             currency="UGX",
@@ -431,7 +431,7 @@ class PaymentStockReservationTests(APITestCase):
         from catalog.models import Category, Product
         from orders.models import OrderItem, StockReservation, StockReservationEvent
 
-        user = User.objects.create_user(username="stock-payment-buyer")
+        user = User.objects.create_user(username="stock-payment-buyer", email="stock-payment-buyer@example.test")
         self.client.force_authenticate(user)
         category = Category.objects.create(name="Payment Stock", slug="payment-stock")
         product = Product.objects.create(
@@ -589,10 +589,10 @@ class CODCashRecordModelTests(TestCase):
         self.CODCashDeclaration = CODCashDeclaration
         self.CODDeposit = CODDeposit
         self.CODReconciliation = CODReconciliation
-        self.courier = User.objects.create_user(username="cod-courier")
-        self.cashier = User.objects.create_user(username="cod-cashier")
-        self.approver = User.objects.create_user(username="cod-approver")
-        self.buyer = User.objects.create_user(username="cod-buyer")
+        self.courier = User.objects.create_user(username="cod-courier", email="cod-courier@example.test")
+        self.cashier = User.objects.create_user(username="cod-cashier", email="cod-cashier@example.test")
+        self.approver = User.objects.create_user(username="cod-approver", email="cod-approver@example.test")
+        self.buyer = User.objects.create_user(username="cod-buyer", email="cod-buyer@example.test")
         self.order = Order.objects.create(
             user=self.buyer, currency="UGX", subtotal=Decimal("25000.00"),
             total=Decimal("28000.00"), shipping_fee=Decimal("3000.00"),
@@ -675,12 +675,12 @@ class CODCashServiceFlowTests(TestCase):
             CourierDispatchJob, DeliveryPartnerApplication, DeliveryProof, Shipment,
         )
 
-        self.customer = User.objects.create_user(username="cod-flow-customer")
-        self.courier = User.objects.create_user(username="cod-flow-courier")
-        self.delivery_actor = User.objects.create_user(username="cod-flow-delivery")
-        self.cashier = User.objects.create_user(username="cod-flow-cashier")
-        self.requester = User.objects.create_user(username="cod-flow-requester")
-        self.approver = User.objects.create_user(username="cod-flow-approver")
+        self.customer = User.objects.create_user(username="cod-flow-customer", email="cod-flow-customer@example.test")
+        self.courier = User.objects.create_user(username="cod-flow-courier", email="cod-flow-courier@example.test")
+        self.delivery_actor = User.objects.create_user(username="cod-flow-delivery", email="cod-flow-delivery@example.test")
+        self.cashier = User.objects.create_user(username="cod-flow-cashier", email="cod-flow-cashier@example.test")
+        self.requester = User.objects.create_user(username="cod-flow-requester", email="cod-flow-requester@example.test")
+        self.approver = User.objects.create_user(username="cod-flow-approver", email="cod-flow-approver@example.test")
         self.order = Order.objects.create(
             user=self.customer, status=Order.Status.DELIVERED,
             currency="UGX", subtotal=Decimal("25000.00"),
@@ -847,9 +847,9 @@ class CODDepositReversalTests(TestCase):
         from shipping.models import Shipment
         from .models import CODDeposit
 
-        self.recorder = User.objects.create_user(username="cod-deposit-recorder")
-        self.supervisor = User.objects.create_user(username="cod-deposit-supervisor")
-        self.buyer = User.objects.create_user(username="cod-deposit-buyer")
+        self.recorder = User.objects.create_user(username="cod-deposit-recorder", email="cod-deposit-recorder@example.test")
+        self.supervisor = User.objects.create_user(username="cod-deposit-supervisor", email="cod-deposit-supervisor@example.test")
+        self.buyer = User.objects.create_user(username="cod-deposit-buyer", email="cod-deposit-buyer@example.test")
         self.order = Order.objects.create(
             user=self.buyer, currency="UGX", subtotal=Decimal("10000.00"),
             total=Decimal("10000.00"), payment_method="cash_on_delivery",
@@ -908,7 +908,7 @@ class CODDepositReversalTests(TestCase):
         )
         with self.assertRaises(ValidationError):
             reverse_cod_deposit(
-                deposit_id=self.deposit.pk, actor=User.objects.create_user(username="cod-reversal-independent"),
+                deposit_id=self.deposit.pk, actor=User.objects.create_user(username="cod-reversal-independent", email="cod-reversal-independent@example.test"),
                 note="Attempted to reverse an allocated deposit.",
             )
         self.deposit.refresh_from_db()
