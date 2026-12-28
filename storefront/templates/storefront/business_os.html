@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#2563eb">
-  <title>ETG Business OS | ENOCK TECHNOLOGIES GROUP</title>
+  <title>ETG Business OS | ELEVATE TECHNOLOGIES GROUP</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -29,13 +29,13 @@
 </head>
 <body>
 <header>
-  <div class="brand"><span class="mark">ETG</span><span>ENOCK TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">BUSINESS OS</small></span></div>
+  <div class="brand"><span class="mark">ETG</span><span>ELEVATE TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">BUSINESS OS</small></span></div>
   <a href="/">← Global dashboard</a>
 </header>
 <main>
   <div class="eyebrow">Group administration workspace</div>
   <h1>ETG Business OS</h1>
-  <p class="intro">A central workspace for company divisions and staff access governance. This first release is read-only: it displays existing registered divisions and Django access groups without changing financial records or granting permissions.</p>
+  <p class="intro">A central workspace for company divisions and staff access governance. This workspace displays registered divisions and access groups. Finance registers and review queues are visible only to staff with Finance viewer access or higher.</p>
   <div class="actions">
     <a class="btn" href="{% url 'storefront:staff_fulfilment_center' %}">Open fulfilment control centre</a>
     {% if can_review_delivery_assessments %}
@@ -96,7 +96,8 @@
       {% endfor %}
     </section>
   </div>
-  <section class="panel" id="work-queues" style="margin-top:16px">
+  {% if can_view_finance %}
+<section class="panel" id="work-queues" style="margin-top:16px">
     <h2>Operational review queues</h2>
     <p class="sub">Live counts of records awaiting an authorised staff review. Open the staff API register to inspect records and use its dedicated review action; this overview does not approve or settle anything.</p>
     <div class="columns">
@@ -126,7 +127,9 @@
       </div>
     </div>
   </section>
-  <section class="panel" id="finance-register" style="margin-top:16px">
+{% endif %}
+  {% if can_view_finance %}
+<section class="panel" id="finance-register" style="margin-top:16px">
     <h2>Verified finance registers</h2>
     <p class="sub">Evidence-backed verified income and recorded paid expenses. Amounts remain separated by currency; this is not a profit statement or double-entry ledger.</p>
     <div class="columns">
@@ -155,7 +158,9 @@
     </div>
     <p class="sub" style="margin-top:14px">For full finance controls, use the <a href="/admin/group_finance/incomerecord/">income register</a> and <a href="/api/admin/group-finance/dashboard/">staff finance report API</a>.</p>
   </section>
-  <section class="panel" id="marketplace-commission-ledger" style="margin-top:16px">
+{% endif %}
+  {% if can_view_finance %}
+<section class="panel" id="marketplace-commission-ledger" style="margin-top:16px">
     <h2>Marketplace commission oversight</h2>
     <p class="sub">Immutable order-item commission snapshots and provider-confirmed refund reversals. These figures are ledger records, not proof of seller cash payout or a bank balance. Currency totals are kept separate.</p>
     <div class="columns">
@@ -184,8 +189,9 @@
     </div>
     <p class="sub" style="margin-top:14px">Seller net values are preserved in the underlying commission and refund ledgers. Payout requests and settlement evidence are tracked separately.</p>
   </section>
+{% endif %}
   <div class="notice"><strong>Security boundary:</strong> only authenticated staff can open this workspace. Group and account changes are delegated to Django's permission-controlled admin. This page does not elevate accounts, create memberships, approve finance activity or expose customer records.</div>
-  <footer>ENOCK TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
+  <footer>ELEVATE TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
 </main>
 </body>
 </html>
