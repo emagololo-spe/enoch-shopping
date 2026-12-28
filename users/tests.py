@@ -46,6 +46,61 @@ class UserRoleEscalationTests(APITestCase):
         self.assertEqual(response.status_code, 405)
         self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
 
+    def test_ordinary_staff_can_only_list_own_account(self):
+        staff = User.objects.create_user(
+            username="ordinary-staff-api", email="ordinary-staff-api@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        customer = User.objects.create_user(
+            username="unrelated-customer-api", email="unrelated-customer-api@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_authenticate(user=staff)
+        response = self.client.get(reverse("user-list"))
+        self.assertEqual(response.status_code, 200)
+        returned = response.data.get("results", response.data)
+        returned_ids = {item["id"] for item in returned}
+        self.assertEqual(returned_ids, {staff.pk})
+        self.assertNotIn(customer.pk, returned_ids)
+
+    def test_hr_can_list_staff_but_not_marketplace_customers(self):
+        from django.contrib.auth.models import Group
+        hr = User.objects.create_user(
+            username="hr-api", email="hr-api@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        colleague = User.objects.create_user(
+            username="staff-colleague-api", email="staff-colleague-api@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        customer = User.objects.create_user(
+            username="private-customer-api", email="private-customer-api@example.test",
+            password="Strong-test-password-123",
+        )
+        hr.groups.add(Group.objects.create(name="ETG:GROUP:HR"))
+        self.client.force_authenticate(user=hr)
+        response = self.client.get(reverse("user-list"))
+        self.assertEqual(response.status_code, 200)
+        returned = response.data.get("results", response.data)
+        returned_ids = {item["id"] for item in returned}
+        self.assertEqual(returned_ids, {hr.pk, colleague.pk})
+        self.assertNotIn(customer.pk, returned_ids)
+
+    def test_group_owner_retains_full_user_directory_access(self):
+        owner = User.objects.create_superuser(
+            username="user-directory-owner", email="user-directory-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        customer = User.objects.create_user(
+            username="owner-visible-customer", email="owner-visible-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_authenticate(user=owner)
+        response = self.client.get(reverse("user-list"))
+        self.assertEqual(response.status_code, 200)
+        returned = response.data.get("results", response.data)
+        self.assertIn(customer.pk, {item["id"] for item in returned})
+
 from django.core import mail
 from django.test import override_settings
 from django.utils import timezone
