@@ -5,7 +5,6 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
-from django.db.models import Sum
 
 from payments.models import Payment
 from group_finance.models import JournalEntry
@@ -51,6 +50,8 @@ def create_delivery_cost_allocation(*, delivery_leg_id, courier_earning_id, amou
         raise ValidationError("Courier earning must already be approved or paid.")
     if earning.shipment.order_id != leg.order_id:
         raise ValidationError("Courier shipment and seller delivery leg must belong to the same order.")
+    if DeliveryCostAllocation.objects.filter(delivery_leg=leg, courier_earning=earning).exists():
+        raise ValidationError("This delivery-leg and courier-earning pair already has an allocation record.")
     if not leg.currency or leg.currency != earning.currency:
         raise ValidationError("Delivery leg and courier earning currencies must match.")
     if not Payment.objects.filter(order_id=leg.order_id, status=Payment.Status.SUCCEEDED).exists():
