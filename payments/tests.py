@@ -1035,6 +1035,26 @@ class CODCashServiceFlowTests(TestCase):
         self.assertEqual(reconciliation.status, reconciliation.Status.PENDING)
         self.assertEqual(allocation.__class__.objects.get(pk=allocation.pk).status, "approved")
 
+    def test_rejected_allocation_releases_deposit_balance(self):
+        from django.test import override_settings
+        from .cod_services import decide_cod_deposit_allocation
+
+        reconciliation = self._create_pending_cod_reconciliation("RELEASE-BALANCE")
+        allocation = reconciliation.allocations.get()
+        deposit = allocation.deposit
+        self.assertEqual(deposit.available_amount, Decimal("0"))
+        decide_cod_deposit_allocation(
+            allocation_id=allocation.pk,
+            actor=User.objects.create_user(
+                username="cod-independent-allocation-reject",
+                email="cod-independent-allocation-reject@example.test",
+            ),
+            decision="reject",
+            note="Deposit line did not match the courier remittance evidence.",
+        )
+        deposit.refresh_from_db()
+        self.assertEqual(deposit.available_amount, deposit.amount)
+
     def test_allocation_cannot_be_decided_after_reconciliation_rejection(self):
         from django.core.exceptions import ValidationError
         from .cod_services import decide_cod_deposit_allocation, reject_cod_reconciliation
