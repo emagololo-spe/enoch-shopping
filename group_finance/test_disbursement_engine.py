@@ -4,6 +4,7 @@ from django.test import TestCase
 from django.utils import timezone
 from decimal import Decimal
 from unittest.mock import patch
+import uuid
 
 from .disbursements import approve_disbursement_instruction, prepare_disbursement_instruction
 
@@ -12,11 +13,14 @@ from .models import DisbursementAttempt, DisbursementEvent, DisbursementInstruct
 
 class DisbursementEngineModelTests(TestCase):
     def setUp(self):
+        suffix = uuid.uuid4().hex
         self.actor = get_user_model().objects.create_user(
-            username="finance-maker", email="finance-maker@example.test", password="test-password", is_staff=True
+            username=f"finance-maker-{suffix}", email=f"finance-maker-{suffix}@example.test",
+            password="test-password", is_staff=True
         )
         self.reviewer = get_user_model().objects.create_user(
-            username="finance-reviewer", email="finance-reviewer@example.test", password="test-password", is_staff=True
+            username=f"finance-reviewer-{suffix}", email=f"finance-reviewer-{suffix}@example.test",
+            password="test-password", is_staff=True
         )
         self.instruction = DisbursementInstruction.objects.create(
             source_kind=DisbursementInstruction.SourceKind.PAYROLL_LINE,
@@ -82,8 +86,15 @@ class DisbursementEngineModelTests(TestCase):
 
 class DisbursementServiceTests(TestCase):
     def setUp(self):
-        self.maker = get_user_model().objects.create_user(username="disbursement-maker", email="disbursement-maker@example.test", password="test-password", is_staff=True)
-        self.checker = get_user_model().objects.create_user(username="disbursement-checker", email="disbursement-checker@example.test", password="test-password", is_staff=True)
+        suffix = uuid.uuid4().hex
+        self.maker = get_user_model().objects.create_user(
+            username=f"disbursement-maker-{suffix}", email=f"disbursement-maker-{suffix}@example.test",
+            password="test-password", is_staff=True,
+        )
+        self.checker = get_user_model().objects.create_user(
+            username=f"disbursement-checker-{suffix}", email=f"disbursement-checker-{suffix}@example.test",
+            password="test-password", is_staff=True,
+        )
         self.snapshot = {
             "reference": "payroll-line:1234", "amount": Decimal("75000.00"), "currency": "UGX",
             "provider": "mtn_momo", "recipient_reference": "opaque-recipient",
