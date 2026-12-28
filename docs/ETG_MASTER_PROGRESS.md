@@ -4401,3 +4401,13 @@ running at last inspection. The latest code head is
 Do not mark this feature production-ready until CI passes on the exact latest
 head and provider-specific sandbox integrations, callback authentication,
 reconciliation and owner approval are complete.
+
+
+## Research-informed global commerce roadmap — 2026-12-29
+
+- Added `docs/ETG_GLOBAL_COMMERCE_TRENDS_AND_FEATURE_ROADMAP.md` with research-informed requirements for AI-assisted shopping, social/live commerce, verified reviews, unified inventory and orders, local/cross-border payments, sustainable/circular commerce, merchant tools, global discovery and adoption measurement.
+- Incorporated the new requirements into `docs/ETG_GLOBAL_PRODUCT_VISION_AND_ROADMAP.md` and `docs/ETG_FULL_SYSTEM_COMPLETION_REQUIREMENTS.md`.
+- Research references include DHL 2026 E-Commerce Trends, NIQ 2026 Commerce Revolution, Worldpay/Global Payments 2026, Shopify 2026 social commerce and Salesforce 2026 commerce trends.
+- Priority order is core trust/commerce/finance/delivery/low-data readiness first; Uganda discovery and merchant growth next; regional/cross-border and live commerce after operational readiness; advanced agent-commerce and AR/3D last.
+- This is a documented requirements expansion, not an implementation claim. The new features remain planned until code, tests, security/privacy review, exact-commit CI and any external provider/market approvals are complete.
+- Existing ETG and Enock Shopping login arrangements remain unchanged. AI purchase confirmation, Finance maker/checker controls, no-real-money-without-approval, and no production changes remain mandatory.
