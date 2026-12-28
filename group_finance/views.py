@@ -788,7 +788,7 @@ class DeliveryCostDiscoveryView(StaffAPIView):
     etg_sensitive_action = True
 
     def get(self, request):
-        from shipping.models import CourierEarning, OrderDeliveryLeg, Shipment
+        from shipping.models import CourierEarning, DeliveryProof, OrderDeliveryLeg, Shipment
 
         try:
             limit = int(request.query_params.get("limit", "100"))
@@ -863,6 +863,8 @@ class DeliveryCostDiscoveryView(StaffAPIView):
                 issues.append("order_payment_not_confirmed")
             if shipment is None:
                 issues.append("shipment_missing")
+            elif shipment.status != Shipment.Status.DELIVERED or not DeliveryProof.objects.filter(shipment_id=shipment.pk).exists():
+                issues.append("delivery_proof_or_delivered_status_missing")
             row = {
                 "delivery_leg_id": leg.pk, "order_id": order.pk,
                 "seller": leg.seller.store_name, "currency": leg.currency,
