@@ -4288,3 +4288,11 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Defined amount/currency caps, immutable allocation snapshots, pending reservations, independent approval, transactional concurrency controls, refunds/reversals and exception queues.
 - No allocation model/API/report or migration was added in this design step. The next implementation phase must begin with a read-only discovery report and tests; do not infer ambiguous historical relationships.
 - No production migration, deployment, live payment or payout was performed.
+
+
+## Read-only delivery-cost discovery API (2026-12-29)
+- Added Finance-protected endpoint `/api/admin/group-finance/delivery-cost-discovery/` with bounded `limit` (1–200).
+- It lists existing order delivery legs and courier earning snapshots, checks payment/delivery proof state and deterministic delivery-fee/courier accrual/settlement journal references, and reports discrepancies by currency.
+- Added permission, read-only/no-mutation and limit tests.
+- This is discovery only: it does not create or infer delivery-leg-to-courier allocations, does not verify external bank statements, and does not calculate order-level delivery contribution.
+- Full automated tests and exact-head CI remain to be verified.
