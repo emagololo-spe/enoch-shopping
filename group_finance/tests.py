@@ -1036,7 +1036,7 @@ class FinanceSellerPayoutWorkflowTests(APITestCase):
             email="payout-workflow-destination-verifier@example.test",
         )
         from django.utils import timezone
-        SellerPayoutDestination.objects.create(
+        destination = SellerPayoutDestination.objects.create(
             seller=self.seller,
             method=SellerPayoutDestination.Method.MOBILE_MONEY,
             provider_name="MTN MoMo",
@@ -1050,6 +1050,7 @@ class FinanceSellerPayoutWorkflowTests(APITestCase):
         self.payout = SellerPayout.objects.create(
             seller=self.seller, amount="100.00", currency="UGX",
             payout_method="mobile_money", destination_reference="MASKED-5678",
+            destination_verified_at=destination.verified_at,
             idempotency_key="payout-workflow-idempotency",
         )
         self.SellerPayoutEvent = SellerPayoutEvent
