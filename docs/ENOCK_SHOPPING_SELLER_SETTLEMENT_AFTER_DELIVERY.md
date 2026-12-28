@@ -216,3 +216,13 @@ Unused central deposit records can now be reversed by an independent Finance sup
 - Added migration `sellers.0009_seller_payout_verification_snapshot` and regression coverage for re-verification between request/review and review/settlement.
 - Existing payout records receive a null snapshot and intentionally fail closed; Finance must cancel and have the seller submit a fresh request after confirming the currently verified destination. The migration does not guess historical verification state.
 - This workflow still records evidence for externally completed payouts; no MTN/Airtel/bank disbursement API is called.
+
+
+## Finance seller settlement readiness report (2026-12-29)
+
+- Added read-only Finance-supervisor endpoint `GET /api/admin/group-finance/seller-settlement-readiness/` and linked it into the ETG Finance Operations workspace.
+- Reports balances by seller and currency using approved commission entries for delivered orders, less confirmed seller-net refund reversals and pending/processing/paid payout reservations. Cancelled/failed requests do not reserve the balance.
+- Shows masked payout destination state only; provider recipient tokens and full account details are never returned. Unverified/missing destination state remains visible so Finance can identify onboarding blockers.
+- Negative computed balances are flagged as exceptions and display zero as available for payout review; they are not silently treated as payable.
+- Supervisor-only permission, bounded result limit and regression tests added. This is a readiness report only; it does not approve payouts or transfer money.
+- No production migration is required for this reporting endpoint.
