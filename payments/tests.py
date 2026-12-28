@@ -763,6 +763,22 @@ class CODCashServiceFlowTests(TestCase):
             1,
         )
 
+    def test_cod_payment_cannot_be_confirmed_without_approved_reconciliation(self):
+        from django.core.exceptions import ValidationError
+        from payments.services import confirm_verified_order_payment
+
+        payment = Payment.objects.create(
+            order=self.order, user=self.customer, provider="cash_on_delivery",
+            reference="COD-UNRECONCILED-001", amount=self.order.total,
+            currency="UGX", status=Payment.Status.PENDING,
+        )
+        with self.assertRaises(ValidationError):
+            confirm_verified_order_payment(
+                payment=payment, order=self.order, actor=self.approver,
+                provider_result={"provider_status": "COD_RECONCILED"},
+            )
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
     def test_cod_declaration_requires_the_assigned_courier(self):
         from django.core.exceptions import ValidationError
         from .cod_services import submit_cod_cash_declaration
