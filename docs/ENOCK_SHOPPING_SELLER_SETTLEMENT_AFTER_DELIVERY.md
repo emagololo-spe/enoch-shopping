@@ -184,3 +184,13 @@ These endpoints record a Finance verification decision and provider-issued recip
 - Both journal references are idempotent per earning. No provider API is called; the endpoint records an externally completed transfer only. Automatic disbursement and provider callback/reconciliation adapters remain future work.
 - Added migration `group_finance.0013_courier_payable_posting_map`; it is not applied to any database.
 - Added service-level tests for destination gating, actor separation, separate accrual and settlement journals, evidence requirements, duplicate settlement prevention and destination-change invalidation. Exact-commit CI is pending.
+
+
+## Courier earning hold resolution — limited and controlled
+
+- Added Finance-supervisor-only `POST /api/admin/group-finance/courier-earnings/{id}/resolve-hold/`.
+- This endpoint only moves an `ON_HOLD` earning to `PENDING_REVIEW`; it never approves or pays the earning.
+- It requires a still-delivered shipment, delivery proof, an exact successful provider payment matching order/customer/provider/amount/currency/reference, and a currently effective independently approved rate for the recorded transport mode.
+- The courier, delivery-recording actor, rate creator and rate approver cannot resolve the hold. A required Finance note is recorded in append-only earning and Finance audit events.
+- COD is explicitly rejected by this endpoint. A courier statement or manually entered receipt is not proof of central collection. COD needs a separately designed cash-remittance, bank-deposit reconciliation and two-person Finance approval workflow before any Payment success or courier earning release.
+- No new migration is required for this service/API change. No COD cash has been accepted, no provider transfer initiated and no production database changed.
