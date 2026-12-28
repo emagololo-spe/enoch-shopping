@@ -733,6 +733,10 @@ def review_courier_earning(earning_id, actor, decision, note=""):
         raise ValidationError("A courier cannot approve their own earning.")
     if earning.events.filter(actor=actor, action__startswith="created").exists():
         raise ValidationError("The delivery-recording actor cannot approve the same courier earning.")
+    if earning.rate_id and actor.pk in {
+        earning.rate.created_by_id, earning.rate.approved_by_id,
+    }:
+        raise ValidationError("The courier rate creator or rate approver cannot approve this earning.")
     decision = str(decision or "").strip().lower()
     note = str(note or "").strip()
     if decision not in {"approve", "reject"}:
