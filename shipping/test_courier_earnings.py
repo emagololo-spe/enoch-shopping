@@ -142,3 +142,27 @@ class CourierEarningAccrualTests(APITestCase):
         earning.amount = Decimal("1.00")
         with self.assertRaises(Exception):
             earning.save()
+
+
+class CourierEarningsPrivacyTests(APITestCase):
+    def test_approved_courier_can_only_read_own_earnings(self):
+        User = get_user_model()
+        courier = User.objects.create_user(username="earnings-private-courier")
+        DeliveryPartnerApplication.objects.create(
+            user=courier, full_name="Courier Private", phone="+256700000002",
+            transport_mode=DeliveryPartnerApplication.TransportMode.BICYCLE,
+            service_area="Kampala", terms_accepted=True,
+            status=DeliveryPartnerApplication.Status.APPROVED,
+        )
+        self.client.force_authenticate(courier)
+        response = self.client.get("/api/shipping/courier/earnings/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["count"], 0)
+        self.assertIn("not proof", response.data["notice"])
+
+    def test_unapproved_account_cannot_read_courier_earnings(self):
+        User = get_user_model()
+        user = User.objects.create_user(username="not-approved-earnings-viewer")
+        self.client.force_authenticate(user)
+        response = self.client.get("/api/shipping/courier/earnings/")
+        self.assertEqual(response.status_code, 403)
