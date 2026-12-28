@@ -19,6 +19,7 @@ urlpatterns = [
     path("delivery-partners/applications/<int:application_id>/review/", DeliveryPartnerApplicationReviewView.as_view(), name="delivery-partner-application-review"),
     path("delivery-quotes/", CustomerDeliveryQuoteCreateView.as_view(), name="customer-delivery-quote"),
     path("manual-delivery-assessments/", ManualDeliveryAssessmentCreateView.as_view(), name="manual-delivery-assessment-create"),
+    path("manual-delivery-assessments/review-queue/", ManualDeliveryAssessmentReviewView.as_view(), name="manual-delivery-assessment-review-queue"),
     path("manual-delivery-assessments/<int:assessment_id>/review/", ManualDeliveryAssessmentReviewView.as_view(), name="manual-delivery-assessment-review"),
     path("manual-delivery-assessments/<int:assessment_id>/accept/", ManualDeliveryAssessmentAcceptView.as_view(), name="manual-delivery-assessment-accept"),
     path("manual-delivery-assessments/<int:assessment_id>/cancel/", ManualDeliveryAssessmentCancelView.as_view(), name="manual-delivery-assessment-cancel"),
