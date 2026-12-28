@@ -1003,7 +1003,7 @@ class FinanceOperationsQueueTests(APITestCase):
 
 class FinanceSellerPayoutWorkflowTests(APITestCase):
     def setUp(self):
-        from sellers.models import SellerProfile, SellerPayout, SellerPayoutEvent
+        from sellers.models import SellerProfile, SellerPayout, SellerPayoutEvent, SellerPayoutDestination
 
         User = get_user_model()
         self.seller_user = User.objects.create_user(
@@ -1031,6 +1031,22 @@ class FinanceSellerPayoutWorkflowTests(APITestCase):
         self.viewer.groups.add(viewer_group)
         self.reviewer.groups.add(supervisor_group)
         self.settler.groups.add(supervisor_group)
+        verifier = User.objects.create_user(
+            username="payout-workflow-destination-verifier",
+            email="payout-workflow-destination-verifier@example.test",
+        )
+        from django.utils import timezone
+        SellerPayoutDestination.objects.create(
+            seller=self.seller,
+            method=SellerPayoutDestination.Method.MOBILE_MONEY,
+            provider_name="MTN MoMo",
+            masked_destination="MASKED-5678",
+            provider_recipient_reference="PROVIDER-PAYOUT-WORKFLOW-RECIPIENT",
+            status=SellerPayoutDestination.Status.VERIFIED,
+            verification_evidence_reference="DESTINATION-CHECK-WORKFLOW",
+            verified_by=verifier,
+            verified_at=timezone.now(),
+        )
         self.payout = SellerPayout.objects.create(
             seller=self.seller, amount="100.00", currency="UGX",
             payout_method="mobile_money", destination_reference="MASKED-5678",
