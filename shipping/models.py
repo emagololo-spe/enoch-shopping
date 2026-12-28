@@ -535,8 +535,9 @@ class DeliveryTariff(models.Model):
 class ManualDeliveryAssessment(models.Model):
     """Customer request and immutable Logistics decision for a manual address.
 
-    This record is deliberately separate from GPS road-route quotes. It does not
-    assert a measured distance and is not yet eligible for checkout conversion.
+    This record is separate from GPS road-route quotes. Approved, accepted,
+    unexpired assessments can be consumed once by checkout; no measured distance
+    is asserted for a manual address.
     """
     class Status(models.TextChoices):
         PENDING = "pending", "Pending logistics review"
