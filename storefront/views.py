@@ -732,6 +732,17 @@ def business_os(request):
     )
 
 
+@login_required
+@ensure_csrf_cookie
+def customer_delivery_assessments(request):
+    """Customer workspace for saved addresses and manual delivery assessments."""
+    return render(
+        request,
+        "storefront/customer_delivery_assessments.html",
+        {"site_name": "My Delivery Addresses and Assessments"},
+    )
+
+
 @staff_member_required
 @ensure_csrf_cookie
 def staff_manual_delivery_assessments(request):
