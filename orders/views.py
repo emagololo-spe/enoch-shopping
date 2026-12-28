@@ -103,15 +103,14 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             subtotal += product.price * quantity
             prepared.append((product, quantity))
 
-        # Every marketplace seller needs exactly one accepted delivery price:
-        # either an automatic road-route quote or an accepted manual assessment.
+        # Each marketplace seller needs exactly one accepted delivery price.
+        # GPS road-route quotes and accepted manual assessments may be mixed
+        # across sellers, but all delivery legs must use the same destination.
         seller_ids = {product.seller_id for product, _quantity in prepared if product.seller_id}
         raw_quote_references = request.data.get("delivery_quote_references", [])
         raw_manual_ids = request.data.get("manual_delivery_assessment_ids", [])
         if not isinstance(raw_quote_references, list) or not isinstance(raw_manual_ids, list):
             return Response({"detail": "Delivery quote references and manual assessment IDs must be lists."}, status=400)
-        if raw_quote_references and raw_manual_ids:
-            return Response({"detail": "Use either automatic quotes or manual assessments for this checkout, not both."}, status=400)
         if len(raw_quote_references) + len(raw_manual_ids) != len(seller_ids):
             if seller_ids:
                 return Response({"detail": "Provide exactly one valid delivery quote or accepted manual assessment for each marketplace seller."}, status=400)
@@ -120,6 +119,8 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 
         delivery_quotes = []
         manual_assessments = []
+        quote_seller_ids = set()
+        manual_seller_ids = set()
         if raw_quote_references:
             try:
                 from uuid import UUID
@@ -137,11 +138,9 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             if len(delivery_quotes) != len(quote_references):
                 return Response({"detail": "A delivery quote is missing, expired, already used, or belongs to another customer/currency."}, status=400)
             quotes_by_seller = {quote.seller_id: quote for quote in delivery_quotes}
-            if len(quotes_by_seller) != len(delivery_quotes) or set(quotes_by_seller) != seller_ids:
-                return Response({"detail": "Provide exactly one valid delivery quote for each seller in this order."}, status=400)
-            location_ids = {quote.delivery_location_id for quote in delivery_quotes}
-            if len(location_ids) != 1:
-                return Response({"detail": "All seller delivery quotes must use the same customer delivery location."}, status=400)
+            if len(quotes_by_seller) != len(delivery_quotes):
+                return Response({"detail": "Only one delivery quote is allowed per seller."}, status=400)
+            quote_seller_ids = set(quotes_by_seller)
             for quote in delivery_quotes:
                 seller, location = quote.seller, quote.delivery_location
                 if (
@@ -154,7 +153,8 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                     or location.address.strip().casefold() != address.casefold()
                 ):
                     return Response({"detail": "A seller or delivery location changed after quotation. Please request fresh delivery quotes."}, status=400)
-        elif raw_manual_ids:
+
+        if raw_manual_ids:
             try:
                 manual_ids = [int(value) for value in raw_manual_ids]
             except (TypeError, ValueError):
@@ -173,11 +173,9 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             if len(manual_assessments) != len(manual_ids):
                 return Response({"detail": "A manual assessment is missing, expired, unaccepted, or belongs to another customer/currency."}, status=400)
             assessments_by_seller = {item.seller_id: item for item in manual_assessments}
-            if len(assessments_by_seller) != len(manual_assessments) or set(assessments_by_seller) != seller_ids:
-                return Response({"detail": "Provide exactly one accepted manual assessment for each seller in this order."}, status=400)
-            location_ids = {item.delivery_location_id for item in manual_assessments}
-            if len(location_ids) != 1:
-                return Response({"detail": "All manual assessments must use the same customer delivery location."}, status=400)
+            if len(assessments_by_seller) != len(manual_assessments):
+                return Response({"detail": "Only one manual assessment is allowed per seller."}, status=400)
+            manual_seller_ids = set(assessments_by_seller)
             for item in manual_assessments:
                 if (
                     item.delivery_location.latitude is not None
@@ -192,6 +190,26 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                     or item.tariff.manual_address_fee != item.fee_snapshot
                 ):
                     return Response({"detail": "A manual assessment no longer matches its approved address or owner tariff. Request a fresh assessment."}, status=400)
+
+        if quote_seller_ids & manual_seller_ids:
+            return Response({"detail": "A seller cannot have both a GPS quote and a manual assessment in the same order."}, status=400)
+        if quote_seller_ids | manual_seller_ids != seller_ids:
+            return Response({"detail": "Provide exactly one valid delivery price for every marketplace seller in this order."}, status=400)
+        all_delivery_locations = (
+            {quote.delivery_location_id for quote in delivery_quotes}
+            | {item.delivery_location_id for item in manual_assessments}
+        )
+        if len(all_delivery_locations) > 1:
+            # Different saved location records are allowed only if their written
+            # destination is identical, as long as the customer has chosen one
+            # common address in the checkout request.
+            all_addresses = {
+                quote.delivery_location.address.strip().casefold() for quote in delivery_quotes
+            } | {
+                item.delivery_location.address.strip().casefold() for item in manual_assessments
+            }
+            if len(all_addresses) != 1 or all_addresses != {address.casefold()}:
+                return Response({"detail": "All seller delivery methods must use the same customer delivery address."}, status=400)
 
         shipping_fee = (
             sum((quote.fee for quote in delivery_quotes), Decimal("0.00"))
