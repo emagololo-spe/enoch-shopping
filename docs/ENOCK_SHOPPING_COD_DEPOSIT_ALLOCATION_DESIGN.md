@@ -53,12 +53,12 @@ Each allocation records its creator, independent approver, amount, currency, tim
 Before implementing, inspect all current references to `CODReconciliation.deposit`, `matched_amount`, admin registrations, serializers, Finance dashboard JavaScript, tests and migrations.
 
 Use an expand-and-contract migration:
-1. Add allocation and allocation-event tables without removing the current one-to-one fields.
-2. Backfill every existing reconciliation into one allocation using its existing deposit and matched amount; preserve all IDs and audit references.
-3. Add aggregate reconciliation totals and state checks, with database constraints/indexes for allocation uniqueness and positive amounts.
-4. Update services, queue serializers, admin and dashboard to read allocations and calculate balances.
-5. Add concurrency and idempotency tests.
-6. Only after verified backfill and test evidence, remove the obsolete direct deposit relationship in a later migration. Never combine destructive schema removal with the initial rollout.
+1. [x] Added allocation and allocation-event tables.
+2. [x] Backfill every existing reconciliation into one allocation using its existing deposit and matched amount; preserve all IDs and evidence snapshots.
+3. [x] Changed the legacy direct deposit relationship from one-to-one to many-to-one while retaining it as a primary-deposit compatibility reference.
+4. [x] Updated services, Finance APIs, read-only admin and dashboard to calculate available balances and manage allocation decisions.
+5. [x] Added baseline tests for multiple deposits per order, one deposit across multiple orders and partial funding blocked from payment.
+6. [ ] Complete concurrency/duplicate/reversal edge tests and run a disposable migration/backfill rehearsal. Do not remove the compatibility field until a later verified release.
 
 Migration must fail loudly if a legacy reconciliation cannot be mapped exactly. Do not invent a deposit, amount, currency, actor or evidence.
 
@@ -69,7 +69,7 @@ Migration must fail loudly if a legacy reconciliation cannot be mapped exactly. 
 - Partial allocations reserve but do not confirm payment.
 - Excess deposit remainder stays available and visible.
 - Pending/rejected allocation accounting is correct.
-- Same deposit cannot be over-allocated by concurrent requests.
+- Same deposit cannot be over-allocated by concurrent requests (transaction row-locking implemented; stress test outstanding).
 - Same allocation or approval cannot be applied twice.
 - Wrong currency, wrong destination, wrong order, wrong declaration and reversed deposit are rejected.
 - No self-approval or approval by courier, delivery actor, declaration submitter or deposit recorder.
@@ -77,7 +77,7 @@ Migration must fail loudly if a legacy reconciliation cannot be mapped exactly. 
 - Failed journal/posting rolls back final approval and Payment creation.
 - Reversed/ambiguous deposit cannot fund an order.
 - Seller commission, delivery-fee posting, payment events, courier hold release and notifications remain correct and idempotent.
-- Legacy backfill preserves existing reconciliation/deposit relationships and evidence.
+- Legacy backfill preserves existing reconciliation/deposit relationships and evidence (data migration implemented; rehearsal outstanding).
 
 ## 7. Release gates
 
