@@ -165,3 +165,41 @@ A page or model alone is not a completed product. Live status requires operation
 - No AI-only decisions for employment, credit, account bans or financial approvals.
 - No public staff self-registration or privilege escalation.
 - No production migration, deployment, external message sending or payment activation as a side effect of feature development.
+
+
+## 12. Research-informed global commerce capabilities
+
+The detailed requirements and source register are maintained in
+`docs/ETG_GLOBAL_COMMERCE_TRENDS_AND_FEATURE_ROADMAP.md`. Use it as part of
+this roadmap when planning Enock Shopping and the wider ETG portfolio.
+
+The roadmap now explicitly includes:
+- AI-assisted product discovery and comparison using accurate catalogue, price,
+  stock and delivery data; every purchase still requires customer confirmation.
+- Shoppable short video, moderated live commerce, creator/affiliate storefronts
+  and transparent referral attribution.
+- Verified-purchase reviews, seller trust signals, buyer protection, returns,
+  refunds, dispute handling and human support.
+- Unified inventory/order management across approved web, seller, social and
+  future POS channels.
+- Transparent delivery choices, collection/pickup, tracking and separate
+  delivery-fee/courier-cost accounting.
+- Uganda-first local payments, then localised multi-currency and cross-border
+  trade after provider, logistics and legal readiness.
+- Second-hand/refurbished goods, repair and buy-back/recycling with condition
+  disclosures and verified partners.
+- Search-engine and AI-agent discoverability through accurate structured
+  product data, permissioned feeds/APIs and merchant controls.
+- Merchant tools, digital-commerce education, verified opportunities and
+  privacy-conscious customer support.
+
+Delivery priority is: (0) trust, core commerce, finance, delivery and low-data
+readiness; (1) Uganda search, reviews, merchant tools, video, referrals and
+safe AI discovery; (2) regional payments, live commerce and trade; (3) advanced
+shopping-agent APIs, international merchant networks and selective AR/3D.
+
+These are approved planning requirements, not evidence of implementation or
+availability. Preserve separate ETG and Enock Shopping login arrangements.
+Do not enable AI autonomous purchases, real-money provider actions, stored-value
+wallets, lending, external publishing or production changes without their
+existing approval gates.
