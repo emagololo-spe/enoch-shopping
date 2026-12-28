@@ -1,6 +1,7 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 from .views import PaymentViewSet, provider_webhook
+from .cod_views import CODCashDeclarationCreateView
 
 router = DefaultRouter()
 router.register("", PaymentViewSet, basename="payment")
