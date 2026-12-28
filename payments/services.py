@@ -25,6 +25,7 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
     if not (
         payment.order_id == order.pk
         and payment.user_id == order.user_id
+        and payment.provider == order.payment_method
         and payment.amount == order.total
         and payment.currency.upper() == order.currency.upper()
     ):
@@ -33,9 +34,15 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
         raise DjangoValidationError("The order is no longer payable.")
 
     payment.status = Payment.Status.SUCCEEDED
+    # Retain only an allowlisted status label; never persist raw provider
+    # payloads, credentials, payer details or response objects here.
+    safe_status = (
+        str(provider_result.get("provider_status", "verified"))[:40]
+        if isinstance(provider_result, dict) else "verified"
+    )
     payment.metadata = {
         **(payment.metadata or {}),
-        "verified_provider_status": provider_result,
+        "verified_provider_status": {"status": safe_status},
     }
     payment.save(update_fields=["status", "metadata", "updated_at"])
     PaymentEvent.objects.create(
