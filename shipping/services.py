@@ -126,6 +126,10 @@ def transition_shipment(shipment_id, new_status, actor, note="", delivery_proof=
     )
 
     if new_status == Shipment.Status.DELIVERED:
+        # Snapshot the assigned courier's earning before fleet assignment release.
+        # This creates a Finance-review record only; it never sends money.
+        from .courier_earnings import create_courier_earning_for_delivery
+        create_courier_earning_for_delivery(shipment.pk, actor=actor)
         consume_order_reservations(order)
         from notifications.services import create_notification
         create_notification(
