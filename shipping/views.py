@@ -1505,7 +1505,6 @@ class ManualDeliveryAssessmentReviewView(APIView):
                 "assessment_id": item.pk,
                 "seller_id": item.seller_id,
                 "seller_name": item.seller.store_name,
-                "customer_reference": str(item.customer_id),
                 "delivery_location_id": item.delivery_location_id,
                 "address": item.address_snapshot,
                 "requested_at": item.created_at.isoformat(),
