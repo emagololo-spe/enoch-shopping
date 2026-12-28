@@ -213,6 +213,9 @@ class CODReconciliationEvent(models.Model):
             raise ValueError("COD reconciliation events are immutable.")
         if not isinstance(self.metadata, dict):
             raise ValueError("COD reconciliation event metadata must be an object.")
+        allowed = {"currency", "amount", "payment_id", "payment_reference"}
+        if set(self.metadata) - allowed:
+            raise ValueError("COD reconciliation event metadata contains unsupported fields.")
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
