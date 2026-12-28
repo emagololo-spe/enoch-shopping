@@ -1032,7 +1032,7 @@ class CODDepositReversalTests(TestCase):
     def test_allocated_deposit_cannot_be_reversed_by_deposit_reversal_endpoint(self):
         from django.core.exceptions import ValidationError
         from .cod_services import reverse_cod_deposit
-        from .models import CODCashDeclaration, CODReconciliation
+        from .models import CODCashDeclaration, CODReconciliation, CODDepositAllocation
 
         declaration = CODCashDeclaration.objects.create(
             order=self.order, shipment=self.shipment, courier=self.recorder,
@@ -1040,10 +1040,17 @@ class CODDepositReversalTests(TestCase):
             expected_order_total=Decimal("10000.00"), expected_currency="UGX",
             collected_at=timezone.now(), evidence_reference="COD-DECL-REVERSAL-001",
         )
-        CODReconciliation.objects.create(
+        reconciliation = CODReconciliation.objects.create(
             declaration=declaration, deposit=self.deposit,
             matched_amount=Decimal("10000.00"), currency="UGX",
             recorded_by=self.supervisor,
+        )
+        CODDepositAllocation.objects.create(
+            reconciliation=reconciliation, deposit=self.deposit,
+            amount=Decimal("10000.00"), currency="UGX",
+            created_by=self.supervisor,
+            provider_reference_snapshot=self.deposit.provider_reference,
+            statement_evidence_snapshot=self.deposit.statement_evidence_reference,
         )
         with self.assertRaises(ValidationError):
             reverse_cod_deposit(
