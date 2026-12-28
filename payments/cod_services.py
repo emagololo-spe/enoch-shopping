@@ -172,6 +172,12 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
     ):
         raise ValidationError("The COD order, delivered shipment and delivery proof must still match.")
     for allocation in allocations:
+        if (
+            allocation.amount <= 0
+            or allocation.currency.upper() != order.currency.upper()
+            or allocation.deposit.currency.upper() != order.currency.upper()
+        ):
+            raise ValidationError("Every approved allocation and deposit must match the COD order currency and have a positive amount.")
         if allocation.deposit.deposited_at < declaration.collected_at:
             raise ValidationError("An allocated central deposit cannot predate cash collection.")
         if allocation.status != CODDepositAllocation.Status.APPROVED:
@@ -441,6 +447,8 @@ def decide_cod_deposit_allocation(*, allocation_id, actor, decision, note=""):
         raise ValidationError("Allocation creator, reconciliation requester, deposit recorder, courier and delivery actor cannot decide this allocation.")
     if allocation.deposit.status != CODDeposit.Status.RECORDED:
         raise ValidationError("The central deposit is reversed or unavailable.")
+    if allocation.currency.upper() != allocation.deposit.currency.upper():
+        raise ValidationError("Allocation and central deposit currencies do not match.")
     if allocation.deposit.deposited_at < declaration.collected_at:
         raise ValidationError("The central deposit cannot predate the courier's cash collection.")
     from django.db.models import Sum
