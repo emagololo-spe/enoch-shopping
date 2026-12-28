@@ -1492,8 +1492,26 @@ class ManualDeliveryAssessmentCreateView(APIView):
 
 
 class ManualDeliveryAssessmentReviewView(APIView):
-    """Logistics supervisor approves or rejects using owner-configured tariff fee."""
+    """Logistics supervisor queue and decisions using owner-configured tariff fees."""
     permission_classes = [ETGLogisticsSupervisorPermission]
+
+    def get(self, request):
+        from .models import ManualDeliveryAssessment
+        pending = ManualDeliveryAssessment.objects.filter(
+            status=ManualDeliveryAssessment.Status.PENDING
+        ).select_related("seller", "delivery_location", "customer").order_by("created_at", "pk")
+        return Response([
+            {
+                "assessment_id": item.pk,
+                "seller_id": item.seller_id,
+                "seller_name": item.seller.store_name,
+                "customer_reference": str(item.customer_id),
+                "delivery_location_id": item.delivery_location_id,
+                "address": item.address_snapshot,
+                "requested_at": item.created_at.isoformat(),
+            }
+            for item in pending
+        ])
 
     @transaction.atomic
     def post(self, request, assessment_id):
