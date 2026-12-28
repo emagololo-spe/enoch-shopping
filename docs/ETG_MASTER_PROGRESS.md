@@ -4211,3 +4211,11 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Commits: `c3a6ee240afbcb8ec900c25b18bf0834ef09d892` (service validation) and `8866ca9e37bd246273cc79f412d39f9d82521c57` (regression test).
 - The preceding exact branch-head commit `dd50d409b49ab91a3e471ad8572fd1c1629ae151` passed complete GitHub CI (run 52397481077). These new changes require their own exact-head CI run.
 - No production migration, COD activation, external bank integration or real-money movement is enabled.
+
+## COD allocation currency revalidation (2026-12-29)
+- Revalidated allocation currency against the central deposit during independent allocation approval.
+- Revalidated every allocation and its linked deposit against the COD order currency and positive amount before final reconciliation/payment confirmation. This also protects against inconsistent historical rows preserved by the allocation backfill.
+- Added a regression test that simulates legacy currency mismatches and confirms neither allocation approval nor COD payment confirmation can proceed.
+- Commits: `87207ab` (service guard) and `2285191` (regression test).
+- CI for the latest branch commit must pass before this is marked verified. No database migration was applied and no payment was activated.
+- PostgreSQL concurrency testing and migration rehearsal against a disposable/restored legacy database remain release gates.
