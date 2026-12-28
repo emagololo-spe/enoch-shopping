@@ -126,3 +126,9 @@ The branch now contains:
 - Rejected allocations release their reservations. Approved/rejected records and their events cannot be edited or deleted.
 
 This is a foundation, not a completed release. It does not execute money transfers, settle courier earnings, create delivery contribution journal entries or prove bank settlement. Required next checks: realistic end-to-end fixtures for multi-seller/multi-courier mappings, partial and over-allocation, concurrent requests on both source sides, actor separation, migration consistency on a disposable database, PostgreSQL CI, and backup/restore rehearsal.
+
+## 10. Finance Operations dashboard integration
+
+The staff Finance Operations page now exposes a supervisor-only delivery-cost allocation workspace. It loads the read-only discovery report and allocation queue, filters source choices to eligible paid/delivered records, and constrains the selector to matching order and currency. Supervisors can create pending allocations and independently approve/reject them with a required review note.
+
+Eligibility is not trusted from the browser: the service rechecks payment, delivered proof, journal posting/reconciliation, source relationship, currency and remaining balances under database locks. Duplicate source pairs are rejected. Pending and approved allocations reserve both source balances. This workflow records cost attribution only; it does not pay the courier or create a profit figure.
