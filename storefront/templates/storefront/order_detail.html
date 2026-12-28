@@ -494,6 +494,34 @@
     overflow-wrap: anywhere;
 }
 
+.delivery-leg-breakdown {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid #edf0f5;
+}
+.delivery-leg-breakdown h3 {
+    margin: 0 0 12px;
+    color: var(--od-text);
+    font-size: 13px;
+    font-weight: 800;
+}
+.delivery-leg-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid #f0f2f6;
+    font-size: 12px;
+}
+.delivery-leg-row:last-child { border-bottom: 0; }
+.delivery-leg-row > div { display: grid; gap: 4px; min-width: 0; }
+.delivery-leg-row strong { color: var(--od-text); overflow-wrap: anywhere; }
+.delivery-leg-row span, .delivery-leg-empty {
+    color: var(--od-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
 .payment-status {
     color: #92400e;
     font-weight: 800;
@@ -1085,6 +1113,13 @@
                                 <p id="deliveryPhone">Phone number not available.</p>
                             </div>
                         </div>
+
+                        <div class="delivery-leg-breakdown" aria-live="polite">
+                            <h3>Seller delivery charges</h3>
+                            <div id="deliveryLegs">
+                                <p class="delivery-leg-empty">Delivery charge details will appear with your order.</p>
+                            </div>
+                        </div>
                     </article>
 
                     <!-- Payment information -->
@@ -1372,6 +1407,32 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    function renderDeliveryLegs(legs) {
+        const container = document.getElementById("deliveryLegs");
+        if (!container) return;
+        if (!Array.isArray(legs) || legs.length === 0) {
+            container.innerHTML = '<p class="delivery-leg-empty">No separate seller delivery breakdown is recorded for this order.</p>';
+            return;
+        }
+        container.innerHTML = legs.map(function (leg) {
+            const seller = escapeHtml(leg.seller_name || "Marketplace seller");
+            const method = leg.delivery_method === "gps_road_route"
+                ? "GPS road-route pricing"
+                : leg.delivery_method === "manual_address_assessment"
+                    ? "Manually assessed address"
+                    : "Delivery pricing";
+            const distance = leg.distance_km !== null && leg.distance_km !== undefined
+                ? '<span class="delivery-leg-distance">' + escapeHtml(leg.distance_km) + ' km road route</span>'
+                : '<span class="delivery-leg-distance">Distance not measured for manual address</span>';
+            const currency = escapeHtml(leg.currency || orderCurrency);
+            const amount = Number(leg.fee);
+            const fee = Number.isFinite(amount) ? amount.toLocaleString("en", {maximumFractionDigits: 2}) : "—";
+            return '<div class="delivery-leg-row"><div><strong>' + seller + '</strong><span>' +
+                escapeHtml(method) + '</span>' + distance + '</div><strong>' +
+                currency + ' ' + fee + '</strong></div>';
+        }).join("");
+    }
+
     function updateTimeline(status) {
         const normalized = String(status || "processing")
             .toLowerCase()
@@ -1454,7 +1515,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         setMoney("orderTotal", order.total);
         setMoney("summarySubtotal", order.subtotal);
-        setMoney("summaryDelivery", order.delivery_fee);
+        setMoney("summaryDelivery", order.shipping_fee ?? order.delivery_fee);
         setMoney("summaryDiscount", order.discount);
         setMoney("summaryTotal", order.total);
 
@@ -1479,6 +1540,7 @@ document.addEventListener("DOMContentLoaded", function () {
         setText("paymentStatus", order.payment_status || "Pending");
 
         renderItems(items);
+        renderDeliveryLegs(order.delivery_legs);
         updateTimeline(status);
 
         const trackingNumber = shipment?.tracking_number || "";
