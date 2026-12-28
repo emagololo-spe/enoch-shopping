@@ -174,9 +174,9 @@ class CODReconciliation(models.Model):
             models.CheckConstraint(condition=models.Q(matched_amount__gt=0), name="cod_recon_amount_positive"),
             models.CheckConstraint(
                 condition=(
-                    models.Q(status="pending", approved_by__isnull=True, approved_at__isnull=True, payment__isnull=True)
-                    | models.Q(status="approved", approved_by__isnull=False, approved_at__isnull=False, payment__isnull=False)
-                    | models.Q(status="rejected", approved_by__isnull=False, approved_at__isnull=False, payment__isnull=True)
+                    models.Q(("status", "pending"), ("approved_by__isnull", True), ("approved_at__isnull", True), ("payment__isnull", True))
+                    | models.Q(("status", "approved"), ("approved_by__isnull", False), ("approved_at__isnull", False), ("payment__isnull", False))
+                    | models.Q(("status", "rejected"), ("approved_by__isnull", False), ("approved_at__isnull", False), ("payment__isnull", True))
                 ),
                 name="cod_recon_decision_state_valid",
             ),
