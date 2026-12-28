@@ -64,3 +64,156 @@ class PaymentEvent(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("Payment events cannot be deleted.")
+
+
+class CODCashDeclaration(models.Model):
+    """Courier's immutable report of cash collected for a delivered COD order.
+
+    A declaration is a claim only. It never creates a successful Payment.
+    """
+    order = models.OneToOneField(
+        "orders.Order", on_delete=models.PROTECT, related_name="cod_cash_declaration"
+    )
+    shipment = models.OneToOneField(
+        "shipping.Shipment", on_delete=models.PROTECT, related_name="cod_cash_declaration"
+    )
+    courier = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cod_cash_declarations"
+    )
+    declared_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    currency = models.CharField(max_length=10)
+    expected_order_total = models.DecimalField(max_digits=14, decimal_places=2)
+    expected_currency = models.CharField(max_length=10)
+    collected_at = models.DateTimeField()
+    evidence_reference = models.CharField(max_length=240)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-submitted_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(declared_amount__gt=0), name="cod_decl_amount_positive"),
+            models.CheckConstraint(condition=models.Q(expected_order_total__gt=0), name="cod_decl_expected_positive"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("COD cash declarations are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("COD cash declarations cannot be deleted.")
+
+
+class CODDeposit(models.Model):
+    """Immutable Finance record of a central-account deposit claim.
+
+    The destination_code must identify a pre-approved ETG account alias, never
+    an account number, PIN, OTP or credential.
+    """
+    provider = models.CharField(max_length=40)
+    provider_reference = models.CharField(max_length=160, unique=True)
+    destination_code = models.CharField(max_length=64)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    currency = models.CharField(max_length=10)
+    deposited_at = models.DateTimeField()
+    statement_evidence_reference = models.CharField(max_length=240)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recorded_cod_deposits"
+    )
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-deposited_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="cod_deposit_amount_positive"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("COD deposit records are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("COD deposit records cannot be deleted.")
+
+
+class CODReconciliation(models.Model):
+    """Two-person match between one courier declaration and one central deposit."""
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting independent Finance approval"
+        APPROVED = "approved", "Approved and payment confirmed"
+        REJECTED = "rejected", "Rejected"
+
+    declaration = models.OneToOneField(
+        CODCashDeclaration, on_delete=models.PROTECT, related_name="reconciliation"
+    )
+    deposit = models.OneToOneField(
+        CODDeposit, on_delete=models.PROTECT, related_name="reconciliation"
+    )
+    matched_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    currency = models.CharField(max_length=10)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_cod_reconciliations"
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="approved_cod_reconciliations",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True)
+    payment = models.OneToOneField(
+        "payments.Payment", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="cod_reconciliation",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(matched_amount__gt=0), name="cod_recon_amount_positive"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="pending", approved_by__isnull=True, approved_at__isnull=True, payment__isnull=True)
+                    | models.Q(status="approved", approved_by__isnull=False, approved_at__isnull=False, payment__isnull=False)
+                    | models.Q(status="rejected", approved_by__isnull=False, approved_at__isnull=False, payment__isnull=True)
+                ),
+                name="cod_recon_decision_state_valid",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("COD reconciliation snapshots are immutable; use Finance services.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("COD reconciliation records cannot be deleted.")
+
+
+class CODReconciliationEvent(models.Model):
+    """Append-only audit trail for COD cash reconciliation."""
+    reconciliation = models.ForeignKey(
+        CODReconciliation, on_delete=models.PROTECT, related_name="events"
+    )
+    action = models.CharField(max_length=32)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="cod_reconciliation_events",
+    )
+    note = models.CharField(max_length=500, blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("COD reconciliation events are immutable.")
+        if not isinstance(self.metadata, dict):
+            raise ValueError("COD reconciliation event metadata must be an object.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("COD reconciliation events cannot be deleted.")
