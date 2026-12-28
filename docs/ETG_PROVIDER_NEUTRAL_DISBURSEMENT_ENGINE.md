@@ -76,3 +76,27 @@ A successful HTTP response, customer prompt, QR scan, courier declaration or loc
 - Airtel adapter remains disabled pending official Uganda contract verification.
 - MTN collection adapter is separate from the still-unimplemented disbursement adapter; do not reuse collection credentials or endpoints for payouts without the provider contract.
 - Production/live-money execution remains disabled. No real transfer has been made by this work.
+
+## Implementation status update — 2026-12-29
+
+Initial code is now present:
+- `group_finance.models.DisbursementInstruction`,
+  `DisbursementAttempt`, and `DisbursementEvent`.
+- `group_finance.disbursements.prepare_disbursement_instruction()` and
+  `approve_disbursement_instruction()`.
+- Finance-supervisor queue and preparation API at
+  `/api/admin/group-finance/disbursements/`; independent approval at
+  `/api/admin/group-finance/disbursements/{id}/approve/`.
+- Source snapshots are currently supported for existing seller payout,
+  courier earning and payroll line records.
+- Attempt and event records are sanitised; the opaque provider recipient token
+  is stored only as a server-side reference and is never returned by the queue.
+
+Not implemented yet: provider submission, provider status polling, authenticated
+callbacks, refunds/reversals, automated source-ledger settlement, provider
+sandbox adapters, or a Finance dashboard screen for these instructions.
+The queue deliberately returns `provider_submission_enabled: false`.
+The next stage is test-backed Finance UI and mock-provider state transitions;
+only then should the official MTN Uganda and Airtel Uganda sandbox adapters be
+added using the provider's exact issued documentation. Production secrets and
+live-money switches remain off.
