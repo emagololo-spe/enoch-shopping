@@ -733,6 +733,21 @@ def business_os(request):
 
 @staff_member_required
 @ensure_csrf_cookie
+def staff_manual_delivery_assessments(request):
+    """Logistics supervisor workspace for reviewing manual delivery requests."""
+    from django.core.exceptions import PermissionDenied
+    from users.access_control import has_division_access
+    if not has_division_access(request.user, "logistics", "supervisor"):
+        raise PermissionDenied("Logistics supervisor access is required.")
+    return render(
+        request,
+        "storefront/staff_manual_delivery_assessments.html",
+        {"site_name": "ETG Manual Delivery Assessment Queue"},
+    )
+
+
+@staff_member_required
+@ensure_csrf_cookie
 def staff_fulfilment_center(request):
     """Staff-only shipment and seller-handover operations workspace."""
     return render(
