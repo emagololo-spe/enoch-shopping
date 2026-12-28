@@ -232,6 +232,11 @@ else:
 
 AUTH_USER_MODEL = "users.User"
 
+# Explicit allowlist of non-secret aliases for ETG central COD deposit accounts.
+ETG_COD_APPROVED_DESTINATION_CODES = tuple(
+    code.strip() for code in os.getenv("ETG_COD_APPROVED_DESTINATION_CODES", "").split(",") if code.strip()
+)
+
 
 # ============================================================
 # DJANGO REST FRAMEWORK
