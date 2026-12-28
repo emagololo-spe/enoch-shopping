@@ -305,3 +305,5 @@ Application approval alone does not grant job access or trigger payment. No real
 - [ ] Complete regression tests for partial/excess exception states, duplicates, reversals, ambiguous evidence, concurrent allocation, payment idempotency and legacy backfill rehearsal.
 - [ ] Complete isolated migration rehearsal and exact branch-head CI before any production approval.
 - COD remains inactive for real-world collections; no production migration, bank integration or money transfer is authorised.
+
+- Seller payout destination verification must be snapshotted at request time and revalidated at Finance review and settlement. Re-verification invalidates the prior payout request, even when the masked destination string is unchanged. Existing requests without a snapshot require cancellation and a new request after destination re-verification.
