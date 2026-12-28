@@ -1,7 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .courier_dispatch import CourierJobAcceptView, CourierJobBoardView, CourierJobPublishView
-from .views import DeliveryPartnerApplicationView, DeliveryPartnerApplicationReviewView, CustomerDeliveryQuoteCreateView, CustomerDeliveryLocationViewSet, ShippingZoneViewSet, ShipmentViewSet, ReturnRequestViewSet, PublicTrackingViewSet, SellerItemFulfilmentViewSet
+from .views import DeliveryPartnerApplicationView, DeliveryPartnerApplicationReviewView, CustomerDeliveryQuoteCreateView, ManualDeliveryAssessmentCreateView, ManualDeliveryAssessmentReviewView, ManualDeliveryAssessmentAcceptView, CustomerDeliveryLocationViewSet, ShippingZoneViewSet, ShipmentViewSet, ReturnRequestViewSet, PublicTrackingViewSet, SellerItemFulfilmentViewSet
 
 router = DefaultRouter()
 router.register(r"delivery-locations", CustomerDeliveryLocationViewSet, basename="customer-delivery-location")
@@ -18,6 +18,9 @@ urlpatterns = [
     path("delivery-partners/applications/", DeliveryPartnerApplicationView.as_view(), name="delivery-partner-application"),
     path("delivery-partners/applications/<int:application_id>/review/", DeliveryPartnerApplicationReviewView.as_view(), name="delivery-partner-application-review"),
     path("delivery-quotes/", CustomerDeliveryQuoteCreateView.as_view(), name="customer-delivery-quote"),
+    path("manual-delivery-assessments/", ManualDeliveryAssessmentCreateView.as_view(), name="manual-delivery-assessment-create"),
+    path("manual-delivery-assessments/<int:assessment_id>/review/", ManualDeliveryAssessmentReviewView.as_view(), name="manual-delivery-assessment-review"),
+    path("manual-delivery-assessments/<int:assessment_id>/accept/", ManualDeliveryAssessmentAcceptView.as_view(), name="manual-delivery-assessment-accept"),
     path("", include(router.urls)),
     path("track/<str:tracking_number>/", PublicTrackingViewSet.as_view({"get": "track"}), name="public_tracking"),
 ]
