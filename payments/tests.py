@@ -1211,3 +1211,53 @@ class CODDepositReversalTests(TestCase):
             )
         self.deposit.refresh_from_db()
         self.assertEqual(self.deposit.status, "recorded")
+
+
+class CODAdditionalAllocationValidationTests(TestCase):
+    def test_additional_deposit_cannot_predate_cash_collection(self):
+        from django.core.exceptions import ValidationError
+        from orders.models import Order
+        from shipping.models import DeliveryProof, Shipment
+        from .cod_services import add_cod_deposit_allocation
+        from .models import CODCashDeclaration, CODDeposit, CODReconciliation
+
+        buyer = User.objects.create_user(username="cod-extra-buyer", email="cod-extra-buyer@example.test")
+        courier = User.objects.create_user(username="cod-extra-courier", email="cod-extra-courier@example.test")
+        delivery_actor = User.objects.create_user(username="cod-extra-delivery", email="cod-extra-delivery@example.test")
+        deposit_recorder = User.objects.create_user(username="cod-extra-deposit", email="cod-extra-deposit@example.test")
+        requester = User.objects.create_user(username="cod-extra-requester", email="cod-extra-requester@example.test")
+        allocator = User.objects.create_user(username="cod-extra-allocator", email="cod-extra-allocator@example.test")
+        order = Order.objects.create(
+            user=buyer, currency="UGX", subtotal=Decimal("10000.00"),
+            total=Decimal("10000.00"), payment_method="cash_on_delivery",
+        )
+        shipment = Shipment.objects.create(order=order, status=Shipment.Status.DELIVERED)
+        DeliveryProof.objects.create(
+            shipment=shipment, recipient_name="Customer",
+            method=DeliveryProof.Method.RECIPIENT, recorded_by=delivery_actor,
+        )
+        now = timezone.now()
+        declaration = CODCashDeclaration.objects.create(
+            order=order, shipment=shipment, courier=courier,
+            declared_amount=Decimal("10000.00"), currency="UGX",
+            expected_order_total=Decimal("10000.00"), expected_currency="UGX",
+            collected_at=now, evidence_reference="COD-EXTRA-DECLARATION",
+        )
+        deposit = CODDeposit.objects.create(
+            provider="bank", provider_reference="COD-EXTRA-DEPOSIT",
+            destination_code="ETG-CENTRAL-UGX", amount=Decimal("10000.00"),
+            currency="UGX", deposited_at=now - timedelta(minutes=5),
+            statement_evidence_reference="COD-EXTRA-STATEMENT",
+            recorded_by=deposit_recorder,
+        )
+        reconciliation = CODReconciliation.objects.create(
+            declaration=declaration, deposit=deposit,
+            matched_amount=Decimal("5000.00"), currency="UGX",
+            recorded_by=requester,
+        )
+
+        with self.assertRaises(ValidationError):
+            add_cod_deposit_allocation(
+                reconciliation_id=reconciliation.pk, deposit_id=deposit.pk,
+                amount=Decimal("5000.00"), actor=allocator,
+            )
