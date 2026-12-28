@@ -290,3 +290,16 @@ Application approval alone does not grant job access or trigger payment. No real
 
 - [x] COD unused-deposit reversal safeguard: independent Finance-supervisor action, immutable deposit event, Finance audit, no self-reversal, and allocation/approval rejection for reversed deposits.
 - [ ] COD partial/excess/multi-order deposit allocation and formal reversal/refund handling remain outstanding.
+
+
+### COD deposit allocation and exception handling — 2026-12-29
+- [x] Exact commit `1b2956855f54cea3824e803511984cb4ed0c15b1` passed the complete pull-request CI workflow (run 52392433788), including automated tests and migration consistency.
+- [x] Documented the expand-and-contract schema and accounting design in `docs/ENOCK_SHOPPING_COD_DEPOSIT_ALLOCATION_DESIGN.md`.
+- [ ] Add immutable COD deposit allocation and allocation-event records; preserve existing reconciliations with a verified backfill.
+- [ ] Support one deposit funding multiple COD orders and multiple deposits funding one COD order.
+- [ ] Enforce transactional balance reservations, per-currency allocation, no over-allocation, duplicate prevention and concurrency safety.
+- [ ] Require independent approval for allocations and full aggregate funding before creating a single successful COD Payment.
+- [ ] Update Finance APIs, admin and COD dashboard with available, reserved, allocated and exception balances.
+- [ ] Add regression tests for partial/excess deposits, duplicates, reversals, ambiguous evidence, concurrent allocation, payment idempotency and legacy backfill.
+- [ ] Complete isolated migration rehearsal and exact branch-head CI before any production approval.
+- COD remains inactive for real-world collections; no production migration, bank integration or money transfer is authorised.
