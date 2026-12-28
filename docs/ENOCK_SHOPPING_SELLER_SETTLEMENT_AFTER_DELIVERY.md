@@ -155,7 +155,7 @@ These endpoints record a Finance verification decision and provider-issued recip
 - Added append-only earning events and read-only Django admin visibility.
 - Added courier-only GET /api/shipping/courier/earnings/; each courier sees only their own earning records and a clear notice that an earning is not proof of payout.
 - Duplicate delivery calls cannot create a second earning because the shipment relation is one-to-one and the service is idempotent.
-- The earning service does not initiate transfers, mark earnings paid, or create a carrier payment journal. Finance review, separate carrier payable posting, verified payout destination checks at approval/settlement, and provider disbursement remain future work.
+- The earning service itself does not initiate transfers. Finance now has a supervisor-only review queue, independent approve/reject workflow, a separate courier expense/payable/clearing ledger map, accrual journal posting on approval, and evidenced external settlement with a distinct settlement actor. Settlement clears the courier payable only after provider, evidence and reconciliation references are recorded. No provider API is called and no bank/mobile-money transfer is initiated automatically.
 - COD orders without a matching successful central Payment record remain on hold; no assumed cash collection is treated as ETG-reconciled money.
 - Migration shipping.0024_courier_earning_ledger.py is not applied to any database. It follows the reconciled shipping migration chain; no production or Codespaces database migration has been run by this work.
 
@@ -167,3 +167,20 @@ These endpoints record a Finance verification decision and provider-issued recip
 - Tests verify that changing the destination resets prior Finance verification and clears the old opaque provider reference and evidence.
 - Tests verify that unapproved users cannot register or read courier payout destinations and that the endpoint does not disclose another courier's destination.
 - The new tests are committed on `solid-invention`; GitHub Actions must pass before this coverage is considered verified.
+
+
+## Finance courier earning approval and evidenced settlement — implemented foundation, CI pending
+
+- Finance supervisor endpoints:
+  - `GET /api/admin/group-finance/courier-earnings/`
+  - `POST /api/admin/group-finance/courier-earnings/{id}/review/`
+  - `POST /api/admin/group-finance/courier-earnings/{id}/settle/`
+- Finance queue exposes only operational fields and masked payout destination details; it never returns provider recipient tokens.
+- Approval requires a pending-review earning, an independently verified courier destination, delivered shipment, delivery proof, successful payment snapshot, approved rate, and active courier ledger mapping.
+- The delivery-recording actor and courier cannot approve the earning. Rejection requires a reason and is audited.
+- Approval posts a balanced journal: debit courier delivery expense, credit courier payable. The separate map requires three distinct active accounts of the correct types.
+- Settlement requires a different Finance supervisor from the approver, a still-verified unchanged payout destination, unique provider reference, settlement evidence and reconciliation reference.
+- Settlement posts a second balanced journal: debit courier payable, credit clearing asset. The earning is marked paid only in the same transaction that posts the journal and append-only evidence events.
+- Both journal references are idempotent per earning. No provider API is called; the endpoint records an externally completed transfer only. Automatic disbursement and provider callback/reconciliation adapters remain future work.
+- Added migration `group_finance.0013_courier_payable_posting_map`; it is not applied to any database.
+- Added service-level tests for destination gating, actor separation, separate accrual and settlement journals, evidence requirements, duplicate settlement prevention and destination-change invalidation. Exact-commit CI is pending.
