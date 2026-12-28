@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from orders.models import Order
@@ -578,3 +579,90 @@ class VerifiedPaymentConfirmationServiceTests(TestCase):
         self.order.refresh_from_db()
         self.assertEqual(self.payment.status, Payment.Status.PENDING)
         self.assertEqual(self.order.status, Order.Status.PENDING)
+
+
+class CODCashRecordModelTests(TestCase):
+    def setUp(self):
+        from shipping.models import Shipment
+        from .models import CODCashDeclaration, CODDeposit, CODReconciliation
+
+        self.CODCashDeclaration = CODCashDeclaration
+        self.CODDeposit = CODDeposit
+        self.CODReconciliation = CODReconciliation
+        self.courier = User.objects.create_user(username="cod-courier")
+        self.cashier = User.objects.create_user(username="cod-cashier")
+        self.approver = User.objects.create_user(username="cod-approver")
+        self.buyer = User.objects.create_user(username="cod-buyer")
+        self.order = Order.objects.create(
+            user=self.buyer, currency="UGX", subtotal=Decimal("25000.00"),
+            total=Decimal("28000.00"), shipping_fee=Decimal("3000.00"),
+            payment_method="cash_on_delivery",
+        )
+        self.shipment = Shipment.objects.create(order=self.order)
+        self.declaration = self.CODCashDeclaration.objects.create(
+            order=self.order, shipment=self.shipment, courier=self.courier,
+            declared_amount=Decimal("28000.00"), currency="UGX",
+            expected_order_total=Decimal("28000.00"), expected_currency="UGX",
+            collected_at=timezone.now(), evidence_reference="courier-declaration-001",
+        )
+        self.deposit = self.CODDeposit.objects.create(
+            provider="bank", provider_reference="BANK-COD-DEP-001",
+            destination_code="ETG-CENTRAL-UGX", amount=Decimal("28000.00"),
+            currency="UGX", deposited_at=timezone.now(),
+            statement_evidence_reference="statement-line-001", recorded_by=self.cashier,
+        )
+
+    def test_reconciliation_snapshot_is_unique_and_pending_by_default(self):
+        from .models import CODReconciliation
+
+        item = CODReconciliation.objects.create(
+            declaration=self.declaration, deposit=self.deposit,
+            matched_amount=Decimal("28000.00"), currency="UGX",
+            recorded_by=self.cashier,
+        )
+        self.assertEqual(item.status, CODReconciliation.Status.PENDING)
+        with self.assertRaises(Exception):
+            CODReconciliation.objects.create(
+                declaration=self.declaration, deposit=self.deposit,
+                matched_amount=Decimal("28000.00"), currency="UGX",
+                recorded_by=self.cashier,
+            )
+
+    def test_declaration_and_deposit_are_immutable(self):
+        with self.assertRaises(ValueError):
+            self.declaration.save()
+        with self.assertRaises(ValueError):
+            self.deposit.save()
+        with self.assertRaises(ValueError):
+            self.declaration.delete()
+        with self.assertRaises(ValueError):
+            self.deposit.delete()
+
+    def test_reconciliation_requires_complete_approval_state(self):
+        from django.db import IntegrityError, transaction
+        from .models import CODReconciliation
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                CODReconciliation.objects.create(
+                    declaration=self.declaration, deposit=self.deposit,
+                    matched_amount=Decimal("28000.00"), currency="UGX",
+                    recorded_by=self.cashier, status=CODReconciliation.Status.APPROVED,
+                )
+
+    def test_reconciliation_event_is_append_only(self):
+        from .models import CODReconciliation, CODReconciliationEvent
+
+        item = CODReconciliation.objects.create(
+            declaration=self.declaration, deposit=self.deposit,
+            matched_amount=Decimal("28000.00"), currency="UGX",
+            recorded_by=self.cashier,
+        )
+        event = CODReconciliationEvent.objects.create(
+            reconciliation=item, action="submitted", actor=self.cashier,
+            note="Awaiting independent review.",
+        )
+        with self.assertRaises(ValueError):
+            event.save()
+        with self.assertRaises(ValueError):
+            event.delete()
