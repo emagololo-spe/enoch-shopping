@@ -245,7 +245,11 @@ Application approval alone does not grant job access or trigger payment. No real
 - [x] Seller payout availability is restricted to approved commission entries on orders with authoritative DELIVERED status.
 - [x] Finance rechecks the seller destination before approving or recording settlement.
 - [ ] Verify recipients through official MTN/Airtel/bank APIs; current Finance verification is an evidence-backed manual control, not automated provider validation.
-- [ ] Create courier earnings and carrier payable ledger entries from completed assigned jobs and approved rates.
+- [x] Create immutable courier earnings from completed assigned jobs and approved rates; hold when payment/rate reconciliation is incomplete.
+- [x] Add Finance-supervisor review/approval and rejection with independent-actor checks and append-only audit.
+- [x] Add separate courier expense/payable/clearing account mapping and journal accrual/settlement postings.
+- [x] Require verified courier destination before approval and recheck unchanged verification before settlement.
+- [x] Record external courier payout with unique provider reference, evidence and reconciliation reference; mark paid only with the payable journal posted.
 - [ ] Add automated disbursement adapters, authenticated status callbacks, reconciliation and sandbox testing.
 - [ ] Run exact-commit CI and migration rehearsal before owner approval; no production migrations or real transfers are authorised.
 
@@ -256,5 +260,15 @@ Application approval alone does not grant job access or trigger payment. No real
 - [x] Require exact successful order payment; hold earnings when payment or rate reconciliation is incomplete.
 - [x] Add append-only earning events and courier-only earnings history endpoint.
 - [ ] Add Finance review/approval, separate courier liability posting and available-balance reconciliation.
-- [ ] Add provider payout execution and settlement evidence workflow for couriers.
+- [ ] Add official provider payout execution adapters, authenticated callbacks and automated settlement reconciliation; current settlement records externally completed transfers only.
 - [ ] Add a controlled Finance process to resolve COD and other held earning exceptions.
+
+
+### Courier Finance settlement status
+- [x] Finance-supervisor-only earning queue, review, approval and settlement APIs.
+- [x] Independent approval and settlement actors; delivery recorder cannot approve the same earning.
+- [x] Separate courier expense and courier payable accrual journal on approval.
+- [x] Separate courier payable and clearing settlement journal with evidence references.
+- [x] Payout destination verification and change invalidation checks at approval/settlement.
+- [ ] Automated MTN/Airtel/bank disbursement and authenticated provider status callbacks.
+- [ ] Exact-commit CI pass and isolated database migration rehearsal.
