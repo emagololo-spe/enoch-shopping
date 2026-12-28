@@ -860,8 +860,11 @@ def settle_courier_earning_with_evidence(
         snapshot.get("destination_method") != destination.method,
         snapshot.get("destination_provider") != destination.provider_name,
         snapshot.get("destination_masked") != destination.masked_destination,
+        snapshot.get("destination_verified_at") != (
+            destination.verified_at.isoformat() if destination.verified_at else ""
+        ),
     )):
-        raise ValidationError("Courier payout destination changed after approval; a new review is required.")
+        raise ValidationError("Courier payout destination verification changed after approval; a new review is required.")
     provider_reference = str(provider_reference or "").strip()
     evidence_reference = str(evidence_reference or "").strip()
     reconciliation_reference = str(reconciliation_reference or "").strip()
