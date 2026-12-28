@@ -13,7 +13,7 @@ from shipping.models import Shipment
 from .cod_services import (
     approve_cod_reconciliation, create_cod_reconciliation,
     record_cod_central_deposit, reject_cod_reconciliation,
-    submit_cod_cash_declaration,
+    submit_cod_cash_declaration, reverse_cod_deposit,
 )
 from .models import CODCashDeclaration, CODDeposit, CODReconciliation
 
@@ -105,7 +105,7 @@ class CODReconciliationQueueView(APIView):
             reconciliation__isnull=True
         ).select_related("order", "shipment", "courier").order_by("-submitted_at")[:100]
         deposits = CODDeposit.objects.filter(
-            reconciliation__isnull=True
+            reconciliation__isnull=True, status=CODDeposit.Status.RECORDED
         ).select_related("recorded_by").order_by("-deposited_at")[:100]
         return Response({
             "reconciliations": [_reconciliation_data(item) for item in qs],
@@ -120,7 +120,7 @@ class CODReconciliationQueueView(APIView):
                 {"id": item.pk, "provider": item.provider, "provider_reference": item.provider_reference,
                  "destination_code": item.destination_code, "amount": str(item.amount),
                  "currency": item.currency, "recorded_by_id": item.recorded_by_id,
-                 "deposited_at": item.deposited_at, "statement_evidence_reference": item.statement_evidence_reference}
+                 "status": item.status, "deposited_at": item.deposited_at, "statement_evidence_reference": item.statement_evidence_reference}
                 for item in deposits
             ],
         })
@@ -166,3 +166,24 @@ class CODReconciliationRejectView(APIView):
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=400)
         return Response(_reconciliation_data(item))
+
+class CODDepositReverseView(APIView):
+    permission_classes = [ETGFinanceSupervisorPermission]
+
+    def post(self, request, pk):
+        data = CODDecisionInput(data=request.data)
+        data.is_valid(raise_exception=True)
+        try:
+            item = reverse_cod_deposit(
+                deposit_id=pk, actor=request.user,
+                note=data.validated_data.get("note", ""),
+            )
+        except CODDeposit.DoesNotExist:
+            return Response({"detail": "COD deposit not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response({
+            "id": item.pk, "status": item.status,
+            "provider_reference": item.provider_reference,
+            "amount": str(item.amount), "currency": item.currency,
+        })
