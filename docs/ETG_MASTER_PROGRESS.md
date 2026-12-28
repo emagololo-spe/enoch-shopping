@@ -4337,3 +4337,34 @@ The migration consistency check now passes on the delivery-cost allocation const
 ## Provider-neutral disbursement engine design — 2026-12-29
 
 Added `docs/ETG_PROVIDER_NEUTRAL_DISBURSEMENT_ENGINE.md`. It defines the shared controlled lifecycle for seller, courier and payroll payouts, including immutable instructions, attempts and events; maker-checker separation; verified opaque recipient references; idempotency; timeout/unknown handling; callback/status verification; separate source liabilities and journals; and sandbox/production release gates. This is a design specification, not a deployed transfer engine. No MTN/Airtel sandbox access is available yet, no disbursement API call has been implemented or sent, and live-money remains disabled. CI for the preceding test-fixture repair is still being checked; do not treat the branch as green until the exact latest head succeeds.
+
+
+
+## Provider-neutral disbursement engine — initial code foundation
+
+Added the first shared disbursement data layer for seller payouts, courier
+earnings and staff payroll:
+
+- `DisbursementInstruction` stores one immutable payable-source snapshot,
+  provider, opaque verified-recipient reference, masked display, amount,
+  currency, idempotency key and independent maker/checker/submission identities.
+- `DisbursementAttempt` records individual provider attempts using a
+  SHA-256 request fingerprint and sanitised status only. Ambiguous outcomes
+  are represented explicitly and cannot be resubmitted as a fresh attempt.
+- `DisbursementEvent` is append-only and accepts only a small allowlist of
+  non-secret diagnostic metadata.
+- `group_finance/disbursements.py` prepares instructions from existing
+  approved seller payout, courier earning and payroll-line records, then
+  supports independent Finance approval. Preparation rechecks destination
+  verification and snapshots its timestamp.
+- Tests cover immutable source snapshots, creator/approver separation,
+  irreversible ambiguous-attempt handling, and append-only safe events.
+
+This is not a live transfer integration. It does not call MTN or Airtel,
+does not create provider requests, and does not mark seller/courier/payroll
+sources paid. No provider credentials, raw account numbers, phone numbers,
+PINs, OTPs, tokens or raw provider payloads are stored. The next code stage
+is a Finance-protected API/queue plus a separately gated sender and mock
+provider tests; MTN/Airtel sandbox access remains a prerequisite for provider
+adapters. Production migration, deployment and live-money activation remain
+disabled pending explicit Group Owner approval.
