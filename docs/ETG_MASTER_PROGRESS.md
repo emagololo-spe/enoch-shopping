@@ -4178,3 +4178,15 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - [ ] Exact latest-commit CI, duplicate/concurrency/reversal regression coverage and isolated migration backfill rehearsal remain outstanding.
 - [ ] Partial/excess, duplicate, reversed, ambiguous and concurrent allocation exceptions remain blocked from payment confirmation until the new allocation workflow is implemented and tested.
 - No production migration, COD activation, external bank integration, disbursement or real-money transfer is enabled.
+
+
+### COD deposit allocation implementation update — 2026-12-29
+- [x] Added CODDepositAllocation and append-only CODDepositAllocationEvent models with positive-amount, uniqueness and valid decision-state constraints.
+- [x] Added payments.0005_cod_deposit_allocations, converting the legacy reconciliation-to-deposit relation to many-to-one and backfilling every existing reconciliation as an allocation snapshot. This migration has not been applied to any database.
+- [x] Added transaction-locked allocation creation and decisions, same-currency checks, pending/approved balance reservations, duplicate pair protection and remaining deposit balance reporting.
+- [x] Added separate allocation approval/rejection and final reconciliation approval by a different Finance actor. Final payment confirmation requires all allocations approved and their aggregate to equal the exact COD order total.
+- [x] Added APIs for additional deposit allocations and allocation decisions; updated Finance queue data, read-only admin records and dashboard controls.
+- [x] Added tests for multiple deposits funding one order, one deposit funding multiple orders, available deposit remainder, partial funding not confirming payment, and reversal blocked while funds remain reserved.
+- [ ] Exact branch-head CI is not yet confirmed. The workflow run associated with the first migration commit is still running its automated test step; later implementation commits need their own exact-head run.
+- [ ] Remaining: duplicate/concurrency/rejection-release/API permission tests, inspect the exact CI test output, and rehearse migration/backfill on a disposable copy of the intended database.
+- No production migration, COD activation, bank integration, disbursement or real-money transfer is enabled.
