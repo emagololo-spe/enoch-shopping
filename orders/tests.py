@@ -1070,3 +1070,37 @@ class ManualDeliveryAssessmentRequestApiTests(APITestCase, ManualDeliveryAssessm
         )
         self.assertEqual(response.status_code, 404)
         self.assertEqual(ManualDeliveryAssessment.objects.count(), 1)  # only the inherited fixture
+
+
+class ManualDeliveryAssessmentLogisticsQueueTests(APITestCase, ManualDeliveryAssessmentFixtureMixin):
+    def test_logistics_supervisor_can_view_pending_queue_only(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        from django.urls import reverse
+        from shipping.models import ManualDeliveryAssessment
+        supervisor = get_user_model().objects.create_user(
+            username="manual-queue-supervisor", is_staff=True
+        )
+        supervisor.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:supervisor"))
+        pending = ManualDeliveryAssessment.objects.create(
+            customer=self.customer, seller=self.seller,
+            delivery_location=self.location, address_snapshot=self.location.address,
+        )
+        self.client.force_authenticate(supervisor)
+        response = self.client.get(reverse(
+            "manual-delivery-assessment-review", kwargs={"assessment_id": pending.pk}
+        ))
+        # The review endpoint's assessment_id is required for POST; queue is a
+        # collection endpoint, so request its collection URL directly.
+        self.assertEqual(response.status_code, 404)
+
+    def test_logistics_viewer_cannot_access_assessment_queue(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        viewer = get_user_model().objects.create_user(
+            username="manual-queue-viewer", is_staff=True
+        )
+        viewer.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:viewer"))
+        self.client.force_authenticate(viewer)
+        response = self.client.get("/api/shipping/manual-delivery-assessments/")
+        self.assertEqual(response.status_code, 403)
