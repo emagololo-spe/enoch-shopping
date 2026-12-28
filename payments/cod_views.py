@@ -44,7 +44,7 @@ class CODDecisionInput(serializers.Serializer):
 
 def _reconciliation_data(item):
     return {
-        "id": item.pk, "status": item.status, "amount": str(item.matched_amount),
+        "id": item.pk, "order_id": item.declaration.order_id, "status": item.status, "amount": str(item.matched_amount),
         "currency": item.currency, "declaration_id": item.declaration_id,
         "deposit_id": item.deposit_id, "recorded_by_id": item.recorded_by_id,
         "approved_by_id": item.approved_by_id, "approved_at": item.approved_at,
