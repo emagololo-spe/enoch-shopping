@@ -2,7 +2,7 @@ from django.urls import path
 
 from payments.cod_views import (
     CODDepositCreateView, CODReconciliationQueueView,
-    CODReconciliationApproveView, CODReconciliationRejectView,
+    CODReconciliationApproveView, CODReconciliationRejectView, CODDepositReverseView,
 )
 
 from .payroll_views import (
@@ -22,6 +22,7 @@ from .views import (
 
 urlpatterns = [
     path("cod-deposits/", CODDepositCreateView.as_view(), name="cod-central-deposit-create"),
+    path("cod-deposits/<int:pk>/reverse/", CODDepositReverseView.as_view(), name="cod-central-deposit-reverse"),
     path("cod-reconciliations/", CODReconciliationQueueView.as_view(), name="cod-reconciliation-queue"),
     path("cod-reconciliations/<int:pk>/approve/", CODReconciliationApproveView.as_view(), name="cod-reconciliation-approve"),
     path("cod-reconciliations/<int:pk>/reject/", CODReconciliationRejectView.as_view(), name="cod-reconciliation-reject"),
