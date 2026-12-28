@@ -102,3 +102,9 @@ Only authorised Finance supervisors may resolve financial exceptions. Logistics 
 ## 8. Explicit non-goals
 
 This design does not activate a routing provider, payment collection, wallet, courier disbursement API, automatic payout, tax calculation or production migration. It does not change QR/OTP delivery verification. A delivery QR proves the authorised delivery workflow, not that ETG received money or that a courier was paid.
+
+
+## Read-only discovery endpoint
+- `GET /api/admin/group-finance/delivery-cost-discovery/?limit=100` provides a Finance-protected, bounded read-only source inventory for delivery legs and courier earning snapshots, including source journal status and discrepancy flags.
+- It deliberately does not infer allocations or calculate delivery margin. Review the report and investigate discrepancies before designing any allocation bridge.
+- Automated tests cover access denial, empty read-only behaviour and maximum limit validation; verify exact branch-head CI before treating this feature as release-ready.
