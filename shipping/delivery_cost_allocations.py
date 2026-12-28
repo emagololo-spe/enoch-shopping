@@ -13,6 +13,7 @@ from shipping.models import (
     DeliveryCostAllocation,
     DeliveryCostAllocationEvent,
     OrderDeliveryLeg,
+    Shipment,
 )
 
 
@@ -50,6 +51,8 @@ def create_delivery_cost_allocation(*, delivery_leg_id, courier_earning_id, amou
         raise ValidationError("Courier earning must already be approved or paid.")
     if earning.shipment.order_id != leg.order_id:
         raise ValidationError("Courier shipment and seller delivery leg must belong to the same order.")
+    if earning.shipment.status != Shipment.Status.DELIVERED or not earning.delivery_proof_id:
+        raise ValidationError("Courier earning requires a delivered shipment and recorded delivery proof.")
     if DeliveryCostAllocation.objects.filter(delivery_leg=leg, courier_earning=earning).exists():
         raise ValidationError("This delivery-leg and courier-earning pair already has an allocation record.")
     if not leg.currency or leg.currency != earning.currency:
@@ -112,6 +115,8 @@ def decide_delivery_cost_allocation(*, allocation_id, actor, decision, note=""):
             raise ValidationError("Courier earning is no longer eligible for allocation.")
         if earning.shipment.order_id != leg.order_id or leg.currency != earning.currency:
             raise ValidationError("Source relationship or currency no longer matches.")
+        if earning.shipment.status != Shipment.Status.DELIVERED or not earning.delivery_proof_id:
+            raise ValidationError("Courier delivery proof or delivered status is no longer valid.")
         if not Payment.objects.filter(order_id=leg.order_id, status=Payment.Status.SUCCEEDED).exists():
             raise ValidationError("Customer order payment is no longer confirmed.")
         order_delivery_total = sum(
