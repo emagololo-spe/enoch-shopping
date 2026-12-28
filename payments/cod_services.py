@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 
 from orders.models import Order
@@ -115,7 +116,7 @@ def create_cod_reconciliation(*, actor, declaration_id, deposit_id, amount=None)
     already_reserved = CODDepositAllocation.objects.filter(
         deposit=deposit,
         status__in=[CODDepositAllocation.Status.PENDING, CODDepositAllocation.Status.APPROVED],
-    ).aggregate(total=__import__("django.db.models", fromlist=["Sum"]).Sum("amount"))["total"] or Decimal("0")
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
     if already_reserved + allocation_amount > deposit.amount:
         raise ValidationError("This allocation exceeds the deposit's remaining available balance.")
     if deposit.deposited_at < declaration.collected_at:
@@ -161,7 +162,6 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
     allocations = list(item.allocations.select_related("deposit", "created_by").order_by("pk"))
     if not allocations:
         raise ValidationError("At least one deposit allocation is required.")
-    from django.db.models import Sum
     order = Order.objects.select_for_update().get(pk=declaration.order_id)
     proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
     if (
