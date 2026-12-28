@@ -279,3 +279,10 @@ Application approval alone does not grant job access or trigger payment. No real
 - [x] Exact branch-head CI passed on `2b511a3f6dc16d91320b748a3f0d5547d6d2b112`.
 - [ ] Add and pass API-level Finance permission and payout-token privacy regression tests.
 - [ ] Rehearse all pending migrations on a disposable copy of the intended database before any live database action.
+
+
+### Courier earning hold resolution
+- [x] Finance supervisor can resolve a hold only after exact provider payment and independently approved effective rate are verified.
+- [x] Resolution moves the earning only to pending Finance review; it does not approve or pay.
+- [x] COD release remains blocked until cash-remittance and bank-deposit reconciliation with independent Finance controls are implemented.
+- [ ] Run exact branch-head CI and isolated migration/database rehearsal.
