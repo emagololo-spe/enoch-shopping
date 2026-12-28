@@ -974,6 +974,18 @@ class CourierEarningRate(models.Model):
             raise ValidationError("The rate creator cannot approve their own rate.")
 
     def save(self, *args, **kwargs):
+        if self.pk:
+            previous = type(self).objects.get(pk=self.pk)
+            protected = ("transport_mode", "currency", "amount_per_delivery", "effective_from", "effective_until")
+            if previous.earnings.exists() and any(
+                getattr(previous, field) != getattr(self, field) for field in protected
+            ):
+                raise ValidationError("A courier rate used by an earning cannot be edited; create a new effective-dated rate.")
+            if previous.approved_at and (
+                previous.approved_by_id != self.approved_by_id
+                or previous.approved_at != self.approved_at
+            ):
+                raise ValidationError("Courier rate approval evidence is immutable.")
         self.full_clean()
         super().save(*args, **kwargs)
 
@@ -1056,12 +1068,12 @@ class CourierEarning(models.Model):
         if self.source_type == self.SourceType.FLEET and self.fleet_assignment_id:
             if self.fleet_assignment.shipment_id != self.shipment_id:
                 raise ValidationError("Fleet assignment must belong to this shipment.")
-            if self.fleet_assignment.driver.user_id != self.courier_user_id:
-                raise ValidationError("Courier account must match the assigned fleet driver.")
+            if not self.fleet_assignment.driver.user_id or self.fleet_assignment.driver.user_id != self.courier_user_id:
+                raise ValidationError("Courier account must match the linked assigned fleet driver.")
         if self.source_type == self.SourceType.INDEPENDENT and self.dispatch_job_id:
             if self.dispatch_job.shipment_id != self.shipment_id:
                 raise ValidationError("Independent courier job must belong to this shipment.")
-            if self.dispatch_job.accepted_by.user_id != self.courier_user_id:
+            if not self.dispatch_job.accepted_by_id or self.dispatch_job.accepted_by.user_id != self.courier_user_id:
                 raise ValidationError("Courier account must match the accepted independent job.")
         if self.delivery_proof_id and self.delivery_proof.shipment_id != self.shipment_id:
             raise ValidationError("Delivery proof must belong to this shipment.")
@@ -1074,8 +1086,11 @@ class CourierEarning(models.Model):
             self.rate.transport_mode != self.transport_mode
             or self.rate.currency != self.currency
             or self.rate.amount_per_delivery != self.amount
+            or not self.rate.is_active
+            or not self.rate.approved_by_id
+            or not self.rate.approved_at
         ):
-            raise ValidationError("Courier earning must match its immutable approved rate snapshot.")
+            raise ValidationError("Courier earning must match an active, independently approved rate snapshot.")
 
     def save(self, *args, **kwargs):
         if self.pk:
