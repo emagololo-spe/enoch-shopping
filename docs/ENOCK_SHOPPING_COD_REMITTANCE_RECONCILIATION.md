@@ -52,7 +52,7 @@ The existing shipment QR + shipment-bound OTP and delivery-proof workflow remain
 
 ## Safe implementation sequence
 
-1. Extract current successful-payment side effects from the provider status-refresh view into a reusable, transaction-safe service without changing online payment behavior.
+1. **Foundation implemented, CI pending:** `payments/services.py` now contains a reusable transaction-safe confirmation service, and MTN MoMo status refresh calls it. The service retains stock, commission, delivery-fee and seller-notification effects. Full CI must pass before this foundation is accepted.
 2. Add COD declaration, deposit, reconciliation and append-only event models plus migrations and admin/Finance APIs.
 3. Add strict two-person approval, unique allocation, amount/currency/order matching, immutable evidence snapshots and idempotency.
 4. Invoke the shared payment-success service only after independent reconciliation approval.
@@ -64,6 +64,6 @@ The existing shipment QR + shipment-bound OTP and delivery-proof workflow remain
 
 - COD courier earnings are deliberately blocked from hold resolution.
 - No COD declaration/deposit/reconciliation models or automated bank-statement integration are active yet.
-- The payment-success logic must be safely extracted and regression-tested before COD can reuse it.
+- Shared verified-payment confirmation service has been extracted and regression tests added; latest full CI validation is still required before COD can reuse it.
 - No real bank deposit, payment or payout is performed by this design.
 - No production migration, deployment or payment activation is authorised by this document.
