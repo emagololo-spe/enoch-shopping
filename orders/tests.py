@@ -896,9 +896,9 @@ class ManualDeliveryAssessmentFixtureMixin:
         from catalog.models import Category, Product
         from sellers.models import SellerProfile
         from shipping.models import CustomerDeliveryLocation, DeliveryTariff, ManualDeliveryAssessment
-        self.customer = get_user_model().objects.create_user(username="manual-checkout-buyer")
+        self.customer = get_user_model().objects.create_user(username="manual-checkout-buyer", email="manual-checkout-buyer@example.test")
         self.client.force_authenticate(self.customer)
-        seller_user = get_user_model().objects.create_user(username="manual-checkout-seller")
+        seller_user = get_user_model().objects.create_user(username="manual-checkout-seller", email="manual-checkout-seller@example.test")
         self.seller = SellerProfile.objects.create(
             user=seller_user, store_name="Manual Checkout Seller",
             store_slug="manual-checkout-seller", status=SellerProfile.Status.VERIFIED,
@@ -983,12 +983,18 @@ class ManualDeliveryAssessmentCheckoutTests(ManualDeliveryAssessmentFixtureMixin
         from sellers.models import SellerProfile
         from shipping.models import CustomerDeliveryLocation, DeliveryQuote, OrderDeliveryLeg
 
-        seller_user = type(self.customer).objects.create_user(username="gps-mixed-checkout-seller")
+        seller_user = type(self.customer).objects.create_user(username="gps-mixed-checkout-seller", email="gps-mixed-checkout-seller@example.test")
+        verifier = type(self.customer).objects.create_user(
+            username="gps-mixed-location-verifier", email="gps-mixed-location-verifier@example.test",
+        )
         gps_seller = SellerProfile.objects.create(
             user=seller_user, store_name="GPS Mixed Seller",
             store_slug="gps-mixed-seller", status=SellerProfile.Status.VERIFIED,
+            store_address="Verified GPS Mixed Seller pickup point",
             store_latitude=Decimal("0.500000"), store_longitude=Decimal("32.500000"),
             store_location_verified=True,
+            store_location_verified_at=timezone.now(),
+            store_location_verified_by=verifier,
         )
         gps_product = Product.objects.create(
             name="GPS delivery item", slug="gps-delivery-item",
