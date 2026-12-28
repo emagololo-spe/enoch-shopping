@@ -22,6 +22,7 @@ urlpatterns = [
     path("business-os/", views.business_os, name="business_os"),
     path("messages/", views.messaging_workspace, name="messaging_workspace"),
     path("business-os/fulfilment/", views.staff_fulfilment_center, name="staff_fulfilment_center"),
+    path("business-os/manual-delivery-assessments/", views.staff_manual_delivery_assessments, name="staff_manual_delivery_assessments"),
     path("business-os/returns-refunds/", views.staff_returns_refunds_center, name="staff_returns_refunds_center"),
     path("business-os/finance-reconciliation/", views.staff_finance_reconciliation_center, name="staff_finance_reconciliation_center"),
     path("business-os/financial-control/", views.staff_financial_control_center, name="staff_financial_control_center"),
