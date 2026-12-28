@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 from django.db.models import Sum
 
@@ -31,7 +32,7 @@ def _posted_journal(reference, currency, expected_amount, side):
 def _reserved_total(queryset):
     return queryset.filter(
         status__in=[DeliveryCostAllocation.Status.PENDING, DeliveryCostAllocation.Status.APPROVED]
-    ).aggregate(total=__import__("django.db.models", fromlist=["Sum"]).Sum("amount"))["total"] or Decimal("0.00")
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
 
 @transaction.atomic
