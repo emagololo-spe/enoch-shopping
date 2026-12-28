@@ -7,7 +7,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from commissions.models import CommissionEntry
-from .models import SellerProfile, SellerPayout, SellerPayoutEvent
+from orders.models import Order
+from .models import SellerProfile, SellerPayout, SellerPayoutEvent, SellerPayoutDestination
 from .payout_serializers import SellerPayoutSerializer
 
 
@@ -39,6 +40,14 @@ class SellerPayoutListCreateView(APIView):
 
         # Lock the seller row so concurrent requests cannot reserve the same balance.
         seller = SellerProfile.objects.select_for_update().get(pk=seller.pk)
+        destination_profile = SellerPayoutDestination.objects.select_for_update().filter(
+            seller=seller, status=SellerPayoutDestination.Status.VERIFIED
+        ).first()
+        if destination_profile is None:
+            return Response({"detail": "Register a payout destination and wait for Finance verification before requesting settlement."}, status=409)
+        if "payout_method" in request.data or "destination_reference" in request.data:
+            return Response({"detail": "Payout destination is selected from your Finance-verified profile, not from payout request data."}, status=400)
+
         existing = SellerPayout.objects.filter(idempotency_key=key).first()
         if existing:
             if existing.seller_id != seller.pk:
@@ -62,8 +71,8 @@ class SellerPayoutListCreateView(APIView):
             if (
                 requested_amount != existing.amount
                 or requested_currency != existing.currency
-                or str(request.data.get("payout_method", "manual")).strip().lower() != existing.payout_method
-                or str(request.data.get("destination_reference", "")).strip() != existing.destination_reference
+                or destination_profile.method != existing.payout_method
+                or destination_profile.masked_destination != existing.destination_reference
             ):
                 return Response({"detail": "This Idempotency-Key was already used with different request details."}, status=409)
             return Response(SellerPayoutSerializer(existing).data, status=200)
@@ -76,8 +85,8 @@ class SellerPayoutListCreateView(APIView):
         except (InvalidOperation, TypeError, ValueError):
             return Response({"detail": "Enter a valid payout amount."}, status=400)
         currency = str(request.data.get("currency", seller.default_currency)).strip()
-        method = str(request.data.get("payout_method", "manual")).strip().lower()
-        destination = str(request.data.get("destination_reference", "")).strip()
+        method = destination_profile.method
+        destination = destination_profile.masked_destination
         if not amount.is_finite() or amount <= 0:
             return Response({"detail": "Amount must be a finite positive monetary value."}, status=400)
         if (
@@ -97,7 +106,8 @@ class SellerPayoutListCreateView(APIView):
         # from racing a confirmed refund reversal.
         eligible_entries = list(
             CommissionEntry.objects.select_for_update().filter(
-                seller=seller, status=CommissionEntry.Status.APPROVED, currency=currency
+                seller=seller, status=CommissionEntry.Status.APPROVED, currency=currency,
+                order_item__order__status=Order.Status.DELIVERED,
             )
         )
         entry_ids = [entry.pk for entry in eligible_entries]
