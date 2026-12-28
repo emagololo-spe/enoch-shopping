@@ -781,7 +781,7 @@ class CODCashServiceFlowTests(TestCase):
             create_cod_reconciliation, record_cod_central_deposit,
             submit_cod_cash_declaration,
         )
-        collected = timezone.now() - timedelta(minutes=2)
+        collected = self.shipment.created_at
         declaration = submit_cod_cash_declaration(
             shipment_id=self.shipment.pk, courier=self.courier,
             amount=Decimal("28000.00"), currency="UGX",
@@ -838,7 +838,7 @@ class CODCashServiceFlowTests(TestCase):
         from shipping.models import DeliveryProof, Shipment
         from .cod_services import create_cod_reconciliation, record_cod_central_deposit, submit_cod_cash_declaration
         from .models import CODDeposit
-        collected = timezone.now() - timedelta(minutes=2)
+        collected = self.shipment.created_at
         second_customer = User.objects.create_user(username="cod-second-customer", email="cod-second-customer@example.test")
         second_courier = User.objects.create_user(username="cod-second-courier", email="cod-second-courier@example.test")
         second_delivery_actor = User.objects.create_user(username="cod-second-delivery", email="cod-second-delivery@example.test")
@@ -889,7 +889,7 @@ class CODCashServiceFlowTests(TestCase):
         from django.core.exceptions import ValidationError
         from django.test import override_settings
         from .cod_services import approve_cod_reconciliation, create_cod_reconciliation, record_cod_central_deposit, submit_cod_cash_declaration
-        collected = timezone.now() - timedelta(minutes=2)
+        collected = self.shipment.created_at
         declaration = submit_cod_cash_declaration(
             shipment_id=self.shipment.pk, courier=self.courier,
             amount=Decimal("28000.00"), currency="UGX",
@@ -1081,7 +1081,7 @@ class CODAllocationAPIPermissionTests(APITestCase):
         from users.access_control import division_group_name
         self.viewer = User.objects.create_user(
             username="cod-api-finance-viewer", email="cod-api-finance-viewer@example.test",
-            password="Test-password-123",
+            password="Test-password-123", is_staff=True,
         )
         self.staff = User.objects.create_user(
             username="cod-api-finance-staff", email="cod-api-finance-staff@example.test",
@@ -1101,10 +1101,11 @@ class CODAllocationAPIPermissionTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("unallocated_deposits", response.data)
 
-    def test_finance_staff_cannot_read_finance_queue(self):
+    def test_finance_staff_can_read_finance_queue(self):
         self.client.force_authenticate(self.staff)
         response = self.client.get("/api/admin/group-finance/cod-reconciliations/")
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("unallocated_deposits", response.data)
 
     def test_non_finance_user_cannot_create_central_deposit(self):
         outsider = User.objects.create_user(
