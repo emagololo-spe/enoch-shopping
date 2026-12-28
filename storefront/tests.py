@@ -2264,6 +2264,7 @@ class CustomerDeliveryAssessmentWorkspaceTests(TestCase):
         self.assertContains(response, "/api/shipping/delivery-quotes/")
         self.assertContains(response, "I consent to save these GPS coordinates")
         self.assertContains(response, "navigator.geolocation.getCurrentPosition")
+        self.assertContains(response, "selectedSeller.store_location_verified")
 
     def test_customer_account_links_to_delivery_workspace(self):
         customer = User.objects.create_user(
