@@ -10,7 +10,7 @@ from orders.models import Order
 from shipping.models import CourierEarning, DeliveryProof, Shipment
 from .models import (
     CODCashDeclaration, CODDeposit, CODReconciliation, CODReconciliationEvent,
-    Payment,
+    CODDepositAllocation, CODDepositAllocationEvent, Payment,
 )
 
 
@@ -90,7 +90,7 @@ def record_cod_central_deposit(*, actor, provider, provider_reference, destinati
 
 
 @transaction.atomic
-def create_cod_reconciliation(*, actor, declaration_id, deposit_id):
+def create_cod_reconciliation(*, actor, declaration_id, deposit_id, amount=None):
     declaration = CODCashDeclaration.objects.select_for_update().select_related(
         "order", "shipment", "courier"
     ).get(pk=declaration_id)
@@ -107,22 +107,43 @@ def create_cod_reconciliation(*, actor, declaration_id, deposit_id):
         raise ValidationError("Partial or mismatched courier declarations remain in exception review.")
     if order.total != declaration.expected_order_total or order.currency.upper() != declaration.expected_currency.upper():
         raise ValidationError("The order total changed after the courier declaration; manual exception review is required.")
-    if deposit.amount != declaration.declared_amount or deposit.currency.upper() != declaration.currency.upper():
-        raise ValidationError("Deposit amount and currency must exactly match the courier declaration.")
+    if deposit.currency.upper() != declaration.currency.upper():
+        raise ValidationError("Deposit and declaration currencies must match; FX is not supported.")
+    allocation_amount = Decimal(str(amount if amount is not None else declaration.expected_order_total))
+    if allocation_amount <= 0:
+        raise ValidationError("Allocation amount must be positive.")
+    already_reserved = CODDepositAllocation.objects.filter(
+        deposit=deposit,
+        status__in=[CODDepositAllocation.Status.PENDING, CODDepositAllocation.Status.APPROVED],
+    ).aggregate(total=__import__("django.db.models", fromlist=["Sum"]).Sum("amount"))["total"] or Decimal("0")
+    if already_reserved + allocation_amount > deposit.amount:
+        raise ValidationError("This allocation exceeds the deposit's remaining available balance.")
     if deposit.deposited_at < declaration.collected_at:
         raise ValidationError("The central deposit cannot predate the courier's cash collection.")
     if actor.pk in {declaration.courier_id, proof.recorded_by_id, deposit.recorded_by_id}:
         raise ValidationError("The courier, delivery actor and deposit recorder cannot create the reconciliation request.")
     if Payment.objects.filter(order=order).exists():
         raise ValidationError("A payment record already exists for this order; reconcile it before proceeding.")
+    if allocation_amount > declaration.expected_order_total:
+        raise ValidationError("Allocations cannot exceed the COD order total.")
     item = CODReconciliation.objects.create(
-        declaration=declaration, deposit=deposit, matched_amount=deposit.amount,
+        declaration=declaration, deposit=deposit, matched_amount=allocation_amount,
         currency=deposit.currency.upper(), recorded_by=actor,
+    )
+    allocation = CODDepositAllocation.objects.create(
+        reconciliation=item, deposit=deposit, amount=allocation_amount,
+        currency=deposit.currency.upper(), created_by=actor,
+        provider_reference_snapshot=deposit.provider_reference,
+        statement_evidence_snapshot=deposit.statement_evidence_reference,
+    )
+    CODDepositAllocationEvent.objects.create(
+        allocation=allocation, action="created", actor=actor,
+        note="Deposit funds reserved pending independent Finance approval.",
     )
     CODReconciliationEvent.objects.create(
         reconciliation=item, action="submitted", actor=actor,
-        note="Exact courier declaration and central deposit match submitted for independent approval.",
-        metadata={"currency": item.currency, "amount": str(item.matched_amount)},
+        note="COD deposit allocation submitted for independent approval.",
+        metadata={"currency": item.currency, "amount": str(allocation_amount)},
     )
     return item
 
@@ -137,8 +158,24 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
         raise ValidationError("Only pending COD reconciliations can be approved.")
     declaration = item.declaration
     deposit = item.deposit
-    if deposit.status != CODDeposit.Status.RECORDED:
-        raise ValidationError("The central deposit is reversed or unavailable.")
+    allocations = list(item.allocations.select_related("deposit", "created_by").order_by("pk"))
+    if not allocations:
+        raise ValidationError("At least one deposit allocation is required.")
+    from django.db.models import Sum
+    approved_total = item.allocations.filter(
+        status=CODDepositAllocation.Status.APPROVED
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    if approved_total != item.declaration.expected_order_total:
+        raise ValidationError("The order must be fully funded by independently approved allocations before payment confirmation.")
+    for allocation in allocations:
+        if allocation.status != CODDepositAllocation.Status.APPROVED:
+            raise ValidationError("Every allocation must be independently approved before payment confirmation.")
+        if allocation.deposit.status != CODDeposit.Status.RECORDED:
+            raise ValidationError("An allocated deposit is reversed or unavailable.")
+        if allocation.deposit.destination_code not in _approved_destination_codes():
+            raise ValidationError("An allocated deposit destination is not currently approved.")
+        if allocation.provider_reference_snapshot != allocation.deposit.provider_reference or allocation.statement_evidence_snapshot != allocation.deposit.statement_evidence_reference:
+            raise ValidationError("Allocated deposit evidence no longer matches its immutable snapshot.")
     order = Order.objects.select_for_update().get(pk=declaration.order_id)
     proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
     if (
@@ -155,19 +192,18 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
     ).first()
     if earning is None:
         raise ValidationError("The declaring courier must still have the held earning for this delivered shipment.")
-    if actor.pk in {item.recorded_by_id, deposit.recorded_by_id, declaration.courier_id, proof.recorded_by_id}:
-        raise ValidationError("The reconciliation requester, deposit recorder, courier and delivery actor cannot approve.")
-    if deposit.destination_code not in _approved_destination_codes():
-        raise ValidationError("The deposit destination is not currently an approved ETG central collection account.")
-    if not deposit.statement_evidence_reference.strip():
-        raise ValidationError("Independent bank or provider statement evidence is required.")
-    if deposit.deposited_at < declaration.collected_at:
-        raise ValidationError("The central deposit timestamp cannot predate cash collection.")
+    prohibited_actors = {
+        item.recorded_by_id, declaration.courier_id, proof.recorded_by_id,
+        *(allocation.created_by_id for allocation in allocations),
+        *(allocation.deposit.recorded_by_id for allocation in allocations),
+    }
+    if actor.pk in prohibited_actors:
+        raise ValidationError("The requester, allocation creators, deposit recorders, courier and delivery actor cannot approve.")
     if not (
-        declaration.declared_amount == declaration.expected_order_total == deposit.amount == order.total
-        and declaration.currency.upper() == declaration.expected_currency.upper() == deposit.currency.upper() == order.currency.upper()
+        declaration.declared_amount == declaration.expected_order_total == order.total
+        and declaration.currency.upper() == declaration.expected_currency.upper() == order.currency.upper()
     ):
-        raise ValidationError("The order, courier declaration and deposit do not match exactly.")
+        raise ValidationError("The order and courier declaration do not match exactly.")
     if Payment.objects.filter(order=order).exists():
         raise ValidationError("A payment record already exists for this order.")
     payment = Payment.objects.create(
@@ -254,10 +290,13 @@ def reverse_cod_deposit(*, deposit_id, actor, note):
         raise ValidationError("The deposit recorder cannot reverse their own deposit.")
     if deposit.status != CODDeposit.Status.RECORDED:
         raise ValidationError("Only an available recorded deposit can be reversed.")
-    if CODReconciliation.objects.filter(deposit=deposit).exists():
+    if CODDepositAllocation.objects.filter(
+        deposit=deposit,
+        status__in=[CODDepositAllocation.Status.PENDING, CODDepositAllocation.Status.APPROVED],
+    ).exists():
         raise ValidationError(
-            "This deposit has a reconciliation record. Resolve or reject that record first; "
-            "approved payments require the formal reversal workflow."
+            "This deposit has pending or approved allocations. Reject pending allocations first; "
+            "approved allocations require the formal payment reversal/refund workflow."
         )
     CODDeposit.objects.filter(pk=deposit.pk, status=CODDeposit.Status.RECORDED).update(
         status=CODDeposit.Status.REVERSED
@@ -279,3 +318,116 @@ def reverse_cod_deposit(*, deposit_id, actor, note):
     )
     deposit.status = CODDeposit.Status.REVERSED
     return deposit
+
+
+@transaction.atomic
+def add_cod_deposit_allocation(*, reconciliation_id, deposit_id, amount, actor):
+    """Reserve part of another verified deposit for an existing COD order."""
+    item = CODReconciliation.objects.select_for_update().select_related(
+        "declaration__order", "declaration__shipment", "declaration__courier"
+    ).get(pk=reconciliation_id)
+    deposit = CODDeposit.objects.select_for_update().get(pk=deposit_id)
+    amount = Decimal(str(amount))
+    if item.status != CODReconciliation.Status.PENDING:
+        raise ValidationError("Only an open COD reconciliation accepts additional deposits.")
+    if deposit.status != CODDeposit.Status.RECORDED:
+        raise ValidationError("Only an available central deposit can be allocated.")
+    if amount <= 0 or deposit.currency.upper() != item.currency.upper():
+        raise ValidationError("Allocation must be positive and use the order currency.")
+    declaration = item.declaration
+    order = Order.objects.select_for_update().get(pk=declaration.order_id)
+    proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
+    if proof is None or declaration.shipment.status != Shipment.Status.DELIVERED:
+        raise ValidationError("Delivered shipment and delivery proof are required.")
+    if actor.pk in {declaration.courier_id, proof.recorded_by_id, deposit.recorded_by_id}:
+        raise ValidationError("Courier, delivery actor and deposit recorder cannot create this allocation.")
+    from django.db.models import Sum
+    reserved = CODDepositAllocation.objects.filter(
+        deposit=deposit,
+        status__in=[CODDepositAllocation.Status.PENDING, CODDepositAllocation.Status.APPROVED],
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    if reserved + amount > deposit.amount:
+        raise ValidationError("Allocation exceeds the deposit's available balance.")
+    order_reserved = item.allocations.filter(
+        status__in=[CODDepositAllocation.Status.PENDING, CODDepositAllocation.Status.APPROVED]
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+    if order_reserved + amount > declaration.expected_order_total:
+        raise ValidationError("Allocation would overfund the order.")
+    if CODDepositAllocation.objects.filter(reconciliation=item, deposit=deposit).exists():
+        raise ValidationError("This deposit is already linked to this reconciliation.")
+    allocation = CODDepositAllocation.objects.create(
+        reconciliation=item, deposit=deposit, amount=amount, currency=item.currency,
+        created_by=actor, provider_reference_snapshot=deposit.provider_reference,
+        statement_evidence_snapshot=deposit.statement_evidence_reference,
+    )
+    CODDepositAllocationEvent.objects.create(
+        allocation=allocation, action="created", actor=actor,
+        note="Additional deposit funds reserved pending independent approval.",
+    )
+    CODReconciliationEvent.objects.create(
+        reconciliation=item, action="allocation_added", actor=actor,
+        note="Additional central deposit allocation submitted.",
+        metadata={"currency": item.currency, "amount": str(amount)},
+    )
+    return allocation
+
+
+@transaction.atomic
+def decide_cod_deposit_allocation(*, allocation_id, actor, decision, note=""):
+    allocation = CODDepositAllocation.objects.select_for_update().select_related(
+        "reconciliation__declaration__courier", "reconciliation__declaration__shipment",
+        "deposit", "created_by"
+    ).get(pk=allocation_id)
+    note = str(note or "").strip()
+    if allocation.status != CODDepositAllocation.Status.PENDING:
+        raise ValidationError("Only pending allocations can be decided.")
+    if decision not in {"approve", "reject"}:
+        raise ValidationError("Decision must be approve or reject.")
+    if decision == "reject" and not note:
+        raise ValidationError("A reason is required when rejecting an allocation.")
+    declaration = allocation.reconciliation.declaration
+    proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
+    prohibited = {
+        allocation.created_by_id, allocation.deposit.recorded_by_id,
+        declaration.courier_id, getattr(proof, "recorded_by_id", None),
+        allocation.reconciliation.recorded_by_id,
+    }
+    if actor.pk in prohibited:
+        raise ValidationError("Allocation creator, reconciliation requester, deposit recorder, courier and delivery actor cannot decide this allocation.")
+    if allocation.deposit.status != CODDeposit.Status.RECORDED:
+        raise ValidationError("The central deposit is reversed or unavailable.")
+    from django.db.models import Sum
+    if decision == "approve":
+        other_approved = allocation.reconciliation.allocations.exclude(pk=allocation.pk).filter(
+            status=CODDepositAllocation.Status.APPROVED
+        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        if other_approved + allocation.amount > declaration.expected_order_total:
+            raise ValidationError("Approved allocations would exceed the order total.")
+        if allocation.deposit.destination_code not in _approved_destination_codes():
+            raise ValidationError("The deposit destination is not currently an approved ETG central collection account.")
+        if not allocation.statement_evidence_snapshot.strip():
+            raise ValidationError("Independent bank/provider statement evidence is required.")
+        status = CODDepositAllocation.Status.APPROVED
+    else:
+        status = CODDepositAllocation.Status.REJECTED
+    now = timezone.now()
+    CODDepositAllocation.objects.filter(pk=allocation.pk, status=CODDepositAllocation.Status.PENDING).update(
+        status=status, approved_by=actor, approved_at=now, decision_note=note[:500]
+    )
+    CODDepositAllocationEvent.objects.create(
+        allocation=allocation, action=status, actor=actor,
+        note=note[:500] or "Allocation independently approved.",
+    )
+    from group_finance.models import FinanceAuditEvent
+    FinanceAuditEvent.objects.create(
+        entity_type="cod_deposit_allocation", object_id=allocation.pk,
+        action=status, actor=actor, note=note[:500] or "Allocation independently approved.",
+        metadata={"reconciliation_id": allocation.reconciliation_id,
+                  "deposit_id": allocation.deposit_id, "amount": str(allocation.amount),
+                  "currency": allocation.currency},
+    )
+    allocation.status = status
+    allocation.approved_by = actor
+    allocation.approved_at = now
+    allocation.decision_note = note[:500]
+    return allocation
