@@ -4240,3 +4240,12 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Exact-head CI and migration rehearsal remain outstanding; do not apply this migration to the tracked legacy SQLite database or production.
 
 - Follow-up correction: migration preflight diagnostic strings now render real line breaks in their exception message (`0785b082f10bac3226822a413118107d99e31697`). The latest branch head at this point is `0785b082f10bac3226822a413118107d99e31697`; its CI run is queued, while earlier branch runs remain in progress. No successful CI result is claimed for this head.
+
+
+## Seller payout recipient snapshot hardening (2026-12-29)
+- Added `SellerPayout.destination_verified_at` and migration `sellers.0009_seller_payout_verification_snapshot`.
+- Seller payout creation snapshots Finance's destination verification timestamp. Review, settlement and idempotent retry compare the exact snapshot; re-verification invalidates the old request even if the masked account display is unchanged.
+- Existing payouts get a null snapshot and must be cancelled/re-requested after current recipient verification; no historical timestamp is invented.
+- Added regression test for re-verification between request/review and review/settlement.
+- Commits: `79753d2`, `fd46dc6`, `f2b61ef`, `21ab4a7`, plus migration commit recorded in branch history.
+- No migration applied to Codespaces or production. Latest CI pending.
