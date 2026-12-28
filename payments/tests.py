@@ -833,6 +833,53 @@ class CODCashServiceFlowTests(TestCase):
         ).count(), 2)
         self.assertEqual(Payment.objects.filter(order=self.order, status=Payment.Status.SUCCEEDED).count(), 1)
 
+    def test_legacy_allocation_currency_mismatch_is_rejected_before_payment(self):
+        from django.core.exceptions import ValidationError
+        from django.test import override_settings
+        from .cod_services import (
+            approve_cod_reconciliation, create_cod_reconciliation,
+            decide_cod_deposit_allocation, record_cod_central_deposit,
+            submit_cod_cash_declaration,
+        )
+        from .models import CODDepositAllocation
+
+        declaration = submit_cod_cash_declaration(
+            shipment_id=self.shipment.pk, courier=self.courier,
+            amount=self.order.total, currency="UGX", collected_at=timezone.now(),
+            evidence_reference="COD-CURRENCY-DECL-01",
+        )
+        with override_settings(ETG_COD_APPROVED_DESTINATION_CODES=("ETG-CENTRAL-UGX",)):
+            deposit = record_cod_central_deposit(
+                actor=self.cashier, provider="bank",
+                provider_reference="COD-CURRENCY-DEP-01",
+                destination_code="ETG-CENTRAL-UGX", amount=self.order.total,
+                currency="UGX", deposited_at=timezone.now(),
+                statement_evidence_reference="BANK-CURRENCY-STATEMENT-01",
+            )
+            reconciliation = create_cod_reconciliation(
+                actor=self.requester, declaration_id=declaration.pk,
+                deposit_id=deposit.pk,
+            )
+            allocation = reconciliation.allocations.get()
+            CODDepositAllocation.objects.filter(pk=allocation.pk).update(currency="USD")
+            with self.assertRaises(ValidationError):
+                decide_cod_deposit_allocation(
+                    allocation_id=allocation.pk, actor=self.allocation_approver,
+                    decision="approve", note="Currency mismatch must fail.",
+                )
+            CODDepositAllocation.objects.filter(pk=allocation.pk).update(currency="UGX")
+            decide_cod_deposit_allocation(
+                allocation_id=allocation.pk, actor=self.allocation_approver,
+                decision="approve", note="Currency independently verified.",
+            )
+            type(deposit).objects.filter(pk=deposit.pk).update(currency="USD")
+            with self.assertRaises(ValidationError):
+                approve_cod_reconciliation(
+                    reconciliation_id=reconciliation.pk, actor=self.approver,
+                    note="Mismatched legacy deposit currency must not confirm payment.",
+                )
+        self.assertFalse(Payment.objects.filter(order=self.order).exists())
+
     def test_one_central_deposit_can_fund_multiple_cod_orders_without_overallocation(self):
         from datetime import timedelta
         from django.test import override_settings
