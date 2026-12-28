@@ -1290,6 +1290,25 @@ class DeliveryCostDiscoveryReportTests(APITestCase):
         self.assertEqual(OrderDeliveryLeg.objects.count(), before_legs)
         self.assertEqual(CourierEarning.objects.count(), before_earnings)
 
+    def test_delivery_cost_allocation_queue_requires_finance_supervisor(self):
+        from django.contrib.auth.models import Group
+        supervisor = get_user_model().objects.create_user(
+            username="delivery-allocation-supervisor", is_staff=True
+        )
+        supervisor.groups.add(Group.objects.create(name="ETG:DIVISION:finance:supervisor"))
+        self.client.force_authenticate(supervisor)
+        response = self.client.get("/api/admin/group-finance/delivery-cost-allocations/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["results"], [])
+
+    def test_delivery_cost_allocation_decision_requires_finance_supervisor(self):
+        self.client.force_authenticate(self.viewer)
+        response = self.client.post(
+            "/api/admin/group-finance/delivery-cost-allocations/999/approve/",
+            {"note": "Test decision."}, format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_discovery_report_rejects_unbounded_limit(self):
         self.client.force_authenticate(self.owner)
         response = self.client.get("/api/admin/group-finance/delivery-cost-discovery/?limit=201")
