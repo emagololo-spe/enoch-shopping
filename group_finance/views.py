@@ -859,6 +859,10 @@ class DeliveryCostDiscoveryView(StaffAPIView):
             journal_status, issues = delivery_journal_checks[order.pk]
             issues = list(issues)
             shipment = Shipment.objects.filter(order_id=order.pk).first()
+            if not payments_confirmed:
+                issues.append("order_payment_not_confirmed")
+            if shipment is None:
+                issues.append("shipment_missing")
             row = {
                 "delivery_leg_id": leg.pk, "order_id": order.pk,
                 "seller": leg.seller.store_name, "currency": leg.currency,
@@ -869,11 +873,9 @@ class DeliveryCostDiscoveryView(StaffAPIView):
                 "shipment_id": shipment.pk if shipment else None,
                 "shipment_status": shipment.status if shipment else "missing",
                 "mapping_status": "shipment_available" if shipment else "no_shipment",
+                "eligible_for_allocation": not issues and journal_status == JournalEntry.Status.POSTED,
+                "eligibility_issues": issues,
             }
-            if not payments_confirmed:
-                issues.append("order_payment_not_confirmed")
-            if shipment is None:
-                issues.append("shipment_missing")
             if issues:
                 discrepancies.append({"source_type": "delivery_leg", "source_id": leg.pk, "issues": issues})
             leg_rows.append(row)
@@ -890,7 +892,18 @@ class DeliveryCostDiscoveryView(StaffAPIView):
             settlement_issues = []
             if earning.status == CourierEarning.Status.PAID:
                 settlement_status, settlement_issues = journal_check(settlement_reference, earning.currency, amount, "debit")
-            payment_confirmed = bool(earning.payment_reference and earning.payment_amount and earning.payment_amount > 0)
+            row_order_paid = Payment.objects.filter(
+                order_id=earning.shipment.order_id, status=Payment.Status.SUCCEEDED,
+            ).exists()
+            issues = list(accrual_issues) + list(settlement_issues)
+            if earning.status not in (CourierEarning.Status.APPROVED, CourierEarning.Status.PAID):
+                issues.append("courier_earning_not_approved")
+            if earning.shipment.status != Shipment.Status.DELIVERED or not earning.delivery_proof_id:
+                issues.append("delivery_proof_or_delivered_status_missing")
+            if not row_order_paid:
+                issues.append("order_payment_not_confirmed")
+            if earning.status == CourierEarning.Status.PAID and settlement_status != JournalEntry.Status.POSTED:
+                issues.append("courier_settlement_journal_not_posted")
             row = {
                 "earning_id": earning.pk, "shipment_id": earning.shipment_id,
                 "order_id": earning.shipment.order_id,
@@ -898,17 +911,11 @@ class DeliveryCostDiscoveryView(StaffAPIView):
                 "currency": earning.currency or None,
                 "amount": format(amount, ".2f") if amount else None,
                 "status": earning.status,
-                "payment_snapshot_present": payment_confirmed,
                 "accrual_journal_status": accrual_status,
                 "settlement_journal_status": settlement_status,
+                "eligible_for_allocation": not issues and amount > 0,
+                "eligibility_issues": issues,
             }
-            issues = list(accrual_issues) + list(settlement_issues)
-            if earning.shipment.status != Shipment.Status.DELIVERED or not earning.delivery_proof_id:
-                issues.append("delivery_proof_or_delivered_status_missing")
-            if not Payment.objects.filter(
-                order_id=earning.shipment.order_id, status=Payment.Status.SUCCEEDED,
-            ).exists():
-                issues.append("order_payment_not_confirmed")
             if issues:
                 discrepancies.append({"source_type": "courier_earning", "source_id": earning.pk, "issues": sorted(set(issues))})
             earning_rows.append(row)
@@ -939,7 +946,7 @@ class DeliveryCostDiscoveryView(StaffAPIView):
             "limitations": [
                 "No delivery-leg-to-courier allocation is created or inferred.",
                 "Order-level delivery contribution is not calculated; the provisional unallocated fee is a source-total difference only.",
-                "Delivery-fee journal amount is checked against the order shipping total; multi-leg journal coverage requires a separate order-level aggregate review.",
+                "Delivery-fee journal is checked once per order against the aggregate order shipping total and seller-leg sum.",
                 "This report does not verify external bank/mobile-money statements or execute transfers.",
             ],
         })
