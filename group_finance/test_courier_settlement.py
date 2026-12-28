@@ -9,7 +9,7 @@ from rest_framework.test import APITestCase
 from group_finance.models import (
     CourierPayablePostingMap, JournalEntry, JournalLine, LedgerAccount,
 )
-from group_finance.services import review_courier_earning, settle_courier_earning_with_evidence
+from group_finance.services import resolve_courier_earning_hold, review_courier_earning, settle_courier_earning_with_evidence
 from orders.models import Order
 from payments.models import Payment
 from shipping.courier_earnings import create_courier_earning_for_delivery
@@ -234,3 +234,65 @@ class CourierFinanceSettlementTests(APITestCase):
         )
         self.assertNotIn("provider_recipient_reference", row["payout_destination"])
         self.assertNotIn("PROVIDER-OPAQUE-COURIER-001", str(allowed.data))
+
+
+    def test_held_earning_can_move_to_review_after_payment_reconciliation(self):
+        from payments.models import Payment as PaymentRecord
+
+        PaymentRecord.objects.filter(order=self.order).delete()
+        CourierEarning.objects.filter(pk=self.earning.pk).update(
+            status=CourierEarning.Status.ON_HOLD, rate=None, currency="",
+            amount=None, payment_reference="", payment_amount=None,
+            hold_reason="Payment reconciliation was pending.",
+        )
+        PaymentRecord.objects.create(
+            order=self.order, user=self.customer, provider="mtn_momo",
+            reference="MTN-COURIER-LATE-RECON-001",
+            amount=Decimal("10000.00"), currency="UGX",
+            status=PaymentRecord.Status.SUCCEEDED,
+        )
+        earning = resolve_courier_earning_hold(
+            self.earning.pk, self.finance_approver,
+            "Matched provider statement to the exact order, amount and UGX currency.",
+        )
+        self.assertEqual(earning.status, CourierEarning.Status.PENDING_REVIEW)
+        self.assertEqual(earning.amount, Decimal("5000.00"))
+        self.assertEqual(earning.payment_reference, "MTN-COURIER-LATE-RECON-001")
+        self.assertEqual(earning.events.filter(action="hold_resolved").count(), 1)
+
+    def test_cash_on_delivery_hold_cannot_be_released_by_manual_claim(self):
+        self.order.payment_method = "cash_on_delivery"
+        self.order.save(update_fields=["payment_method"])
+        CourierEarning.objects.filter(pk=self.earning.pk).update(
+            status=CourierEarning.Status.ON_HOLD, rate=None, currency="",
+            amount=None, payment_reference="", payment_amount=None,
+            hold_reason="Cash remittance not reconciled.",
+        )
+        with self.assertRaises(ValidationError):
+            resolve_courier_earning_hold(
+                self.earning.pk, self.finance_approver,
+                "Courier says cash was collected.",
+            )
+        self.earning.refresh_from_db()
+        self.assertEqual(self.earning.status, CourierEarning.Status.ON_HOLD)
+
+    def test_delivery_actor_cannot_resolve_earning_hold(self):
+        from payments.models import Payment as PaymentRecord
+
+        PaymentRecord.objects.filter(order=self.order).delete()
+        CourierEarning.objects.filter(pk=self.earning.pk).update(
+            status=CourierEarning.Status.ON_HOLD, rate=None, currency="",
+            amount=None, payment_reference="", payment_amount=None,
+            hold_reason="Payment reconciliation was pending.",
+        )
+        PaymentRecord.objects.create(
+            order=self.order, user=self.customer, provider="mtn_momo",
+            reference="MTN-COURIER-LATE-RECON-002",
+            amount=Decimal("10000.00"), currency="UGX",
+            status=PaymentRecord.Status.SUCCEEDED,
+        )
+        with self.assertRaises(ValidationError):
+            resolve_courier_earning_hold(
+                self.earning.pk, self.delivery_actor,
+                "Trying to resolve my own delivery record.",
+            )
