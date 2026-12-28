@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 
 from shipping.models import CourierEarning, CourierPayoutDestination
 from .permissions import ETGFinanceSupervisorPermission
-from .services import review_courier_earning, settle_courier_earning_with_evidence
+from .services import resolve_courier_earning_hold, review_courier_earning, settle_courier_earning_with_evidence
 
 
 def _earning_data(earning):
@@ -84,6 +84,21 @@ class CourierEarningSettleView(APIView):
                 request.data.get("provider_reference", ""),
                 request.data.get("evidence_reference", ""),
                 request.data.get("reconciliation_reference", ""),
+            )
+        except CourierEarning.DoesNotExist:
+            return Response({"detail": "Courier earning not found."}, status=404)
+        except DjangoValidationError as exc:
+            return Response({"detail": exc.messages}, status=400)
+        return Response(_earning_data(earning))
+
+
+class CourierEarningHoldResolveView(APIView):
+    permission_classes = [ETGFinanceSupervisorPermission]
+
+    def post(self, request, pk):
+        try:
+            earning = resolve_courier_earning_hold(
+                pk, request.user, request.data.get("note", "")
             )
         except CourierEarning.DoesNotExist:
             return Response({"detail": "Courier earning not found."}, status=404)
