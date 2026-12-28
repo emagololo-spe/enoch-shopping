@@ -4302,3 +4302,7 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Allocation foundation added: immutable seller-delivery-leg ↔ courier-earning allocation snapshots, pending/approved/rejected decisions, amount/currency constraints, append-only events and Finance-supervisor-only APIs.
 - Pending and approved allocations reserve capacity on both source records; transactional row locks protect both sides from over-allocation. Allocation creation requires a confirmed order payment and posted order-level delivery-fee and courier-accrual journals. Courier earning and delivery leg must belong to the same order and currency.
 - The allocation workflow does not initiate payouts, alter courier earnings, or create a margin/profit claim. Full PostgreSQL concurrency and realistic fixture tests, branch CI and migration rehearsal remain release gates.
+
+- Finance Operations dashboard now includes a supervisor-only delivery allocation workspace: eligible paid/delivered source discovery, same-order/same-currency selection, pending allocation creation, and independent approve/reject controls with mandatory review notes.
+- Eligibility lists require confirmed order payment, delivered shipment proof, posted and reconciled source journals, and approved courier earnings. The API repeats all critical checks server-side; the dashboard is not a trust boundary.
+- Duplicate source pairs are rejected explicitly. Pending allocations reserve both source capacities until approved or rejected. No payout or bank/mobile-money transfer is initiated.
