@@ -4459,3 +4459,16 @@ reconciliation and owner approval are complete.
 5. Complete Enock Shopping order creation, inventory reservation, authenticated payment, delivery, refund and settlement lifecycle end to end.
 6. Implement the planned ETG product backends in priority order; keep unavailable products labelled planned rather than linking them to fake or empty functionality.
 7. Add integration tests, failure/retry/idempotency tests, browser/device tests, observability, backup/restore proof and launch gates for each module.
+
+
+## User directory API privacy boundary — 2026-12-29
+
+- Restricted the generic authenticated user API so ordinary staff, sellers and customers can list/read only their own account record.
+- Delegated HR can list staff accounts for recruitment/people administration, but cannot browse marketplace customer or seller accounts through this endpoint.
+- The Group Owner and existing global ETG administrator group retain full user-directory visibility.
+- Added update-time authorization so HR cannot change another staff member's account email, phone, username or preferences through the generic profile endpoint. Another account can be edited only by the Group Owner or global administrator; each user can still update their own permitted profile fields.
+- The API serializer continues to keep marketplace role and contact-verification flags read-only. Public registration remains customer-only; staff invitations remain the separate controlled onboarding path.
+- Added automated coverage for ordinary staff directory isolation, HR staff-only listing and Group Owner visibility.
+- Commits: `1c7b1c1b392cf5abc0f4decb26ff0cfc85972d29`, `1517dd90e7c134e4db2aa030313789c17cdc33c7`, `faabb89e45bf707cb4ccea44130b0de152faba53`.
+- The latest exact-head CI run is queued/in progress and must pass before this security change is treated as verified. An earlier run on an older head failed in pre-existing disbursement test fixtures and one Business OS test; those results are not evidence about the latest head.
+- No login routes, passwords, credentials, customer/seller roles, marketplace records, production database, deployment or payment behaviour were changed.
