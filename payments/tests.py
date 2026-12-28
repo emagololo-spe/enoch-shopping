@@ -1309,3 +1309,58 @@ class CODAdditionalAllocationValidationTests(TestCase):
                 reconciliation_id=reconciliation.pk, deposit_id=deposit.pk,
                 amount=Decimal("5000.00"), actor=allocator,
             )
+
+
+class ProviderConfigurationSafetyTests(TestCase):
+    @patch("payments.providers._json_request")
+    def test_mtn_token_uses_current_target_environment_header_without_grant_payload(self, request):
+        from payments.providers import MTNMoMoProvider
+
+        provider = MTNMoMoProvider()
+        provider.subscription_key = "sandbox-subscription"
+        provider.api_user = "sandbox-user"
+        provider.api_key = "sandbox-credential"
+        provider.target_environment = "sandbox"
+        request.return_value = (200, {"access_token": "sandbox-token"})
+
+        self.assertEqual(provider._token(), "sandbox-token")
+        kwargs = request.call_args.kwargs
+        self.assertIsNone(kwargs["payload"])
+        self.assertEqual(kwargs["headers"]["X-Target-Environment"], "sandbox")
+        self.assertEqual(kwargs["headers"]["Ocp-Apim-Subscription-Key"], "sandbox-subscription")
+
+    def test_mtn_non_sandbox_host_requires_explicit_live_money_switch(self):
+        from payments.providers import MTNMoMoProvider
+
+        with patch.dict("os.environ", {"ETG_LIVE_MONEY_ENABLED": "false"}):
+            provider = MTNMoMoProvider()
+        provider.base_url = "https://api.mtn.com"
+        provider.subscription_key = "subscription"
+        provider.api_user = "user"
+        provider.api_key = "credential"
+        self.assertFalse(provider.configured())
+
+        with patch.dict("os.environ", {"ETG_LIVE_MONEY_ENABLED": "true"}):
+            live_provider = MTNMoMoProvider()
+        live_provider.base_url = "https://api.mtn.com"
+        live_provider.subscription_key = "subscription"
+        live_provider.api_user = "user"
+        live_provider.api_key = "credential"
+        self.assertTrue(live_provider.configured())
+
+    def test_airtel_adapter_fails_closed_until_merchant_api_contract_is_verified(self):
+        from payments.providers import AirtelMoneyProvider, ProviderError
+
+        provider = AirtelMoneyProvider()
+        provider.client_id = "configured-client"
+        provider.client_secret = "configured-secret"
+        self.assertFalse(provider.configured())
+        with patch("payments.providers._json_request") as request:
+            with self.assertRaises(ProviderError):
+                provider.collect(
+                    amount=Decimal("1000.00"),
+                    currency="UGX",
+                    phone="256700000000",
+                    reference="ETG-AIRTEL-TEST-1",
+                )
+            request.assert_not_called()
