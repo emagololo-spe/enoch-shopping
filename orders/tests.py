@@ -975,6 +975,69 @@ class ManualDeliveryAssessmentCheckoutTests(ManualDeliveryAssessmentFixtureMixin
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Order.objects.count(), 0)
 
+    def test_checkout_supports_mixed_gps_and_manual_delivery_across_sellers(self):
+        from datetime import timedelta
+        from decimal import Decimal
+        from django.utils import timezone
+        from catalog.models import Product
+        from sellers.models import SellerProfile
+        from shipping.models import CustomerDeliveryLocation, DeliveryQuote, OrderDeliveryLeg
+
+        seller_user = type(self.customer).objects.create_user(username="gps-mixed-checkout-seller")
+        gps_seller = SellerProfile.objects.create(
+            user=seller_user, store_name="GPS Mixed Seller",
+            store_slug="gps-mixed-seller", status=SellerProfile.Status.VERIFIED,
+            store_latitude=Decimal("0.500000"), store_longitude=Decimal("32.500000"),
+            store_location_verified=True,
+        )
+        gps_product = Product.objects.create(
+            name="GPS delivery item", slug="gps-delivery-item",
+            category=self.product.category, sku="GPS-MIXED-001",
+            price=Decimal("10000.00"), currency="UGX", stock_quantity=3,
+            status=Product.Status.ACTIVE, seller=gps_seller,
+        )
+        gps_location = CustomerDeliveryLocation.objects.create(
+            user=self.customer, label="GPS destination", address=self.location.address,
+            latitude=Decimal("0.600000"), longitude=Decimal("32.600000"),
+            gps_consent=True,
+        )
+        quote = DeliveryQuote.objects.create(
+            customer=self.customer, seller=gps_seller, delivery_location=gps_location,
+            tariff=self.tariff,
+            origin_latitude=gps_seller.store_latitude,
+            origin_longitude=gps_seller.store_longitude,
+            destination_latitude=gps_location.latitude,
+            destination_longitude=gps_location.longitude,
+            distance_km=Decimal("12.500"), duration_seconds=1800,
+            currency="UGX", base_fee_snapshot=Decimal("0.00"),
+            rate_per_km_snapshot=Decimal("0.00"),
+            minimum_fee_snapshot=Decimal("0.00"), fee=Decimal("1500.00"),
+            routing_provider="test-router",
+            expires_at=timezone.now() + timedelta(minutes=15),
+        )
+        response = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [
+                    {"product_id": self.product.pk, "quantity": 1},
+                    {"product_id": gps_product.pk, "quantity": 1},
+                ],
+                "shipping_address": self.location.address,
+                "shipping_country": "Uganda",
+                "manual_delivery_assessment_ids": [self.assessment.pk],
+                "delivery_quote_references": [str(quote.reference)],
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        order = Order.objects.get(pk=response.data["id"])
+        self.assertEqual(order.shipping_fee, Decimal("4000.00"))
+        self.assertEqual(order.total, Decimal("24000.00"))
+        legs = list(OrderDeliveryLeg.objects.filter(order=order).order_by("seller_id"))
+        self.assertEqual(len(legs), 2)
+        self.assertEqual({leg.delivery_method if hasattr(leg, "delivery_method") else ("gps" if leg.quote_id else "manual") for leg in legs}, {"gps", "manual"})
+        self.assertEqual(sum((leg.fee for leg in legs), Decimal("0.00")), order.shipping_fee)
+
 
 class ManualDeliveryAssessmentCustomerLifecycleTests(ManualDeliveryAssessmentFixtureMixin, APITestCase):
     def test_customer_can_list_only_own_assessments_with_status_and_events(self):
