@@ -28,6 +28,24 @@
  <div id="courierEarnings"><div class="empty">Loading courier queue…</div></div>
 </section>
 
+
+<section class="panel" style="margin-top:16px">
+ <div class="panel-head"><div><h2>Delivery-fee and courier-cost allocations</h2><small class="muted">Match a delivered seller fee leg to a verified courier earning</small></div><span class="pill">Finance supervisors · Two-person approval</span></div>
+ <div class="notice">Only paid orders with delivered shipment proof, posted source journals and approved courier earnings appear as eligible sources. Pending allocations reserve both source balances. Approval records an accounting allocation only; it does not transfer money or settle a courier payout.</div>
+ <div id="deliveryAllocationMessage" class="message" role="status" aria-live="polite">Loading delivery allocation sources…</div>
+ <details class="action" {% if not can_manage_payouts %}hidden{% endif %} open>
+  <summary>Create a proposed allocation</summary>
+  <form id="deliveryAllocationCreateForm" data-delivery-allocation="create">
+   <label>Seller delivery leg<select name="delivery_leg_id" id="deliveryLegSelect" required><option value="">Loading eligible delivery legs…</option></select></label>
+   <label>Courier earning<select name="courier_earning_id" id="courierEarningSelect" required><option value="">Choose a delivery leg first</option></select></label>
+   <label>Amount to allocate<input name="amount" type="number" min="0.01" step="0.01" required placeholder="Amount in the source currency"></label>
+   <small>Choose sources from the same order and currency. The server independently rechecks every source and available balance.</small>
+   <button class="btn btn-primary" type="submit">Create pending allocation</button>
+  </form>
+ </details>
+ <div id="deliveryAllocationQueue"><div class="empty">Loading allocation records…</div></div>
+</section>
+
 <section class="panel" style="margin-top:16px">
  <div class="panel-head"><div><h2>Cash-on-delivery (COD) reconciliation</h2><small class="muted">Match courier declarations to central deposit evidence. Approval is a separate action.</small></div><span class="pill">Two-person control</span></div>
  <div class="notice"><strong>Important:</strong> A courier declaration and a delivery QR scan are not proof that ETG received cash. Only an exact, independently approved central deposit reconciliation can confirm a COD payment. This workspace records evidence; it does not move money.</div>
@@ -58,7 +76,37 @@
 const $=id=>document.getElementById(id);const canManagePayouts={{ can_manage_payouts|yesno:"true,false" }};let data={refunds:[],seller_payouts:[],refund_totals_by_currency_and_status:[],payout_totals_by_currency_and_status:[]};let codData={reconciliations:[],unmatched_declarations:[],unallocated_deposits:[]};
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function say(v,bad){$('message').textContent=v;$('message').style.color=bad?'#b42318':'#344054'}
-async function load(){say('Loading Finance queues…');try{const r=await fetch('/api/admin/group-finance/operations/queues/?limit=100',{credentials:'same-origin',headers:{Accept:'application/json'}});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.detail||('Request failed ('+r.status+'). Finance Viewer access or higher is required.'));data=d;$('refundCount').textContent=d.refunds.length;$('payoutCount').textContent=d.seller_payouts.length;$('refundPending').textContent=d.refunds.filter(x=>x.status==='pending').length;$('payoutPending').textContent=d.seller_payouts.filter(x=>x.status==='pending').length;render();await loadCod();await loadSellerReadiness();await loadCourierEarnings();say('Finance queues refreshed. Courier and COD actions remain subject to separate approval.')}catch(e){say(e.message,true);$('refunds').innerHTML='<div class="empty">Refund queue unavailable.</div>';$('payouts').innerHTML='<div class="empty">Payout queue unavailable.</div>'}}
+async function load(){say('Loading Finance queues…');try{const r=await fetch('/api/admin/group-finance/operations/queues/?limit=100',{credentials:'same-origin',headers:{Accept:'application/json'}});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.detail||('Request failed ('+r.status+'). Finance Viewer access or higher is required.'));data=d;$('refundCount').textContent=d.refunds.length;$('payoutCount').textContent=d.seller_payouts.length;$('refundPending').textContent=d.refunds.filter(x=>x.status==='pending').length;$('payoutPending').textContent=d.seller_payouts.filter(x=>x.status==='pending').length;render();await loadCod();await loadSellerReadiness();await loadCourierEarnings();await loadDeliveryAllocations();say('Finance queues refreshed. Courier and COD actions remain subject to separate approval.')}catch(e){say(e.message,true);$('refunds').innerHTML='<div class="empty">Refund queue unavailable.</div>';$('payouts').innerHTML='<div class="empty">Payout queue unavailable.</div>'}}
+
+
+let deliveryAllocationData={legs:[],earnings:[],allocations:[]};
+function deliveryAllocationMessage(message,bad){$('deliveryAllocationMessage').textContent=message;$('deliveryAllocationMessage').style.color=bad?'#b42318':'#344054'}
+function updateDeliveryEarningOptions(){
+ const legId=$('deliveryLegSelect').value;
+ const leg=deliveryAllocationData.legs.find(x=>String(x.delivery_leg_id)===String(legId));
+ const options=deliveryAllocationData.earnings.filter(x=>leg&&String(x.order_id)===String(leg.order_id)&&x.currency===leg.currency);
+ $('courierEarningSelect').innerHTML='<option value="">Select matching courier earning</option>'+options.map(x=>'<option value="'+esc(x.earning_id)+'">#'+esc(x.earning_id)+' · '+esc(x.courier)+' · '+esc(x.currency)+' '+esc(x.amount)+'</option>').join('');
+}
+async function loadDeliveryAllocations(){
+ const queue=$('deliveryAllocationQueue');
+ if(!canManagePayouts){deliveryAllocationMessage('Finance supervisor access is required.');queue.innerHTML='<div class="empty">Not available for this role.</div>';return}
+ try{
+  const [sourcesResponse,allocationsResponse]=await Promise.all([
+   fetch('/api/admin/group-finance/delivery-cost-discovery/?limit=200',{credentials:'same-origin',headers:{Accept:'application/json'}}),
+   fetch('/api/admin/group-finance/delivery-cost-allocations/?limit=200',{credentials:'same-origin',headers:{Accept:'application/json'}})
+  ]);
+  const [sources,allocations]=await Promise.all([sourcesResponse.json(),allocationsResponse.json()]);
+  if(!sourcesResponse.ok)throw new Error(sources.detail||'Could not load eligible delivery sources.');
+  if(!allocationsResponse.ok)throw new Error(allocations.detail||'Could not load allocation records.');
+  deliveryAllocationData.legs=(sources.delivery_legs||[]).filter(x=>x.eligible_for_allocation);
+  deliveryAllocationData.earnings=(sources.courier_earnings||[]).filter(x=>x.eligible_for_allocation);
+  deliveryAllocationData.allocations=allocations.results||[];
+  $('deliveryLegSelect').innerHTML='<option value="">Select eligible seller delivery leg</option>'+deliveryAllocationData.legs.map(x=>'<option value="'+esc(x.delivery_leg_id)+'">Leg #'+esc(x.delivery_leg_id)+' · Order #'+esc(x.order_id)+' · '+esc(x.seller)+' · '+esc(x.currency)+' '+esc(x.delivery_fee)+'</option>').join('');
+  updateDeliveryEarningOptions();
+  queue.innerHTML=deliveryAllocationData.allocations.map(x=>'<article class="record"><h3>Allocation #'+esc(x.id)+' · '+esc(x.status)+'</h3><p>Order #'+esc(x.order_id)+' · '+esc(x.seller)+' → '+esc(x.courier)+'</p><p>Delivery leg #'+esc(x.delivery_leg_id)+' · Courier earning #'+esc(x.courier_earning_id)+'</p><p><strong>'+esc(x.currency)+' '+esc(x.amount)+'</strong> · Created by '+esc(x.created_by)+' · Reviewed by '+esc(x.reviewed_by||'—')+'</p><p>'+esc(x.review_note||'No review note recorded.')+'</p>'+(x.status==='pending'?'<form data-delivery-allocation="decision" data-allocation-id="'+esc(x.id)+'"><label>Review note<textarea name="note" required minlength="5" maxlength="500" placeholder="Explain the source and allocation checks"></textarea></label><button class="btn btn-primary" name="decision" value="approve" type="submit">Approve allocation</button> <button class="btn" name="decision" value="reject" type="submit">Reject allocation</button></form>':'')+'</article>').join('')||'<div class="empty">No delivery-cost allocations have been recorded.</div>';
+  deliveryAllocationMessage('Loaded '+deliveryAllocationData.legs.length+' eligible delivery legs, '+deliveryAllocationData.earnings.length+' eligible courier earnings and '+deliveryAllocationData.allocations.length+' allocation records.');
+ }catch(error){deliveryAllocationMessage(error.message,true);queue.innerHTML='<div class="empty">Delivery allocation workspace unavailable.</div>'}
+}
 
 
 async function loadCourierEarnings(){
@@ -108,6 +156,37 @@ function render(){const q=$('search').value.trim().toLowerCase(),rf=$('refundFil
 $('refunds').innerHTML=refunds.map(x=>'<article class="record"><h3>Refund #'+esc(x.id)+' · Order #'+esc(x.order_id)+'</h3><span class="pill">'+esc(x.status)+'</span><p><strong>'+esc(x.product_name)+'</strong> · '+esc(x.customer)+'</p><p>Requested: '+esc(x.currency)+' '+esc(x.amount)+'</p><p>Reason: '+esc(x.reason)+'</p><p>Review: '+esc(x.review_note||'No review note recorded')+'</p><p>Reviewed by: '+esc(x.reviewed_by||'Not reviewed')+' · '+esc(x.reviewed_at||'—')+'</p>'+history(x.history)+'</article>').join('')||'<div class="empty">No refund requests match these filters.</div>';
 $('payouts').innerHTML=payouts.map(x=>{let actions='';if(canManagePayouts&&x.status==='pending'){actions='<details class="action"><summary>Supervisor review</summary><form data-payout-action="review" data-payout-id="'+esc(x.id)+'"><select name="decision" aria-label="Payout decision"><option value="approve">Approve for processing</option><option value="cancel">Cancel payout</option></select><textarea name="note" placeholder="Review note (required when cancelling)"></textarea><small>Approval only moves the request to processing. It does not send money.</small><button class="btn btn-primary" type="submit">Submit review decision</button></form></details>'}else if(canManagePayouts&&x.status==='processing'){actions='<details class="action"><summary>Record external settlement</summary><form data-payout-action="settle" data-payout-id="'+esc(x.id)+'"><input name="provider_reference" required maxlength="120" placeholder="Bank/mobile-money provider reference"><input name="evidence_reference" required maxlength="255" placeholder="Settlement evidence reference"><input name="refund_reconciliation_reference" required maxlength="255" placeholder="Refund reconciliation reference"><small>Only use this after the provider confirms payment. This form records evidence; it does not initiate a transfer. The ledger must also post successfully before the payout becomes paid.</small><button class="btn btn-primary" type="submit">Record confirmed settlement</button></form></details>'}return '<article class="record"><h3>Payout #'+esc(x.id)+' · '+esc(x.seller)+'</h3><span class="pill">'+esc(x.status)+'</span><p>Seller account: '+esc(x.seller_username)+'</p><p>Requested: '+esc(x.currency)+' '+esc(x.amount)+' · '+esc(x.payout_method)+'</p><p>Provider reference: '+esc(x.provider_reference||'Not recorded')+'</p><p>Settlement evidence: '+esc(x.settlement_evidence_reference||'Not recorded')+'</p><p>Refund reconciliation: '+esc(x.refund_reconciliation_reference||'Not recorded')+'</p><p>Reviewed: '+esc(x.reviewed_by||'—')+' · Settled: '+esc(x.settled_by||'—')+'</p>'+history(x.history)+actions+'</article>'}).join('')||'<div class="empty">No seller payouts match these filters.</div>'}
 function csrfToken(){const m=document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);return m?decodeURIComponent(m[1]):''}
+
+document.addEventListener('change',ev=>{if(ev.target&&ev.target.id==='deliveryLegSelect')updateDeliveryEarningOptions()});
+document.addEventListener('submit',async ev=>{
+ const form=ev.target.closest('form[data-delivery-allocation]');
+ if(!form)return;
+ ev.preventDefault();
+ if(!canManagePayouts)return;
+ const button=ev.submitter;
+ const kind=form.dataset.deliveryAllocation;
+ const payload=Object.fromEntries(new FormData(form).entries());
+ let url='/api/admin/group-finance/delivery-cost-allocations/',success='Pending delivery-cost allocation created.';
+ if(kind==='decision'){
+  const action=button&&button.value==='reject'?'reject':'approve';
+  url+=encodeURIComponent(form.dataset.allocationId)+'/'+action+'/';
+  payload.note=(payload.note||'').trim();
+  if(payload.note.length<5){deliveryAllocationMessage('A review note of at least five characters is required.',true);return}
+  success=action==='approve'?'Delivery-cost allocation approved.':'Delivery-cost allocation rejected; its reserved amount has been released.';
+ }
+ if(button)button.disabled=true;
+ deliveryAllocationMessage('Submitting Finance allocation action…');
+ try{
+  const response=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRFToken':csrfToken()},body:JSON.stringify(payload)});
+  let result={};try{result=await response.json()}catch(e){}
+  if(!response.ok){const detail=Array.isArray(result.detail)?result.detail.join(' '):(result.detail||'Request failed ('+response.status+').');throw new Error(detail)}
+  deliveryAllocationMessage(success);
+  if(kind==='create')form.reset();
+  await loadDeliveryAllocations();
+ }catch(error){deliveryAllocationMessage(error.message,true)}
+ finally{if(button)button.disabled=false}
+});
+
 document.addEventListener('submit',async ev=>{const form=ev.target.closest('form[data-payout-action]');if(!form)return;ev.preventDefault();if(!canManagePayouts)return;const action=form.dataset.payoutAction,id=form.dataset.payoutId,fd=new FormData(form),payload=Object.fromEntries(fd.entries());if(action==='review'&&payload.decision==='cancel'&&payload.note.trim().length<5){say('A cancellation reason of at least five characters is required.',true);return}const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Submitting…';say('Submitting supervisor decision…');try{const response=await fetch('/api/admin/group-finance/seller-payouts/'+encodeURIComponent(id)+'/'+action+'/',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRFToken':csrfToken()},body:JSON.stringify(payload)});let result={};try{result=await response.json()}catch(e){}if(!response.ok){const detail=Array.isArray(result.detail)?result.detail.join(' '):(result.detail||'Request failed ('+response.status+').');throw new Error(detail)}say(action==='review'?'Payout review recorded.':'Settlement evidence recorded and ledger posting confirmed.');await load()}catch(error){say(error.message,true)}finally{button.disabled=false;button.textContent=action==='review'?'Submit review decision':'Record confirmed settlement'}});
 
 
