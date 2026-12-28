@@ -167,8 +167,8 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                     pk__in=manual_ids, customer=request.user,
                     status=ManualDeliveryAssessment.Status.APPROVED,
                     accepted_at__isnull=False, expires_at__gt=timezone.now(),
-                    currency_snapshot=currency,
-                ).select_related("seller", "delivery_location")
+                    currency_snapshot=currency, order_delivery_leg__isnull=True,
+                ).select_related("seller", "delivery_location", "tariff")
             )
             if len(manual_assessments) != len(manual_ids):
                 return Response({"detail": "A manual assessment is missing, expired, unaccepted, or belongs to another customer/currency."}, status=400)
@@ -183,8 +183,11 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                     item.delivery_location.latitude is not None
                     or item.delivery_location.longitude is not None
                     or item.address_snapshot.strip().casefold() != address.casefold()
+                    or item.delivery_location.address.strip().casefold() != item.address_snapshot.strip().casefold()
                     or item.fee_snapshot is None or item.tariff_id is None
                     or not item.tariff.active
+                    or item.tariff.effective_from > timezone.localdate()
+                    or (item.tariff.effective_until and item.tariff.effective_until < timezone.localdate())
                     or item.tariff.currency != item.currency_snapshot
                     or item.tariff.manual_address_fee != item.fee_snapshot
                 ):
