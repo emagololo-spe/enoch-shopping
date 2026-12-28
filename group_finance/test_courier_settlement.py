@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -176,4 +176,32 @@ class CourierFinanceSettlementTests(APITestCase):
                 self.earning.pk, self.finance_payer,
                 "PROVIDER-TRANSFER-COURIER-002", "BANK-STATEMENT-COURIER-002",
                 "FINANCE-RECON-COURIER-002",
+            )
+
+    def test_reverification_of_same_masked_destination_after_approval_blocks_settlement(self):
+        destination = self.verify_destination()
+        review_courier_earning(self.earning.pk, self.finance_approver, "approve")
+        destination.status = CourierPayoutDestination.Status.PENDING
+        destination.provider_recipient_reference = ""
+        destination.verification_evidence_reference = ""
+        destination.verified_by = None
+        destination.verified_at = None
+        destination.save(update_fields=[
+            "status", "provider_recipient_reference",
+            "verification_evidence_reference", "verified_by", "verified_at",
+        ])
+        destination.status = CourierPayoutDestination.Status.VERIFIED
+        destination.provider_recipient_reference = "PROVIDER-OPAQUE-COURIER-REPLACED"
+        destination.verification_evidence_reference = "DESTINATION-CHECK-REPLACED"
+        destination.verified_by = self.destination_verifier
+        destination.verified_at = timezone.now() + timedelta(seconds=2)
+        destination.save(update_fields=[
+            "status", "provider_recipient_reference",
+            "verification_evidence_reference", "verified_by", "verified_at",
+        ])
+        with self.assertRaises(ValidationError):
+            settle_courier_earning_with_evidence(
+                self.earning.pk, self.finance_payer,
+                "PROVIDER-TRANSFER-COURIER-003", "BANK-STATEMENT-COURIER-003",
+                "FINANCE-RECON-COURIER-003",
             )
