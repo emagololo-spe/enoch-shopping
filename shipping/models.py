@@ -586,9 +586,13 @@ class ManualDeliveryAssessment(models.Model):
                 "reviewed_at", "decision_note", "expires_at",
             ).first()
             if old:
+                # The first review may populate the decision snapshot once.
+                # After a reviewer has recorded a decision, those fields cannot change.
                 locked = ("tariff_id", "currency_snapshot", "fee_snapshot", "reviewed_by_id",
                           "reviewed_at", "decision_note", "expires_at")
-                if any(old[field] != getattr(self, field) for field in locked):
+                if old["reviewed_at"] is not None and any(
+                    old[field] != getattr(self, field) for field in locked
+                ):
                     raise ValueError("Manual delivery assessment decisions are immutable.")
                 if any(old[field] != getattr(self, field) for field in
                        ("customer_id", "seller_id", "delivery_location_id", "address_snapshot")):
