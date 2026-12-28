@@ -95,7 +95,7 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
     from commissions.services import record_order_commissions
     record_order_commissions(
         order=order,
-        eligibility_event="cod_delivered" if cod_delivery_reconciliation else "payment_confirmed",
+        eligibility_event="cod_delivered" if order.payment_method == "cash_on_delivery" else "payment_confirmed",
         actor=actor,
     )
 
