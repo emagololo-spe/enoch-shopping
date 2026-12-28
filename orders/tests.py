@@ -957,6 +957,7 @@ class ManualDeliveryAssessmentCheckoutTests(APITestCase):
         self.assertIsNone(leg.quote_id)
         self.assertIsNone(leg.distance_km)
         self.assertEqual(leg.fee, Decimal("2500.00"))
+        self.assertEqual(response.data["delivery_legs"][0]["delivery_method"], "manual_address_assessment")
 
     def test_manual_assessment_cannot_be_reused_for_another_order(self):
         first = self.checkout()
