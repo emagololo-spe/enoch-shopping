@@ -297,9 +297,11 @@ Application approval alone does not grant job access or trigger payment. No real
 - [x] Documented the expand-and-contract schema and accounting design in `docs/ENOCK_SHOPPING_COD_DEPOSIT_ALLOCATION_DESIGN.md`.
 - [x] Add immutable COD deposit allocation and allocation-event records; preserve existing reconciliations with a verified migration backfill (rehearsal still required).
 - [x] Support one deposit funding multiple COD orders and multiple deposits funding one COD order.
-- [x] Enforce transaction-locked balance reservations, per-currency allocation, no-over-allocation and duplicate prevention; add stress/concurrency CI coverage.
-- [ ] Require independent approval for allocations and full aggregate funding before creating a single successful COD Payment.
+- [x] Enforce transaction-locked balance reservations, per-currency allocation, no-over-allocation and duplicate prevention.
+- [ ] Add stress/concurrency CI coverage and duplicate/reversal edge tests.
+- [x] Require independent allocation approval by a separate Finance actor and full aggregate funding before creating a single successful COD Payment.
 - [x] Update Finance APIs, admin and COD dashboard with available and allocated balances.
-- [ ] Complete regression tests for partial/excess deposits, duplicates, reversals, ambiguous evidence, concurrent allocation, payment idempotency and legacy backfill.
+- [x] Add regression tests for multiple deposits funding one order, one deposit funding multiple orders, available remainder and partial funding blocked from payment.
+- [ ] Complete regression tests for partial/excess exception states, duplicates, reversals, ambiguous evidence, concurrent allocation, payment idempotency and legacy backfill rehearsal.
 - [ ] Complete isolated migration rehearsal and exact branch-head CI before any production approval.
 - COD remains inactive for real-world collections; no production migration, bank integration or money transfer is authorised.
