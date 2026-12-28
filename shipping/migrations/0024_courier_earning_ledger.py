@@ -6,7 +6,7 @@ import django.utils.timezone
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("shipping", "0023_delivery_leg_source_constraint"),
+        ("shipping", "0019_courier_payout_destination"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
