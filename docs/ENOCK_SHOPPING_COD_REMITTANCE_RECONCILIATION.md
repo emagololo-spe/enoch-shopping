@@ -53,7 +53,7 @@ The existing shipment QR + shipment-bound OTP and delivery-proof workflow remain
 ## Safe implementation sequence
 
 1. **Foundation implemented, CI pending:** `payments/services.py` now contains a reusable transaction-safe confirmation service, and MTN MoMo status refresh calls it. The service retains stock, commission, delivery-fee and seller-notification effects. Full CI must pass before this foundation is accepted.
-2. Add COD declaration, deposit, reconciliation and append-only event models plus migrations and admin/Finance APIs.
+2. **Record foundation implemented:** immutable COD cash declaration, central deposit, one-to-one reconciliation snapshot and append-only event models; migration and read-only admin audit views added. Finance APIs and controlled lifecycle services remain outstanding.
 3. Add strict two-person approval, unique allocation, amount/currency/order matching, immutable evidence snapshots and idempotency.
 4. Invoke the shared payment-success service only after independent reconciliation approval.
 5. Add integration tests proving seller commission, delivery-fee journal, order state, payment events and courier hold resolution occur exactly once.
