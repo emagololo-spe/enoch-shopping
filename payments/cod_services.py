@@ -358,8 +358,25 @@ def add_cod_deposit_allocation(*, reconciliation_id, deposit_id, amount, actor):
     declaration = item.declaration
     order = Order.objects.select_for_update().get(pk=declaration.order_id)
     proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
-    if proof is None or declaration.shipment.status != Shipment.Status.DELIVERED:
-        raise ValidationError("Delivered shipment and delivery proof are required.")
+    if (
+        proof is None
+        or declaration.shipment.status != Shipment.Status.DELIVERED
+        or declaration.shipment.order_id != order.pk
+        or order.payment_method != "cash_on_delivery"
+    ):
+        raise ValidationError("A delivered COD shipment and its delivery proof are required.")
+    if not (
+        declaration.declared_amount == declaration.expected_order_total == order.total
+        and declaration.currency.upper() == declaration.expected_currency.upper() == order.currency.upper()
+        and item.currency.upper() == order.currency.upper()
+    ):
+        raise ValidationError("The COD order total or currency changed; additional deposits cannot be allocated.")
+    if deposit.deposited_at < declaration.collected_at:
+        raise ValidationError("The central deposit cannot predate the courier's cash collection.")
+    if Payment.objects.filter(order=order).exists():
+        raise ValidationError("A payment record already exists for this COD order.")
+    if not deposit.statement_evidence_reference.strip():
+        raise ValidationError("Central bank/provider statement evidence is required.")
     if actor.pk in {declaration.courier_id, proof.recorded_by_id, deposit.recorded_by_id}:
         raise ValidationError("Courier, delivery actor and deposit recorder cannot create this allocation.")
     from django.db.models import Sum
