@@ -209,7 +209,8 @@ Implementation detail: see `docs/ENOCK_SHOPPING_GPS_DELIVERY_PRICING.md`. The ro
 - [ ] Create an independent courier identity and dispatch model that does not require every partner to be an ETG employee or an external fleet company.
 - [ ] Publish available delivery jobs and implement race-safe job acceptance, cancellation, reassignment and partner suspension.
 - [ ] Integrate existing shipment-specific QR/OTP and separate delivery proof with the independent courier's assigned job.
-- [ ] Create verified payout destinations and a distinct courier payable ledger, separating courier earnings from ETG delivery revenue and seller earnings.
+- [x] Create private seller and courier payout destination profiles with Finance-supervisor verification, masked display values, opaque recipient references and automatic invalidation when destination details change.
+- [ ] Create a distinct courier payable ledger and approved earnings/rate workflow, separating courier earnings from ETG delivery revenue and seller earnings.
 - [ ] Integrate provider-supported disbursements, sandbox reconciliation, retries/idempotency and Finance approval before any automatic live payment.
 - [ ] Verify exact-commit CI and stage the full workflow before production migration or launch.
 
@@ -233,3 +234,17 @@ Application approval alone does not grant job access or trigger payment. No real
 
 - [ ] Structured service-area matching and courier eligibility filtering before a job is visible/claimable.
 - [ ] Verified identity and phone checks integrated into partner approval; current application review is manual.
+
+
+### Seller and courier payout destination foundation (implemented; not live disbursement)
+- [x] Seller-owned private payout destination registration for mobile money or bank, masked values only.
+- [x] Approved-courier-owned private payout destination registration, masked values only.
+- [x] Finance-supervisor verification endpoints for both payee types with append-only Finance audit records.
+- [x] Changing a payee's destination clears the old opaque recipient reference and requires re-verification.
+- [x] Seller payout requests require a currently verified destination and cannot override it in the request.
+- [x] Seller payout availability is restricted to approved commission entries on orders with authoritative DELIVERED status.
+- [x] Finance rechecks the seller destination before approving or recording settlement.
+- [ ] Verify recipients through official MTN/Airtel/bank APIs; current Finance verification is an evidence-backed manual control, not automated provider validation.
+- [ ] Create courier earnings and carrier payable ledger entries from completed assigned jobs and approved rates.
+- [ ] Add automated disbursement adapters, authenticated status callbacks, reconciliation and sandbox testing.
+- [ ] Run exact-commit CI and migration rehearsal before owner approval; no production migrations or real transfers are authorised.
