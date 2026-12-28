@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .courier_dispatch import CourierJobAcceptView, CourierJobBoardView, CourierJobPublishView
 from .courier_payout_views import CourierPayoutDestinationView
+from .courier_earnings_views import CourierEarningsSelfView
 from .views import DeliveryPartnerApplicationView, DeliveryPartnerApplicationReviewView, CustomerDeliveryQuoteCreateView, ManualDeliveryAssessmentCreateView, ManualDeliveryAssessmentReviewView, ManualDeliveryAssessmentAcceptView, ManualDeliveryAssessmentCancelView, CustomerDeliveryLocationViewSet, ShippingZoneViewSet, ShipmentViewSet, ReturnRequestViewSet, PublicTrackingViewSet, SellerItemFulfilmentViewSet
 
 router = DefaultRouter()
@@ -14,6 +15,7 @@ router.register(r"seller-fulfilments", SellerItemFulfilmentViewSet, basename="se
 
 urlpatterns = [
     path("courier/payout-destination/", CourierPayoutDestinationView.as_view(), name="courier-payout-destination"),
+    path("courier/earnings/", CourierEarningsSelfView.as_view(), name="courier-earnings"),
     path("courier/jobs/", CourierJobBoardView.as_view(), name="courier-job-board"),
     path("courier/jobs/publish/", CourierJobPublishView.as_view(), name="courier-job-publish"),
     path("courier/jobs/<int:job_id>/accept/", CourierJobAcceptView.as_view(), name="courier-job-accept"),
