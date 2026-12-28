@@ -18,12 +18,20 @@ class OrderTaxSnapshotSerializer(serializers.ModelSerializer):
 
 class OrderDeliveryLegSerializer(serializers.ModelSerializer):
     seller_name = serializers.CharField(source="seller.store_name", read_only=True)
+    delivery_method = serializers.SerializerMethodField()
 
     class Meta:
         from shipping.models import OrderDeliveryLeg
         model = OrderDeliveryLeg
-        fields = ["id", "seller_name", "currency", "distance_km", "fee", "created_at"]
+        fields = ["id", "seller_name", "delivery_method", "currency", "distance_km", "fee", "created_at"]
         read_only_fields = fields
+
+    def get_delivery_method(self, obj):
+        if obj.manual_assessment_id:
+            return "manual_address_assessment"
+        if obj.quote_id:
+            return "gps_road_route"
+        return "unknown"
 
 
 class OrderSerializer(serializers.ModelSerializer):
