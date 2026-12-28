@@ -697,10 +697,14 @@ class OrderDeliveryLeg(models.Model):
         "sellers.SellerProfile", on_delete=models.PROTECT, related_name="order_delivery_legs"
     )
     quote = models.OneToOneField(
-        DeliveryQuote, on_delete=models.PROTECT, related_name="order_delivery_leg"
+        DeliveryQuote, null=True, blank=True, on_delete=models.PROTECT, related_name="order_delivery_leg"
+    )
+    manual_assessment = models.OneToOneField(
+        ManualDeliveryAssessment, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="order_delivery_leg",
     )
     currency = models.CharField(max_length=3)
-    distance_km = models.DecimalField(max_digits=10, decimal_places=3)
+    distance_km = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
     fee = models.DecimalField(max_digits=14, decimal_places=2)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -713,6 +717,8 @@ class OrderDeliveryLeg(models.Model):
     def save(self, *args, **kwargs):
         if self.pk:
             raise ValueError("Order delivery charge records are immutable.")
+        if bool(self.quote_id) == bool(self.manual_assessment_id):
+            raise ValueError("An order delivery leg must reference exactly one delivery quote or manual assessment.")
         if self.quote_id and (
             self.quote.seller_id != self.seller_id
             or self.quote.currency != self.currency
@@ -720,6 +726,13 @@ class OrderDeliveryLeg(models.Model):
             or self.quote.fee != self.fee
         ):
             raise ValueError("Order delivery charge must match its accepted quote snapshot.")
+        if self.manual_assessment_id and (
+            self.manual_assessment.seller_id != self.seller_id
+            or self.manual_assessment.currency_snapshot != self.currency
+            or self.manual_assessment.fee_snapshot != self.fee
+            or self.manual_assessment.accepted_at is None
+        ):
+            raise ValueError("Order delivery charge must match its accepted manual assessment.")
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
