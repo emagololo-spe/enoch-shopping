@@ -1,0 +1,179 @@
+from datetime import date
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+from rest_framework.test import APITestCase
+
+from group_finance.models import (
+    CourierPayablePostingMap, JournalEntry, JournalLine, LedgerAccount,
+)
+from group_finance.services import review_courier_earning, settle_courier_earning_with_evidence
+from orders.models import Order
+from payments.models import Payment
+from shipping.courier_earnings import create_courier_earning_for_delivery
+from shipping.models import (
+    CourierDispatchJob, CourierEarning, CourierEarningRate,
+    CourierPayoutDestination, DeliveryPartnerApplication, DeliveryProof, Shipment,
+)
+
+
+class CourierFinanceSettlementTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.customer = User.objects.create_user(username="courier-fin-customer", email="courier-fin-customer@example.test")
+        self.courier = User.objects.create_user(username="courier-fin-payee", email="courier-fin-payee@example.test")
+        self.delivery_actor = User.objects.create_user(username="courier-fin-delivery", email="courier-fin-delivery@example.test")
+        self.rate_creator = User.objects.create_user(username="courier-fin-rate-creator", email="courier-fin-rate-creator@example.test")
+        self.rate_approver = User.objects.create_user(username="courier-fin-rate-approver", email="courier-fin-rate-approver@example.test")
+        self.destination_verifier = User.objects.create_user(username="courier-fin-destination-verifier", email="courier-fin-destination-verifier@example.test")
+        self.finance_approver = User.objects.create_user(username="courier-fin-approver", email="courier-fin-approver@example.test", is_staff=True)
+        self.finance_payer = User.objects.create_user(username="courier-fin-payer", email="courier-fin-payer@example.test", is_staff=True)
+
+        self.order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            payment_method="mtn_momo", currency="UGX",
+            subtotal=Decimal("10000.00"), total=Decimal("10000.00"),
+        )
+        self.shipment = Shipment.objects.create(
+            order=self.order, status=Shipment.Status.DELIVERED,
+            actual_delivery_date=date.today(),
+        )
+        DeliveryProof.objects.create(
+            shipment=self.shipment, recipient_name="Customer",
+            method=DeliveryProof.Method.RECIPIENT, recorded_by=self.delivery_actor,
+        )
+        application = DeliveryPartnerApplication.objects.create(
+            user=self.courier, full_name="Courier Finance Test", phone="+256700000101",
+            transport_mode=DeliveryPartnerApplication.TransportMode.BICYCLE,
+            service_area="Kampala", terms_accepted=True,
+            status=DeliveryPartnerApplication.Status.APPROVED,
+        )
+        CourierDispatchJob.objects.create(
+            shipment=self.shipment, status=CourierDispatchJob.Status.ACCEPTED,
+            opened_by=self.delivery_actor, accepted_by=application,
+            accepted_at=timezone.now(),
+        )
+        rate = CourierEarningRate.objects.create(
+            transport_mode=CourierEarningRate.TransportMode.BICYCLE,
+            currency="UGX", amount_per_delivery=Decimal("5000.00"),
+            effective_from=date.today(), is_active=True,
+            created_by=self.rate_creator, approved_by=self.rate_approver,
+            approved_at=timezone.now(),
+        )
+        Payment.objects.create(
+            order=self.order, user=self.customer, provider="mtn_momo",
+            reference="MTN-COURIER-FIN-TEST-001",
+            amount=Decimal("10000.00"), currency="UGX",
+            status=Payment.Status.SUCCEEDED,
+        )
+        self.earning = create_courier_earning_for_delivery(self.shipment.pk, actor=self.delivery_actor)
+
+        self.expense = LedgerAccount.objects.create(
+            code="COURIER-EXP", name="Courier Delivery Expense",
+            account_type=LedgerAccount.AccountType.EXPENSE,
+            normal_balance=LedgerAccount.NormalBalance.DEBIT,
+        )
+        self.payable = LedgerAccount.objects.create(
+            code="COURIER-PAY", name="Courier Payable",
+            account_type=LedgerAccount.AccountType.LIABILITY,
+            normal_balance=LedgerAccount.NormalBalance.CREDIT,
+        )
+        self.clearing = LedgerAccount.objects.create(
+            code="COURIER-CLR", name="Courier Payout Clearing",
+            account_type=LedgerAccount.AccountType.ASSET,
+            normal_balance=LedgerAccount.NormalBalance.DEBIT,
+        )
+        CourierPayablePostingMap.objects.create(
+            courier_expense_account=self.expense,
+            courier_payable_account=self.payable,
+            clearing_asset_account=self.clearing,
+        )
+
+    def verify_destination(self):
+        return CourierPayoutDestination.objects.create(
+            user=self.courier,
+            method=CourierPayoutDestination.Method.MOBILE_MONEY,
+            provider_name="MTN MoMo",
+            masked_destination="+256 7** *** 1234",
+            provider_recipient_reference="PROVIDER-OPAQUE-COURIER-001",
+            status=CourierPayoutDestination.Status.VERIFIED,
+            verification_evidence_reference="DESTINATION-CHECK-001",
+            verified_by=self.destination_verifier,
+            verified_at=timezone.now(),
+        )
+
+    def test_approval_requires_finance_verified_courier_destination(self):
+        with self.assertRaises(ValidationError):
+            review_courier_earning(self.earning.pk, self.finance_approver, "approve")
+        self.earning.refresh_from_db()
+        self.assertEqual(self.earning.status, CourierEarning.Status.PENDING_REVIEW)
+        self.assertFalse(JournalEntry.objects.filter(reference__contains="COURIER-EARNING").exists())
+
+    def test_approval_posts_separate_expense_and_payable_journal(self):
+        self.verify_destination()
+        earning = review_courier_earning(self.earning.pk, self.finance_approver, "approve")
+        self.assertEqual(earning.status, CourierEarning.Status.APPROVED)
+        journal = JournalEntry.objects.get(reference=f"AUTO-COURIER-EARNING-{earning.pk}-ACCRUAL")
+        self.assertEqual(journal.status, JournalEntry.Status.POSTED)
+        lines = list(JournalLine.objects.filter(journal=journal))
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(any(line.account_id == self.expense.pk and line.debit == Decimal("5000.00") for line in lines))
+        self.assertTrue(any(line.account_id == self.payable.pk and line.credit == Decimal("5000.00") for line in lines))
+        self.assertEqual(earning.events.filter(action="approved").count(), 1)
+
+    def test_delivery_actor_cannot_approve_same_earning(self):
+        self.verify_destination()
+        with self.assertRaises(ValidationError):
+            review_courier_earning(self.earning.pk, self.delivery_actor, "approve")
+
+    def test_settlement_requires_different_actor_and_complete_evidence(self):
+        self.verify_destination()
+        review_courier_earning(self.earning.pk, self.finance_approver, "approve")
+        with self.assertRaises(ValidationError):
+            settle_courier_earning_with_evidence(
+                self.earning.pk, self.finance_approver,
+                "PROVIDER-TRANSFER-1", "BANK-STATEMENT-1", "RECON-1",
+            )
+        with self.assertRaises(ValidationError):
+            settle_courier_earning_with_evidence(
+                self.earning.pk, self.finance_payer,
+                "PROVIDER-TRANSFER-1", "", "RECON-1",
+            )
+        self.earning.refresh_from_db()
+        self.assertEqual(self.earning.status, CourierEarning.Status.APPROVED)
+
+    def test_settlement_clears_payable_only_with_evidence_and_distinct_actor(self):
+        self.verify_destination()
+        review_courier_earning(self.earning.pk, self.finance_approver, "approve")
+        earning = settle_courier_earning_with_evidence(
+            self.earning.pk, self.finance_payer,
+            "PROVIDER-TRANSFER-COURIER-001", "BANK-STATEMENT-COURIER-001",
+            "FINANCE-RECON-COURIER-001",
+        )
+        self.assertEqual(earning.status, CourierEarning.Status.PAID)
+        journal = JournalEntry.objects.get(reference=f"AUTO-COURIER-EARNING-{earning.pk}-SETTLEMENT")
+        self.assertEqual(journal.status, JournalEntry.Status.POSTED)
+        lines = list(JournalLine.objects.filter(journal=journal))
+        self.assertTrue(any(line.account_id == self.payable.pk and line.debit == Decimal("5000.00") for line in lines))
+        self.assertTrue(any(line.account_id == self.clearing.pk and line.credit == Decimal("5000.00") for line in lines))
+        self.assertEqual(earning.events.filter(action="paid").count(), 1)
+        with self.assertRaises(ValidationError):
+            settle_courier_earning_with_evidence(
+                self.earning.pk, self.finance_payer,
+                "PROVIDER-TRANSFER-COURIER-001", "BANK-STATEMENT-COURIER-001",
+                "FINANCE-RECON-COURIER-001",
+            )
+
+    def test_destination_change_after_approval_blocks_settlement(self):
+        destination = self.verify_destination()
+        review_courier_earning(self.earning.pk, self.finance_approver, "approve")
+        destination.masked_destination = "ending 9876"
+        destination.save(update_fields=["masked_destination"])
+        with self.assertRaises(ValidationError):
+            settle_courier_earning_with_evidence(
+                self.earning.pk, self.finance_payer,
+                "PROVIDER-TRANSFER-COURIER-002", "BANK-STATEMENT-COURIER-002",
+                "FINANCE-RECON-COURIER-002",
+            )
