@@ -22,6 +22,13 @@
 </section>
 
 <section class="panel" style="margin-top:16px">
+ <div class="panel-head"><div><h2>Courier earnings and settlement</h2><small class="muted">Separate courier payable ledger · delivery proof and payment reconciliation</small></div><span class="pill">Finance supervisors</span></div>
+ <div class="notice">Courier earnings are separate from seller proceeds and customer delivery-fee income. Resolving a hold, approving an earning or recording settlement evidence does not initiate a bank/mobile-money transfer.</div>
+ <div id="courierMessage" class="message" role="status">Loading courier earnings…</div>
+ <div id="courierEarnings"><div class="empty">Loading courier queue…</div></div>
+</section>
+
+<section class="panel" style="margin-top:16px">
  <div class="panel-head"><div><h2>Cash-on-delivery (COD) reconciliation</h2><small class="muted">Match courier declarations to central deposit evidence. Approval is a separate action.</small></div><span class="pill">Two-person control</span></div>
  <div class="notice"><strong>Important:</strong> A courier declaration and a delivery QR scan are not proof that ETG received cash. Only an exact, independently approved central deposit reconciliation can confirm a COD payment. This workspace records evidence; it does not move money.</div>
  <div class="stats" style="margin:12px 0"><div class="stat"><small>Unmatched courier declarations</small><strong id="codDeclarationCount">—</strong></div><div class="stat"><small>Unallocated central deposits</small><strong id="codDepositCount">—</strong></div><div class="stat"><small>Pending reconciliations</small><strong id="codPendingCount">—</strong></div><div class="stat"><small>Loaded reconciliation records</small><strong id="codRecordCount">—</strong></div></div>
@@ -51,7 +58,28 @@
 const $=id=>document.getElementById(id);const canManagePayouts={{ can_manage_payouts|yesno:"true,false" }};let data={refunds:[],seller_payouts:[],refund_totals_by_currency_and_status:[],payout_totals_by_currency_and_status:[]};let codData={reconciliations:[],unmatched_declarations:[],unallocated_deposits:[]};
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function say(v,bad){$('message').textContent=v;$('message').style.color=bad?'#b42318':'#344054'}
-async function load(){say('Loading Finance queues…');try{const r=await fetch('/api/admin/group-finance/operations/queues/?limit=100',{credentials:'same-origin',headers:{Accept:'application/json'}});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.detail||('Request failed ('+r.status+'). Finance Viewer access or higher is required.'));data=d;$('refundCount').textContent=d.refunds.length;$('payoutCount').textContent=d.seller_payouts.length;$('refundPending').textContent=d.refunds.filter(x=>x.status==='pending').length;$('payoutPending').textContent=d.seller_payouts.filter(x=>x.status==='pending').length;render();await loadCod();await loadSellerReadiness();say('Finance queues refreshed. COD actions remain subject to separate approval.')}catch(e){say(e.message,true);$('refunds').innerHTML='<div class="empty">Refund queue unavailable.</div>';$('payouts').innerHTML='<div class="empty">Payout queue unavailable.</div>'}}
+async function load(){say('Loading Finance queues…');try{const r=await fetch('/api/admin/group-finance/operations/queues/?limit=100',{credentials:'same-origin',headers:{Accept:'application/json'}});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.detail||('Request failed ('+r.status+'). Finance Viewer access or higher is required.'));data=d;$('refundCount').textContent=d.refunds.length;$('payoutCount').textContent=d.seller_payouts.length;$('refundPending').textContent=d.refunds.filter(x=>x.status==='pending').length;$('payoutPending').textContent=d.seller_payouts.filter(x=>x.status==='pending').length;render();await loadCod();await loadSellerReadiness();await loadCourierEarnings();say('Finance queues refreshed. Courier and COD actions remain subject to separate approval.')}catch(e){say(e.message,true);$('refunds').innerHTML='<div class="empty">Refund queue unavailable.</div>';$('payouts').innerHTML='<div class="empty">Payout queue unavailable.</div>'}}
+
+
+async function loadCourierEarnings(){
+ const target=$('courierEarnings'),message=$('courierMessage');
+ if(!canManagePayouts){message.textContent='Finance supervisor access is required for courier settlement controls.';target.innerHTML='<div class="empty">Not available for this role.</div>';return}
+ try{
+  const response=await fetch('/api/admin/group-finance/courier-earnings/',{credentials:'same-origin',headers:{Accept:'application/json'}});
+  let result={};try{result=await response.json()}catch(e){}
+  if(!response.ok)throw new Error(result.detail||('Request failed ('+response.status+').'));
+  const items=result.results||[];
+  target.innerHTML=items.map(x=>{
+   let action='';
+   if(x.status==='on_hold')action='<details class="action"><summary>Resolve reconciliation hold</summary><form data-courier-action="resolve-hold" data-courier-id="'+esc(x.id)+'"><textarea name="note" required minlength="5" placeholder="Explain payment, delivery and approved-rate checks"></textarea><small>Requires delivered shipment, delivery proof, matched verified payment and independently approved courier rate.</small><button class="btn btn-primary" type="submit">Resolve hold for review</button></form></details>';
+   else if(x.status==='pending_review')action='<details class="action"><summary>Review courier earning</summary><form data-courier-action="review" data-courier-id="'+esc(x.id)+'"><select name="decision" aria-label="Courier earning decision"><option value="approve">Approve earning</option><option value="reject">Reject earning</option></select><textarea name="note" placeholder="Review note; required when rejecting"></textarea><small>Approval recognises a separate courier payable. A different supervisor must record settlement later.</small><button class="btn btn-primary" type="submit">Submit review</button></form></details>';
+   else if(x.status==='approved')action='<details class="action"><summary>Record external courier settlement</summary><form data-courier-action="settle" data-courier-id="'+esc(x.id)+'"><input name="provider_reference" required maxlength="180" placeholder="Bank/mobile-money provider reference"><input name="evidence_reference" required maxlength="180" placeholder="Settlement evidence reference"><input name="reconciliation_reference" required maxlength="180" placeholder="Finance reconciliation reference"><small>Only record after the provider confirms the courier has received the money. This does not initiate a transfer.</small><button class="btn btn-primary" type="submit">Record confirmed settlement</button></form></details>';
+   const destination=x.payout_destination?esc(x.payout_destination.status)+' · '+esc(x.payout_destination.provider_name||'')+' · '+esc(x.payout_destination.masked_destination||''):'No payout destination registered';
+   return '<article class="record"><h3>Courier earning #'+esc(x.id)+' · '+esc(x.courier_username)+'</h3><span class="pill">'+esc(x.status)+'</span><p>Shipment #'+esc(x.shipment_id)+' · '+esc(x.tracking_number)+' · shipment '+esc(x.shipment_status)+'</p><p>Source: '+esc(x.source_type)+' · Mode: '+esc(x.transport_mode)+'</p><p>Courier payable: '+esc(x.currency||'—')+' '+esc(x.amount||'Not calculated')+' · Rate #'+esc(x.rate_id||'Not approved')+'</p><p>Hold: '+esc(x.hold_reason||'None')+'</p><p>Payout destination: '+destination+'</p>'+action+'</article>';
+  }).join('')||'<div class="empty">No open courier earnings currently require Finance action.</div>';
+  message.textContent=items.length+' courier earning records loaded. Seller balances and courier payables remain separate.';
+ }catch(error){message.textContent=error.message;message.style.color='#b42318';target.innerHTML='<div class="empty">Courier earning queue unavailable.</div>'}
+}
 
 
 async function loadSellerReadiness(){
@@ -81,6 +109,27 @@ $('refunds').innerHTML=refunds.map(x=>'<article class="record"><h3>Refund #'+esc
 $('payouts').innerHTML=payouts.map(x=>{let actions='';if(canManagePayouts&&x.status==='pending'){actions='<details class="action"><summary>Supervisor review</summary><form data-payout-action="review" data-payout-id="'+esc(x.id)+'"><select name="decision" aria-label="Payout decision"><option value="approve">Approve for processing</option><option value="cancel">Cancel payout</option></select><textarea name="note" placeholder="Review note (required when cancelling)"></textarea><small>Approval only moves the request to processing. It does not send money.</small><button class="btn btn-primary" type="submit">Submit review decision</button></form></details>'}else if(canManagePayouts&&x.status==='processing'){actions='<details class="action"><summary>Record external settlement</summary><form data-payout-action="settle" data-payout-id="'+esc(x.id)+'"><input name="provider_reference" required maxlength="120" placeholder="Bank/mobile-money provider reference"><input name="evidence_reference" required maxlength="255" placeholder="Settlement evidence reference"><input name="refund_reconciliation_reference" required maxlength="255" placeholder="Refund reconciliation reference"><small>Only use this after the provider confirms payment. This form records evidence; it does not initiate a transfer. The ledger must also post successfully before the payout becomes paid.</small><button class="btn btn-primary" type="submit">Record confirmed settlement</button></form></details>'}return '<article class="record"><h3>Payout #'+esc(x.id)+' · '+esc(x.seller)+'</h3><span class="pill">'+esc(x.status)+'</span><p>Seller account: '+esc(x.seller_username)+'</p><p>Requested: '+esc(x.currency)+' '+esc(x.amount)+' · '+esc(x.payout_method)+'</p><p>Provider reference: '+esc(x.provider_reference||'Not recorded')+'</p><p>Settlement evidence: '+esc(x.settlement_evidence_reference||'Not recorded')+'</p><p>Refund reconciliation: '+esc(x.refund_reconciliation_reference||'Not recorded')+'</p><p>Reviewed: '+esc(x.reviewed_by||'—')+' · Settled: '+esc(x.settled_by||'—')+'</p>'+history(x.history)+actions+'</article>'}).join('')||'<div class="empty">No seller payouts match these filters.</div>'}
 function csrfToken(){const m=document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);return m?decodeURIComponent(m[1]):''}
 document.addEventListener('submit',async ev=>{const form=ev.target.closest('form[data-payout-action]');if(!form)return;ev.preventDefault();if(!canManagePayouts)return;const action=form.dataset.payoutAction,id=form.dataset.payoutId,fd=new FormData(form),payload=Object.fromEntries(fd.entries());if(action==='review'&&payload.decision==='cancel'&&payload.note.trim().length<5){say('A cancellation reason of at least five characters is required.',true);return}const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Submitting…';say('Submitting supervisor decision…');try{const response=await fetch('/api/admin/group-finance/seller-payouts/'+encodeURIComponent(id)+'/'+action+'/',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRFToken':csrfToken()},body:JSON.stringify(payload)});let result={};try{result=await response.json()}catch(e){}if(!response.ok){const detail=Array.isArray(result.detail)?result.detail.join(' '):(result.detail||'Request failed ('+response.status+').');throw new Error(detail)}say(action==='review'?'Payout review recorded.':'Settlement evidence recorded and ledger posting confirmed.');await load()}catch(error){say(error.message,true)}finally{button.disabled=false;button.textContent=action==='review'?'Submit review decision':'Record confirmed settlement'}});
+
+
+document.addEventListener('submit',async ev=>{
+ const form=ev.target.closest('form[data-courier-action]');
+ if(!form)return;
+ ev.preventDefault();
+ if(!canManagePayouts)return;
+ const action=form.dataset.courierAction,id=form.dataset.courierId;
+ const payload=Object.fromEntries(new FormData(form).entries());
+ if(action==='review'&&payload.decision==='reject'&&(payload.note||'').trim().length<5){$('courierMessage').textContent='A clear rejection reason of at least five characters is required.';return}
+ const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Submitting…';
+ $('courierMessage').textContent='Submitting Finance courier-earning action…';
+ try{
+  const response=await fetch('/api/admin/group-finance/courier-earnings/'+encodeURIComponent(id)+'/'+action+'/',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRFToken':csrfToken()},body:JSON.stringify(payload)});
+  let result={};try{result=await response.json()}catch(e){}
+  if(!response.ok){const detail=Array.isArray(result.detail)?result.detail.join(' '):(result.detail||'Request failed ('+response.status+').');throw new Error(detail)}
+  $('courierMessage').textContent=action==='settle'?'Courier settlement evidence recorded; payable ledger cleared.':action==='review'?'Courier earning review recorded.':'Courier hold resolved and moved to Finance review.';
+  await loadCourierEarnings();
+ }catch(error){$('courierMessage').textContent=error.message;$('courierMessage').style.color='#b42318'}
+ finally{button.disabled=false}
+});
 
 document.addEventListener('submit',async ev=>{
  const match=ev.target.closest('.cod-match-form');if(match){ev.preventDefault();if(!canManagePayouts)return;const fd=new FormData(match);const payload={declaration_id:Number(match.dataset.declaration),deposit_id:Number(fd.get('deposit_id')),amount:fd.get('amount')};await codPost('/api/admin/group-finance/cod-reconciliations/',payload,'Reconciliation created; a different Finance supervisor must approve it.');return}
