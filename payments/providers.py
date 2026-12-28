@@ -30,7 +30,7 @@ def _json_request(method, url, *, headers=None, payload=None, timeout=30):
             detail = json.loads(raw)
         except json.JSONDecodeError:
             detail = {"raw": raw}
-        raise ProviderError(f"Provider HTTP {exc.code}: {detail}") from exc
+        raise ProviderError(f"Payment provider returned HTTP {exc.code}.") from exc
     except URLError as exc:
         raise ProviderError(f"Provider connection failed: {exc.reason}") from exc
 
@@ -44,10 +44,15 @@ class MTNMoMoProvider:
         self.api_user = os.getenv("MTN_MOMO_API_USER", "")
         self.api_key = os.getenv("MTN_MOMO_API_KEY", "")
         self.target_environment = os.getenv("MTN_MOMO_TARGET_ENVIRONMENT", "sandbox")
-        self.currency = os.getenv("MTN_MOMO_CURRENCY", "EUR")
+        self.currency = os.getenv("MTN_MOMO_CURRENCY", "UGX")
+        self.live_money_enabled = os.getenv("ETG_LIVE_MONEY_ENABLED", "false").strip().lower() == "true"
 
     def configured(self):
-        return all([self.subscription_key, self.api_user, self.api_key])
+        credentials_ready = all([self.subscription_key, self.api_user, self.api_key])
+        sandbox_host = "sandbox.momodeveloper.mtn.com"
+        request_host = self.base_url.split("://", 1)[-1].split("/", 1)[0].lower()
+        is_sandbox = request_host == sandbox_host
+        return credentials_ready and (is_sandbox or self.live_money_enabled)
 
     def _token(self):
         if not self.configured():
@@ -60,12 +65,12 @@ class MTNMoMoProvider:
             headers={
                 "Authorization": f"Basic {auth}",
                 "Ocp-Apim-Subscription-Key": self.subscription_key,
+                "X-Target-Environment": self.target_environment,
             },
-            payload={"grant_type": "client_credentials"},
         )
         token = data.get("access_token")
         if not token:
-            raise ProviderError(f"MTN token response did not contain access_token: {data}")
+            raise ProviderError("MTN token response did not contain an access token.")
         return token
 
     def collect(self, *, amount: Decimal, currency: str, phone: str, reference: str):
@@ -117,11 +122,15 @@ class AirtelMoneyProvider:
         self.collection_path = os.getenv("AIRTEL_MONEY_COLLECTION_PATH", "/merchant/v1/payments/")
 
     def configured(self):
-        return all([self.client_id, self.client_secret])
+        # Historical endpoint/payload assumptions are not verified against
+        # this merchant's approved Uganda application. Fail closed for now.
+        return False
 
     def _token(self):
-        if not self.configured():
-            raise ProviderError("Airtel Money credentials are not configured.")
+        raise ProviderError(
+            "Airtel Money integration is disabled until its approved Uganda "
+            "API contract and credentials are verified."
+        )
         status, data = _json_request(
             "POST",
             f"{self.base_url}/auth/oauth2/token",
@@ -130,7 +139,7 @@ class AirtelMoneyProvider:
         )
         token = data.get("access_token")
         if not token:
-            raise ProviderError(f"Airtel token response did not contain access_token: {data}")
+            raise ProviderError("Airtel token response did not contain an access token.")
         return token
 
     def collect(self, *, amount: Decimal, currency: str, phone: str, reference: str):
