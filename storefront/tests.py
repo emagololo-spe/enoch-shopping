@@ -70,12 +70,15 @@ class ETGBusinessOSTests(TestCase):
 
     def test_staff_can_view_business_os_and_existing_division_registry(self):
         User = get_user_model()
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
         staff = User.objects.create_user(
             username="etg-staff",
             email="staff@example.test",
             password="test-password-123",
             is_staff=True,
         )
+        staff.groups.add(Group.objects.create(name=division_group_name("finance", "viewer")))
         self.client.force_login(staff)
         response = self.client.get(reverse("storefront:business_os"))
 
@@ -91,6 +94,39 @@ class ETGBusinessOSTests(TestCase):
         self.assertContains(response, "Expenses awaiting review")
         self.assertContains(response, "Asset events awaiting review")
         self.assertContains(response, "Draft budgets")
+
+
+    def test_business_os_hides_finance_registers_from_staff_without_finance_scope(self):
+        staff = User.objects.create_user(
+            username="etg-unscoped-staff",
+            email="unscoped-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get(reverse("storefront:business_os"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["can_view_finance"])
+        self.assertNotContains(response, "Verified finance registers")
+        self.assertNotContains(response, "Operational review queues")
+        self.assertNotContains(response, "Marketplace commission oversight")
+
+    def test_business_os_exposes_finance_registers_to_finance_viewer(self):
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        staff = User.objects.create_user(
+            username="etg-finance-viewer",
+            email="finance-viewer@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        staff.groups.add(Group.objects.create(name=division_group_name("finance", "viewer")))
+        self.client.force_login(staff)
+        response = self.client.get(reverse("storefront:business_os"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_view_finance"])
+        self.assertContains(response, "Verified finance registers")
+        self.assertContains(response, "Operational review queues")
 
 
     def test_dashboard_shows_only_the_signed_in_users_unread_message_count(self):
