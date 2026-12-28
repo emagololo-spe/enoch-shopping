@@ -941,3 +941,103 @@ def settle_courier_earning_with_evidence(
     )
     earning.status = CourierEarning.Status.PAID
     return earning
+
+
+@transaction.atomic
+def resolve_courier_earning_hold(earning_id, actor, note=""):
+    """Move a held earning to Finance review only after payment and rate evidence exist.
+
+    Cash-on-delivery is deliberately excluded until a separately audited cash
+    remittance and bank-deposit reconciliation workflow is implemented.
+    """
+    from payments.models import Payment
+    from shipping.models import CourierEarning, CourierEarningEvent, CourierEarningRate
+
+    earning = CourierEarning.objects.select_for_update().select_related(
+        "courier_user", "shipment__order", "delivery_proof"
+    ).get(pk=earning_id)
+    if earning.status != CourierEarning.Status.ON_HOLD:
+        raise ValidationError("Only courier earnings currently on hold can be resolved.")
+    if earning.courier_user_id == actor.pk:
+        raise ValidationError("A courier cannot resolve their own earning hold.")
+    if earning.events.filter(actor=actor, action__startswith="created").exists():
+        raise ValidationError("The delivery-recording actor cannot resolve the same earning hold.")
+    note = str(note or "").strip()
+    if not note:
+        raise ValidationError("A Finance reconciliation note is required.")
+    order = earning.shipment.order
+    if order.payment_method == "cash_on_delivery":
+        raise ValidationError(
+            "Cash-on-delivery earnings remain on hold until the separate cash-remittance and bank-deposit reconciliation workflow is implemented."
+        )
+    if earning.shipment.status != earning.shipment.Status.DELIVERED or not earning.delivery_proof_id:
+        raise ValidationError("A delivered shipment and recorded delivery proof are required.")
+    payment = Payment.objects.select_for_update().filter(order=order).first()
+    if not payment or not (
+        payment.status == Payment.Status.SUCCEEDED
+        and payment.user_id == order.user_id
+        and payment.provider == order.payment_method
+        and payment.amount == order.total
+        and payment.currency.upper() == order.currency.upper()
+        and payment.reference.strip()
+    ):
+        raise ValidationError("A provider-confirmed payment matching this order, amount and currency is required.")
+    delivered_on = earning.shipment.actual_delivery_date or timezone.localdate()
+    rate = CourierEarningRate.objects.filter(
+        transport_mode=earning.transport_mode,
+        currency=order.currency.upper(),
+        is_active=True,
+        effective_from__lte=delivered_on,
+    ).filter(
+        models.Q(effective_until__isnull=True) | models.Q(effective_until__gte=delivered_on)
+    ).order_by("-effective_from", "-pk").first()
+    if rate is None or not rate.approved_by_id or not rate.approved_at:
+        raise ValidationError("An active, independently approved courier rate for this transport mode and currency is required.")
+    if actor.pk in {rate.created_by_id, rate.approved_by_id}:
+        raise ValidationError("The courier rate creator or approver cannot resolve this earning hold.")
+    CourierEarning.objects.filter(
+        pk=earning.pk, status=CourierEarning.Status.ON_HOLD
+    ).update(
+        rate=rate,
+        currency=rate.currency,
+        amount=rate.amount_per_delivery,
+        payment_reference=payment.reference,
+        payment_amount=payment.amount,
+        status=CourierEarning.Status.PENDING_REVIEW,
+        hold_reason="",
+    )
+    CourierEarningEvent.objects.create(
+        earning=earning,
+        action="hold_resolved",
+        actor=actor,
+        detail=note[:500],
+        metadata={
+            "payment_reference": payment.reference,
+            "payment_amount": str(payment.amount),
+            "payment_currency": payment.currency,
+            "rate_id": rate.pk,
+            "rate_amount": str(rate.amount_per_delivery),
+            "rate_currency": rate.currency,
+        },
+    )
+    FinanceAuditEvent.objects.create(
+        entity_type="courier_earning",
+        object_id=earning.pk,
+        action="hold_resolved",
+        actor=actor,
+        note=note[:500],
+        metadata={
+            "payment_reference": payment.reference,
+            "rate_id": rate.pk,
+            "amount": str(rate.amount_per_delivery),
+            "currency": rate.currency,
+        },
+    )
+    earning.rate = rate
+    earning.currency = rate.currency
+    earning.amount = rate.amount_per_delivery
+    earning.payment_reference = payment.reference
+    earning.payment_amount = payment.amount
+    earning.status = CourierEarning.Status.PENDING_REVIEW
+    earning.hold_reason = ""
+    return earning
