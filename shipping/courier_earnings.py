@@ -82,6 +82,7 @@ def create_courier_earning_for_delivery(shipment_id, actor=None):
     payment = Payment.objects.filter(
         order=shipment.order,
         user=shipment.order.user,
+        provider=shipment.order.payment_method,
         status=Payment.Status.SUCCEEDED,
         amount=shipment.order.total,
         currency__iexact=shipment.order.currency,
