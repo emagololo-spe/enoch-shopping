@@ -542,7 +542,15 @@ def review_seller_payout(payout_id, actor, decision, note=""):
     """Move a pending seller payout into processing or cancel it with an audit trail."""
     from sellers.models import SellerPayout, SellerPayoutEvent
 
-    payout = SellerPayout.objects.select_for_update().select_related("seller").get(pk=payout_id)
+    payout = SellerPayout.objects.select_for_update().select_related("seller", "seller__payout_destination").get(pk=payout_id)
+    destination = getattr(payout.seller, "payout_destination", None)
+    if (
+        destination is None
+        or destination.status != destination.Status.VERIFIED
+        or destination.method != payout.payout_method
+        or destination.masked_destination != payout.destination_reference
+    ):
+        raise ValidationError("Seller payout destination is missing, unverified or has changed; cancel and request again after Finance review.")
     if payout.status != SellerPayout.Status.PENDING:
         raise ValidationError("Only pending seller payouts can be reviewed.")
     if payout.seller.user_id == actor.pk:
@@ -591,7 +599,15 @@ def settle_seller_payout_with_evidence(
     """Record an evidenced external payment and post its seller-liability journal atomically."""
     from sellers.models import SellerPayout, SellerPayoutEvent
 
-    payout = SellerPayout.objects.select_for_update().select_related("seller").get(pk=payout_id)
+    payout = SellerPayout.objects.select_for_update().select_related("seller", "seller__payout_destination").get(pk=payout_id)
+    destination = getattr(payout.seller, "payout_destination", None)
+    if (
+        destination is None
+        or destination.status != destination.Status.VERIFIED
+        or destination.method != payout.payout_method
+        or destination.masked_destination != payout.destination_reference
+    ):
+        raise ValidationError("The seller payout destination is no longer verified or no longer matches this payout.")
     provider_reference = str(provider_reference or "").strip()
     evidence_reference = str(evidence_reference or "").strip()
     refund_reconciliation_reference = str(refund_reconciliation_reference or "").strip()
