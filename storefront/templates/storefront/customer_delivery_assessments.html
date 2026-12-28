@@ -111,8 +111,9 @@ document.addEventListener("DOMContentLoaded",function(){
       const expiry=item.expires_at?'<p class="delivery-note">Fee expires: '+escapeHtml(new Date(item.expires_at).toLocaleString())+'</p>':"";
       const accepted=item.accepted?'<p class="delivery-note">You accepted this fee. It has not placed an order.</p>':"";
       const distance='<p class="delivery-note">Distance: not measured (manual address).</p>';
+      const history=Array.isArray(item.events)&&item.events.length?'<details class="delivery-note"><summary>Request history ('+item.events.length+')</summary>'+item.events.map(event=>'<p>'+escapeHtml(event.action.replaceAll("_"," "))+' · '+escapeHtml(new Date(event.created_at).toLocaleString())+(event.detail?' — '+escapeHtml(event.detail):"")+'</p>').join("")+'</details>':"";
       const buttons=canAct(item)?'<div class="delivery-assessment-actions">'+(approved?'<button class="delivery-action" data-action="accept" data-id="'+Number(item.assessment_id)+'" type="button">Accept assessed fee</button>':"")+'<button class="delivery-action danger" data-action="cancel" data-id="'+Number(item.assessment_id)+'" type="button">Cancel request</button></div>':"";
-      return '<article class="delivery-assessment"><div class="delivery-assessment-head"><div><strong>'+escapeHtml(item.seller_name)+'</strong><p class="delivery-note">'+escapeHtml(item.address)+'</p></div><span class="delivery-status '+escapeHtml(item.status)+'">'+escapeHtml(item.status.replaceAll("_"," "))+'</span></div>'+fee+note+expiry+accepted+distance+buttons+'</article>';
+      return '<article class="delivery-assessment"><div class="delivery-assessment-head"><div><strong>'+escapeHtml(item.seller_name)+'</strong><p class="delivery-note">'+escapeHtml(item.address)+'</p></div><span class="delivery-status '+escapeHtml(item.status)+'">'+escapeHtml(item.status.replaceAll("_"," "))+'</span></div>'+fee+note+expiry+accepted+distance+history+buttons+'</article>';
     }).join("");
   }
   async function loadAll(){
