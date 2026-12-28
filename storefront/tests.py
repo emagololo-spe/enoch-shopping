@@ -2203,3 +2203,40 @@ class DeliveryPartnerPortalPageTests(TestCase):
         })
         self.assertEqual(response.status_code, 302)
         self.assertEqual(DeliveryPartnerApplication.objects.get(user=user).full_name, "Existing Applicant")
+
+
+class ETGManualDeliveryAssessmentWorkspaceTests(TestCase):
+    def test_logistics_supervisor_can_open_assessment_workspace(self):
+        from django.contrib.auth.models import Group
+        supervisor = User.objects.create_user(
+            username="logistics-workspace-supervisor",
+            email="logistics-workspace-supervisor@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        supervisor.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:supervisor"))
+        self.client.force_login(supervisor)
+        response = self.client.get(reverse("storefront:staff_manual_delivery_assessments"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Manual delivery assessments")
+        self.assertContains(response, "/api/shipping/manual-delivery-assessments/review-queue/")
+        dashboard = self.client.get(reverse("storefront:business_os"))
+        self.assertContains(dashboard, "Review manual delivery assessments")
+
+    def test_logistics_viewer_and_unscoped_staff_cannot_open_assessment_workspace(self):
+        from django.contrib.auth.models import Group
+        for username, group_name in (
+            ("logistics-workspace-viewer", "ETG:DIVISION:logistics:viewer"),
+            ("logistics-workspace-unscoped", None),
+        ):
+            staff = User.objects.create_user(
+                username=username, email=username+"@example.test",
+                password="Strong-test-password-123", is_staff=True,
+            )
+            if group_name:
+                staff.groups.add(Group.objects.create(name=group_name))
+            self.client.force_login(staff)
+            response = self.client.get(reverse("storefront:staff_manual_delivery_assessments"))
+            self.assertEqual(response.status_code, 403)
+            dashboard = self.client.get(reverse("storefront:business_os"))
+            self.assertNotContains(dashboard, "Review manual delivery assessments")
