@@ -14,7 +14,7 @@ from .payroll_views import (
 from .payout_destination_views import VerifySellerPayoutDestinationView, VerifyCourierPayoutDestinationView
 from .courier_earning_views import CourierEarningFinanceQueueView, CourierEarningHoldResolveView, CourierEarningReviewView, CourierEarningSettleView
 from .views import (
-    DivisionListView, DeliveryFeePostingView, DeliveryCostDiscoveryView, DeliveryCostAllocationView, DeliveryCostAllocationDecisionView, ExpenseCategoryListView, BudgetListCreateView, FinanceOperationsQueueView, SellerPayoutReviewView, SellerPayoutSettleView,
+    DivisionListView, DeliveryFeePostingView, DeliveryCostDiscoveryView, DeliveryCostAllocationView, DeliveryCostAllocationDecisionView, DisbursementInstructionView, DisbursementInstructionApproveView, ExpenseCategoryListView, BudgetListCreateView, FinanceOperationsQueueView, SellerPayoutReviewView, SellerPayoutSettleView,
     BudgetApproveView, SellerSettlementReadinessView, ExpenseListCreateView, ExpenseReviewView,
     ExpenseSettleView, FinanceAuditEventListView, GroupFinanceDashboardView,
     IncomeRecordListCreateView, IncomeRecordReviewView, AssetRecordListCreateView, AssetEventListCreateView, AssetEventReviewView,
@@ -32,6 +32,8 @@ urlpatterns = [
     path("payout-destinations/sellers/<int:seller_id>/verify/", VerifySellerPayoutDestinationView.as_view(), name="group-finance-verify-seller-payout-destination"),
     path("payout-destinations/couriers/<int:user_id>/verify/", VerifyCourierPayoutDestinationView.as_view(), name="group-finance-verify-courier-payout-destination"),
     path("delivery-fees/orders/<int:order_id>/post/", DeliveryFeePostingView.as_view(), name="group-finance-delivery-fee-post"),
+    path("disbursements/", DisbursementInstructionView.as_view(), name="group-finance-disbursement-instructions"),
+    path("disbursements/<int:pk>/approve/", DisbursementInstructionApproveView.as_view(), name="group-finance-disbursement-approve"),
     path("staff/payment-profile/", EmployeePaymentProfileSelfView.as_view(), name="etg-staff-payment-profile"),
     path("staff/payment-profiles/<int:user_id>/verify/", FinancePaymentProfileVerificationView.as_view(), name="etg-staff-payment-profile-verify"),
     path("staff/compensation/", StaffCompensationListCreateView.as_view(), name="etg-staff-compensation"),
