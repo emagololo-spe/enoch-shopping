@@ -9,7 +9,7 @@ from .services import resolve_courier_earning_hold, review_courier_earning, sett
 
 
 def _earning_data(earning):
-    destination = CourierPayoutDestination.objects.filter(user_id=earning.courier_user_id).first()
+    destination = getattr(earning.courier_user, "courier_payout_destination", None)
     return {
         "id": earning.pk,
         "courier_user_id": earning.courier_user_id,
@@ -50,7 +50,7 @@ class CourierEarningFinanceQueueView(APIView):
         if requested and requested not in allowed:
             return Response({"detail": "Unknown courier earning status."}, status=400)
         queryset = CourierEarning.objects.select_related(
-            "courier_user", "shipment"
+            "courier_user", "courier_user__courier_payout_destination", "shipment"
         ).order_by("-created_at", "-pk")
         if requested:
             queryset = queryset.filter(status=requested)
