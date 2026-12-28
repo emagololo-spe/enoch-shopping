@@ -46,7 +46,7 @@ The existing shipment QR + shipment-bound OTP and delivery-proof workflow remain
 - Automatic match is permitted only when the unique COD order reference, currency, exact expected amount and authoritative deposit evidence all agree.
 - A bank statement import or verified provider API is preferred over manually typed receipt details.
 - Manual statement evidence requires independent two-person verification and retained evidence reference.
-- Partial payments, multiple orders in one deposit, cash shortages, excess cash, reversed deposits, duplicate references and missing evidence require a separately designed allocation/exception workflow; do not approximate or auto-clear them.
+- Partial deposits and multi-order central deposits are now handled by the allocation foundation with pending/approved balance reservations. Cash shortages, excess cash, reversed deposits, duplicate references and missing evidence remain exception cases; do not approximate or auto-clear them.
 - Never treat a courier's cash declaration as a bank deposit.
 - Never create Payment.Status.SUCCEEDED from a client request, courier endpoint, QR scan, uploaded image alone or admin status edit.
 
@@ -83,4 +83,4 @@ The existing shipment QR + shipment-bound OTP and delivery-proof workflow remain
 - The deposit recorder cannot reverse their own record.
 - A deposit already linked to a reconciliation cannot be reversed through this endpoint. Pending/rejected reconciliation records must be dealt with separately; an approved COD payment requires the formal payment reversal/refund workflow.
 - Reversed deposits are excluded from the unallocated-deposit queue and cannot be allocated or approved.
-- Exact full-order amount/currency matching remains mandatory. Partial deposits, excess deposits and one deposit covering multiple orders are still exception-only and cannot confirm payment.
+- The courier declaration must still match the exact full order total/currency. Central deposits may be allocated partially or across orders, but only independently approved allocations whose aggregate equals the full order total can confirm payment.
