@@ -476,3 +476,77 @@ class PaymentStockReservationTests(APITestCase):
             reservation=reservation,
             event_type=StockReservationEvent.EventType.CONSUMED,
         ).exists())
+
+class VerifiedPaymentConfirmationServiceTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="shared-payment-service-user",
+            email="shared-payment-service@example.test",
+        )
+        self.actor = User.objects.create_user(
+            username="shared-payment-service-actor",
+            email="shared-payment-actor@example.test",
+        )
+        self.order = Order.objects.create(
+            user=self.user,
+            status=Order.Status.PENDING,
+            currency="UGX",
+            subtotal=Decimal("12000.00"),
+            total=Decimal("12000.00"),
+            payment_method="mtn_momo",
+        )
+        self.payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="SHARED-PAYMENT-REF-001",
+            amount=Decimal("12000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+        )
+
+    def test_shared_confirmation_is_idempotent(self):
+        from payments.services import confirm_verified_order_payment
+
+        first = confirm_verified_order_payment(
+            payment=self.payment,
+            order=self.order,
+            actor=self.actor,
+            provider_result={"provider_status": "SUCCESSFUL"},
+        )
+        second = confirm_verified_order_payment(
+            payment=first,
+            order=self.order,
+            actor=self.actor,
+            provider_result={"provider_status": "SUCCESSFUL"},
+        )
+        self.payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(self.payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(self.order.status, Order.Status.PAID)
+        self.assertEqual(
+            PaymentEvent.objects.filter(
+                payment=self.payment,
+                event_type=PaymentEvent.EventType.SUCCEEDED,
+            ).count(),
+            1,
+        )
+        self.assertEqual(second.pk, self.payment.pk)
+
+    def test_shared_confirmation_rejects_amount_mismatch(self):
+        from django.core.exceptions import ValidationError
+        from payments.services import confirm_verified_order_payment
+
+        self.payment.amount = Decimal("1.00")
+        self.payment.save(update_fields=["amount", "updated_at"])
+        with self.assertRaises(ValidationError):
+            confirm_verified_order_payment(
+                payment=self.payment,
+                order=self.order,
+                actor=self.actor,
+                provider_result={"provider_status": "SUCCESSFUL"},
+            )
+        self.payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(self.payment.status, Payment.Status.PENDING)
+        self.assertEqual(self.order.status, Order.Status.PENDING)
