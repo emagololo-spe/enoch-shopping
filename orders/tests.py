@@ -884,3 +884,90 @@ class CustomerOrderShipmentSummaryTests(APITestCase):
         self.client.force_authenticate(self.other_customer)
         response = self.client.get(reverse("orders-detail", args=[self.order.pk]))
         self.assertEqual(response.status_code, 404)
+
+
+class ManualDeliveryAssessmentCheckoutTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from django.utils import timezone
+        from datetime import timedelta
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from sellers.models import SellerProfile
+        from shipping.models import CustomerDeliveryLocation, DeliveryTariff, ManualDeliveryAssessment
+        self.customer = get_user_model().objects.create_user(username="manual-checkout-buyer")
+        self.client.force_authenticate(self.customer)
+        seller_user = get_user_model().objects.create_user(username="manual-checkout-seller")
+        self.seller = SellerProfile.objects.create(
+            user=seller_user, store_name="Manual Checkout Seller",
+            store_slug="manual-checkout-seller", status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(name="Manual delivery goods", slug="manual-delivery-goods")
+        self.product = Product.objects.create(
+            name="Manual delivery item", slug="manual-delivery-item",
+            category=category, sku="MANUAL-DELIVERY-001", price=Decimal("10000.00"),
+            currency="UGX", stock_quantity=4, status=Product.Status.ACTIVE, seller=self.seller,
+        )
+        self.location = CustomerDeliveryLocation.objects.create(
+            user=self.customer, label="Manual address",
+            address="Village centre, Nabiganda", latitude=None, longitude=None,
+        )
+        self.tariff = DeliveryTariff.objects.create(
+            name="Manual address tariff", currency="UGX",
+            base_fee=Decimal("0.00"), rate_per_km=Decimal("0.00"),
+            minimum_fee=Decimal("0.00"), manual_address_fee=Decimal("2500.00"),
+            max_service_distance_km=Decimal("50.000"), active=True,
+        )
+        self.assessment = ManualDeliveryAssessment.objects.create(
+            customer=self.customer, seller=self.seller, delivery_location=self.location,
+            address_snapshot=self.location.address,
+            status=ManualDeliveryAssessment.Status.APPROVED,
+            tariff=self.tariff, currency_snapshot="UGX",
+            fee_snapshot=Decimal("2500.00"),
+            reviewed_by=get_user_model().objects.create_superuser(
+                username="manual-checkout-reviewer", email="manual-reviewer@example.test",
+                password="Strong-test-password-123",
+            ),
+            reviewed_at=timezone.now(), decision_note="Approved after manual logistics review.",
+            expires_at=timezone.now() + timedelta(minutes=20),
+        )
+        self.assessment.accepted_at = timezone.now()
+        self.assessment.save(update_fields=["accepted_at"])
+
+    def checkout(self):
+        return self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [{"product_id": self.product.pk, "quantity": 1}],
+                "shipping_address": self.location.address,
+                "shipping_country": "Uganda",
+                "manual_delivery_assessment_ids": [self.assessment.pk],
+            }, format="json",
+        )
+
+    def test_accepted_manual_assessment_is_included_in_order_total_without_fabricated_distance(self):
+        from shipping.models import OrderDeliveryLeg
+        response = self.checkout()
+        self.assertEqual(response.status_code, 201, response.data)
+        order = Order.objects.get(pk=response.data["id"])
+        leg = OrderDeliveryLeg.objects.get(order=order)
+        self.assertEqual(order.shipping_fee, Decimal("2500.00"))
+        self.assertEqual(order.total, Decimal("12500.00"))
+        self.assertEqual(leg.manual_assessment, self.assessment)
+        self.assertIsNone(leg.quote_id)
+        self.assertIsNone(leg.distance_km)
+        self.assertEqual(leg.fee, Decimal("2500.00"))
+
+    def test_manual_assessment_cannot_be_reused_for_another_order(self):
+        first = self.checkout()
+        self.assertEqual(first.status_code, 201, first.data)
+        second = self.checkout()
+        self.assertEqual(second.status_code, 400, second.data)
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_unaccepted_manual_assessment_cannot_be_used_at_checkout(self):
+        self.assessment.accepted_at = None
+        self.assessment.save(update_fields=["accepted_at"])
+        response = self.checkout()
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(Order.objects.count(), 0)
