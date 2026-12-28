@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import DeliveryPartnerApplication, OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ManualDeliveryAssessment, ManualDeliveryAssessmentEvent, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent, CourierEarningRate, CourierEarning, CourierEarningEvent
+from .models import DeliveryPartnerApplication, OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ManualDeliveryAssessment, ManualDeliveryAssessmentEvent, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent, CourierEarningRate, CourierEarning, CourierEarningEvent, DeliveryCostAllocation, DeliveryCostAllocationEvent
 
 
 @admin.register(ShippingZone)
@@ -358,6 +358,39 @@ class CourierEarningEventAdmin(admin.ModelAdmin):
     list_filter = ["action", "created_at"]
     search_fields = ["earning__shipment__tracking_number", "earning__courier_user__username"]
     readonly_fields = tuple(field.name for field in CourierEarningEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DeliveryCostAllocation)
+class DeliveryCostAllocationAdmin(admin.ModelAdmin):
+    list_display = ["delivery_leg", "courier_earning", "currency", "amount", "status", "created_by", "reviewed_by", "created_at"]
+    list_filter = ["status", "currency", "created_at"]
+    search_fields = ["delivery_leg__order__id", "courier_earning__shipment__tracking_number"]
+    readonly_fields = tuple(field.name for field in DeliveryCostAllocation._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DeliveryCostAllocationEvent)
+class DeliveryCostAllocationEventAdmin(admin.ModelAdmin):
+    list_display = ["allocation", "action", "actor", "created_at"]
+    list_filter = ["action", "created_at"]
+    readonly_fields = tuple(field.name for field in DeliveryCostAllocationEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
