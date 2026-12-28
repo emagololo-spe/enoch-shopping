@@ -138,6 +138,14 @@ class CODDeposit(models.Model):
             raise ValueError("COD deposit records are immutable.")
         super().save(*args, **kwargs)
 
+    @property
+    def available_amount(self):
+        from django.db.models import Sum
+        reserved = self.allocations.filter(
+            status__in=["pending", "approved"]
+        ).aggregate(total=Sum("amount"))["total"] or 0
+        return self.amount - reserved
+
     def delete(self, *args, **kwargs):
         raise ValueError("COD deposit records cannot be deleted.")
 
