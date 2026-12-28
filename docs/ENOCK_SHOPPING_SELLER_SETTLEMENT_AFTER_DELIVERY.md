@@ -64,3 +64,43 @@ The QR scan is evidence of recipient/delivery verification. It is not payment co
 - Provider-specific payout contracts and credentials must not be guessed or hardcoded.
 - No production migrations, live provider calls, real-money payouts, deployment or external notifications are authorised by this document.
 - If the intended recipient is the delivery courier rather than the seller, use a separate courier earnings and carrier-settlement ledger. Do not route seller proceeds to a number typed by a courier after scanning the QR.
+
+
+## Separate courier earnings and payout
+
+The courier is a separate payee from the seller. Enock Shopping must maintain a distinct courier earnings ledger and payout destination profile; never reuse a seller payout record for courier compensation.
+
+### Courier payment eligibility
+
+1. A courier must be an active, approved delivery partner/driver (or an approved independent courier account) and the shipment must have an authenticated assignment to that courier.
+2. The shipment must have a successful shipment-bound QR plus OTP delivery verification event, and the normal delivery-proof workflow must be completed.
+3. The authoritative shipment status must be `DELIVERED`; a QR verification event by itself is insufficient.
+4. The courier earnings amount must come from an owner/Logistics-approved rate or accepted dispatch-job offer, not from a number entered by the courier after scanning.
+5. Finance validates exceptions, cancellations, returns, duplicate assignments, refunds and any carrier/partner share before approving release.
+6. The courier submits their own mobile-money/bank details in a private courier profile. Finance independently verifies the recipient. Changes invalidate verification and hold future payouts until reverified.
+7. Courier payout approval and execution are separate, audited actions. A courier cannot approve or settle their own earnings. The delivery person cannot edit seller payout details or choose a seller's destination.
+
+### Accounting separation
+
+- Seller proceeds: reduce the seller-payable liability against the seller's verified destination.
+- Courier earnings: recognise a separate courier/carrier payable and reduce it only when a courier payout is confirmed and reconciled.
+- Customer delivery fee: record as centrally collected delivery-fee income/clearing according to the configured ETG Finance map; do not assume the full customer delivery fee is the courier's earnings. The difference may cover platform operations, taxes, partner share or other approved costs.
+- Multi-seller orders may have multiple seller settlement records and one or more courier legs. Allocate the carrier amount to the actual assigned shipment/leg and prevent duplicate payment.
+
+### Courier payout data protection
+
+- Keep mobile-money/bank destination details private from customers, sellers and other couriers.
+- Prefer a provider-issued opaque recipient token and masked account display; never retain PINs, OTPs or passwords.
+- Do not place payout details in QR codes, shipment labels, tracking URLs, delivery notes or client-side storage.
+- Notify the courier of amount, currency, masked destination and payout status only after the appropriate workflow event.
+
+### Courier implementation acceptance tests
+
+- Unassigned or inactive courier cannot earn against a shipment.
+- A courier cannot claim a shipment assigned to another courier/partner.
+- QR verified without OTP, delivery proof or DELIVERED status does not release earnings.
+- Duplicate QR scans or duplicate delivery events create one courier earning only.
+- A changed or unverified courier destination blocks payout.
+- Seller payout and courier payout have separate ledgers, references, permissions and journal postings.
+- Courier cannot view or modify seller payout profile; seller cannot view or modify courier payout profile.
+- Failed/ambiguous provider transfer is reconciled before retry; duplicate payout is prevented by idempotency.
