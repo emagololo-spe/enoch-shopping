@@ -1,12 +1,12 @@
 # Enock Shopping COD Deposit Allocation and Exception Design
 
 **Owner:** ELEVATE TECHNOLOGIES GROUP (ETG)  
-**Status:** Design approved for implementation planning; no schema change or payment activation in this document  
+**Status:** Allocation foundation implemented on `solid-invention`; migration and exact-commit CI validation remain outstanding. No production migration or payment activation.  
 **Scope:** Safely allocate one central cash deposit across multiple COD orders, and allow one COD order to be funded by multiple deposits without premature payment confirmation.
 
 ## 1. Current limitation
 
-The current COD schema uses one-to-one links from `CODReconciliation` to both `CODCashDeclaration` and `CODDeposit`. The current service therefore supports only one exact deposit for one exact order. It deliberately rejects partial or excess amounts. Do not bypass those checks or manually mark an order paid.
+The current implementation now retains one reconciliation per declaration/order and uses child `CODDepositAllocation` records. The legacy direct deposit reference remains as the primary-deposit compatibility link; its relationship is now many-to-one. A data migration backfills each existing reconciliation into one allocation snapshot.
 
 The successful pull-request CI run for commit `1b2956855f54cea3824e803511984cb4ed0c15b1` confirms the current implementation's automated test suite passed. The separate push-triggered run remains stuck in progress; the successful run is for the same exact source commit.
 
