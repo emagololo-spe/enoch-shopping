@@ -210,3 +210,27 @@ class CourierFinanceSettlementTests(APITestCase):
         self.verify_destination()
         with self.assertRaises(ValidationError):
             review_courier_earning(self.earning.pk, self.rate_approver, "approve")
+
+
+    def test_courier_finance_queue_requires_finance_supervisor_and_masks_recipient_token(self):
+        from django.contrib.auth.models import Group
+
+        self.verify_destination()
+        self.client.force_authenticate(self.customer)
+        denied = self.client.get("/api/admin/group-finance/courier-earnings/")
+        self.assertEqual(denied.status_code, 403)
+
+        supervisor_group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:finance:supervisor"
+        )
+        self.finance_approver.groups.add(supervisor_group)
+        self.client.force_authenticate(self.finance_approver)
+        allowed = self.client.get("/api/admin/group-finance/courier-earnings/")
+        self.assertEqual(allowed.status_code, 200, allowed.data)
+        row = next(item for item in allowed.data["results"] if item["id"] == self.earning.pk)
+        self.assertEqual(
+            row["payout_destination"]["masked_destination"],
+            "+256 7** *** 1234",
+        )
+        self.assertNotIn("provider_recipient_reference", row["payout_destination"])
+        self.assertNotIn("PROVIDER-OPAQUE-COURIER-001", str(allowed.data))
