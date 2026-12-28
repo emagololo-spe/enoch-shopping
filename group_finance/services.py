@@ -966,10 +966,6 @@ def resolve_courier_earning_hold(earning_id, actor, note=""):
     if not note:
         raise ValidationError("A Finance reconciliation note is required.")
     order = earning.shipment.order
-    if order.payment_method == "cash_on_delivery":
-        raise ValidationError(
-            "Cash-on-delivery earnings remain on hold until the separate cash-remittance and bank-deposit reconciliation workflow is implemented."
-        )
     if earning.shipment.status != earning.shipment.Status.DELIVERED or not earning.delivery_proof_id:
         raise ValidationError("A delivered shipment and recorded delivery proof are required.")
     payment = Payment.objects.select_for_update().filter(order=order).first()
@@ -981,7 +977,13 @@ def resolve_courier_earning_hold(earning_id, actor, note=""):
         and payment.currency.upper() == order.currency.upper()
         and payment.reference.strip()
     ):
-        raise ValidationError("A provider-confirmed payment matching this order, amount and currency is required.")
+        raise ValidationError("A verified payment matching this order, amount and currency is required.")
+    if order.payment_method == "cash_on_delivery":
+        from payments.models import CODReconciliation
+        if not CODReconciliation.objects.filter(
+            payment=payment, status=CODReconciliation.Status.APPROVED
+        ).exists():
+            raise ValidationError("COD courier earnings require an approved central-deposit reconciliation linked to this payment.")
     delivered_on = earning.shipment.actual_delivery_date or timezone.localdate()
     rate = CourierEarningRate.objects.filter(
         transport_mode=earning.transport_mode,
