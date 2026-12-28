@@ -83,5 +83,5 @@ class Migration(migrations.Migration):
             ],
             options={"ordering": ["created_at", "pk"]},
         ),
-        migrations.RunPython(backfill_legacy_allocations, migrations.RunPython.noop),
+        migrations.RunPython(backfill_legacy_allocations),
     ]
