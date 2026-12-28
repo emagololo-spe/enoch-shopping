@@ -666,3 +666,126 @@ class CODCashRecordModelTests(TestCase):
             event.save()
         with self.assertRaises(ValueError):
             event.delete()
+
+
+class CODCashServiceFlowTests(TestCase):
+    def setUp(self):
+        from shipping.courier_earnings import create_courier_earning_for_delivery
+        from shipping.models import (
+            CourierDispatchJob, DeliveryPartnerApplication, DeliveryProof, Shipment,
+        )
+
+        self.customer = User.objects.create_user(username="cod-flow-customer")
+        self.courier = User.objects.create_user(username="cod-flow-courier")
+        self.delivery_actor = User.objects.create_user(username="cod-flow-delivery")
+        self.cashier = User.objects.create_user(username="cod-flow-cashier")
+        self.requester = User.objects.create_user(username="cod-flow-requester")
+        self.approver = User.objects.create_user(username="cod-flow-approver")
+        self.order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            currency="UGX", subtotal=Decimal("25000.00"),
+            shipping_fee=Decimal("3000.00"), total=Decimal("28000.00"),
+            payment_method="cash_on_delivery",
+        )
+        self.shipment = Shipment.objects.create(
+            order=self.order, status=Shipment.Status.DELIVERED,
+        )
+        DeliveryProof.objects.create(
+            shipment=self.shipment, recipient_name="Buyer",
+            method=DeliveryProof.Method.RECIPIENT, recorded_by=self.delivery_actor,
+        )
+        application = DeliveryPartnerApplication.objects.create(
+            user=self.courier, full_name="COD Courier",
+            phone="+256700000301",
+            transport_mode=DeliveryPartnerApplication.TransportMode.BICYCLE,
+            service_area="Butaleja", terms_accepted=True,
+            status=DeliveryPartnerApplication.Status.APPROVED,
+        )
+        CourierDispatchJob.objects.create(
+            shipment=self.shipment, status=CourierDispatchJob.Status.ACCEPTED,
+            opened_by=self.delivery_actor, accepted_by=application,
+            accepted_at=timezone.now(),
+        )
+        self.earning = create_courier_earning_for_delivery(
+            self.shipment.pk, actor=self.delivery_actor,
+        )
+
+    def test_end_to_end_reconciliation_confirms_cod_payment_once(self):
+        from django.test import override_settings
+        from .cod_services import (
+            approve_cod_reconciliation, create_cod_reconciliation,
+            record_cod_central_deposit, submit_cod_cash_declaration,
+        )
+
+        declaration = submit_cod_cash_declaration(
+            shipment_id=self.shipment.pk, courier=self.courier,
+            amount=Decimal("28000.00"), currency="UGX",
+            collected_at=timezone.now(),
+            evidence_reference="COD-DECLARATION-FLOW-01",
+        )
+        self.assertEqual(declaration.expected_order_total, self.order.total)
+        self.assertEqual(Payment.objects.filter(order=self.order).count(), 0)
+
+        with override_settings(ETG_COD_APPROVED_DESTINATION_CODES=("ETG-CENTRAL-UGX",)):
+            deposit = record_cod_central_deposit(
+                actor=self.cashier, provider="bank",
+                provider_reference="COD-DEPOSIT-FLOW-01",
+                destination_code="ETG-CENTRAL-UGX",
+                amount=Decimal("28000.00"), currency="UGX",
+                deposited_at=timezone.now(),
+                statement_evidence_reference="BANK-STATEMENT-FLOW-01",
+            )
+            reconciliation = create_cod_reconciliation(
+                actor=self.requester,
+                declaration_id=declaration.pk, deposit_id=deposit.pk,
+            )
+            self.assertEqual(reconciliation.status, reconciliation.Status.PENDING)
+            self.assertEqual(Payment.objects.filter(order=self.order).count(), 0)
+
+            approved = approve_cod_reconciliation(
+                reconciliation_id=reconciliation.pk,
+                actor=self.approver,
+                note="Verified against central bank statement.",
+            )
+
+        payment = Payment.objects.get(order=self.order)
+        self.order.refresh_from_db()
+        self.assertEqual(approved.status, approved.Status.APPROVED)
+        self.assertEqual(approved.payment_id, payment.pk)
+        self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(payment.provider, "cash_on_delivery")
+        self.assertEqual(payment.amount, Decimal("28000.00"))
+        self.assertEqual(self.order.status, Order.Status.DELIVERED)
+        self.assertEqual(
+            PaymentEvent.objects.filter(
+                payment=payment, event_type=PaymentEvent.EventType.SUCCEEDED,
+            ).count(),
+            1,
+        )
+
+    def test_cod_declaration_requires_the_assigned_courier(self):
+        from django.core.exceptions import ValidationError
+        from .cod_services import submit_cod_cash_declaration
+
+        with self.assertRaises(ValidationError):
+            submit_cod_cash_declaration(
+                shipment_id=self.shipment.pk, courier=self.customer,
+                amount=Decimal("28000.00"), currency="UGX",
+                collected_at=timezone.now(), evidence_reference="wrong-courier",
+            )
+
+    def test_unapproved_central_destination_cannot_be_recorded(self):
+        from django.core.exceptions import ValidationError
+        from django.test import override_settings
+        from .cod_services import record_cod_central_deposit
+
+        with override_settings(ETG_COD_APPROVED_DESTINATION_CODES=()):
+            with self.assertRaises(ValidationError):
+                record_cod_central_deposit(
+                    actor=self.cashier, provider="bank",
+                    provider_reference="COD-DEPOSIT-NO-DEST",
+                    destination_code="ETG-CENTRAL-UGX",
+                    amount=Decimal("28000.00"), currency="UGX",
+                    deposited_at=timezone.now(),
+                    statement_evidence_reference="statement-reference",
+                )
