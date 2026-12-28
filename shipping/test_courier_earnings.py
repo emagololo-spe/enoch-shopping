@@ -106,10 +106,23 @@ class CourierEarningAccrualTests(APITestCase):
         self.assertIn("rate", earning.hold_reason.lower())
 
     def test_earning_cannot_be_created_without_delivery_proof(self):
-        self.proof.delete()
-        earning = create_courier_earning_for_delivery(self.shipment.pk, actor=self.rate_creator)
+        no_proof_order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            payment_method="mtn_momo", currency="UGX",
+            subtotal=Decimal("10000.00"), total=Decimal("10000.00"),
+        )
+        no_proof_shipment = Shipment.objects.create(
+            order=no_proof_order, status=Shipment.Status.DELIVERED,
+            actual_delivery_date=date.today(),
+        )
+        CourierDispatchJob.objects.create(
+            shipment=no_proof_shipment, status=CourierDispatchJob.Status.ACCEPTED,
+            opened_by=self.rate_creator, accepted_by=self.application,
+            accepted_at=timezone.now(),
+        )
+        earning = create_courier_earning_for_delivery(no_proof_shipment.pk, actor=self.rate_creator)
         self.assertIsNone(earning)
-        self.assertFalse(CourierEarning.objects.filter(shipment=self.shipment).exists())
+        self.assertFalse(CourierEarning.objects.filter(shipment=no_proof_shipment).exists())
 
     def test_unapproved_courier_job_cannot_generate_earning(self):
         self.application.status = DeliveryPartnerApplication.Status.SUSPENDED
