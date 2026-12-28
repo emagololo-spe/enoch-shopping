@@ -54,6 +54,12 @@ def create_delivery_cost_allocation(*, delivery_leg_id, courier_earning_id, amou
         raise ValidationError("Delivery leg and courier earning currencies must match.")
     if not Payment.objects.filter(order_id=leg.order_id, status=Payment.Status.SUCCEEDED).exists():
         raise ValidationError("Customer order payment is not confirmed.")
+    order_delivery_total = sum(
+        OrderDeliveryLeg.objects.filter(order_id=leg.order_id).values_list("fee", flat=True),
+        Decimal("0.00"),
+    )
+    if order_delivery_total != leg.order.shipping_fee:
+        raise ValidationError("Seller delivery legs do not reconcile to the order shipping total.")
     _posted_journal(
         f"AUTO-DELIVERY-FEE-ORDER-{leg.order_id}",
         leg.order.currency,
@@ -106,6 +112,12 @@ def decide_delivery_cost_allocation(*, allocation_id, actor, decision, note=""):
             raise ValidationError("Source relationship or currency no longer matches.")
         if not Payment.objects.filter(order_id=leg.order_id, status=Payment.Status.SUCCEEDED).exists():
             raise ValidationError("Customer order payment is no longer confirmed.")
+        order_delivery_total = sum(
+            OrderDeliveryLeg.objects.filter(order_id=leg.order_id).values_list("fee", flat=True),
+            Decimal("0.00"),
+        )
+        if order_delivery_total != leg.order.shipping_fee:
+            raise ValidationError("Seller delivery legs no longer reconcile to the order shipping total.")
         _posted_journal(
             f"AUTO-DELIVERY-FEE-ORDER-{leg.order_id}",
             leg.order.currency, leg.order.shipping_fee, "credit",
