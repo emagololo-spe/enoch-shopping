@@ -21,10 +21,21 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
     if payment.status == Payment.Status.SUCCEEDED:
         if payment.provider == "cash_on_delivery":
             from payments.models import CODReconciliation
-            if not CODReconciliation.objects.filter(
-                payment=payment, status=CODReconciliation.Status.APPROVED,
-            ).exists():
-                raise DjangoValidationError("A COD payment without an approved reconciliation cannot be treated as confirmed.")
+            from shipping.models import DeliveryProof, Shipment
+            shipment = Shipment.objects.filter(order=order, status=Shipment.Status.DELIVERED).first()
+            if not (
+                order.payment_method == "cash_on_delivery"
+                and order.status == Order.Status.DELIVERED
+                and payment.user_id == order.user_id
+                and payment.amount == order.total
+                and payment.currency.upper() == order.currency.upper()
+                and shipment
+                and DeliveryProof.objects.filter(shipment=shipment).exists()
+                and CODReconciliation.objects.filter(
+                    payment=payment, status=CODReconciliation.Status.APPROVED,
+                ).exists()
+            ):
+                raise DjangoValidationError("A COD payment without a matching delivered order and approved reconciliation cannot be treated as confirmed.")
         return payment
     if payment.status != Payment.Status.PENDING:
         raise DjangoValidationError("Only a pending payment can be confirmed.")
