@@ -91,3 +91,8 @@ Migration must fail loudly if a legacy reconciliation cannot be mapped exactly. 
 
 ### Migration rollback safety
 The allocation migration is intentionally forward-only: its backfill has no reverse operation because multiple reconciliations may share a deposit after the schema change, which cannot be represented by the former one-to-one relationship. Do not attempt a simple schema rollback. Before any production rollout, rehearse the migration on a restored database copy, verify every legacy reconciliation and evidence snapshot, take a tested backup, and prepare a forward repair/restore plan.
+
+
+## Legacy-data preflight (2026-12-29)
+
+Migration `payments.0005_cod_deposit_allocations` now validates every existing reconciliation and linked deposit before making schema changes. It fails with the affected reconciliation IDs if it finds a missing deposit, invalid or over-deposit amount, currency mismatch, missing provider/statement evidence, a non-recorded linked deposit, or inconsistent pending/approved/rejected decision fields. This is a fail-closed preflight, not a substitute for the required backup, restore test and representative migration rehearsal.
