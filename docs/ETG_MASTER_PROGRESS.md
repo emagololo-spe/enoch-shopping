@@ -4296,3 +4296,5 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Added permission, read-only/no-mutation and limit tests.
 - This is discovery only: it does not create or infer delivery-leg-to-courier allocations, does not verify external bank statements, and does not calculate order-level delivery contribution.
 - Full automated tests and exact-head CI remain to be verified.
+
+- Follow-up hardening: delivery-fee journal reconciliation is now checked once per order against the aggregate order shipping fee, and the sum of immutable seller delivery legs is checked against that order amount. This avoids falsely comparing each seller leg to the entire multi-seller order fee. The currency-level source-total difference is explicitly labelled as not being delivery margin.
