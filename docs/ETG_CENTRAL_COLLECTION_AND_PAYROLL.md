@@ -75,7 +75,7 @@ All Finance endpoints require the existing Finance division roles. Approvals and
 
 ## Mobile-money provider readiness (sandbox-first)
 
-- MTN MoMo collection token requests now include the required X-Target-Environment header and no longer send an invented OAuth grant_type JSON payload. The default sandbox currency is UGX.
+- MTN MoMo collection token requests now include the required X-Target-Environment header and no longer send an invented OAuth grant_type JSON payload. The adapter retains the historical EUR fallback for sandbox configuration; order currency is supplied by the order and must match the provider environment. Confirm the currency supported by the merchant's sandbox before testing UGX transactions.
 - MTN collection requests to a non-sandbox host are blocked unless ETG_LIVE_MONEY_ENABLED=true. Keep this setting false in development and staging. This is an additional gate, not production approval.
 - Airtel Money is deliberately fail-closed. Its historic endpoint and payload assumptions have not been verified against this merchant's approved Uganda application. Do not enable it or add production credentials until the merchant-specific API contract, callback/status verification, and disbursement documentation have been checked.
 - MTN collection sandbox support is not equivalent to MTN disbursement support. Seller, courier and payroll transfers still require a separately implemented and tested disbursement adapter, independent approval, idempotency and reconciliation.
