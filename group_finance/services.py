@@ -716,3 +716,221 @@ def post_marketplace_delivery_fee_entry(order, actor):
     ])
     return post_journal_entry(journal.pk, actor)
 
+
+
+@transaction.atomic
+def review_courier_earning(earning_id, actor, decision, note=""):
+    """Approve a reconciled courier earning and recognise a separate courier payable."""
+    from shipping.models import CourierEarning, CourierEarningEvent, CourierPayoutDestination
+    from .models import CourierPayablePostingMap
+
+    earning = CourierEarning.objects.select_for_update().select_related(
+        "courier_user", "shipment", "rate"
+    ).get(pk=earning_id)
+    if earning.status != CourierEarning.Status.PENDING_REVIEW:
+        raise ValidationError("Only courier earnings awaiting Finance review can be reviewed.")
+    if earning.courier_user_id == actor.pk:
+        raise ValidationError("A courier cannot approve their own earning.")
+    if earning.events.filter(actor=actor, action__startswith="created").exists():
+        raise ValidationError("The delivery-recording actor cannot approve the same courier earning.")
+    decision = str(decision or "").strip().lower()
+    note = str(note or "").strip()
+    if decision not in {"approve", "reject"}:
+        raise ValidationError("Decision must be approve or reject.")
+    if decision == "reject":
+        if not note:
+            raise ValidationError("A reason is required when rejecting a courier earning.")
+        CourierEarning.objects.filter(pk=earning.pk, status=earning.Status.PENDING_REVIEW).update(
+            status=earning.Status.CANCELLED, hold_reason=note[:240],
+        )
+        CourierEarningEvent.objects.create(
+            earning=earning, action="rejected", actor=actor, detail=note[:500],
+        )
+        FinanceAuditEvent.objects.create(
+            entity_type="courier_earning", object_id=earning.pk, action="rejected",
+            actor=actor, note=note[:500],
+            metadata={"amount": str(earning.amount), "currency": earning.currency},
+        )
+        earning.status = CourierEarning.Status.CANCELLED
+        earning.hold_reason = note[:240]
+        return earning
+
+    destination = CourierPayoutDestination.objects.select_for_update().filter(
+        user_id=earning.courier_user_id,
+        status=CourierPayoutDestination.Status.VERIFIED,
+    ).first()
+    if destination is None:
+        raise ValidationError("Courier must have a Finance-verified payout destination before approval.")
+    if earning.shipment.status != earning.shipment.Status.DELIVERED:
+        raise ValidationError("Shipment must remain DELIVERED before courier earning approval.")
+    if not earning.delivery_proof_id or not earning.payment_reference or not earning.rate_id:
+        raise ValidationError("Delivery proof, reconciled payment and approved rate snapshots are required.")
+    mapping = CourierPayablePostingMap.objects.select_for_update().select_related(
+        "courier_expense_account", "courier_payable_account", "clearing_asset_account"
+    ).filter(is_active=True).first()
+    if mapping is None:
+        raise ValidationError("Configure an active courier expense/payable/clearing map before approval.")
+    if any(not account.is_active for account in (
+        mapping.courier_expense_account, mapping.courier_payable_account,
+        mapping.clearing_asset_account,
+    )):
+        raise ValidationError("All courier posting accounts must remain active.")
+
+    reference = f"AUTO-COURIER-EARNING-{earning.pk}-ACCRUAL"
+    journal = JournalEntry.objects.select_for_update().filter(reference=reference).first()
+    if journal is None:
+        journal = JournalEntry.objects.create(
+            reference=reference, entry_date=timezone.localdate(),
+            description=f"Courier earning accrual #{earning.pk}",
+            currency=earning.currency, created_by=actor,
+        )
+        JournalLine.objects.bulk_create([
+            JournalLine(
+                journal=journal, account=mapping.courier_expense_account,
+                debit=earning.amount, credit=Decimal("0.00"),
+                memo=f"Recognise courier delivery expense #{earning.pk}",
+            ),
+            JournalLine(
+                journal=journal, account=mapping.courier_payable_account,
+                debit=Decimal("0.00"), credit=earning.amount,
+                memo=f"Recognise courier payable #{earning.pk}",
+            ),
+        ])
+    if journal.status != JournalEntry.Status.POSTED:
+        post_journal_entry(journal.pk, actor)
+
+    CourierEarning.objects.filter(pk=earning.pk, status=CourierEarning.Status.PENDING_REVIEW).update(
+        status=CourierEarning.Status.APPROVED, hold_reason="",
+    )
+    CourierEarningEvent.objects.create(
+        earning=earning, action="approved", actor=actor,
+        detail=note[:500] or "Courier earning approved and courier payable recognised.",
+        metadata={
+            "amount": str(earning.amount), "currency": earning.currency,
+            "journal_reference": reference,
+            "destination_method": destination.method,
+            "destination_provider": destination.provider_name,
+            "destination_masked": destination.masked_destination,
+            "destination_verified_at": destination.verified_at.isoformat() if destination.verified_at else "",
+        },
+    )
+    FinanceAuditEvent.objects.create(
+        entity_type="courier_earning", object_id=earning.pk, action="approved",
+        actor=actor, note="Courier earning approved; separate courier payable journal posted.",
+        metadata={
+            "amount": str(earning.amount), "currency": earning.currency,
+            "journal_reference": reference,
+            "destination_method": destination.method,
+            "destination_provider": destination.provider_name,
+            "destination_masked": destination.masked_destination,
+        },
+    )
+    earning.status = CourierEarning.Status.APPROVED
+    earning.hold_reason = ""
+    return earning
+
+
+@transaction.atomic
+def settle_courier_earning_with_evidence(
+    earning_id, actor, provider_reference, evidence_reference,
+    reconciliation_reference,
+):
+    """Record an externally completed courier payout against the courier payable."""
+    from shipping.models import CourierEarning, CourierEarningEvent, CourierPayoutDestination
+    from .models import CourierPayablePostingMap
+
+    earning = CourierEarning.objects.select_for_update().select_related(
+        "courier_user", "shipment"
+    ).get(pk=earning_id)
+    if earning.status != CourierEarning.Status.APPROVED:
+        raise ValidationError("Only Finance-approved courier earnings can be settled.")
+    if earning.courier_user_id == actor.pk:
+        raise ValidationError("A courier cannot settle their own payout.")
+    approval = earning.events.filter(action="approved").order_by("-created_at", "-pk").first()
+    if approval is None or approval.actor_id == actor.pk:
+        raise ValidationError("A different Finance supervisor must settle an approved courier earning.")
+    destination = CourierPayoutDestination.objects.select_for_update().filter(
+        user_id=earning.courier_user_id,
+        status=CourierPayoutDestination.Status.VERIFIED,
+    ).first()
+    if destination is None:
+        raise ValidationError("Courier payout destination is no longer Finance-verified.")
+    snapshot = approval.metadata or {}
+    if any((
+        snapshot.get("destination_method") != destination.method,
+        snapshot.get("destination_provider") != destination.provider_name,
+        snapshot.get("destination_masked") != destination.masked_destination,
+    )):
+        raise ValidationError("Courier payout destination changed after approval; a new review is required.")
+    provider_reference = str(provider_reference or "").strip()
+    evidence_reference = str(evidence_reference or "").strip()
+    reconciliation_reference = str(reconciliation_reference or "").strip()
+    if not all((provider_reference, evidence_reference, reconciliation_reference)):
+        raise ValidationError("Provider reference, settlement evidence and reconciliation reference are required.")
+    if earning.events.filter(metadata__provider_reference=provider_reference).exists():
+        raise ValidationError("This provider reference has already been used for this courier earning.")
+    from shipping.models import CourierEarningEvent as EarningEvent
+    if EarningEvent.objects.filter(action="paid", metadata__provider_reference=provider_reference).exists():
+        raise ValidationError("This provider reference has already been used for another courier payout.")
+
+    mapping = CourierPayablePostingMap.objects.select_for_update().select_related(
+        "courier_payable_account", "clearing_asset_account"
+    ).filter(is_active=True).first()
+    if mapping is None:
+        raise ValidationError("No active courier payable/clearing posting map is configured.")
+    if not mapping.courier_payable_account.is_active or not mapping.clearing_asset_account.is_active:
+        raise ValidationError("Courier payable and clearing accounts must remain active.")
+
+    reference = f"AUTO-COURIER-EARNING-{earning.pk}-SETTLEMENT"
+    journal = JournalEntry.objects.select_for_update().filter(reference=reference).first()
+    if journal is None:
+        journal = JournalEntry.objects.create(
+            reference=reference, entry_date=timezone.localdate(),
+            description=f"Courier payout settlement #{earning.pk}",
+            currency=earning.currency, created_by=actor,
+        )
+        JournalLine.objects.bulk_create([
+            JournalLine(
+                journal=journal, account=mapping.courier_payable_account,
+                debit=earning.amount, credit=Decimal("0.00"),
+                memo=f"Reduce courier payable #{earning.pk}",
+            ),
+            JournalLine(
+                journal=journal, account=mapping.clearing_asset_account,
+                debit=Decimal("0.00"), credit=earning.amount,
+                memo=f"Record evidenced courier payout #{earning.pk}",
+            ),
+        ])
+    if journal.status != JournalEntry.Status.POSTED:
+        post_journal_entry(journal.pk, actor)
+
+    CourierEarning.objects.filter(pk=earning.pk, status=CourierEarning.Status.APPROVED).update(
+        status=CourierEarning.Status.PAID,
+    )
+    EarningEvent.objects.create(
+        earning=earning, action="paid", actor=actor,
+        detail="External courier payout recorded with provider and reconciliation evidence.",
+        metadata={
+            "amount": str(earning.amount), "currency": earning.currency,
+            "provider_reference": provider_reference,
+            "evidence_reference": evidence_reference,
+            "reconciliation_reference": reconciliation_reference,
+            "journal_reference": reference,
+            "destination_method": destination.method,
+            "destination_provider": destination.provider_name,
+            "destination_masked": destination.masked_destination,
+        },
+    )
+    FinanceAuditEvent.objects.create(
+        entity_type="courier_earning", object_id=earning.pk, action="paid",
+        actor=actor, note="External courier payout evidence recorded and payable liability cleared.",
+        metadata={
+            "amount": str(earning.amount), "currency": earning.currency,
+            "provider_reference": provider_reference,
+            "evidence_reference": evidence_reference,
+            "reconciliation_reference": reconciliation_reference,
+            "journal_reference": reference,
+        },
+    )
+    earning.status = CourierEarning.Status.PAID
+    return earning
