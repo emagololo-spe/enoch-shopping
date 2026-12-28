@@ -119,7 +119,7 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
             notification_message = f"Cash for delivered order #{order.pk} has been reconciled to ETG central account."
         else:
             notification_title = "Payment confirmed — prepare your order"
-            notification_message = f"Payment for order #{order.pk} is verified. You may begin preparation for: {", ".join(item_names[:5])}."
+            notification_message = f"Payment for order #{order.pk} is verified. You may begin preparation for: {', '.join(item_names[:5])}."
         create_notification(
             seller.user, notification_title, notification_message,
             notification_type="order", related_id=order.pk, related_type="order",
