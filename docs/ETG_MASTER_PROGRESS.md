@@ -4249,3 +4249,10 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Added regression test for re-verification between request/review and review/settlement.
 - Commits: `79753d2`, `fd46dc6`, `f2b61ef`, `21ab4a7`, plus migration commit recorded in branch history.
 - No migration applied to Codespaces or production. Latest CI pending.
+
+
+## Finance seller settlement readiness report (2026-12-29)
+- Added `/api/admin/group-finance/seller-settlement-readiness/`, restricted to Finance supervisors.
+- Added a read-only table in the Finance Operations workspace showing each seller/currency's delivered-order approved earnings, confirmed refund reversals, pending/processing/paid payout reservations, available balance for review, and payout destination verification state.
+- The report never combines currencies, excludes cancelled/failed reservations, masks destination details, and flags negative balances as Finance exceptions. It does not initiate payouts.
+- Added endpoint permission/limit tests and a dedicated calculation regression test. CI status must be checked against current branch head before marking verified.
