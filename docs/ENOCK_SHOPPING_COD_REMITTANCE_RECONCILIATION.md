@@ -65,7 +65,7 @@ The existing shipment QR + shipment-bound OTP and delivery-proof workflow remain
 - Configure `ETG_COD_APPROVED_DESTINATION_CODES` as a comma-separated allowlist of non-secret ETG central-account aliases before Finance can record a deposit. Do not put bank account numbers or credentials in this setting.
 - The deposit API records the cashier's statement reference; it does not connect to a bank or independently verify the statement. Independent supervisor review remains mandatory.
 - COD declaration endpoint: `POST /api/payments/cod/declarations/`.
-- Finance endpoints: `POST /api/payments/admin/group-finance/cod-deposits/`, `GET/POST /api/payments/admin/group-finance/cod-reconciliations/`, and `POST /api/payments/admin/group-finance/cod-reconciliations/{id}/approve/` or `/reject/`.
+- Finance endpoints: `POST /api/admin/group-finance/cod-deposits/`, `GET/POST /api/admin/group-finance/cod-reconciliations/`, and `POST /api/admin/group-finance/cod-reconciliations/{id}/approve/` or `/reject/`.
 
 ## Current limitations
 
