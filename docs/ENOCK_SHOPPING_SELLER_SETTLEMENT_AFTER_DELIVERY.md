@@ -157,4 +157,13 @@ These endpoints record a Finance verification decision and provider-issued recip
 - Duplicate delivery calls cannot create a second earning because the shipment relation is one-to-one and the service is idempotent.
 - The earning service does not initiate transfers, mark earnings paid, or create a carrier payment journal. Finance review, separate carrier payable posting, verified payout destination checks at approval/settlement, and provider disbursement remain future work.
 - COD orders without a matching successful central Payment record remain on hold; no assumed cash collection is treated as ETG-reconciled money.
-- New migration shipping.0020_courier_earning_ledger.py is not applied to any database.
+- Migration shipping.0024_courier_earning_ledger.py is not applied to any database. It follows the reconciled shipping migration chain; no production or Codespaces database migration has been run by this work.
+
+
+## Courier payout destination regression coverage — added, CI pending
+
+- Added API tests for an approved courier registering a masked mobile-money or bank destination.
+- Tests reject full account numbers and any attempt by a courier to submit Finance-only verification fields.
+- Tests verify that changing the destination resets prior Finance verification and clears the old opaque provider reference and evidence.
+- Tests verify that unapproved users cannot register or read courier payout destinations and that the endpoint does not disclose another courier's destination.
+- The new tests are committed on `solid-invention`; GitHub Actions must pass before this coverage is considered verified.
