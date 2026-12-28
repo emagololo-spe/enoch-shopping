@@ -4135,3 +4135,8 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Added service tests for idempotent repeated confirmation and rejection of payment/order amount mismatch.
 - This is a foundation for COD reconciliation only. It does not accept courier/client claims, does not implement COD deposits, and does not enable COD payments or payouts.
 - Follow-up validation: full CI must pass for the latest branch head; confirm the payment refresh response serializes the updated payment instance (fixed by assigning the service return value).
+### Payment-confirmation service hardening
+- Shared confirmation now also requires the Payment provider to match the Order payment method, preventing a COD/online-method mismatch from entering the same success pathway.
+- Confirmation metadata stores only an allowlisted provider-status label; raw provider payloads, credentials and payer details are not copied into the verified-status field.
+- Added regression tests for provider-method mismatch and metadata redaction.
+- Full automated CI remains in progress; these latest hardening commits are not yet verified by a completed workflow run.
