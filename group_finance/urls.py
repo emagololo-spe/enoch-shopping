@@ -15,7 +15,7 @@ from .payout_destination_views import VerifySellerPayoutDestinationView, VerifyC
 from .courier_earning_views import CourierEarningFinanceQueueView, CourierEarningHoldResolveView, CourierEarningReviewView, CourierEarningSettleView
 from .views import (
     DivisionListView, DeliveryFeePostingView, ExpenseCategoryListView, BudgetListCreateView, FinanceOperationsQueueView, SellerPayoutReviewView, SellerPayoutSettleView,
-    BudgetApproveView, ExpenseListCreateView, ExpenseReviewView,
+    BudgetApproveView, SellerSettlementReadinessView, ExpenseListCreateView, ExpenseReviewView,
     ExpenseSettleView, FinanceAuditEventListView, GroupFinanceDashboardView,
     IncomeRecordListCreateView, IncomeRecordReviewView, AssetRecordListCreateView, AssetEventListCreateView, AssetEventReviewView,
     LedgerAccountListCreateView, JournalEntryListCreateView, JournalEntryPostView, LedgerTrialBalanceView, LedgerReconciliationView, LedgerProfitAndLossView, LedgerBalanceSheetView, AccountingPeriodListCreateView, AccountingPeriodCloseView,
@@ -41,6 +41,7 @@ urlpatterns = [
     path("payroll/runs/<int:pk>/approve/", PayrollRunApproveView.as_view(), name="etg-payroll-run-approve"),
     path("payroll/lines/<int:pk>/settle/", PayrollLineSettleView.as_view(), name="etg-payroll-line-settle"),
     path("operations/queues/", FinanceOperationsQueueView.as_view(), name="group-finance-operations-queues"),
+    path("seller-settlement-readiness/", SellerSettlementReadinessView.as_view(), name="group-finance-seller-settlement-readiness"),
     path("courier-earnings/", CourierEarningFinanceQueueView.as_view(), name="group-finance-courier-earnings"),
     path("courier-earnings/<int:pk>/resolve-hold/", CourierEarningHoldResolveView.as_view(), name="group-finance-courier-earning-resolve-hold"),
     path("courier-earnings/<int:pk>/review/", CourierEarningReviewView.as_view(), name="group-finance-courier-earning-review"),
