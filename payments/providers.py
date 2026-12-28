@@ -41,7 +41,7 @@ class MTNMoMoProvider:
         self.api_user = os.getenv("MTN_MOMO_API_USER", "")
         self.api_key = os.getenv("MTN_MOMO_API_KEY", "")
         self.target_environment = os.getenv("MTN_MOMO_TARGET_ENVIRONMENT", "sandbox")
-        self.currency = os.getenv("MTN_MOMO_CURRENCY", "UGX")
+        self.currency = os.getenv("MTN_MOMO_CURRENCY", "EUR")
         self.live_money_enabled = os.getenv("ETG_LIVE_MONEY_ENABLED", "false").strip().lower() == "true"
 
     def configured(self):
