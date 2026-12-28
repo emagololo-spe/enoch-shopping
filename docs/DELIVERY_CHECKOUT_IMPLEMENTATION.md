@@ -63,3 +63,35 @@ A customer may save an address without GPS, but the automatic road-distance quot
 5. Display per-seller quote fee, route distance, currency, expiry, and errors.
 6. For manual-only addresses, show “fee pending logistics review” and keep order placement unavailable until the manual assessment is approved and bound to the order.
 7. Keep the place-order action disabled until full server-side order, stock, payment, refund, and finance tests pass.
+
+## Manual delivery assessment design gate (28 Dec 2026)
+
+The current `DeliveryQuote` schema requires origin and destination coordinates and records a measured road distance. A manual-address workflow must not create a synthetic coordinate, zero distance, or guessed route merely to satisfy that schema.
+
+Implement the fallback in two deliberately separated records/stages:
+
+1. **Manual assessment request** — customer-owned delivery location, selected verified seller, address snapshot, request timestamp, and status (pending, approved, rejected, cancelled). A request must be tied to the current customer and must not accept a fee, tariff, distance, reviewer, or status from the client.
+2. **Assessment decision** — Logistics supervisor (or higher) records a reasoned decision using a current owner-managed tariff and an approved fee within that tariff's configured policy. The decision records reviewer, timestamp, currency, tariff and fee snapshots, expiry, and any route-distance provenance. A manual address without a verified route must explicitly have no road-distance value; it is a fee assessment, not a measured-distance quote.
+3. **Customer acceptance** — customer must explicitly accept the approved amount before it can be converted into a checkout quote. Rejection, expiry, address edits, seller-origin changes, tariff-policy changes, or seller changes invalidate the assessment.
+4. **Checkout quote binding** — extend the immutable quote model to distinguish automatic road-route quotes from approved manual assessments. Manual quotes must preserve nullable route coordinates/distance and reference the immutable assessment decision. Checkout must continue requiring exactly one unexpired customer-owned quote per seller, one shared destination, matching address snapshot, matching currency, and unused quote reference. The order delivery leg must retain the assessment reference for audit.
+5. **Finance and customer display** — show the manual assessment label, seller, address, amount, currency, expiry and customer acceptance. Finance must post the same persisted order delivery amount; never accept a client-supplied amount at checkout.
+
+### Permission and validation requirements
+
+- Customer create/read/cancel operations are scoped to their own request and location.
+- Assessment decisions require `has_division_access(user, "logistics", "supervisor")`; staff status alone is insufficient. Group Owner/superuser access remains governed by the central ETG access policy.
+- Tariff configuration remains Group Owner-only, consistent with the current `DeliveryTariffAdmin` policy.
+- Enforce legal state transitions under database transactions/row locks. Decision and acceptance events are append-only; no silent edits to approved fee snapshots.
+- Reject negative fees, currency mismatch, inactive/out-of-date tariffs, expired assessments, unverified sellers, and requests for another customer's location.
+- Add API, permission, immutability, concurrency, multi-seller checkout, changed-address, expiry, quote-use, order-total, and finance-posting regression tests before exposing the feature in the storefront.
+
+### Implementation order
+
+1. Add assessment and append-only event models plus migrations.
+2. Add customer request/list/detail/cancel endpoints and Logistics supervisor decision endpoints.
+3. Add customer acceptance and immutable conversion to a manual-mode `DeliveryQuote`.
+4. Update checkout validation and `OrderDeliveryLeg` audit binding without weakening existing GPS quote validation.
+5. Add storefront states and tests; keep the place-order control disabled until the full acceptance suite passes.
+
+This design is a development specification, not a claim that manual assessment is already implemented or that manual-address orders can currently be placed.
+
