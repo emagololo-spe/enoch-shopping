@@ -945,10 +945,10 @@ def settle_courier_earning_with_evidence(
 
 @transaction.atomic
 def resolve_courier_earning_hold(earning_id, actor, note=""):
-    """Move a held earning to Finance review only after payment and rate evidence exist.
+    """Move a held earning to Finance review after verified payment and rate evidence.
 
-    Cash-on-delivery is deliberately excluded until a separately audited cash
-    remittance and bank-deposit reconciliation workflow is implemented.
+    COD is eligible only when its Payment is linked to an approved CODReconciliation;
+    a courier declaration or manually created payment is never sufficient.
     """
     from payments.models import Payment
     from shipping.models import CourierEarning, CourierEarningEvent, CourierEarningRate
