@@ -283,3 +283,15 @@ from .models import DeliveryFeePostingMap
 class DeliveryFeePostingMapAdmin(admin.ModelAdmin):
     list_display = ("clearing_asset_account", "delivery_income_account", "is_active", "updated_at")
     list_filter = ("is_active",)
+
+
+from .models import CourierPayablePostingMap
+
+
+@admin.register(CourierPayablePostingMap)
+class CourierPayablePostingMapAdmin(admin.ModelAdmin):
+    list_display = (
+        "courier_expense_account", "courier_payable_account",
+        "clearing_asset_account", "is_active", "updated_at",
+    )
+    list_filter = ("is_active",)
