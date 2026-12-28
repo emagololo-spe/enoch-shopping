@@ -84,3 +84,7 @@ The existing shipment QR + shipment-bound OTP and delivery-proof workflow remain
 - A deposit already linked to a reconciliation cannot be reversed through this endpoint. Pending/rejected reconciliation records must be dealt with separately; an approved COD payment requires the formal payment reversal/refund workflow.
 - Reversed deposits are excluded from the unallocated-deposit queue and cannot be allocated or approved.
 - The courier declaration must still match the exact full order total/currency. Central deposits may be allocated partially or across orders, but only independently approved allocations whose aggregate equals the full order total can confirm payment.
+
+
+## Migration preflight safeguard
+The allocation migration now performs a read-only legacy reconciliation/deposit integrity pass before altering the schema. It stops on missing deposits, invalid/overfunded matches, currency mismatch, absent provider/statement evidence, unavailable deposits or inconsistent decision-state evidence. This prevents a questionable legacy record from being silently transformed; it does not replace a verified backup and disposable-database rehearsal.
