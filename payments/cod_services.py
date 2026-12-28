@@ -95,6 +95,8 @@ def create_cod_reconciliation(*, actor, declaration_id, deposit_id):
         "order", "shipment", "courier"
     ).get(pk=declaration_id)
     deposit = CODDeposit.objects.select_for_update().get(pk=deposit_id)
+    if deposit.status != CODDeposit.Status.RECORDED:
+        raise ValidationError("Only an available, unreversed central deposit can be allocated.")
     order = Order.objects.select_for_update().get(pk=declaration.order_id)
     proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
     if declaration.shipment.order_id != order.pk or order.payment_method != "cash_on_delivery":
@@ -135,6 +137,8 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
         raise ValidationError("Only pending COD reconciliations can be approved.")
     declaration = item.declaration
     deposit = item.deposit
+    if deposit.status != CODDeposit.Status.RECORDED:
+        raise ValidationError("The central deposit is reversed or unavailable.")
     order = Order.objects.select_for_update().get(pk=declaration.order_id)
     proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
     if (
@@ -233,3 +237,45 @@ def reject_cod_reconciliation(*, reconciliation_id, actor, note):
     item.approved_at = now
     item.decision_note = note[:500]
     return item
+
+
+@transaction.atomic
+def reverse_cod_deposit(*, deposit_id, actor, note):
+    """Withdraw an unused deposit record without deleting its evidence.
+
+    Allocated deposits cannot be reversed here. Approved payments require the
+    formal payment reversal/refund workflow to keep accounting aligned.
+    """
+    deposit = CODDeposit.objects.select_for_update().get(pk=deposit_id)
+    note = str(note or "").strip()
+    if not note:
+        raise ValidationError("A reason and supporting evidence reference are required.")
+    if actor.pk == deposit.recorded_by_id:
+        raise ValidationError("The deposit recorder cannot reverse their own deposit.")
+    if deposit.status != CODDeposit.Status.RECORDED:
+        raise ValidationError("Only an available recorded deposit can be reversed.")
+    if CODReconciliation.objects.filter(deposit=deposit).exists():
+        raise ValidationError(
+            "This deposit has a reconciliation record. Resolve or reject that record first; "
+            "approved payments require the formal reversal workflow."
+        )
+    CODDeposit.objects.filter(pk=deposit.pk, status=CODDeposit.Status.RECORDED).update(
+        status=CODDeposit.Status.REVERSED
+    )
+    from .models import CODDepositEvent
+    CODDepositEvent.objects.create(
+        deposit=deposit, action="reversed", actor=actor, note=note[:500]
+    )
+    from group_finance.models import FinanceAuditEvent
+    FinanceAuditEvent.objects.create(
+        entity_type="cod_deposit", object_id=deposit.pk, action="reversed",
+        actor=actor, note=note[:500],
+        metadata={
+            "provider": deposit.provider,
+            "provider_reference": deposit.provider_reference,
+            "amount": str(deposit.amount),
+            "currency": deposit.currency,
+        },
+    )
+    deposit.status = CODDeposit.Status.REVERSED
+    return deposit
