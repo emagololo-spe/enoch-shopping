@@ -62,6 +62,11 @@ class CODCashDeclarationCreateView(APIView):
             item = submit_cod_cash_declaration(courier=request.user, **data.validated_data)
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=400)
+        except Exception as exc:
+            from shipping.models import Shipment
+            if isinstance(exc, Shipment.DoesNotExist):
+                return Response({"detail": "Shipment not found."}, status=404)
+            raise
         except IntegrityError:
             return Response({"detail": "A cash declaration already exists or conflicts with this shipment."}, status=409)
         return Response({
