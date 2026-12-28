@@ -4368,3 +4368,36 @@ is a Finance-protected API/queue plus a separately gated sender and mock
 provider tests; MTN/Airtel sandbox access remains a prerequisite for provider
 adapters. Production migration, deployment and live-money activation remain
 disabled pending explicit Group Owner approval.
+
+
+### Disbursement engine implementation update — 2026-12-29
+
+The provider-neutral disbursement foundation now has code, not only a design:
+- Finance data models and migration for immutable instructions, sanitised
+  provider attempts and append-only events.
+- Source preparation services for reviewed seller payouts, approved courier
+  earnings and approved payroll lines. They snapshot the payable amount,
+  currency, provider, masked destination, opaque recipient reference and
+  destination verification timestamp.
+- Independent Finance approval revalidates the source and recipient snapshot.
+  The creator cannot approve; the eventual sender must be independent of both.
+- Finance-supervisor API queue and preparation endpoint:
+  `/api/admin/group-finance/disbursements/`
+- Independent approval endpoint:
+  `/api/admin/group-finance/disbursements/{id}/approve/`
+- Model/service tests cover snapshot immutability, independent approval,
+  changed-recipient blocking, attempt ambiguity and append-only audit events.
+- Provider submission is explicitly disabled in the API response. No external
+  provider request is made and no source payout/payroll line is marked paid.
+
+Migration review found a naming collision with the existing Finance migration
+sequence; the disbursement schema was moved to `0014` after the existing
+`0013_courier_payable_posting_map`. A follow-up migration rebuilds the
+state-check constraints to match Django's model expression exactly.
+CI on commit `aad775b98739e4db0945eb188e4b3678c24f3de0` passed the Django
+system check and migration-file check; its full automated test step was still
+running at last inspection. The latest code head is
+`ad9df416d113a38667a080ba4bb6066e00075bbb`, with a new CI run queued.
+Do not mark this feature production-ready until CI passes on the exact latest
+head and provider-specific sandbox integrations, callback authentication,
+reconciliation and owner approval are complete.
