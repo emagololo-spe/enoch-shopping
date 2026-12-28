@@ -8,6 +8,7 @@ import django.utils.timezone
 class Migration(migrations.Migration):
     dependencies = [
         ("shipping", "0018_order_delivery_leg"),
+        ("shipping", "0024_courier_earning_ledger"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
