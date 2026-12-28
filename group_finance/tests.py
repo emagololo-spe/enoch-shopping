@@ -1243,3 +1243,16 @@ class DeliveryFeeLedgerRecognitionTests(APITestCase):
         ).exists())
 
 
+
+    def test_seller_settlement_readiness_requires_finance_supervisor(self):
+        self.client.force_authenticate(self.user)
+        denied = self.client.get("/api/admin/group-finance/seller-settlement-readiness/")
+        self.assertEqual(denied.status_code, 403)
+        self.client.force_authenticate(self.reviewer)
+        allowed = self.client.get("/api/admin/group-finance/seller-settlement-readiness/")
+        self.assertEqual(allowed.status_code, 200, allowed.data)
+
+    def test_seller_settlement_readiness_rejects_large_limit(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/admin/group-finance/seller-settlement-readiness/?limit=201")
+        self.assertEqual(response.status_code, 400)
