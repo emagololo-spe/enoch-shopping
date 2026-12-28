@@ -1164,7 +1164,7 @@ class DeliveryFeeLedgerRecognitionTests(APITestCase):
             latitude="0.400000", longitude="32.600000", gps_consent=True,
         )
         tariff = DeliveryTariff.objects.create(
-            name="Delivery ledger tariff", currency="UGX", active=True,
+            name="Delivery ledger tariff", currency="UGX", max_service_distance_km="100.000", active=True,
         )
         self.order = Order.objects.create(
             user=self.customer, currency="UGX", subtotal="100000.00",
