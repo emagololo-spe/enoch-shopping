@@ -901,6 +901,11 @@ class CourierPayoutDestination(models.Model):
                 self.verification_evidence_reference = ""
                 self.verified_by = None
                 self.verified_at = None
+                if kwargs.get("update_fields") is not None:
+                    kwargs["update_fields"] = set(kwargs["update_fields"]) | {
+                        "status", "provider_recipient_reference",
+                        "verification_evidence_reference", "verified_by", "verified_at",
+                    }
         self.provider_name = (self.provider_name or "").strip()
         self.masked_destination = (self.masked_destination or "").strip()
         if not self.provider_name or not self.masked_destination:
