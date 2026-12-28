@@ -30,6 +30,17 @@ class UserViewSet(viewsets.ModelViewSet):
         # profile. Division scope is enforced by each dedicated business API.
         return User.objects.filter(pk=actor.pk)
 
+    def perform_update(self, serializer):
+        from rest_framework.exceptions import PermissionDenied
+
+        target = self.get_object()
+        actor = self.request.user
+        if target.pk != actor.pk and not (
+            actor.is_superuser or actor.groups.filter(name="ETG:GROUP:ADMIN").exists()
+        ):
+            raise PermissionDenied("Only the Group Owner or global administrator may edit another account through this endpoint.")
+        serializer.save()
+
 
 def _username_for(email, name=""):
     base = "".join(c for c in (name or email.split("@")[0]).lower() if c.isalnum() or c in "._-")[:100] or "user"
