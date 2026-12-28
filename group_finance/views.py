@@ -15,7 +15,7 @@ from .permissions import ETGFinanceSupervisorPermission
 from commissions.models import CommissionEntry, RefundAdjustment
 from orders.models import Order, RefundRequest
 from payments.models import Payment
-from sellers.models import SellerPayout
+from sellers.models import SellerPayout, SellerProfile
 
 from .models import AccountingPeriod, JournalLine, BusinessDivision, ExpenseCategory, Budget, Expense, FinanceAuditEvent, IncomeRecord, AssetRecord, AssetEvent, LedgerAccount, JournalEntry
 from .serializers import (
@@ -360,8 +360,7 @@ class SellerSettlementReadinessView(APIView):
         }
         profiles = {
             item.pk: item
-            for item in __import__("sellers.models", fromlist=["SellerProfile"]).SellerProfile.objects
-            .select_related("payout_destination").filter(pk__in=seller_ids)
+            for item in SellerProfile.objects.select_related("payout_destination").filter(pk__in=seller_ids)
         }
 
         results = []
