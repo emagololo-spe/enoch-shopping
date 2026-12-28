@@ -945,6 +945,92 @@ class DeliveryCostDiscoveryView(StaffAPIView):
         })
 
 
+
+class DeliveryCostAllocationView(StaffAPIView):
+    """Finance-supervisor queue and creation endpoint for delivery-cost allocations."""
+
+    etg_sensitive_action = True
+
+    def get(self, request):
+        from shipping.models import DeliveryCostAllocation
+
+        try:
+            limit = int(request.query_params.get("limit", "100"))
+        except (TypeError, ValueError):
+            return Response({"detail": "Limit must be an integer between 1 and 200."}, status=400)
+        if limit < 1 or limit > 200:
+            return Response({"detail": "Limit must be between 1 and 200."}, status=400)
+        rows = DeliveryCostAllocation.objects.select_related(
+            "delivery_leg", "delivery_leg__order", "delivery_leg__seller",
+            "courier_earning", "courier_earning__courier_user", "created_by", "reviewed_by",
+        ).order_by("-created_at", "-pk")[:limit]
+        return Response({
+            "results": [{
+                "id": row.pk,
+                "delivery_leg_id": row.delivery_leg_id,
+                "order_id": row.delivery_leg.order_id,
+                "seller": row.delivery_leg.seller.store_name,
+                "courier_earning_id": row.courier_earning_id,
+                "courier": row.courier_earning.courier_user.username,
+                "currency": row.currency,
+                "amount": format(row.amount, ".2f"),
+                "status": row.status,
+                "created_by": row.created_by.username,
+                "reviewed_by": row.reviewed_by.username if row.reviewed_by_id else None,
+                "review_note": row.review_note,
+                "created_at": row.created_at,
+                "reviewed_at": row.reviewed_at,
+            } for row in rows],
+            "read_only": True,
+        })
+
+    def post(self, request):
+        from shipping.delivery_cost_allocations import create_delivery_cost_allocation
+
+        try:
+            allocation = create_delivery_cost_allocation(
+                delivery_leg_id=request.data.get("delivery_leg_id"),
+                courier_earning_id=request.data.get("courier_earning_id"),
+                amount=request.data.get("amount"),
+                actor=request.user,
+            )
+        except (DjangoValidationError, ValueError, TypeError) as exc:
+            detail = exc.messages if isinstance(exc, DjangoValidationError) else str(exc)
+            return Response({"detail": detail}, status=400)
+        except Exception as exc:
+            from django.core.exceptions import ObjectDoesNotExist
+            if isinstance(exc, ObjectDoesNotExist):
+                return Response({"detail": "Delivery leg or courier earning was not found."}, status=404)
+            raise
+        return Response({"id": allocation.pk, "status": allocation.status, "currency": allocation.currency,
+                         "amount": format(allocation.amount, ".2f")}, status=201)
+
+
+class DeliveryCostAllocationDecisionView(StaffAPIView):
+    """Independent Finance supervisor decision on one pending allocation."""
+
+    etg_sensitive_action = True
+
+    def post(self, request, pk, decision):
+        from shipping.delivery_cost_allocations import decide_delivery_cost_allocation
+
+        try:
+            allocation = decide_delivery_cost_allocation(
+                allocation_id=pk, actor=request.user, decision=decision,
+                note=request.data.get("note", ""),
+            )
+        except (DjangoValidationError, ValueError, TypeError) as exc:
+            detail = exc.messages if isinstance(exc, DjangoValidationError) else str(exc)
+            return Response({"detail": detail}, status=400)
+        except Exception as exc:
+            from django.core.exceptions import ObjectDoesNotExist
+            if isinstance(exc, ObjectDoesNotExist):
+                return Response({"detail": "Allocation was not found."}, status=404)
+            raise
+        return Response({"id": allocation.pk, "status": allocation.status,
+                         "reviewed_at": allocation.reviewed_at})
+
+
 class LedgerReconciliationView(StaffAPIView):
     etg_sensitive_action = True
     """Read-only source-to-ledger checks for marketplace financial events."""
