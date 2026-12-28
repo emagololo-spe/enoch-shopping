@@ -4219,3 +4219,5 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Commits: `87207ab` (service guard) and `2285191` (regression test).
 - CI for the latest branch commit must pass before this is marked verified. No database migration was applied and no payment was activated.
 - PostgreSQL concurrency testing and migration rehearsal against a disposable/restored legacy database remain release gates.
+
+- Marked `payments.0005_cod_deposit_allocations` intentionally forward-only. A downgrade to the previous one-to-one deposit relation is not safe once deposits are shared; rollout therefore requires a rehearsed backup/restore and forward-repair plan.
