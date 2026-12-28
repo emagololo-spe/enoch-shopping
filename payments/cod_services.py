@@ -168,6 +168,33 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
     if approved_total != item.declaration.expected_order_total:
         raise ValidationError("The order must be fully funded by independently approved allocations before payment confirmation.")
     for allocation in allocations:
+        if allocation.deposit.deposited_at < declaration.collected_at:
+            raise ValidationError("An allocated central deposit cannot predate cash collection.")
+        if allocation.status == CODDepositAllocation.Status.PENDING:
+            if actor.pk in {
+                allocation.created_by_id, allocation.deposit.recorded_by_id,
+                declaration.courier_id, getattr(proof, "recorded_by_id", None),
+                item.recorded_by_id,
+            }:
+                raise ValidationError("The allocation creator, deposit recorder, courier, delivery actor and reconciliation requester cannot approve.")
+            if allocation.deposit.status != CODDeposit.Status.RECORDED:
+                raise ValidationError("An allocated deposit is reversed or unavailable.")
+            if allocation.deposit.destination_code not in _approved_destination_codes():
+                raise ValidationError("An allocated deposit destination is not currently approved.")
+            if not allocation.statement_evidence_snapshot.strip():
+                raise ValidationError("Independent bank/provider statement evidence is required.")
+            now = timezone.now()
+            CODDepositAllocation.objects.filter(
+                pk=allocation.pk, status=CODDepositAllocation.Status.PENDING
+            ).update(status=CODDepositAllocation.Status.APPROVED, approved_by=actor,
+                     approved_at=now, decision_note="Approved with final COD reconciliation.")
+            CODDepositAllocationEvent.objects.create(
+                allocation=allocation, action="approved", actor=actor,
+                note="Allocation independently approved with final COD reconciliation.",
+            )
+            allocation.status = CODDepositAllocation.Status.APPROVED
+            allocation.approved_by = actor
+            allocation.approved_at = now
         if allocation.status != CODDepositAllocation.Status.APPROVED:
             raise ValidationError("Every allocation must be independently approved before payment confirmation.")
         if allocation.deposit.status != CODDeposit.Status.RECORDED:
@@ -396,6 +423,8 @@ def decide_cod_deposit_allocation(*, allocation_id, actor, decision, note=""):
         raise ValidationError("Allocation creator, reconciliation requester, deposit recorder, courier and delivery actor cannot decide this allocation.")
     if allocation.deposit.status != CODDeposit.Status.RECORDED:
         raise ValidationError("The central deposit is reversed or unavailable.")
+    if allocation.deposit.deposited_at < declaration.collected_at:
+        raise ValidationError("The central deposit cannot predate the courier's cash collection.")
     from django.db.models import Sum
     if decision == "approve":
         other_approved = allocation.reconciliation.allocations.exclude(pk=allocation.pk).filter(
