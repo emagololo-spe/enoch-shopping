@@ -52,7 +52,7 @@
     <aside class="sidebar" aria-label="Main navigation">
       <div class="side-label">WORKSPACE</div>
       <a class="side-link active" href="/"><i class="fa-solid fa-grid-2"></i> Global Overview</a>
-      <a class="side-link" href="/marketplace/"><i class="fa-solid fa-store"></i> Marketplace</a>
+      <a class="side-link" href="/marketplace/"><i class="fa-solid fa-store"></i> Enock Shopping</a>
       {% if request.user.is_staff %}
       {% if can_view_health_centre %}<a class="side-link" href="/business-os/health/"><i class="fa-solid fa-heart-pulse"></i> Application Health &amp; Quality</a>{% endif %}
       <a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a>
@@ -86,7 +86,7 @@
     <main>
       <details class="module-list" id="mobile-modules">
         <summary>Open ETG navigation and divisions</summary>
-        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Marketplace</a>{% if request.user.is_staff %}
+        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Enock Shopping</a>{% if request.user.is_staff %}
         <a class="side-link" href="/business-os/">Business OS</a><a class="side-link" href="/business-os/tasks/">Staff Tasks</a><a class="side-link" href="/business-os/objectives/">Strategic Objectives</a>
         <a class="side-link" href="/business-os/financial-control/">ETG Financial Control</a>
         <a class="side-link" href="/business-os/finance-operations/">Refund &amp; Payout Queues</a>
@@ -152,7 +152,7 @@
       <section id="modules">
         <div class="section-head"><div><h2>ETG Products & Workspaces</h2><p>Explore the ecosystem through focused product workspaces.</p></div><span class="section-link">14 strategic divisions</span></div>
         <div class="products">
-          <a class="product" href="/marketplace/"><span class="product-icon"><i class="fa-solid fa-bag-shopping"></i></span><strong>ETG Marketplace</strong><small>Shop, sell and discover across Uganda and beyond.</small><span class="status">Enock Shopping Center</span></a>
+          <a class="product" href="/marketplace/"><span class="product-icon"><i class="fa-solid fa-bag-shopping"></i></span><strong>Enock Shopping</strong><small>Buy, sell, trade and discover products across Uganda and beyond.</small><span class="status">Open Enock Shopping</span></a>
           <a class="product" id="business-os" href="{% if request.user.is_staff %}/business-os/{% else %}#business-os{% endif %}"><span class="product-icon"><i class="fa-solid fa-building"></i></span><strong>ETG Business OS</strong><small>Group administration and division workspaces.</small><span class="status">Core workspace</span></a>
           <a class="product" href="/learn/"><span class="product-icon"><i class="fa-solid fa-graduation-cap"></i></span><strong>ETG Education</strong><small>Digital learning, skills and knowledge.</small><span class="status">Learning portal foundation</span></a>
           <a class="product" href="/digital-services/"><span class="product-icon"><i class="fa-solid fa-laptop-code"></i></span><strong>ETG Services</strong><small>Digital products and professional services.</small><span class="status">Service request portal</span></a>
