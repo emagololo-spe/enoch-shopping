@@ -4329,3 +4329,7 @@ migrations against any existing database. The new commit must pass the exact
 GitHub Actions migration check and full test suite before this repair is
 considered verified. No production migration, deployment, or live payment
 operation was performed.
+
+## CI regression repair — 2026-12-29
+
+The migration consistency check now passes on the delivery-cost allocation constraint repair. The subsequent full test run exposed six test failures/errors (967 tests ran): two seller-settlement readiness tests were attached to a fixture without the expected users; three seller-payout workflow fixtures did not snapshot the verified destination timestamp; and one MTN token test indexed an omitted optional request payload. Updated the test fixtures/assertion accordingly. These changes correct test setup/expectations; they do not weaken payout destination verification or payment controls. Await a new exact-head CI run before considering the suite green. No live payment operations or production database changes were performed.
