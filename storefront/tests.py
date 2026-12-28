@@ -2240,3 +2240,35 @@ class ETGManualDeliveryAssessmentWorkspaceTests(TestCase):
             self.assertEqual(response.status_code, 403)
             dashboard = self.client.get(reverse("storefront:business_os"))
             self.assertNotContains(dashboard, "Review manual delivery assessments")
+
+
+class CustomerDeliveryAssessmentWorkspaceTests(TestCase):
+    def test_workspace_requires_login(self):
+        response = self.client.get(reverse("storefront:customer_delivery_assessments"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/login/", response.url)
+
+    def test_authenticated_customer_can_open_delivery_workspace(self):
+        customer = User.objects.create_user(
+            username="delivery-workspace-customer",
+            email="delivery-workspace-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get(reverse("storefront:customer_delivery_assessments"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Delivery addresses & assessments")
+        self.assertContains(response, "/api/shipping/delivery-locations/")
+        self.assertContains(response, "/api/shipping/manual-delivery-assessments/")
+        self.assertContains(response, "Distance: not measured (manual address).")
+
+    def test_customer_account_links_to_delivery_workspace(self):
+        customer = User.objects.create_user(
+            username="delivery-account-link-customer",
+            email="delivery-account-link-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
+        response = self.client.get(reverse("storefront:account"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("storefront:customer_delivery_assessments"))
