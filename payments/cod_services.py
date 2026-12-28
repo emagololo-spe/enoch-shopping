@@ -174,30 +174,6 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
     for allocation in allocations:
         if allocation.deposit.deposited_at < declaration.collected_at:
             raise ValidationError("An allocated central deposit cannot predate cash collection.")
-        if allocation.status == CODDepositAllocation.Status.PENDING:
-            if actor.pk in {
-                allocation.created_by_id, allocation.deposit.recorded_by_id,
-                declaration.courier_id, proof.recorded_by_id, item.recorded_by_id,
-            }:
-                raise ValidationError("The allocation creator, deposit recorder, courier, delivery actor and reconciliation requester cannot approve.")
-            if allocation.deposit.status != CODDeposit.Status.RECORDED:
-                raise ValidationError("An allocated deposit is reversed or unavailable.")
-            if allocation.deposit.destination_code not in _approved_destination_codes():
-                raise ValidationError("An allocated deposit destination is not currently approved.")
-            if not allocation.statement_evidence_snapshot.strip():
-                raise ValidationError("Independent bank/provider statement evidence is required.")
-            now = timezone.now()
-            CODDepositAllocation.objects.filter(
-                pk=allocation.pk, status=CODDepositAllocation.Status.PENDING
-            ).update(status=CODDepositAllocation.Status.APPROVED, approved_by=actor,
-                     approved_at=now, decision_note="Approved with final COD reconciliation.")
-            CODDepositAllocationEvent.objects.create(
-                allocation=allocation, action="approved", actor=actor,
-                note="Allocation independently approved with final COD reconciliation.",
-            )
-            allocation.status = CODDepositAllocation.Status.APPROVED
-            allocation.approved_by = actor
-            allocation.approved_at = now
         if allocation.status != CODDepositAllocation.Status.APPROVED:
             raise ValidationError("Every allocation must be independently approved before payment confirmation.")
         if allocation.deposit.status != CODDeposit.Status.RECORDED:
@@ -222,6 +198,7 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
         item.recorded_by_id, declaration.courier_id, proof.recorded_by_id,
         *(allocation.created_by_id for allocation in allocations),
         *(allocation.deposit.recorded_by_id for allocation in allocations),
+        *(allocation.approved_by_id for allocation in allocations),
     }
     if actor.pk in prohibited_actors:
         raise ValidationError("The requester, allocation creators, deposit recorders, courier and delivery actor cannot approve.")
@@ -292,6 +269,16 @@ def reject_cod_reconciliation(*, reconciliation_id, actor, note):
     if actor.pk in blocked_actors:
         raise ValidationError("The requester, allocation creators, deposit recorders, courier and delivery actor cannot reject this reconciliation.")
     now = timezone.now()
+    pending_allocations = list(item.allocations.filter(status=CODDepositAllocation.Status.PENDING))
+    for allocation in pending_allocations:
+        CODDepositAllocation.objects.filter(pk=allocation.pk, status=CODDepositAllocation.Status.PENDING).update(
+            status=CODDepositAllocation.Status.REJECTED, approved_by=actor,
+            approved_at=now, decision_note=("Released because reconciliation was rejected: " + note)[:500],
+        )
+        CODDepositAllocationEvent.objects.create(
+            allocation=allocation, action="rejected", actor=actor,
+            note=("Released because reconciliation was rejected: " + note)[:500],
+        )
     CODReconciliation.objects.filter(pk=item.pk, status=CODReconciliation.Status.PENDING).update(
         status=CODReconciliation.Status.REJECTED, approved_by=actor, approved_at=now, decision_note=note[:500],
     )
