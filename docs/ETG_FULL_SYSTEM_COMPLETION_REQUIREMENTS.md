@@ -307,3 +307,5 @@ Application approval alone does not grant job access or trigger payment. No real
 - COD remains inactive for real-world collections; no production migration, bank integration or money transfer is authorised.
 
 - Seller payout destination verification must be snapshotted at request time and revalidated at Finance review and settlement. Re-verification invalidates the prior payout request, even when the masked destination string is unchanged. Existing requests without a snapshot require cancellation and a new request after destination re-verification.
+
+- ETG Finance includes a supervisor-only seller settlement readiness report. It calculates delivered-order seller net commission less confirmed refund reversals and pending/processing/paid payout reservations, grouped by seller and currency. It is read-only, masks recipient data, flags negative balances, and does not initiate transfers.
