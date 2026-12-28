@@ -8,7 +8,7 @@
 
 The current implementation now retains one reconciliation per declaration/order and uses child `CODDepositAllocation` records. The legacy direct deposit reference remains as the primary-deposit compatibility link; its relationship is now many-to-one. A data migration backfills each existing reconciliation into one allocation snapshot.
 
-The successful pull-request CI run for commit `1b2956855f54cea3824e803511984cb4ed0c15b1` confirms the current implementation's automated test suite passed. The separate push-triggered run remains stuck in progress; the successful run is for the same exact source commit.
+Earlier CI passed for an older source commit, but subsequent allocation hardening, currency regression coverage and the forward-only migration change have not yet received a completed CI result. Check the GitHub Actions runs for the current `solid-invention` head before treating this branch as verified.
 
 ## 2. Target financial model
 
