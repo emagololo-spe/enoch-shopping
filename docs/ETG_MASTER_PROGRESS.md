@@ -4071,3 +4071,16 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - New migrations: sellers.0008 and shipping.0019. Not applied to any database.
 - Automated tests added for masked-only entry, seller/courier ownership, approval requirements, Finance verification and verification invalidation.
 - Still pending: courier earnings/payable ledger, courier rate approval, provider API verification/disbursement and full CI result.
+
+## Courier earning ledger foundation — implemented, not a live payout
+
+- Added owner-approved, effective-dated per-delivery rates by transport mode and currency. A rate cannot be active without a separate approver and approval timestamp; the creator cannot approve their own rate.
+- Added one immutable courier earning snapshot per shipment, bound to the actual fleet assignment or accepted independent courier job and the immutable delivery-proof record.
+- The authoritative shipment transition now attempts to create the earning after delivery proof and DELIVERED state are committed in the same transaction, before fleet assignments are released.
+- The service requires an active assigned courier, matching active approved rate and exact successful order payment (amount, currency, customer and order). Missing payment reconciliation or rate places the earning on hold rather than paying or guessing.
+- Added append-only earning events and read-only Django admin visibility.
+- Added courier-only GET /api/shipping/courier/earnings/; each courier sees only their own earning records and a clear notice that an earning is not proof of payout.
+- Duplicate delivery calls cannot create a second earning because the shipment relation is one-to-one and the service is idempotent.
+- The earning service does not initiate transfers, mark earnings paid, or create a carrier payment journal. Finance review, separate carrier payable posting, verified payout destination checks at approval/settlement, and provider disbursement remain future work.
+- COD orders without a matching successful central Payment record remain on hold; no assumed cash collection is treated as ETG-reconciled money.
+- New migration shipping.0020_courier_earning_ledger.py is not applied to any database.
