@@ -1094,6 +1094,34 @@ class ManualDeliveryAssessmentLogisticsQueueTests(APITestCase, ManualDeliveryAss
         self.assertNotIn("customer_reference", response.data[0])
         self.assertEqual(response.data[0]["address"], self.location.address)
 
+    def test_logistics_supervisor_approval_uses_configured_manual_fee_and_audit_event(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        from django.urls import reverse
+        from shipping.models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        supervisor = get_user_model().objects.create_user(
+            username="manual-approve-supervisor", is_staff=True
+        )
+        supervisor.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:supervisor"))
+        pending = ManualDeliveryAssessment.objects.create(
+            customer=self.customer, seller=self.seller,
+            delivery_location=self.location, address_snapshot=self.location.address,
+        )
+        self.client.force_authenticate(supervisor)
+        response = self.client.post(
+            reverse("manual-delivery-assessment-review", kwargs={"assessment_id": pending.pk}),
+            {"decision": "approve", "note": "Address reviewed and fee confirmed."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, ManualDeliveryAssessment.Status.APPROVED)
+        self.assertEqual(str(pending.fee_snapshot), "2500.00")
+        self.assertEqual(pending.tariff, self.tariff)
+        self.assertTrue(ManualDeliveryAssessmentEvent.objects.filter(
+            assessment=pending, actor=supervisor, action="approved"
+        ).exists())
+
     def test_logistics_viewer_cannot_access_assessment_queue(self):
         from django.contrib.auth import get_user_model
         from django.contrib.auth.models import Group
