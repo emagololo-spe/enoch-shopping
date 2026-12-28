@@ -71,3 +71,13 @@ Payroll currently records approvals and evidence for transfers completed through
 | Record evidenced salary payment | POST /api/admin/group-finance/payroll/lines/{id}/settle/ |
 
 All Finance endpoints require the existing Finance division roles. Approvals and settlements require Finance supervisor access. The employee destination endpoint requires an active ETG staff account.
+
+
+## Mobile-money provider readiness (sandbox-first)
+
+- MTN MoMo collection token requests now include the required X-Target-Environment header and no longer send an invented OAuth grant_type JSON payload. The default sandbox currency is UGX.
+- MTN collection requests to a non-sandbox host are blocked unless ETG_LIVE_MONEY_ENABLED=true. Keep this setting false in development and staging. This is an additional gate, not production approval.
+- Airtel Money is deliberately fail-closed. Its historic endpoint and payload assumptions have not been verified against this merchant's approved Uganda application. Do not enable it or add production credentials until the merchant-specific API contract, callback/status verification, and disbursement documentation have been checked.
+- MTN collection sandbox support is not equivalent to MTN disbursement support. Seller, courier and payroll transfers still require a separately implemented and tested disbursement adapter, independent approval, idempotency and reconciliation.
+- Neither provider is considered live-ready until sandbox transactions, authenticated status verification, reversals/refunds, reconciliation, merchant onboarding and owner-approved production controls have passed.
+- Never commit API credentials. Configure them directly in the hosting secret manager. Do not send credentials in chat or source code.
