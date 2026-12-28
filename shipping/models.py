@@ -956,7 +956,7 @@ class CourierEarningRate(models.Model):
             models.CheckConstraint(condition=models.Q(amount_per_delivery__gt=0), name="ship_courier_rate_positive"),
             models.UniqueConstraint(
                 fields=["transport_mode", "currency", "effective_from"],
-                name="ship_courier_rate_effective_unique",
+                name="ship_cour_rate_eff",
             ),
         ]
 
@@ -1039,14 +1039,14 @@ class CourierEarning(models.Model):
                     models.Q(source_type="fleet", fleet_assignment__isnull=False, dispatch_job__isnull=True)
                     | models.Q(source_type="independent", fleet_assignment__isnull=True, dispatch_job__isnull=False)
                 ),
-                name="ship_courier_earning_one_source",
+                name="ship_cour_earn_source",
             ),
             models.CheckConstraint(
                 condition=(
                     models.Q(status="on_hold")
                     | models.Q(rate__isnull=False, amount__gt=0, currency__gt="", payment_reference__gt="")
                 ),
-                name="ship_courier_earning_ready_complete",
+                name="ship_cour_earn_ready",
             ),
         ]
 
