@@ -67,3 +67,22 @@ class ETGDelegatedHRInvitationTests(TestCase):
             division="finance", role="supervisor",
         )
         self.assertEqual(invitation.invited_by, self.owner)
+
+    def test_hr_sees_only_its_own_pending_invitations(self):
+        issue_staff_invitation(
+            owner=self.owner, email="owner-private@example.test",
+            division="finance", role="staff",
+        )
+        issue_staff_invitation(
+            owner=self.hr, email="hr-owned@example.test",
+            division="finance", role="staff",
+        )
+        from django.test import Client
+        client = Client()
+        client.force_login(self.hr)
+        response = client.get("/business-os/access-control/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "hr-owned@example.test")
+        self.assertNotContains(response, "owner-private@example.test")
+        self.assertNotContains(response, "ordinary-hr-staff")
+        self.assertNotContains(response, "Assign or revoke division access")
