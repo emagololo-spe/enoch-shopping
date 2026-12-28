@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 import uuid
@@ -1017,7 +1018,7 @@ class CourierEarning(models.Model):
         CourierEarningRate, null=True, blank=True, on_delete=models.PROTECT,
         related_name="earnings",
     )
-    transport_mode = models.CharField(max_length=16, choices=CourierEarningRate.TransportMode.choices)
+    transport_mode = models.CharField(max_length=32)
     currency = models.CharField(max_length=3, blank=True)
     amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     payment_reference = models.CharField(max_length=160, blank=True)
