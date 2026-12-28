@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
@@ -225,3 +226,60 @@ class SellerPayoutAPITests(APITestCase):
         self.assertEqual(balance["refund_reversals"], "237.50")
         self.assertEqual(balance["pending_payouts"], "100.00")
         self.assertEqual(balance["available_balance"], "612.50")
+
+
+    def test_destination_reverification_invalidates_existing_payout_request_and_approval(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from group_finance.services import review_seller_payout, settle_seller_payout_with_evidence
+
+        destination = SellerPayoutDestination.objects.get(seller=self.seller)
+        request = self.client.post(
+            "/api/sellers/payouts/",
+            {"amount": "100.00", "currency": "UGX"},
+            format="json", HTTP_IDEMPOTENCY_KEY="destination-snapshot-review",
+        )
+        self.assertEqual(request.status_code, 201)
+        payout = SellerPayout.objects.get(pk=request.data["id"])
+
+        destination.verified_at = destination.verified_at + timedelta(seconds=1)
+        destination.save(update_fields=["verified_at"])
+        finance_reviewer = get_user_model().objects.create_user(
+            username="seller-payout-snapshot-reviewer",
+            email="seller-payout-snapshot-reviewer@example.test",
+        )
+        with self.assertRaisesMessage(ValidationError, "re-verified"):
+            review_seller_payout(payout.pk, finance_reviewer, "approve")
+        payout.refresh_from_db()
+        self.assertEqual(payout.status, SellerPayout.Status.PENDING)
+
+        # A new request snapshots the new verification, then a second
+        # verification cycle must invalidate settlement after review.
+        self.client.force_authenticate(self.user)
+        second = self.client.post(
+            "/api/sellers/payouts/",
+            {"amount": "100.00", "currency": "UGX"},
+            format="json", HTTP_IDEMPOTENCY_KEY="destination-snapshot-settle",
+        )
+        self.assertEqual(second.status_code, 201)
+        payout2 = SellerPayout.objects.get(pk=second.data["id"])
+        finance_reviewer2 = get_user_model().objects.create_user(
+            username="seller-payout-snapshot-reviewer-2",
+            email="seller-payout-snapshot-reviewer-2@example.test",
+        )
+        review_seller_payout(payout2.pk, finance_reviewer2, "approve")
+
+        destination.refresh_from_db()
+        destination.verified_at = destination.verified_at + timedelta(seconds=1)
+        destination.save(update_fields=["verified_at"])
+        finance_payer = get_user_model().objects.create_user(
+            username="seller-payout-snapshot-payer",
+            email="seller-payout-snapshot-payer@example.test",
+        )
+        with self.assertRaisesMessage(ValidationError, "verification has changed"):
+            settle_seller_payout_with_evidence(
+                payout2.pk, finance_payer, "BANK-REF-SNAPSHOT",
+                "BANK-EVIDENCE-SNAPSHOT", "REFUND-CHECK-SNAPSHOT",
+            )
+        payout2.refresh_from_db()
+        self.assertEqual(payout2.status, SellerPayout.Status.PROCESSING)
