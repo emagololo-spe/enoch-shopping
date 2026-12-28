@@ -19,9 +19,16 @@ class UserViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "put", "patch", "head", "options"]
 
     def get_queryset(self):
-        if self.request.user.is_staff:
+        actor = self.request.user
+        if actor.is_superuser or actor.groups.filter(name="ETG:GROUP:ADMIN").exists():
             return User.objects.all().order_by("-date_joined")
-        return User.objects.filter(pk=self.request.user.pk)
+        if actor.is_staff and actor.groups.filter(name="ETG:GROUP:HR").exists():
+            # HR may manage staff records, but must not browse marketplace
+            # customer/seller accounts through this general-purpose endpoint.
+            return User.objects.filter(is_staff=True).order_by("-date_joined")
+        # Ordinary staff, sellers and customers can access only their own
+        # profile. Division scope is enforced by each dedicated business API.
+        return User.objects.filter(pk=actor.pk)
 
 
 def _username_for(email, name=""):
