@@ -201,3 +201,8 @@ COD orders follow a separate central-remittance workflow; delivery QR/OTP proves
 COD courier earnings remain held until the successful Payment is linked to an approved COD reconciliation. Finance must then separately resolve the earning hold, review the earning and record the payout with evidence. Seller proceeds remain subject to the existing seller-specific Finance review and settlement controls.
 
 Current COD APIs and models are a guarded foundation, not a bank integration. The destination allowlist is empty by default; no COD deposit can be recorded until ETG configures verified central-account aliases. The bank/provider statement is not automatically fetched, and no payout is sent by these workflows.
+
+
+## COD deposit control follow-up
+
+Unused central deposit records can now be reversed by an independent Finance supervisor with an audited reason. Reversal does not delete the deposit evidence and is blocked once a reconciliation record exists. This does not replace the payment reversal/refund process for an already approved COD payment. Partial/excess and multi-order deposit allocation remain unsupported and must stay in exception review.
