@@ -809,6 +809,7 @@ class DeliveryCostDiscoveryView(StaffAPIView):
         earning_rows = []
         discrepancies = []
         totals = {}
+        delivery_journal_checks = {}
 
         def bucket(currency):
             return totals.setdefault(currency, {
@@ -844,7 +845,19 @@ class DeliveryCostDiscoveryView(StaffAPIView):
                 order_id=order.pk, status=Payment.Status.SUCCEEDED,
             ).exists()
             reference = f"AUTO-DELIVERY-FEE-ORDER-{order.pk}"
-            journal_status, issues = journal_check(reference, leg.currency, order.shipping_fee, "credit")
+            if order.pk not in delivery_journal_checks:
+                order_leg_total = sum(
+                    OrderDeliveryLeg.objects.filter(order_id=order.pk).values_list("fee", flat=True),
+                    ZERO,
+                )
+                journal_status, order_issues = journal_check(
+                    reference, order.currency, order.shipping_fee, "credit",
+                )
+                if order_leg_total != order.shipping_fee:
+                    order_issues.append("delivery_leg_total_differs_from_order_shipping_fee")
+                delivery_journal_checks[order.pk] = (journal_status, order_issues)
+            journal_status, issues = delivery_journal_checks[order.pk]
+            issues = list(issues)
             shipment = Shipment.objects.filter(order_id=order.pk).first()
             row = {
                 "delivery_leg_id": leg.pk, "order_id": order.pk,
@@ -913,7 +926,7 @@ class DeliveryCostDiscoveryView(StaffAPIView):
             summary.append({
                 "currency": currency,
                 **{key: format(value, ".2f") if isinstance(value, Decimal) else value for key, value in values.items()},
-                "provisional_unallocated_fee": format(values["delivery_fee_source_total"] - values["approved_courier_cost"], ".2f"),
+                "unmatched_source_total_difference_not_margin": format(values["delivery_fee_source_total"] - values["approved_courier_cost"], ".2f"),
             })
         return Response({
             "read_only": True,
