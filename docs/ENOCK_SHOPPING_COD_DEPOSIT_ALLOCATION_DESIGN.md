@@ -87,3 +87,7 @@ Migration must fail loudly if a legacy reconciliation cannot be mapped exactly. 
 - Verify Finance queue permissions and masked data in browser-level tests.
 - Configure central destination aliases only after Group Owner verification.
 - No production migration, COD activation, bank integration, payout or real-money transfer without explicit Group Owner approval.
+
+
+### Migration rollback safety
+The allocation migration is intentionally forward-only: its backfill has no reverse operation because multiple reconciliations may share a deposit after the schema change, which cannot be represented by the former one-to-one relationship. Do not attempt a simple schema rollback. Before any production rollout, rehearse the migration on a restored database copy, verify every legacy reconciliation and evidence snapshot, take a tested backup, and prepare a forward repair/restore plan.
