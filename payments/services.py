@@ -114,12 +114,14 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
             order.items.filter(product__seller=seller)
             .values_list("product_name", flat=True).distinct()
         )
+        if order.status == Order.Status.DELIVERED and order.payment_method == "cash_on_delivery":
+            notification_title = "Cash-on-delivery payment reconciled"
+            notification_message = f"Cash for delivered order #{order.pk} has been reconciled to ETG central account."
+        else:
+            notification_title = "Payment confirmed — prepare your order"
+            notification_message = f"Payment for order #{order.pk} is verified. You may begin preparation for: {", ".join(item_names[:5])}."
         create_notification(
-            seller.user,
-            "Payment confirmed — prepare your order",
-            f"Payment for order #{order.pk} is verified. You may begin preparation for: {', '.join(item_names[:5])}.",
-            notification_type="order",
-            related_id=order.pk,
-            related_type="order",
+            seller.user, notification_title, notification_message,
+            notification_type="order", related_id=order.pk, related_type="order",
         )
     return payment
