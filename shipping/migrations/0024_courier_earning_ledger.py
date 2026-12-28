@@ -64,9 +64,9 @@ class Migration(migrations.Migration):
             options={"ordering": ["created_at", "pk"]},
         ),
         migrations.AddConstraint(model_name="courierearningrate", constraint=models.CheckConstraint(condition=models.Q(("amount_per_delivery__gt", 0)), name="ship_courier_rate_positive")),
-        migrations.AddConstraint(model_name="courierearningrate", constraint=models.UniqueConstraint(fields=("transport_mode", "currency", "effective_from"), name="ship_courier_rate_effective_unique")),
+        migrations.AddConstraint(model_name="courierearningrate", constraint=models.UniqueConstraint(fields=("transport_mode", "currency", "effective_from"), name="ship_cour_rate_eff")),
         migrations.AddIndex(model_name="courierearning", index=models.Index(fields=["courier_user", "status", "created_at"], name="ship_courier_earn_user_idx")),
         migrations.AddIndex(model_name="courierearning", index=models.Index(fields=["status", "currency"], name="ship_courier_earn_status_idx")),
-        migrations.AddConstraint(model_name="courierearning", constraint=models.CheckConstraint(condition=(models.Q(("source_type", "fleet"), ("fleet_assignment__isnull", False), ("dispatch_job__isnull", True)) | models.Q(("source_type", "independent"), ("fleet_assignment__isnull", True), ("dispatch_job__isnull", False))), name="ship_courier_earning_one_source")),
-        migrations.AddConstraint(model_name="courierearning", constraint=models.CheckConstraint(condition=(models.Q(("status", "on_hold")) | models.Q(("rate__isnull", False), ("amount__gt", 0), ("currency__gt", ""), ("payment_reference__gt", ""))), name="ship_courier_earning_ready_complete")),
+        migrations.AddConstraint(model_name="courierearning", constraint=models.CheckConstraint(condition=(models.Q(("source_type", "fleet"), ("fleet_assignment__isnull", False), ("dispatch_job__isnull", True)) | models.Q(("source_type", "independent"), ("fleet_assignment__isnull", True), ("dispatch_job__isnull", False))), name="ship_cour_earn_source")),
+        migrations.AddConstraint(model_name="courierearning", constraint=models.CheckConstraint(condition=(models.Q(("status", "on_hold")) | models.Q(("rate__isnull", False), ("amount__gt", 0), ("currency__gt", ""), ("payment_reference__gt", ""))), name="ship_cour_earn_ready")),
     ]
