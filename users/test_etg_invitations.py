@@ -62,6 +62,58 @@ class ETGStaffInvitationServiceTests(TestCase):
                 role="viewer",
             )
 
+    def test_hr_can_issue_only_staff_and_viewer_invitations(self):
+        from django.contrib.auth.models import Group
+        hr = User.objects.create_user(
+            username="invitation-hr", email="invitation-hr@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        hr.groups.add(Group.objects.create(name="ETG:GROUP:HR"))
+        invitation, _token = issue_staff_invitation(
+            owner=hr, email="new-staff@example.test",
+            division="finance", role="staff",
+        )
+        self.assertEqual(invitation.invited_by, hr)
+        with self.assertRaises(PermissionError):
+            issue_staff_invitation(
+                owner=hr, email="new-supervisor@example.test",
+                division="finance", role="supervisor",
+            )
+        with self.assertRaises(PermissionError):
+            issue_staff_invitation(
+                owner=hr, email="new-division-owner@example.test",
+                division="finance", role="owner",
+            )
+
+    def test_hr_can_revoke_only_its_own_staff_viewer_invitations(self):
+        from django.contrib.auth.models import Group
+        hr = User.objects.create_user(
+            username="invitation-hr-revoke", email="invitation-hr-revoke@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        other_hr = User.objects.create_user(
+            username="invitation-other-hr", email="invitation-other-hr@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        hr_group = Group.objects.create(name="ETG:GROUP:HR")
+        hr.groups.add(hr_group)
+        other_hr.groups.add(hr_group)
+        own, _ = issue_staff_invitation(
+            owner=hr, email="own-invite@example.test",
+            division="finance", role="staff",
+        )
+        theirs, _ = issue_staff_invitation(
+            owner=other_hr, email="other-invite@example.test",
+            division="finance", role="viewer",
+        )
+        revoke_staff_invitation(owner=hr, invitation_id=own.pk)
+        with self.assertRaises(PermissionError):
+            revoke_staff_invitation(owner=hr, invitation_id=theirs.pk)
+        own.refresh_from_db()
+        theirs.refresh_from_db()
+        self.assertIsNotNone(own.revoked_at)
+        self.assertIsNone(theirs.revoked_at)
+
     def test_invalid_email_and_invitation_lifetime_are_rejected(self):
         with self.assertRaises(ValidationError):
             issue_staff_invitation(
