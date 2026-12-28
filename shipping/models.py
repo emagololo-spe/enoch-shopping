@@ -855,3 +855,63 @@ class DeliveryPartnerApplication(models.Model):
 
     def __str__(self):
         return f"{self.full_name} — {self.get_status_display()}"
+
+
+class CourierPayoutDestination(models.Model):
+    """Private, Finance-verified courier payout destination for an approved courier account."""
+
+    class Method(models.TextChoices):
+        MOBILE_MONEY = "mobile_money", "Mobile money"
+        BANK = "bank", "Bank account"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending Finance verification"
+        VERIFIED = "verified", "Verified"
+        REJECTED = "rejected", "Rejected"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="courier_payout_destination",
+    )
+    method = models.CharField(max_length=20, choices=Method.choices)
+    provider_name = models.CharField(max_length=80)
+    masked_destination = models.CharField(max_length=80)
+    provider_recipient_reference = models.CharField(
+        max_length=180, blank=True,
+        help_text="Opaque provider-issued recipient token; never a PIN, OTP or full account number.",
+    )
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    verification_evidence_reference = models.CharField(max_length=180, blank=True)
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="verified_courier_payout_destinations",
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            old = type(self).objects.filter(pk=self.pk).values(
+                "method", "provider_name", "masked_destination"
+            ).first()
+            if old and any(old[field] != getattr(self, field) for field in old):
+                self.status = self.Status.PENDING
+                self.provider_recipient_reference = ""
+                self.verification_evidence_reference = ""
+                self.verified_by = None
+                self.verified_at = None
+        self.provider_name = (self.provider_name or "").strip()
+        self.masked_destination = (self.masked_destination or "").strip()
+        if not self.provider_name or not self.masked_destination:
+            raise ValueError("A provider name and masked payout destination are required.")
+        if self.status == self.Status.VERIFIED and not all((
+            self.provider_recipient_reference.strip(),
+            self.verification_evidence_reference.strip(),
+            self.verified_by_id, self.verified_at,
+        )):
+            raise ValueError("A verified courier destination requires provider reference and Finance audit evidence.")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.user.username} — courier payout destination ({self.status})"
