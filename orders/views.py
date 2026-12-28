@@ -103,38 +103,35 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             subtotal += product.price * quantity
             prepared.append((product, quantity))
 
-        # Marketplace seller items require one current, customer-owned quote per seller.
-        # Platform-owned catalogue items do not have seller collection points yet.
+        # Every marketplace seller needs exactly one accepted delivery price:
+        # either an automatic road-route quote or an accepted manual assessment.
         seller_ids = {product.seller_id for product, _quantity in prepared if product.seller_id}
         raw_quote_references = request.data.get("delivery_quote_references", [])
-        if not isinstance(raw_quote_references, list):
-            return Response({"detail": "delivery_quote_references must be a list of quote references."}, status=400)
-        if len(raw_quote_references) != len(seller_ids):
+        raw_manual_ids = request.data.get("manual_delivery_assessment_ids", [])
+        if not isinstance(raw_quote_references, list) or not isinstance(raw_manual_ids, list):
+            return Response({"detail": "Delivery quote references and manual assessment IDs must be lists."}, status=400)
+        if raw_quote_references and raw_manual_ids:
+            return Response({"detail": "Use either automatic quotes or manual assessments for this checkout, not both."}, status=400)
+        if len(raw_quote_references) + len(raw_manual_ids) != len(seller_ids):
             if seller_ids:
-                return Response(
-                    {"detail": "A valid delivery quote is required for each marketplace seller. Create one quote per seller and submit its reference."},
-                    status=400,
-                )
-            if raw_quote_references:
-                return Response({"detail": "No delivery quotes are needed for this platform-owned order."}, status=400)
-
-        quote_references = []
-        try:
-            from uuid import UUID
-            quote_references = [UUID(str(value)) for value in raw_quote_references]
-        except (TypeError, ValueError, AttributeError):
-            return Response({"detail": "One or more delivery quote references are invalid."}, status=400)
-        if len(set(quote_references)) != len(quote_references):
-            return Response({"detail": "Duplicate delivery quote references are not allowed."}, status=400)
+                return Response({"detail": "Provide exactly one valid delivery quote or accepted manual assessment for each marketplace seller."}, status=400)
+            if raw_quote_references or raw_manual_ids:
+                return Response({"detail": "This platform-owned order does not require seller delivery assessments."}, status=400)
 
         delivery_quotes = []
-        if seller_ids:
+        manual_assessments = []
+        if raw_quote_references:
+            try:
+                from uuid import UUID
+                quote_references = [UUID(str(value)) for value in raw_quote_references]
+            except (TypeError, ValueError, AttributeError):
+                return Response({"detail": "One or more delivery quote references are invalid."}, status=400)
+            if len(set(quote_references)) != len(quote_references):
+                return Response({"detail": "Duplicate delivery quote references are not allowed."}, status=400)
             delivery_quotes = list(
                 DeliveryQuote.objects.select_for_update().filter(
-                    reference__in=quote_references,
-                    customer=request.user,
-                    expires_at__gt=timezone.now(),
-                    currency=currency,
+                    reference__in=quote_references, customer=request.user,
+                    expires_at__gt=timezone.now(), currency=currency,
                 ).select_related("seller", "delivery_location")
             )
             if len(delivery_quotes) != len(quote_references):
@@ -142,16 +139,13 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             quotes_by_seller = {quote.seller_id: quote for quote in delivery_quotes}
             if len(quotes_by_seller) != len(delivery_quotes) or set(quotes_by_seller) != seller_ids:
                 return Response({"detail": "Provide exactly one valid delivery quote for each seller in this order."}, status=400)
-
             location_ids = {quote.delivery_location_id for quote in delivery_quotes}
             if len(location_ids) != 1:
                 return Response({"detail": "All seller delivery quotes must use the same customer delivery location."}, status=400)
             for quote in delivery_quotes:
-                seller = quote.seller
-                location = quote.delivery_location
+                seller, location = quote.seller, quote.delivery_location
                 if (
-                    seller.status != "verified"
-                    or not seller.store_location_verified
+                    seller.status != "verified" or not seller.store_location_verified
                     or seller.store_latitude != quote.origin_latitude
                     or seller.store_longitude != quote.origin_longitude
                     or not location.gps_consent
@@ -159,12 +153,47 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                     or location.longitude != quote.destination_longitude
                     or location.address.strip().casefold() != address.casefold()
                 ):
-                    return Response(
-                        {"detail": "A seller or delivery location changed after quotation. Please request fresh delivery quotes."},
-                        status=400,
-                    )
+                    return Response({"detail": "A seller or delivery location changed after quotation. Please request fresh delivery quotes."}, status=400)
+        elif raw_manual_ids:
+            try:
+                manual_ids = [int(value) for value in raw_manual_ids]
+            except (TypeError, ValueError):
+                return Response({"detail": "Manual delivery assessment IDs must be integers."}, status=400)
+            if len(set(manual_ids)) != len(manual_ids):
+                return Response({"detail": "Duplicate manual delivery assessments are not allowed."}, status=400)
+            from shipping.models import ManualDeliveryAssessment
+            manual_assessments = list(
+                ManualDeliveryAssessment.objects.select_for_update().filter(
+                    pk__in=manual_ids, customer=request.user,
+                    status=ManualDeliveryAssessment.Status.APPROVED,
+                    accepted_at__isnull=False, expires_at__gt=timezone.now(),
+                    currency_snapshot=currency,
+                ).select_related("seller", "delivery_location")
+            )
+            if len(manual_assessments) != len(manual_ids):
+                return Response({"detail": "A manual assessment is missing, expired, unaccepted, or belongs to another customer/currency."}, status=400)
+            assessments_by_seller = {item.seller_id: item for item in manual_assessments}
+            if len(assessments_by_seller) != len(manual_assessments) or set(assessments_by_seller) != seller_ids:
+                return Response({"detail": "Provide exactly one accepted manual assessment for each seller in this order."}, status=400)
+            location_ids = {item.delivery_location_id for item in manual_assessments}
+            if len(location_ids) != 1:
+                return Response({"detail": "All manual assessments must use the same customer delivery location."}, status=400)
+            for item in manual_assessments:
+                if (
+                    item.delivery_location.latitude is not None
+                    or item.delivery_location.longitude is not None
+                    or item.address_snapshot.strip().casefold() != address.casefold()
+                    or item.fee_snapshot is None or item.tariff_id is None
+                    or not item.tariff.active
+                    or item.tariff.currency != item.currency_snapshot
+                    or item.tariff.manual_address_fee != item.fee_snapshot
+                ):
+                    return Response({"detail": "A manual assessment no longer matches its approved address or owner tariff. Request a fresh assessment."}, status=400)
 
-        shipping_fee = sum((quote.fee for quote in delivery_quotes), Decimal("0.00"))
+        shipping_fee = (
+            sum((quote.fee for quote in delivery_quotes), Decimal("0.00"))
+            + sum((item.fee_snapshot for item in manual_assessments), Decimal("0.00"))
+        )
         tax = Decimal("0.00")
         order = Order.objects.create(
             user=request.user, currency=currency or "UGX", subtotal=subtotal,
@@ -174,12 +203,14 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         )
         for quote in delivery_quotes:
             OrderDeliveryLeg.objects.create(
-                order=order,
-                seller=quote.seller,
-                quote=quote,
-                currency=quote.currency,
-                distance_km=quote.distance_km,
-                fee=quote.fee,
+                order=order, seller=quote.seller, quote=quote,
+                currency=quote.currency, distance_km=quote.distance_km, fee=quote.fee,
+            )
+        for assessment in manual_assessments:
+            OrderDeliveryLeg.objects.create(
+                order=order, seller=assessment.seller, manual_assessment=assessment,
+                currency=assessment.currency_snapshot, distance_km=None,
+                fee=assessment.fee_snapshot,
             )
         OrderTaxSnapshot.objects.create(
             order=order,
