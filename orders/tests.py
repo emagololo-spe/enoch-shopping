@@ -1018,3 +1018,54 @@ class ManualDeliveryAssessmentCustomerLifecycleTests(ManualDeliveryAssessmentChe
             {}, format="json",
         )
         self.assertEqual(response.status_code, 409)
+
+
+class ManualDeliveryAssessmentRequestApiTests(ManualDeliveryAssessmentCheckoutTests):
+    def test_customer_can_request_manual_assessment_for_own_saved_address(self):
+        from django.urls import reverse
+        from shipping.models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        response = self.client.post(
+            reverse("manual-delivery-assessment-create"),
+            {"seller_id": self.seller.pk, "delivery_location_id": self.location.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        assessment = ManualDeliveryAssessment.objects.get(pk=response.data["assessment_id"])
+        self.assertEqual(assessment.customer, self.customer)
+        self.assertEqual(assessment.seller, self.seller)
+        self.assertEqual(assessment.address_snapshot, self.location.address)
+        self.assertEqual(assessment.status, ManualDeliveryAssessment.Status.PENDING)
+        self.assertIsNone(assessment.fee_snapshot)
+        self.assertEqual(
+            ManualDeliveryAssessmentEvent.objects.filter(assessment=assessment, action="requested").count(), 1
+        )
+
+    def test_manual_assessment_request_rejects_location_with_gps_coordinates(self):
+        from django.urls import reverse
+        from shipping.models import CustomerDeliveryLocation, ManualDeliveryAssessment
+        gps_location = CustomerDeliveryLocation.objects.create(
+            user=self.customer, label="GPS address", address="GPS address",
+            latitude="0.500000", longitude="32.500000", gps_consent=True,
+        )
+        response = self.client.post(
+            reverse("manual-delivery-assessment-create"),
+            {"seller_id": self.seller.pk, "delivery_location_id": gps_location.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(ManualDeliveryAssessment.objects.count(), 1)  # only the inherited fixture
+
+    def test_manual_assessment_request_cannot_use_another_customers_location(self):
+        from django.urls import reverse
+        from shipping.models import CustomerDeliveryLocation, ManualDeliveryAssessment
+        other = type(self.customer).objects.create_user(username="foreign-address-owner")
+        foreign_location = CustomerDeliveryLocation.objects.create(
+            user=other, label="Private", address="Private address",
+        )
+        response = self.client.post(
+            reverse("manual-delivery-assessment-create"),
+            {"seller_id": self.seller.pk, "delivery_location_id": foreign_location.pk},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(ManualDeliveryAssessment.objects.count(), 1)  # only the inherited fixture
