@@ -1153,6 +1153,20 @@ class DeliveryFeeLedgerRecognitionTests(APITestCase):
             email="delivery-ledger-owner@example.test",
             password="strong-test-password",
         )
+        self.user = User.objects.create_user(
+            username="delivery-ledger-unauthorised",
+            email="delivery-ledger-unauthorised@example.test",
+            password="strong-test-password",
+        )
+        self.reviewer = User.objects.create_user(
+            username="delivery-ledger-reviewer",
+            email="delivery-ledger-reviewer@example.test",
+            password="strong-test-password",
+            is_staff=True,
+        )
+        self.staff = self.reviewer
+        finance_group, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")
+        self.reviewer.groups.add(finance_group)
         self.customer = User.objects.create_user(
             username="delivery-ledger-customer",
             email="delivery-ledger-customer@example.test",
