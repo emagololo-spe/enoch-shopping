@@ -490,6 +490,7 @@ class DeliveryTariff(models.Model):
     base_fee = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     rate_per_km = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     minimum_fee = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    manual_address_fee = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True, help_text="Owner-set flat fee for manual-address assessment; leave blank to disable.")
     max_service_distance_km = models.DecimalField(max_digits=9, decimal_places=3)
     effective_from = models.DateField(default=timezone.localdate)
     effective_until = models.DateField(null=True, blank=True)
@@ -530,6 +531,103 @@ class DeliveryTariff(models.Model):
     def __str__(self):
         zone_name = self.zone.name if self.zone_id else "All zones"
         return f"{self.name} ({zone_name}, {self.currency})"
+
+class ManualDeliveryAssessment(models.Model):
+    """Customer request and immutable Logistics decision for a manual address.
+
+    This record is deliberately separate from GPS road-route quotes. It does not
+    assert a measured distance and is not yet eligible for checkout conversion.
+    """
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending logistics review"
+        APPROVED = "approved", "Approved; awaiting customer acceptance"
+        REJECTED = "rejected", "Rejected"
+        CANCELLED = "cancelled", "Cancelled"
+
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="manual_delivery_assessments",
+    )
+    seller = models.ForeignKey(
+        "sellers.SellerProfile", on_delete=models.PROTECT,
+        related_name="manual_delivery_assessments",
+    )
+    delivery_location = models.ForeignKey(
+        CustomerDeliveryLocation, on_delete=models.PROTECT,
+        related_name="manual_delivery_assessments",
+    )
+    address_snapshot = models.CharField(max_length=500)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    tariff = models.ForeignKey(
+        "shipping.DeliveryTariff", null=True, blank=True, on_delete=models.PROTECT,
+        related_name="manual_delivery_assessments",
+    )
+    currency_snapshot = models.CharField(max_length=3, blank=True)
+    fee_snapshot = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="manual_delivery_assessments_reviewed",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=1000, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["status", "created_at"], name="ship_manual_status_created_idx")]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            old = type(self).objects.filter(pk=self.pk).values(
+                "customer_id", "seller_id", "delivery_location_id", "address_snapshot",
+                "tariff_id", "currency_snapshot", "fee_snapshot", "reviewed_by_id",
+                "reviewed_at", "decision_note", "expires_at",
+            ).first()
+            if old:
+                locked = ("tariff_id", "currency_snapshot", "fee_snapshot", "reviewed_by_id",
+                          "reviewed_at", "decision_note", "expires_at")
+                if any(old[field] != getattr(self, field) for field in locked):
+                    raise ValueError("Manual delivery assessment decisions are immutable.")
+                if any(old[field] != getattr(self, field) for field in
+                       ("customer_id", "seller_id", "delivery_location_id", "address_snapshot")):
+                    raise ValueError("Manual delivery assessment scope is immutable.")
+        if self.fee_snapshot is not None and self.fee_snapshot < 0:
+            raise ValueError("Manual delivery assessment fee cannot be negative.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Manual delivery assessments cannot be deleted.")
+
+
+class ManualDeliveryAssessmentEvent(models.Model):
+    assessment = models.ForeignKey(
+        ManualDeliveryAssessment, on_delete=models.PROTECT, related_name="events"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="manual_delivery_assessment_events",
+    )
+    action = models.CharField(max_length=20, choices=[
+        ("requested", "Requested"), ("approved", "Approved"),
+        ("rejected", "Rejected"), ("accepted", "Accepted"),
+        ("cancelled", "Cancelled"),
+    ])
+    detail = models.CharField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Manual delivery assessment events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Manual delivery assessment events cannot be deleted.")
+
 
 class DeliveryQuote(models.Model):
     """Immutable, customer-specific snapshot of a server-calculated seller delivery quote."""
