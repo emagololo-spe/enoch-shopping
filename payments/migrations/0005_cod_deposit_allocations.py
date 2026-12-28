@@ -60,11 +60,11 @@ def validate_legacy_reconciliations(apps, schema_editor):
         if problems:
             errors.append(f"reconciliation {item.pk}: " + "; ".join(problems))
     if errors:
-        preview = "\\n".join(errors[:25])
-        extra = f"\\n... and {len(errors) - 25} more." if len(errors) > 25 else ""
+        preview = "\n".join(errors[:25])
+        extra = f"\n... and {len(errors) - 25} more." if len(errors) > 25 else ""
         raise RuntimeError(
             "COD allocation migration stopped before schema changes because legacy "
-            "financial records need manual review:\\n" + preview + extra
+            "financial records need manual review:\n" + preview + extra
         )
 
 
