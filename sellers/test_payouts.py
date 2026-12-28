@@ -63,7 +63,7 @@ class SellerPayoutAPITests(APITestCase):
             currency="UGX", stock_quantity=1,
         )
         order = Order.objects.create(
-            user=buyer, status=Order.Status.PAID, currency="UGX",
+            user=buyer, status=Order.Status.DELIVERED, currency="UGX",
             subtotal=Decimal("1000.00"), total=Decimal("1000.00"),
         )
         return OrderItem.objects.create(
@@ -74,8 +74,7 @@ class SellerPayoutAPITests(APITestCase):
     def test_seller_can_request_only_available_approved_balance(self):
         response = self.client.post(
             "/api/sellers/payouts/",
-            {"amount": "900.00", "currency": "UGX", "payout_method": "mobile_money",
-             "destination_reference": "******1234"},
+            {"amount": "900.00", "currency": "UGX"},
             format="json", HTTP_IDEMPOTENCY_KEY="payout-request-001",
         )
         self.assertEqual(response.status_code, 201)
