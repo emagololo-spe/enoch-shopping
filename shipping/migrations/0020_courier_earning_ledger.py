@@ -33,7 +33,7 @@ class Migration(migrations.Migration):
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("source_type", models.CharField(choices=[("fleet", "ETG fleet assignment"), ("independent", "Independent courier job")], max_length=16)),
-                ("transport_mode", models.CharField(choices=[("motorcycle", "Motorcycle"), ("bicycle", "Bicycle"), ("car", "Car"), ("van", "Van"), ("walking", "Walking")], max_length=16)),
+                ("transport_mode", models.CharField(max_length=32)),
                 ("currency", models.CharField(blank=True, max_length=3)),
                 ("amount", models.DecimalField(blank=True, decimal_places=2, max_digits=14, null=True)),
                 ("payment_reference", models.CharField(blank=True, max_length=160)),
