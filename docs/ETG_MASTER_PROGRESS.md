@@ -4411,3 +4411,16 @@ reconciliation and owner approval are complete.
 - Priority order is core trust/commerce/finance/delivery/low-data readiness first; Uganda discovery and merchant growth next; regional/cross-border and live commerce after operational readiness; advanced agent-commerce and AR/3D last.
 - This is a documented requirements expansion, not an implementation claim. The new features remain planned until code, tests, security/privacy review, exact-commit CI and any external provider/market approvals are complete.
 - Existing ETG and Enock Shopping login arrangements remain unchanged. AI purchase confirmation, Finance maker/checker controls, no-real-money-without-approval, and no production changes remain mandatory.
+
+
+## ETG dashboard — Group Command Centre enhancement (2026-12-29)
+
+- Added a staff-only **Group Command Centre** section to `storefront/templates/storefront/etg_dashboard.html`.
+- It links to existing Business OS, Strategic Objectives, People & HR, Finance Control, Finance Operations, Logistics Operations and Marketing & Growth workspaces.
+- Product Governance is shown only to superusers; System Health & Quality is shown only when the existing `can_view_health_centre` permission context allows it.
+- The section is hidden from non-staff visitors and does not change authentication, credentials, login routes, user models or Enock Shopping's separate workspace/login experience.
+- Kept the original ETG dashboard structure and product tiles, including the Enock Shopping entry. Changed the stale fixed division count label to a neutral products/divisions/initiatives label because the tile count is not the same as the canonical product registry.
+- Responsive layout added for desktop/tablet/mobile.
+- Commit: `539805be3ce8703b6783cdfc4ebd252b946508d3`.
+- CI run for this exact commit: queued at last check (run 52411604864); do not claim tests passed until it completes.
+- No production deployment, migration or payment activation performed.
