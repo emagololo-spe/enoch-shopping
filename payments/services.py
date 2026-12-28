@@ -30,8 +30,16 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
         and payment.currency.upper() == order.currency.upper()
     ):
         raise DjangoValidationError("Payment does not exactly match the order.")
-    if order.status not in {Order.Status.PENDING, Order.Status.PAID}:
-        raise DjangoValidationError("The order is no longer payable.")
+    cod_delivery_reconciliation = False
+    if order.payment_method == "cash_on_delivery" and order.status == Order.Status.DELIVERED:
+        from shipping.models import Shipment
+        shipment = Shipment.objects.filter(order=order, status=Shipment.Status.DELIVERED).first()
+        cod_delivery_reconciliation = bool(
+            shipment and hasattr(shipment, "delivery_proof")
+            and payment.provider == "cash_on_delivery"
+        )
+    if order.status not in {Order.Status.PENDING, Order.Status.PAID} and not cod_delivery_reconciliation:
+        raise DjangoValidationError("The order is no longer payable through this confirmation path.")
 
     payment.status = Payment.Status.SUCCEEDED
     # Retain only an allowlisted status label; never persist raw provider
