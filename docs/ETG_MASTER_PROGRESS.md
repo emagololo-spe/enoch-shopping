@@ -4231,3 +4231,10 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Latest branch head at this documentation update: `b99f5b6d4976e7dd6fb768c6299ba8469e021f4b`.
 - Latest exact-head CI has not yet been confirmed successful. Several GitHub Actions runs remain in progress; do not treat older commit CI as proof for this head.
 - No migration was applied. The migration still requires a rehearsal on a disposable/restored database with representative legacy records and PostgreSQL concurrency testing before production approval.
+
+
+## COD allocation migration preflight update (2026-12-29)
+- Added a pre-schema migration validation pass to `payments.0005_cod_deposit_allocations`.
+- The preflight checks legacy deposit links, positive and bounded amounts, currency consistency, provider and statement evidence, deposit status, and reconciliation decision-state evidence. Inconsistent records stop the migration with a bounded list of affected IDs before the schema alteration/backfill.
+- Commit: `831632d040ae7f02ed7a9eb5e0375f532d70a98f`.
+- Exact-head CI and migration rehearsal remain outstanding; do not apply this migration to the tracked legacy SQLite database or production.
