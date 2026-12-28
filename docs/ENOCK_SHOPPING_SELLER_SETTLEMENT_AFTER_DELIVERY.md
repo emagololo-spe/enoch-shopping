@@ -145,3 +145,16 @@ These endpoints record a Finance verification decision and provider-issued recip
 - Seller and courier provider disbursement APIs, callback authentication, status reconciliation and automated receipts.
 - Automated refund/dispute holds beyond the existing seller commission/refund controls.
 - Production migration, real transfers and deployment remain disabled pending owner approval.
+
+## Courier earning ledger foundation — implemented, not a live payout
+
+- Added owner-approved, effective-dated per-delivery rates by transport mode and currency. A rate cannot be active without a separate approver and approval timestamp; the creator cannot approve their own rate.
+- Added one immutable courier earning snapshot per shipment, bound to the actual fleet assignment or accepted independent courier job and the immutable delivery-proof record.
+- The authoritative shipment transition now attempts to create the earning after delivery proof and DELIVERED state are committed in the same transaction, before fleet assignments are released.
+- The service requires an active assigned courier, matching active approved rate and exact successful order payment (amount, currency, customer and order). Missing payment reconciliation or rate places the earning on hold rather than paying or guessing.
+- Added append-only earning events and read-only Django admin visibility.
+- Added courier-only GET /api/shipping/courier/earnings/; each courier sees only their own earning records and a clear notice that an earning is not proof of payout.
+- Duplicate delivery calls cannot create a second earning because the shipment relation is one-to-one and the service is idempotent.
+- The earning service does not initiate transfers, mark earnings paid, or create a carrier payment journal. Finance review, separate carrier payable posting, verified payout destination checks at approval/settlement, and provider disbursement remain future work.
+- COD orders without a matching successful central Payment record remain on hold; no assumed cash collection is treated as ETG-reconciled money.
+- New migration shipping.0020_courier_earning_ledger.py is not applied to any database.
