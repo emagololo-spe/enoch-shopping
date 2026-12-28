@@ -194,3 +194,10 @@ These endpoints record a Finance verification decision and provider-issued recip
 - The courier, delivery-recording actor, rate creator and rate approver cannot resolve the hold. A required Finance note is recorded in append-only earning and Finance audit events.
 - COD is explicitly rejected by this endpoint. A courier statement or manually entered receipt is not proof of central collection. COD needs a separately designed cash-remittance, bank-deposit reconciliation and two-person Finance approval workflow before any Payment success or courier earning release.
 - No new migration is required for this service/API change. No COD cash has been accepted, no provider transfer initiated and no production database changed.
+## Cash-on-delivery exception
+
+COD orders follow a separate central-remittance workflow; delivery QR/OTP proves delivery only. The courier submits an immutable cash declaration, Finance records the deposit against an owner-configured central-account alias, a different Finance user requests the exact match, and an independent Finance supervisor approves it against statement evidence. Only that approval creates the COD Payment and calls the shared payment-confirmation service. Partial or mismatched amounts remain in exception review.
+
+COD courier earnings remain held until the successful Payment is linked to an approved COD reconciliation. Finance must then separately resolve the earning hold, review the earning and record the payout with evidence. Seller proceeds remain subject to the existing seller-specific Finance review and settlement controls.
+
+Current COD APIs and models are a guarded foundation, not a bank integration. The destination allowlist is empty by default; no COD deposit can be recorded until ETG configures verified central-account aliases. The bank/provider statement is not automatically fetched, and no payout is sent by these workflows.
