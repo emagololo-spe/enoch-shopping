@@ -781,6 +781,157 @@ class LedgerTrialBalanceView(StaffAPIView):
 
 
 
+
+class DeliveryCostDiscoveryView(StaffAPIView):
+    """Read-only source discovery for delivery fees and courier costs; never creates allocations."""
+
+    etg_sensitive_action = True
+
+    def get(self, request):
+        from shipping.models import CourierEarning, OrderDeliveryLeg, Shipment
+
+        try:
+            limit = int(request.query_params.get("limit", "100"))
+        except (TypeError, ValueError):
+            return Response({"detail": "Limit must be an integer between 1 and 200."}, status=400)
+        if limit < 1 or limit > 200:
+            return Response({"detail": "Limit must be between 1 and 200."}, status=400)
+
+        legs = list(
+            OrderDeliveryLeg.objects.select_related("order", "seller", "seller__user")
+            .order_by("-created_at", "-pk")[:limit]
+        )
+        earnings = list(
+            CourierEarning.objects.select_related("shipment", "courier_user", "rate", "delivery_proof")
+            .order_by("-created_at", "-pk")[:limit]
+        )
+        leg_rows = []
+        earning_rows = []
+        discrepancies = []
+        totals = {}
+
+        def bucket(currency):
+            return totals.setdefault(currency, {
+                "delivery_fee_source_total": ZERO,
+                "courier_earning_source_total": ZERO,
+                "approved_courier_cost": ZERO,
+                "paid_courier_cost": ZERO,
+                "delivery_legs": 0,
+                "courier_earnings": 0,
+            })
+
+        def journal_check(reference, currency, amount, side):
+            journal = JournalEntry.objects.filter(reference=reference).prefetch_related("lines").first()
+            if journal is None:
+                return "missing", ["missing_journal"]
+            lines = list(journal.lines.all())
+            debits = sum((line.debit for line in lines), ZERO)
+            credits = sum((line.credit for line in lines), ZERO)
+            issues = []
+            if journal.status != JournalEntry.Status.POSTED:
+                issues.append("journal_not_posted")
+            if journal.currency != currency:
+                issues.append("currency_mismatch")
+            if debits != credits:
+                issues.append("journal_unbalanced")
+            if (debits if side == "debit" else credits) != amount:
+                issues.append("amount_mismatch")
+            return journal.status, issues
+
+        for leg in legs:
+            order = leg.order
+            payments_confirmed = Payment.objects.filter(
+                order_id=order.pk, status=Payment.Status.SUCCEEDED,
+            ).exists()
+            reference = f"AUTO-DELIVERY-FEE-ORDER-{order.pk}"
+            journal_status, issues = journal_check(reference, leg.currency, order.shipping_fee, "credit")
+            shipment = Shipment.objects.filter(order_id=order.pk).first()
+            row = {
+                "delivery_leg_id": leg.pk, "order_id": order.pk,
+                "seller": leg.seller.store_name, "currency": leg.currency,
+                "delivery_fee": format(leg.fee, ".2f"),
+                "order_payment_confirmed": payments_confirmed,
+                "delivery_fee_journal_reference": reference,
+                "delivery_fee_journal_status": journal_status,
+                "shipment_id": shipment.pk if shipment else None,
+                "shipment_status": shipment.status if shipment else "missing",
+                "mapping_status": "shipment_available" if shipment else "no_shipment",
+            }
+            if not payments_confirmed:
+                issues.append("order_payment_not_confirmed")
+            if shipment is None:
+                issues.append("shipment_missing")
+            if issues:
+                discrepancies.append({"source_type": "delivery_leg", "source_id": leg.pk, "issues": issues})
+            leg_rows.append(row)
+            values = bucket(leg.currency)
+            values["delivery_fee_source_total"] += leg.fee
+            values["delivery_legs"] += 1
+
+        for earning in earnings:
+            reference = f"AUTO-COURIER-EARNING-{earning.pk}-ACCRUAL"
+            settlement_reference = f"AUTO-COURIER-EARNING-{earning.pk}-SETTLEMENT"
+            amount = earning.amount or ZERO
+            accrual_status, accrual_issues = journal_check(reference, earning.currency, amount, "credit") if amount > 0 and earning.currency else ("not_ready", ["earning_not_approved"])
+            settlement_status = "not_applicable"
+            settlement_issues = []
+            if earning.status == CourierEarning.Status.PAID:
+                settlement_status, settlement_issues = journal_check(settlement_reference, earning.currency, amount, "debit")
+            payment_confirmed = bool(earning.payment_reference and earning.payment_amount and earning.payment_amount > 0)
+            row = {
+                "earning_id": earning.pk, "shipment_id": earning.shipment_id,
+                "order_id": earning.shipment.order_id,
+                "courier": earning.courier_user.username,
+                "currency": earning.currency or None,
+                "amount": format(amount, ".2f") if amount else None,
+                "status": earning.status,
+                "payment_snapshot_present": payment_confirmed,
+                "accrual_journal_status": accrual_status,
+                "settlement_journal_status": settlement_status,
+            }
+            issues = list(accrual_issues) + list(settlement_issues)
+            if earning.shipment.status != Shipment.Status.DELIVERED or not earning.delivery_proof_id:
+                issues.append("delivery_proof_or_delivered_status_missing")
+            if not Payment.objects.filter(
+                order_id=earning.shipment.order_id, status=Payment.Status.SUCCEEDED,
+            ).exists():
+                issues.append("order_payment_not_confirmed")
+            if issues:
+                discrepancies.append({"source_type": "courier_earning", "source_id": earning.pk, "issues": sorted(set(issues))})
+            earning_rows.append(row)
+            if earning.currency:
+                values = bucket(earning.currency)
+                values["courier_earning_source_total"] += amount
+                if earning.status in (CourierEarning.Status.APPROVED, CourierEarning.Status.PAID):
+                    values["approved_courier_cost"] += amount
+                if earning.status == CourierEarning.Status.PAID:
+                    values["paid_courier_cost"] += amount
+                values["courier_earnings"] += 1
+
+        summary = []
+        for currency, values in sorted(totals.items()):
+            summary.append({
+                "currency": currency,
+                **{key: format(value, ".2f") if isinstance(value, Decimal) else value for key, value in values.items()},
+                "provisional_unallocated_fee": format(values["delivery_fee_source_total"] - values["approved_courier_cost"], ".2f"),
+            })
+        return Response({
+            "read_only": True,
+            "basis": "Bounded source-record discovery only. Delivery legs and courier earnings are not allocated to each other by inference.",
+            "limits": {"requested": limit, "delivery_legs_returned": len(leg_rows), "courier_earnings_returned": len(earning_rows)},
+            "summary_by_currency": summary,
+            "delivery_legs": leg_rows,
+            "courier_earnings": earning_rows,
+            "discrepancies": discrepancies,
+            "limitations": [
+                "No delivery-leg-to-courier allocation is created or inferred.",
+                "Order-level delivery contribution is not calculated; the provisional unallocated fee is a source-total difference only.",
+                "Delivery-fee journal amount is checked against the order shipping total; multi-leg journal coverage requires a separate order-level aggregate review.",
+                "This report does not verify external bank/mobile-money statements or execute transfers.",
+            ],
+        })
+
+
 class LedgerReconciliationView(StaffAPIView):
     etg_sensitive_action = True
     """Read-only source-to-ledger checks for marketplace financial events."""
