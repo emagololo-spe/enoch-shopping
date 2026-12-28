@@ -4155,3 +4155,10 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - COD courier earning hold resolution now additionally requires the payment to link to an approved CODReconciliation. A manually created/succeeded Payment or courier cash claim alone cannot release it.
 - Added service-flow tests for assigned courier checks, approved destination allowlisting, exact central deposit reconciliation, payment confirmation and preserving the delivered order state.
 - Remaining: full CI on the latest commit, bank statement API/import, deposit reversals/partial/multi-order exception workflows, and explicit owner approval before any production migration or COD activation.
+### COD reconciliation security and Finance queue refinements
+- Finance COD deposit/reconciliation routes are grouped under `/api/admin/group-finance/`; the courier declaration remains under `/api/payments/cod/declarations/`.
+- Finance queue now returns pending reconciliations plus unallocated courier declarations and central deposits, so partial/mismatched cash reports remain visible for manual exception handling.
+- Shared payment confirmation now rejects COD payments unless the order is delivered with proof and the exact payment is linked to an approved reconciliation. The idempotent COD path repeats the reconciliation/delivery checks.
+- COD commission posting uses the existing `cod_delivered` eligibility event; seller notifications identify reconciled COD after delivery instead of telling sellers to prepare already-delivered orders.
+- Declaration and central-deposit records also create append-only ETG Finance audit events. Timestamp checks prevent future collection/deposit records and deposits predating cash collection.
+- Latest migration consistency check passed on commit `7d2bf37...`; full automated tests have been running in GitHub Actions. Later route/security/audit refinements have new CI runs queued or in progress; do not mark the COD workflow fully validated until the latest branch head passes.
