@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import DeliveryPartnerApplication, OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
+from .models import DeliveryPartnerApplication, OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ManualDeliveryAssessment, ManualDeliveryAssessmentEvent, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 
 
 @admin.register(ShippingZone)
@@ -273,6 +273,40 @@ class DeliveryPartnerApplicationAdmin(admin.ModelAdmin):
     list_filter = ["status", "transport_mode", "submitted_at"]
     search_fields = ["full_name", "phone", "service_area", "user__username"]
     readonly_fields = ["user", "full_name", "phone", "transport_mode", "service_area", "licence_number", "vehicle_registration", "terms_accepted", "submitted_at", "reviewed_by", "reviewed_at", "review_note"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ManualDeliveryAssessment)
+class ManualDeliveryAssessmentAdmin(admin.ModelAdmin):
+    list_display = ["id", "customer", "seller", "status", "currency_snapshot", "fee_snapshot", "created_at", "expires_at"]
+    list_filter = ["status", "currency_snapshot", "created_at"]
+    search_fields = ["customer__username", "seller__store_name", "address_snapshot"]
+    readonly_fields = tuple(field.name for field in ManualDeliveryAssessment._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ManualDeliveryAssessmentEvent)
+class ManualDeliveryAssessmentEventAdmin(admin.ModelAdmin):
+    list_display = ["assessment", "action", "actor", "created_at"]
+    list_filter = ["action", "created_at"]
+    search_fields = ["assessment__customer__username", "assessment__seller__store_name", "actor__username"]
+    readonly_fields = tuple(field.name for field in ManualDeliveryAssessmentEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
