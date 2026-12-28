@@ -1325,7 +1325,7 @@ class ProviderConfigurationSafetyTests(TestCase):
 
         self.assertEqual(provider._token(), "sandbox-token")
         kwargs = request.call_args.kwargs
-        self.assertIsNone(kwargs["payload"])
+        self.assertIsNone(kwargs.get("payload"))
         self.assertEqual(kwargs["headers"]["X-Target-Environment"], "sandbox")
         self.assertEqual(kwargs["headers"]["Ocp-Apim-Subscription-Key"], "sandbox-subscription")
 
