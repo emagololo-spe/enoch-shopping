@@ -920,3 +920,195 @@ class CourierPayoutDestination(models.Model):
 
     def __str__(self):
         return f"{self.user.username} — courier payout destination ({self.status})"
+
+
+class CourierEarningRate(models.Model):
+    """Owner-approved per-delivery courier compensation rate."""
+
+    class TransportMode(models.TextChoices):
+        MOTORCYCLE = "motorcycle", "Motorcycle"
+        BICYCLE = "bicycle", "Bicycle"
+        CAR = "car", "Car"
+        VAN = "van", "Van"
+        WALKING = "walking", "Walking"
+
+    transport_mode = models.CharField(max_length=16, choices=TransportMode.choices)
+    currency = models.CharField(max_length=3, default="UGX")
+    amount_per_delivery = models.DecimalField(max_digits=14, decimal_places=2)
+    effective_from = models.DateField(default=timezone.localdate)
+    effective_until = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="created_courier_earning_rates",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="approved_courier_earning_rates",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["transport_mode", "currency", "-effective_from"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount_per_delivery__gt=0), name="ship_courier_rate_positive"),
+            models.UniqueConstraint(
+                fields=["transport_mode", "currency", "effective_from"],
+                name="ship_courier_rate_effective_unique",
+            ),
+        ]
+
+    def clean(self):
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isascii() or not self.currency.isalpha():
+            raise ValidationError({"currency": "Use an uppercase three-letter currency code."})
+        if self.amount_per_delivery is None or self.amount_per_delivery <= 0:
+            raise ValidationError({"amount_per_delivery": "Courier rate must be greater than zero."})
+        if self.effective_until and self.effective_until < self.effective_from:
+            raise ValidationError({"effective_until": "Rate end date cannot precede its start date."})
+        if self.is_active and not (self.approved_by_id and self.approved_at):
+            raise ValidationError("Only a rate with independent approval evidence can be active.")
+        if self.approved_by_id and self.approved_by_id == self.created_by_id:
+            raise ValidationError("The rate creator cannot approve their own rate.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.transport_mode} — {self.currency} {self.amount_per_delivery}/delivery"
+
+
+class CourierEarning(models.Model):
+    """One immutable earning snapshot per delivered shipment and assigned courier."""
+
+    class SourceType(models.TextChoices):
+        FLEET = "fleet", "ETG fleet assignment"
+        INDEPENDENT = "independent", "Independent courier job"
+
+    class Status(models.TextChoices):
+        ON_HOLD = "on_hold", "On hold — reconciliation required"
+        PENDING_REVIEW = "pending_review", "Awaiting Finance review"
+        APPROVED = "approved", "Approved for payout"
+        PAID = "paid", "Paid"
+        CANCELLED = "cancelled", "Cancelled"
+
+    shipment = models.OneToOneField(
+        Shipment, on_delete=models.PROTECT, related_name="courier_earning"
+    )
+    courier_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="enock_courier_earnings",
+    )
+    source_type = models.CharField(max_length=16, choices=SourceType.choices)
+    fleet_assignment = models.ForeignKey(
+        ShipmentAssignment, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="courier_earnings",
+    )
+    dispatch_job = models.ForeignKey(
+        CourierDispatchJob, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="courier_earnings",
+    )
+    delivery_proof = models.OneToOneField(
+        DeliveryProof, on_delete=models.PROTECT, related_name="courier_earning"
+    )
+    rate = models.ForeignKey(
+        CourierEarningRate, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="earnings",
+    )
+    transport_mode = models.CharField(max_length=16, choices=CourierEarningRate.TransportMode.choices)
+    currency = models.CharField(max_length=3, blank=True)
+    amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    payment_reference = models.CharField(max_length=160, blank=True)
+    payment_amount = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ON_HOLD, db_index=True)
+    hold_reason = models.CharField(max_length=240, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["courier_user", "status", "created_at"], name="ship_courier_earn_user_idx"),
+            models.Index(fields=["status", "currency"], name="ship_courier_earn_status_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(source_type="fleet", fleet_assignment__isnull=False, dispatch_job__isnull=True)
+                    | models.Q(source_type="independent", fleet_assignment__isnull=True, dispatch_job__isnull=False)
+                ),
+                name="ship_courier_earning_one_source",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="on_hold")
+                    | models.Q(rate__isnull=False, amount__gt=0, currency__gt="", payment_reference__gt="")
+                ),
+                name="ship_courier_earning_ready_complete",
+            ),
+        ]
+
+    def clean(self):
+        if bool(self.fleet_assignment_id) == bool(self.dispatch_job_id):
+            raise ValidationError("A courier earning must reference exactly one fleet assignment or independent job.")
+        if self.source_type == self.SourceType.FLEET and self.fleet_assignment_id:
+            if self.fleet_assignment.shipment_id != self.shipment_id:
+                raise ValidationError("Fleet assignment must belong to this shipment.")
+            if self.fleet_assignment.driver.user_id != self.courier_user_id:
+                raise ValidationError("Courier account must match the assigned fleet driver.")
+        if self.source_type == self.SourceType.INDEPENDENT and self.dispatch_job_id:
+            if self.dispatch_job.shipment_id != self.shipment_id:
+                raise ValidationError("Independent courier job must belong to this shipment.")
+            if self.dispatch_job.accepted_by.user_id != self.courier_user_id:
+                raise ValidationError("Courier account must match the accepted independent job.")
+        if self.delivery_proof_id and self.delivery_proof.shipment_id != self.shipment_id:
+            raise ValidationError("Delivery proof must belong to this shipment.")
+        if self.status != self.Status.ON_HOLD and not all((
+            self.rate_id, self.amount and self.amount > 0,
+            self.currency, self.payment_reference,
+        )):
+            raise ValidationError("A payable courier earning requires an approved rate and verified payment snapshot.")
+        if self.rate_id and (
+            self.rate.transport_mode != self.transport_mode
+            or self.rate.currency != self.currency
+            or self.rate.amount_per_delivery != self.amount
+        ):
+            raise ValidationError("Courier earning must match its immutable approved rate snapshot.")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Courier earning snapshots are immutable; use the Finance workflow.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Courier earning records cannot be deleted.")
+
+    def __str__(self):
+        return f"Courier earning for shipment #{self.shipment_id} ({self.status})"
+
+
+class CourierEarningEvent(models.Model):
+    """Append-only operational and Finance history for a courier earning."""
+
+    earning = models.ForeignKey(CourierEarning, on_delete=models.PROTECT, related_name="events")
+    action = models.CharField(max_length=32)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="courier_earning_events",
+    )
+    detail = models.CharField(max_length=500, blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Courier earning events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Courier earning events cannot be deleted.")
