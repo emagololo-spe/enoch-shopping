@@ -971,3 +971,49 @@ class ManualDeliveryAssessmentCheckoutTests(APITestCase):
         response = self.checkout()
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Order.objects.count(), 0)
+
+
+class ManualDeliveryAssessmentCustomerLifecycleTests(ManualDeliveryAssessmentCheckoutTests):
+    def test_customer_can_list_only_own_assessments_with_status_and_events(self):
+        from django.urls import reverse
+        from shipping.models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        other = type(self.customer).objects.create_user(username="other-manual-customer")
+        foreign = ManualDeliveryAssessment.objects.create(
+            customer=other, seller=self.seller, delivery_location=self.location,
+            address_snapshot="Other private address",
+        )
+        ManualDeliveryAssessmentEvent.objects.create(
+            assessment=self.assessment, actor=self.customer,
+            action="requested", detail="Request submitted by customer.",
+        )
+        response = self.client.get(reverse("manual-delivery-assessment-create"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row["assessment_id"] for row in response.data], [self.assessment.pk])
+        self.assertNotIn(foreign.pk, [row["assessment_id"] for row in response.data])
+        self.assertEqual(response.data[0]["events"][0]["action"], "requested")
+
+    def test_customer_can_cancel_pending_assessment_and_event_is_recorded(self):
+        from django.urls import reverse
+        from shipping.models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        pending = ManualDeliveryAssessment.objects.create(
+            customer=self.customer, seller=self.seller,
+            delivery_location=self.location, address_snapshot=self.location.address,
+        )
+        response = self.client.post(
+            reverse("manual-delivery-assessment-cancel", kwargs={"assessment_id": pending.pk}),
+            {}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, ManualDeliveryAssessment.Status.CANCELLED)
+        self.assertEqual(
+            ManualDeliveryAssessmentEvent.objects.filter(assessment=pending, action="cancelled").count(), 1
+        )
+
+    def test_customer_cannot_cancel_an_assessment_after_accepting_it(self):
+        from django.urls import reverse
+        response = self.client.post(
+            reverse("manual-delivery-assessment-cancel", kwargs={"assessment_id": self.assessment.pk}),
+            {}, format="json",
+        )
+        self.assertEqual(response.status_code, 409)
