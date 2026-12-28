@@ -988,6 +988,73 @@ class CODCashServiceFlowTests(TestCase):
                 )
 
 
+    def _create_pending_cod_reconciliation(self, suffix):
+        from django.test import override_settings
+        from .cod_services import create_cod_reconciliation, record_cod_central_deposit, submit_cod_cash_declaration
+
+        declaration = submit_cod_cash_declaration(
+            shipment_id=self.shipment.pk, courier=self.courier,
+            amount=self.order.total, currency="UGX", collected_at=timezone.now(),
+            evidence_reference=f"COD-DECL-{suffix}",
+        )
+        with override_settings(ETG_COD_APPROVED_DESTINATION_CODES=("ETG-CENTRAL-UGX",)):
+            deposit = record_cod_central_deposit(
+                actor=self.cashier, provider="bank",
+                provider_reference=f"COD-DEPOSIT-{suffix}",
+                destination_code="ETG-CENTRAL-UGX", amount=self.order.total,
+                currency="UGX", deposited_at=timezone.now(),
+                statement_evidence_reference=f"BANK-STATEMENT-{suffix}",
+            )
+            reconciliation = create_cod_reconciliation(
+                actor=self.requester, declaration_id=declaration.pk,
+                deposit_id=deposit.pk,
+            )
+        return reconciliation
+
+    def test_reconciliation_cannot_be_rejected_after_any_allocation_is_approved(self):
+        from django.test import override_settings
+        from django.core.exceptions import ValidationError
+        from .cod_services import decide_cod_deposit_allocation, reject_cod_reconciliation
+
+        reconciliation = self._create_pending_cod_reconciliation("APPROVED-ALLOC")
+        allocation = reconciliation.allocations.get()
+        with override_settings(ETG_COD_APPROVED_DESTINATION_CODES=("ETG-CENTRAL-UGX",)):
+            decide_cod_deposit_allocation(
+                allocation_id=allocation.pk, actor=self.allocation_approver,
+                decision="approve", note="Bank statement independently verified.",
+            )
+            with self.assertRaises(ValidationError):
+                reject_cod_reconciliation(
+                    reconciliation_id=reconciliation.pk,
+                    actor=User.objects.create_user(
+                        username="cod-reject-after-alloc", email="cod-reject-after-alloc@example.test"
+                    ),
+                    note="Attempt to reject after approval.",
+                )
+        reconciliation.refresh_from_db()
+        self.assertEqual(reconciliation.status, reconciliation.Status.PENDING)
+        self.assertEqual(allocation.__class__.objects.get(pk=allocation.pk).status, "approved")
+
+    def test_allocation_cannot_be_decided_after_reconciliation_rejection(self):
+        from django.core.exceptions import ValidationError
+        from .cod_services import decide_cod_deposit_allocation, reject_cod_reconciliation
+
+        reconciliation = self._create_pending_cod_reconciliation("REJECTED-RECON")
+        allocation = reconciliation.allocations.get()
+        reject_cod_reconciliation(
+            reconciliation_id=reconciliation.pk,
+            actor=User.objects.create_user(
+                username="cod-independent-reject", email="cod-independent-reject@example.test"
+            ),
+            note="Supporting bank evidence did not reconcile.",
+        )
+        with self.assertRaises(ValidationError):
+            decide_cod_deposit_allocation(
+                allocation_id=allocation.pk, actor=self.allocation_approver,
+                decision="approve", note="Late approval must be blocked.",
+            )
+
+
 class CODDepositReversalTests(TestCase):
     def setUp(self):
         from shipping.models import Shipment
