@@ -31,10 +31,25 @@ class CustomerDeliveryLocation(models.Model):
         if (self.latitude is None) != (self.longitude is None):
             raise ValidationError("Latitude and longitude must be supplied together.")
         if self.latitude is not None:
-            if not Decimal("-90") <= self.latitude <= Decimal("90"):
+            # Model fields may hold raw strings before the first save().
+            # Normalize them so direct ORM and serializer creation behave alike.
+            try:
+                latitude = Decimal(str(self.latitude))
+                longitude = Decimal(str(self.longitude))
+            except (TypeError, ValueError, ArithmeticError):
+                raise ValidationError({
+                    "coordinates": "Latitude and longitude must be valid decimal numbers."
+                })
+            if not latitude.is_finite() or not longitude.is_finite():
+                raise ValidationError({
+                    "coordinates": "Latitude and longitude must be finite numbers."
+                })
+            if not Decimal("-90") <= latitude <= Decimal("90"):
                 raise ValidationError({"latitude": "Latitude must be between -90 and 90."})
-            if not Decimal("-180") <= self.longitude <= Decimal("180"):
+            if not Decimal("-180") <= longitude <= Decimal("180"):
                 raise ValidationError({"longitude": "Longitude must be between -180 and 180."})
+            self.latitude = latitude
+            self.longitude = longitude
             if not self.gps_consent:
                 raise ValidationError({"gps_consent": "Explicit consent is required to store GPS coordinates."})
             if not self.gps_consent_at:
