@@ -101,7 +101,29 @@ class CODReconciliationQueueView(APIView):
 
     def get(self, request):
         qs = CODReconciliation.objects.select_related("declaration", "deposit").order_by("-created_at")[:100]
-        return Response([_reconciliation_data(item) for item in qs])
+        declarations = CODCashDeclaration.objects.filter(
+            reconciliation__isnull=True
+        ).select_related("order", "shipment", "courier").order_by("-submitted_at")[:100]
+        deposits = CODDeposit.objects.filter(
+            reconciliation__isnull=True
+        ).select_related("recorded_by").order_by("-deposited_at")[:100]
+        return Response({
+            "reconciliations": [_reconciliation_data(item) for item in qs],
+            "unmatched_declarations": [
+                {"id": item.pk, "order_id": item.order_id, "shipment_id": item.shipment_id,
+                 "courier_id": item.courier_id, "declared_amount": str(item.declared_amount),
+                 "expected_order_total": str(item.expected_order_total), "currency": item.currency,
+                 "submitted_at": item.submitted_at, "evidence_reference": item.evidence_reference}
+                for item in declarations
+            ],
+            "unallocated_deposits": [
+                {"id": item.pk, "provider": item.provider, "provider_reference": item.provider_reference,
+                 "destination_code": item.destination_code, "amount": str(item.amount),
+                 "currency": item.currency, "recorded_by_id": item.recorded_by_id,
+                 "deposited_at": item.deposited_at, "statement_evidence_reference": item.statement_evidence_reference}
+                for item in deposits
+            ],
+        })
 
     def post(self, request):
         data = CODReconciliationInput(data=request.data)
