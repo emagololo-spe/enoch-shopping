@@ -19,6 +19,12 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
     order = Order.objects.select_for_update().get(pk=order.pk)
 
     if payment.status == Payment.Status.SUCCEEDED:
+        if payment.provider == "cash_on_delivery":
+            from payments.models import CODReconciliation
+            if not CODReconciliation.objects.filter(
+                payment=payment, status=CODReconciliation.Status.APPROVED,
+            ).exists():
+                raise DjangoValidationError("A COD payment without an approved reconciliation cannot be treated as confirmed.")
         return payment
     if payment.status != Payment.Status.PENDING:
         raise DjangoValidationError("Only a pending payment can be confirmed.")
@@ -30,21 +36,22 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
         and payment.currency.upper() == order.currency.upper()
     ):
         raise DjangoValidationError("Payment does not exactly match the order.")
-    cod_delivery_reconciliation = False
-    if order.payment_method == "cash_on_delivery" and order.status == Order.Status.DELIVERED:
+    if order.payment_method == "cash_on_delivery":
         from payments.models import CODReconciliation
         from shipping.models import DeliveryProof, Shipment
         shipment = Shipment.objects.filter(order=order, status=Shipment.Status.DELIVERED).first()
-        cod_delivery_reconciliation = bool(
-            shipment
+        approved_reconciliation = CODReconciliation.objects.filter(
+            payment=payment, status=CODReconciliation.Status.APPROVED, approved_by=actor,
+        ).exists()
+        if not (
+            order.status == Order.Status.DELIVERED
+            and shipment
             and DeliveryProof.objects.filter(shipment=shipment).exists()
             and payment.provider == "cash_on_delivery"
-            and CODReconciliation.objects.filter(
-                payment=payment, status=CODReconciliation.Status.APPROVED,
-                approved_by=actor,
-            ).exists()
-        )
-    if order.status not in {Order.Status.PENDING, Order.Status.PAID} and not cod_delivery_reconciliation:
+            and approved_reconciliation
+        ):
+            raise DjangoValidationError("COD confirmation requires delivered proof and an independently approved reconciliation linked to this payment.")
+    elif order.status not in {Order.Status.PENDING, Order.Status.PAID}:
         raise DjangoValidationError("The order is no longer payable through this confirmation path.")
 
     payment.status = Payment.Status.SUCCEEDED
