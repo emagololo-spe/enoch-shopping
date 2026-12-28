@@ -515,7 +515,7 @@ class DeliveryTariff(models.Model):
             errors["currency"] = "Use a three-letter uppercase currency code, such as UGX."
         if self.effective_until and self.effective_until < self.effective_from:
             errors["effective_until"] = "The end date cannot be earlier than the start date."
-        for field in ("base_fee", "rate_per_km", "minimum_fee"):
+        for field in ("base_fee", "rate_per_km", "minimum_fee", "manual_address_fee"):
             value = getattr(self, field)
             if value is not None and value < 0:
                 errors[field] = "Tariff amounts cannot be negative."
