@@ -931,3 +931,189 @@ class CourierPayablePostingMap(models.Model):
 
     def __str__(self):
         return "Courier expense, payable and clearing posting map"
+
+
+
+class DisbursementInstruction(models.Model):
+    """Provider-neutral, maker-checker instruction; never stores raw destination data."""
+
+    class SourceKind(models.TextChoices):
+        SELLER_PAYOUT = "seller_payout", "Seller payout"
+        COURIER_EARNING = "courier_earning", "Courier earning"
+        PAYROLL_LINE = "payroll_line", "Payroll line"
+
+    class Status(models.TextChoices):
+        AWAITING_APPROVAL = "awaiting_approval", "Awaiting independent approval"
+        APPROVED = "approved", "Approved; not yet submitted"
+        SUBMITTED = "submitted", "Submitted to provider"
+        UNKNOWN = "unknown", "Provider outcome unknown; retries frozen"
+        SUCCEEDED = "succeeded", "Provider-confirmed success"
+        FAILED = "failed", "Provider-confirmed failure"
+        CANCELLED = "cancelled", "Cancelled before submission"
+
+    source_kind = models.CharField(max_length=24, choices=SourceKind.choices)
+    source_id = models.PositiveBigIntegerField()
+    source_reference = models.CharField(max_length=100)
+    amount = models.DecimalField(max_digits=14, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    currency = models.CharField(max_length=3)
+    provider = models.CharField(max_length=32)
+    recipient_reference = models.CharField(max_length=180)
+    recipient_masked = models.CharField(max_length=80)
+    recipient_verified_at = models.DateTimeField()
+    idempotency_key = models.CharField(max_length=100, unique=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.AWAITING_APPROVAL, db_index=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_disbursement_instructions")
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="approved_disbursement_instructions")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="submitted_disbursement_instructions")
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    provider_transaction_reference = models.CharField(max_length=180, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    failure_code = models.CharField(max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["source_kind", "source_id"], name="etg_disb_source_once"),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="etg_disb_amount_positive"),
+            models.CheckConstraint(condition=models.Q(currency__regex=r"^[A-Z]{3}$"), name="etg_disb_currency_iso"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="awaiting_approval", approved_by__isnull=True, approved_at__isnull=True)
+                    | models.Q(status__in=["approved", "submitted", "unknown", "succeeded", "failed", "cancelled"], approved_by__isnull=False, approved_at__isnull=False)
+                ),
+                name="etg_disb_approval_state",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status__in=["awaiting_approval", "approved", "cancelled"], submitted_by__isnull=True, submitted_at__isnull=True)
+                    | models.Q(status__in=["submitted", "unknown", "succeeded", "failed"], submitted_by__isnull=False, submitted_at__isnull=False)
+                ),
+                name="etg_disb_submission_state",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="succeeded", provider_transaction_reference__gt="", confirmed_at__isnull=False)
+                    | (~models.Q(status="succeeded") & models.Q(confirmed_at__isnull=True))
+                ),
+                name="etg_disb_success_evidence",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["status", "provider", "created_at"], name="etg_disb_status_provider_idx"),
+        ]
+
+    def clean(self):
+        self.currency = (self.currency or "").strip().upper()
+        if len(self.currency) != 3 or not self.currency.isascii() or not self.currency.isalpha():
+            raise ValidationError("Disbursement currency must be an uppercase three-letter code.")
+        if self.provider not in {"mtn_momo", "airtel_money"}:
+            raise ValidationError("Only explicitly supported mobile-money providers can be queued.")
+        if not self.recipient_reference.strip() or not self.recipient_masked.strip():
+            raise ValidationError("A verified opaque recipient reference and masked destination are required.")
+        if self.approved_by_id and self.approved_by_id == self.created_by_id:
+            raise ValidationError("The instruction creator cannot approve their own disbursement.")
+        if self.submitted_by_id and self.submitted_by_id in {self.created_by_id, self.approved_by_id}:
+            raise ValidationError("The disbursement sender must be independent of its creator and approver.")
+        if self.status == self.Status.UNKNOWN and not self.submitted_at:
+            raise ValidationError("An unknown provider outcome must have a submission record.")
+        if self.status == self.Status.SUCCEEDED and not (self.provider_transaction_reference.strip() and self.confirmed_at):
+            raise ValidationError("Provider-confirmed success requires a transaction reference and confirmation time.")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            old = type(self).objects.get(pk=self.pk)
+            protected = (
+                "source_kind", "source_id", "source_reference", "amount", "currency",
+                "provider", "recipient_reference", "recipient_masked",
+                "recipient_verified_at", "idempotency_key", "created_by_id",
+            )
+            if any(getattr(old, field) != getattr(self, field) for field in protected):
+                raise ValidationError("Disbursement source and recipient snapshots are immutable.")
+            if old.status in {self.Status.SUBMITTED, self.Status.UNKNOWN, self.Status.SUCCEEDED, self.Status.FAILED, self.Status.CANCELLED} and old.status != self.status:
+                allowed = {
+                    self.Status.SUBMITTED: {self.Status.UNKNOWN, self.Status.SUCCEEDED, self.Status.FAILED},
+                    self.Status.UNKNOWN: {self.Status.SUCCEEDED, self.Status.FAILED},
+                }
+                if self.status not in allowed.get(old.status, set()):
+                    raise ValidationError("This disbursement state cannot be reversed or retried.")
+        else:
+            if self.status != self.Status.AWAITING_APPROVAL:
+                raise ValidationError("New disbursement instructions must await independent approval.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Disbursement instructions cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.source_kind}:{self.source_id} — {self.amount} {self.currency} ({self.status})"
+
+
+class DisbursementAttempt(models.Model):
+    """Sanitised immutable record of one provider submission attempt."""
+
+    class Outcome(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted; awaiting provider result"
+        UNKNOWN = "unknown", "Unknown outcome; no retry permitted"
+        SUCCEEDED = "succeeded", "Provider-confirmed success"
+        FAILED = "failed", "Provider-confirmed failure"
+
+    instruction = models.ForeignKey(DisbursementInstruction, on_delete=models.PROTECT, related_name="attempts")
+    attempt_number = models.PositiveSmallIntegerField()
+    request_reference = models.CharField(max_length=100, unique=True)
+    request_fingerprint = models.CharField(max_length=64)
+    outcome = models.CharField(max_length=12, choices=Outcome.choices, default=Outcome.SUBMITTED)
+    provider_transaction_reference = models.CharField(max_length=180, blank=True, unique=True)
+    safe_provider_status = models.CharField(max_length=64, blank=True)
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="disbursement_attempts_started")
+    started_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["attempt_number"]
+        constraints = [
+            models.UniqueConstraint(fields=["instruction", "attempt_number"], name="etg_disb_attempt_number_once"),
+            models.CheckConstraint(condition=models.Q(attempt_number__gt=0), name="etg_disb_attempt_positive"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Disbursement attempts are immutable; append a new verified status event.")
+        if not self.request_fingerprint or len(self.request_fingerprint) != 64:
+            raise ValidationError("A SHA-256 request fingerprint is required.")
+        if self.outcome != self.Outcome.SUBMITTED:
+            raise ValidationError("A new provider attempt must begin in submitted state.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Disbursement attempts cannot be deleted.")
+
+
+class DisbursementEvent(models.Model):
+    """Append-only, non-secret audit trail for the disbursement state machine."""
+
+    instruction = models.ForeignKey(DisbursementInstruction, on_delete=models.PROTECT, related_name="events")
+    action = models.CharField(max_length=32)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="disbursement_events")
+    detail = models.CharField(max_length=500, blank=True)
+    safe_metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Disbursement events are append-only.")
+        if not isinstance(self.safe_metadata, dict):
+            raise ValidationError("Disbursement event metadata must be an object.")
+        allowed = {"provider_status", "http_status", "verification_result", "attempt_number"}
+        if set(self.safe_metadata) - allowed:
+            raise ValidationError("Disbursement event metadata contains unsupported fields.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Disbursement events cannot be deleted.")
