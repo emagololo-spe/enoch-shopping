@@ -90,6 +90,7 @@ class SellerPayoutListCreateView(APIView):
                 or requested_currency != existing.currency
                 or destination_profile.method != existing.payout_method
                 or destination_profile.masked_destination != existing.destination_reference
+                or destination_profile.verified_at != existing.destination_verified_at
             ):
                 return Response({"detail": "This Idempotency-Key was already used with different request details."}, status=409)
             return Response(SellerPayoutSerializer(existing).data, status=200)
@@ -151,6 +152,7 @@ class SellerPayoutListCreateView(APIView):
         payout = SellerPayout.objects.create(
             seller=seller, amount=amount, currency=currency,
             payout_method=method, destination_reference=destination,
+            destination_verified_at=destination_profile.verified_at,
             idempotency_key=key,
         )
         SellerPayoutEvent.objects.create(
