@@ -4190,3 +4190,5 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - [ ] Exact branch-head CI is not yet confirmed. The workflow run associated with the first migration commit is still running its automated test step; later implementation commits need their own exact-head run.
 - [ ] Remaining: duplicate/concurrency/rejection-release/API permission tests, inspect the exact CI test output, and rehearse migration/backfill on a disposable copy of the intended database.
 - No production migration, COD activation, bank integration, disbursement or real-money transfer is enabled.
+
+- Latest COD allocation code checkpoint: `83b86eebdf0f07602ae40c6cd9e7618fdb4f7a10` (Finance dashboard now shows aggregate allocated/approved/remaining order balances). The full latest branch still requires a completed exact-head CI run; no production database was migrated.
