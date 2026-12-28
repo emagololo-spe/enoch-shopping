@@ -1066,7 +1066,7 @@ class DisbursementAttempt(models.Model):
     request_reference = models.CharField(max_length=100, unique=True)
     request_fingerprint = models.CharField(max_length=64)
     outcome = models.CharField(max_length=12, choices=Outcome.choices, default=Outcome.SUBMITTED)
-    provider_transaction_reference = models.CharField(max_length=180, blank=True, unique=True)
+    provider_transaction_reference = models.CharField(max_length=180, blank=True, null=True, unique=True)
     safe_provider_status = models.CharField(max_length=64, blank=True)
     started_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="disbursement_attempts_started")
     started_at = models.DateTimeField(auto_now_add=True)
@@ -1080,12 +1080,26 @@ class DisbursementAttempt(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        if self.pk:
-            raise ValidationError("Disbursement attempts are immutable; append a new verified status event.")
         if not self.request_fingerprint or len(self.request_fingerprint) != 64:
             raise ValidationError("A SHA-256 request fingerprint is required.")
-        if self.outcome != self.Outcome.SUBMITTED:
-            raise ValidationError("A new provider attempt must begin in submitted state.")
+        if self.pk:
+            previous = type(self).objects.get(pk=self.pk)
+            immutable = ("instruction_id", "attempt_number", "request_reference", "request_fingerprint", "started_by_id", "started_at")
+            if any(getattr(previous, field) != getattr(self, field) for field in immutable):
+                raise ValidationError("Provider attempt identity fields are immutable.")
+            allowed = {
+                self.Outcome.SUBMITTED: {self.Outcome.UNKNOWN, self.Outcome.SUCCEEDED, self.Outcome.FAILED},
+                self.Outcome.UNKNOWN: {self.Outcome.SUCCEEDED, self.Outcome.FAILED},
+            }
+            if previous.outcome != self.outcome and self.outcome not in allowed.get(previous.outcome, set()):
+                raise ValidationError("Provider attempt outcome cannot be reversed or resubmitted.")
+            if self.outcome in {self.Outcome.UNKNOWN, self.Outcome.SUCCEEDED, self.Outcome.FAILED} and not self.resolved_at:
+                raise ValidationError("A resolved provider attempt requires a resolution timestamp.")
+            if self.outcome == self.Outcome.SUCCEEDED and not self.provider_transaction_reference:
+                raise ValidationError("Provider success requires a transaction reference.")
+        else:
+            if self.outcome != self.Outcome.SUBMITTED:
+                raise ValidationError("A new provider attempt must begin in submitted state.")
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
