@@ -152,17 +152,20 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
         currency=order.currency.upper(), status=Payment.Status.PENDING,
         metadata={"cod_reconciliation_id": item.pk},
     )
-    from .services import confirm_verified_order_payment
-    payment = confirm_verified_order_payment(
-        payment=payment, order=order, actor=actor,
-        provider_result={"provider_status": "COD_RECONCILED"},
-    )
     now = timezone.now()
+    # Link the pending payment to the approved reconciliation inside this same
+    # transaction before calling the shared service. If confirmation fails,
+    # the entire approval and payment creation roll back together.
     CODReconciliation.objects.filter(
         pk=item.pk, status=CODReconciliation.Status.PENDING
     ).update(
         status=CODReconciliation.Status.APPROVED, approved_by=actor,
         approved_at=now, decision_note=str(note or "").strip()[:500], payment=payment,
+    )
+    from .services import confirm_verified_order_payment
+    payment = confirm_verified_order_payment(
+        payment=payment, order=order, actor=actor,
+        provider_result={"provider_status": "COD_RECONCILED"},
     )
     CODReconciliationEvent.objects.create(
         reconciliation=item, action="approved", actor=actor,
