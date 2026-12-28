@@ -712,6 +712,13 @@ class OrderDeliveryLeg(models.Model):
         ordering = ["created_at", "pk"]
         constraints = [
             models.UniqueConstraint(fields=["order", "seller"], name="ship_order_seller_delivery_once"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(quote__isnull=False, manual_assessment__isnull=True)
+                    | models.Q(quote__isnull=True, manual_assessment__isnull=False)
+                ),
+                name="ship_delivery_leg_one_source",
+            ),
         ]
 
     def save(self, *args, **kwargs):
