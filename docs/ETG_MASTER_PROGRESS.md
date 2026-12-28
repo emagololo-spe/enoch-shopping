@@ -4112,3 +4112,13 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Exact branch-head commit `2b511a3f6dc16d91320b748a3f0d5547d6d2b112` passed GitHub Actions Django CI (run `52381639243`).
 - This verifies the workflow on GitHub's CI database; it does not apply migrations to Codespaces or production, validate provider accounts, or execute real payouts.
 - Follow-up: add API-level regression coverage that denies non-Finance users and confirms the Finance queue returns only masked payout destination details, never opaque recipient tokens.
+
+
+## 2026-12-28 — Controlled courier earning hold resolution
+
+- Added Finance-supervisor-only `POST /api/admin/group-finance/courier-earnings/{id}/resolve-hold/`.
+- The action can only move ON_HOLD to PENDING_REVIEW after the exact provider payment is successful and matches the order, customer, provider, amount, currency and reference, and an active independently approved effective-dated courier rate exists.
+- Requires delivery proof and DELIVERED shipment; courier, delivery actor, rate creator and rate approver cannot resolve the hold.
+- Appends both courier earning and Finance audit events. It does not approve, accrue or pay the earning.
+- Cash-on-delivery is deliberately blocked pending a separate remittance and bank-deposit reconciliation workflow; a courier claim alone cannot release cash.
+- Added regression tests for late payment reconciliation, COD blocking and delivery-actor conflict. Exact-commit CI is pending.
