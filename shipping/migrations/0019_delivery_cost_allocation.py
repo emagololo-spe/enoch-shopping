@@ -41,8 +41,8 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="deliverycostallocation",
             constraint=models.CheckConstraint(
-                condition=(models.Q(("status", "pending"), ("reviewed_by__isnull", True), ("reviewed_at__isnull", True))
-                           | models.Q(("status__in", ["approved", "rejected"]), ("reviewed_by__isnull", False), ("reviewed_at__isnull", False))),
+                condition=(models.Q(status="pending", reviewed_by__isnull=True, reviewed_at__isnull=True)
+                           | models.Q(status__in=["approved", "rejected"], reviewed_by__isnull=False, reviewed_at__isnull=False)),
                 name="ship_delivery_cost_alloc_review_state",
             ),
         ),
