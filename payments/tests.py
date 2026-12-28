@@ -840,3 +840,76 @@ class CODCashServiceFlowTests(TestCase):
                     deposited_at=timezone.now(),
                     statement_evidence_reference="statement-reference",
                 )
+
+
+class CODDepositReversalTests(TestCase):
+    def setUp(self):
+        from shipping.models import Shipment
+        from .models import CODDeposit
+
+        self.recorder = User.objects.create_user(username="cod-deposit-recorder")
+        self.supervisor = User.objects.create_user(username="cod-deposit-supervisor")
+        self.buyer = User.objects.create_user(username="cod-deposit-buyer")
+        self.order = Order.objects.create(
+            user=self.buyer, currency="UGX", subtotal=Decimal("10000.00"),
+            total=Decimal("10000.00"), payment_method="cash_on_delivery",
+        )
+        self.shipment = Shipment.objects.create(order=self.order)
+        self.deposit = CODDeposit.objects.create(
+            provider="bank", provider_reference="COD-REVERSAL-TEST-001",
+            destination_code="ETG-CENTRAL-UGX", amount=Decimal("10000.00"),
+            currency="UGX", deposited_at=timezone.now(),
+            statement_evidence_reference="BANK-LINE-REVERSAL-001",
+            recorded_by=self.recorder,
+        )
+
+    def test_independent_supervisor_can_reverse_unused_deposit_with_audit(self):
+        from .cod_services import reverse_cod_deposit
+        from .models import CODDeposit, CODDepositEvent
+
+        result = reverse_cod_deposit(
+            deposit_id=self.deposit.pk, actor=self.supervisor,
+            note="Bank statement confirmed this was a duplicate credit entry.",
+        )
+        self.deposit.refresh_from_db()
+        self.assertEqual(result.status, CODDeposit.Status.REVERSED)
+        self.assertEqual(self.deposit.status, CODDeposit.Status.REVERSED)
+        event = CODDepositEvent.objects.get(deposit=self.deposit)
+        self.assertEqual(event.action, "reversed")
+        self.assertEqual(event.actor, self.supervisor)
+
+    def test_deposit_recorder_cannot_reverse_own_record(self):
+        from django.core.exceptions import ValidationError
+        from .cod_services import reverse_cod_deposit
+
+        with self.assertRaises(ValidationError):
+            reverse_cod_deposit(
+                deposit_id=self.deposit.pk, actor=self.recorder,
+                note="Attempted self reversal.",
+            )
+        self.deposit.refresh_from_db()
+        self.assertEqual(self.deposit.status, "recorded")
+
+    def test_allocated_deposit_cannot_be_reversed_by_deposit_reversal_endpoint(self):
+        from django.core.exceptions import ValidationError
+        from .cod_services import reverse_cod_deposit
+        from .models import CODCashDeclaration, CODReconciliation
+
+        declaration = CODCashDeclaration.objects.create(
+            order=self.order, shipment=self.shipment, courier=self.recorder,
+            declared_amount=Decimal("10000.00"), currency="UGX",
+            expected_order_total=Decimal("10000.00"), expected_currency="UGX",
+            collected_at=timezone.now(), evidence_reference="COD-DECL-REVERSAL-001",
+        )
+        CODReconciliation.objects.create(
+            declaration=declaration, deposit=self.deposit,
+            matched_amount=Decimal("10000.00"), currency="UGX",
+            recorded_by=self.supervisor,
+        )
+        with self.assertRaises(ValidationError):
+            reverse_cod_deposit(
+                deposit_id=self.deposit.pk, actor=User.objects.create_user(username="cod-reversal-independent"),
+                note="Attempted to reverse an allocated deposit.",
+            )
+        self.deposit.refresh_from_db()
+        self.assertEqual(self.deposit.status, "recorded")
