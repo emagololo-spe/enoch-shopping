@@ -25,8 +25,8 @@ class CourierEarningAccrualTests(APITestCase):
             username="earning-courier", email="earning-courier@example.test",
             password="Strong-test-pass-123",
         )
-        self.rate_creator = User.objects.create_user(username="rate-creator")
-        self.rate_approver = User.objects.create_user(username="rate-approver")
+        self.rate_creator = User.objects.create_user(username="rate-creator", email="rate-creator@example.test")
+        self.rate_approver = User.objects.create_user(username="rate-approver", email="rate-approver@example.test")
         self.order = Order.objects.create(
             user=self.customer, status=Order.Status.DELIVERED,
             payment_method="mtn_momo", currency="UGX",
@@ -115,7 +115,7 @@ class CourierEarningAccrualTests(APITestCase):
             order=no_proof_order, status=Shipment.Status.DELIVERED,
             actual_delivery_date=date.today(),
         )
-        other_courier = get_user_model().objects.create_user(username="earning-no-proof-courier")
+        other_courier = get_user_model().objects.create_user(username="earning-no-proof-courier", email="earning-no-proof-courier@example.test")
         other_application = DeliveryPartnerApplication.objects.create(
             user=other_courier, full_name="Courier Without Proof", phone="+256700000003",
             transport_mode=DeliveryPartnerApplication.TransportMode.BICYCLE,
