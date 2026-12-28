@@ -4314,3 +4314,18 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Airtel adapter is fail-closed pending verification against the merchant's approved Uganda developer-portal contract.
 - Added automated tests for the MTN token headers/body, the live-host gate, and Airtel fail-closed behaviour.
 - Actual provider sandbox credentials and sandbox access have not yet been confirmed. No provider requests or real transfers were made during this code change.
+
+## Delivery-cost allocation migration consistency repair — 2026-12-29
+
+The exact-head CI run for the previous allocation change passed Django's system
+check but failed `makemigrations --check --dry-run`: Django proposed rebuilding
+`ship_delivery_cost_alloc_review_state`. The test step was skipped because the
+migration check failed. Added
+`shipping/migrations/0020_rebuild_delivery_cost_allocation_review_constraint.py`
+to explicitly remove and recreate that constraint from the current model
+definition, so the migration state can converge. This is a schema constraint
+rebuild only; it does not change application records or authorize running
+migrations against any existing database. The new commit must pass the exact
+GitHub Actions migration check and full test suite before this repair is
+considered verified. No production migration, deployment, or live payment
+operation was performed.
