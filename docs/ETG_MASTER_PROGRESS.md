@@ -4298,3 +4298,7 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Full automated tests and exact-head CI remain to be verified.
 
 - Follow-up hardening: delivery-fee journal reconciliation is now checked once per order against the aggregate order shipping fee, and the sum of immutable seller delivery legs is checked against that order amount. This avoids falsely comparing each seller leg to the entire multi-seller order fee. The currency-level source-total difference is explicitly labelled as not being delivery margin.
+
+- Allocation foundation added: immutable seller-delivery-leg ↔ courier-earning allocation snapshots, pending/approved/rejected decisions, amount/currency constraints, append-only events and Finance-supervisor-only APIs.
+- Pending and approved allocations reserve capacity on both source records; transactional row locks protect both sides from over-allocation. Allocation creation requires a confirmed order payment and posted order-level delivery-fee and courier-accrual journals. Courier earning and delivery leg must belong to the same order and currency.
+- The allocation workflow does not initiate payouts, alter courier earnings, or create a margin/profit claim. Full PostgreSQL concurrency and realistic fixture tests, branch CI and migration rehearsal remain release gates.
