@@ -430,6 +430,13 @@ class ETGBusinessOSTests(TestCase):
             processed_by=staff,
         )
 
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+
+        finance_viewer, _created = Group.objects.get_or_create(
+            name=division_group_name("finance", "viewer")
+        )
+        staff.groups.add(finance_viewer)
         self.client.force_login(staff)
         response = self.client.get(reverse("storefront:business_os"))
         self.assertEqual(response.status_code, 200)
