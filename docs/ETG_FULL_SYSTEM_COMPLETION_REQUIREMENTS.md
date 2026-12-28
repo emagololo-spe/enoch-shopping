@@ -271,4 +271,11 @@ Application approval alone does not grant job access or trigger payment. No real
 - [x] Separate courier payable and clearing settlement journal with evidence references.
 - [x] Payout destination verification and change invalidation checks at approval/settlement.
 - [ ] Automated MTN/Airtel/bank disbursement and authenticated provider status callbacks.
-- [ ] Exact-commit CI pass and isolated database migration rehearsal.
+- [x] Exact branch-head GitHub Actions CI passed on commit 2b511a3f6dc16d91320b748a3f0d5547d6d2b112 (run 52381639243).
+- [ ] Isolated database migration rehearsal and Codespaces validation.
+
+
+### Courier Finance verification update — 2026-12-28
+- [x] Exact branch-head CI passed on `2b511a3f6dc16d91320b748a3f0d5547d6d2b112`.
+- [ ] Add and pass API-level Finance permission and payout-token privacy regression tests.
+- [ ] Rehearse all pending migrations on a disposable copy of the intended database before any live database action.
