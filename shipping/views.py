@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .permissions import ETGLogisticsDispatchPermission
+from .permissions import ETGLogisticsDispatchPermission, ETGLogisticsSupervisorPermission
 
 from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 from .services import transition_shipment
@@ -1466,7 +1466,7 @@ class ManualDeliveryAssessmentCreateView(APIView):
 
 class ManualDeliveryAssessmentReviewView(APIView):
     """Logistics supervisor approves or rejects using owner-configured tariff fee."""
-    permission_classes = [ETGLogisticsDispatchPermission]
+    permission_classes = [ETGLogisticsSupervisorPermission]
 
     @transaction.atomic
     def post(self, request, assessment_id):
