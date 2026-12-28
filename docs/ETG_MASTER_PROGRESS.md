@@ -4238,3 +4238,5 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - The preflight checks legacy deposit links, positive and bounded amounts, currency consistency, provider and statement evidence, deposit status, and reconciliation decision-state evidence. Inconsistent records stop the migration with a bounded list of affected IDs before the schema alteration/backfill.
 - Commit: `831632d040ae7f02ed7a9eb5e0375f532d70a98f`.
 - Exact-head CI and migration rehearsal remain outstanding; do not apply this migration to the tracked legacy SQLite database or production.
+
+- Follow-up correction: migration preflight diagnostic strings now render real line breaks in their exception message (`0785b082f10bac3226822a413118107d99e31697`). The latest branch head at this point is `0785b082f10bac3226822a413118107d99e31697`; its CI run is queued, while earlier branch runs remain in progress. No successful CI result is claimed for this head.
