@@ -226,3 +226,14 @@ Unused central deposit records can now be reversed by an independent Finance sup
 - Negative computed balances are flagged as exceptions and display zero as available for payout review; they are not silently treated as payable.
 - Supervisor-only permission, bounded result limit and regression tests added. This is a readiness report only; it does not approve payouts or transfer money.
 - No production migration is required for this reporting endpoint.
+
+
+## Finance courier earnings workspace (2026-12-29)
+
+- Integrated the existing courier earning Finance queue into the ETG Finance Operations page.
+- Finance supervisors can inspect courier, shipment, transport mode, rate snapshot, hold reason, masked payout destination and earning status.
+- Existing guarded actions are surfaced: resolve a hold, approve/reject an earning, and record externally confirmed settlement evidence. Backend checks remain authoritative.
+- Hold resolution still requires delivered shipment, delivery proof, matched verified payment (including approved COD reconciliation where applicable), and an independently approved effective courier rate.
+- Approval requires a Finance-verified courier destination and recognises the courier payable through the separate courier expense/payable ledger mapping. Settlement requires a different Finance supervisor, unchanged destination verification snapshot, unique provider evidence and ledger posting.
+- The interface explicitly states that it records Finance evidence and does not initiate a bank/mobile-money transfer. Seller proceeds, courier payable and ETG delivery-fee income remain separate.
+- Added Finance supervisor queue permission tests. Front-end browser behaviour and latest full CI remain to be verified.
