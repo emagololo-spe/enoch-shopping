@@ -4424,3 +4424,26 @@ reconciliation and owner approval are complete.
 - Commit: `539805be3ce8703b6783cdfc4ebd252b946508d3`.
 - CI run for this exact commit: queued at last check (run 52411604864); do not claim tests passed until it completes.
 - No production deployment, migration or payment activation performed.
+
+
+## Backend integration work — dashboard and Business OS security (2026-12-29)
+
+- Audited the ETG dashboard routes and backend modules. The project already has Django-backed modules for users, seller/catalogue, orders, payments, commissions, shipping, notifications, messaging, support, education, digital services, advertising, integrations, AI assistant and group finance. Existing API routes are registered in `config/urls.py`; the existence of an API is not proof that every end-to-end workflow is complete.
+- Confirmed the dashboard's executive indicators are server-rendered from database queries, including paid sales grouped by currency, paid-order customers, active delivery partners, verified sellers, unread messages/notifications and published announcements. Seller wallet balances are scoped to the signed-in verified seller. No combined multi-currency total is calculated.
+- Identified a Business OS data-scope issue: the read-only Business OS overview was staff-only while showing finance registers and group-wide commission/refund totals to every staff member.
+- Restricted finance registers, operational finance queues, commission snapshots and refund aggregates to staff with Finance division viewer access or higher (or existing Group Owner/global administrator authority). Unscoped staff still see the non-financial division/access-group overview. Restricted queries are not evaluated for unscoped staff.
+- Updated the Business OS page copy to describe the access boundary and corrected its stale company branding to ELEVATE TECHNOLOGIES GROUP.
+- Added tests for staff without Finance scope and staff with Finance viewer scope; existing Business OS visibility test now assigns the required Finance viewer group.
+- Commits: `d07d02061d204c280d57c0f0d1c1b1fda928c187`, `e0b2808753e0f93b40f91834a0f9efcea00c4328`, `e61985cb4cd86d4fd3e8afa542adbc627d609ea3`.
+- CI for these commits was still running at last inspection; do not mark tests passed until the latest branch-head workflow completes successfully.
+- No production database changes, migrations, deployments, provider calls or money movement were performed.
+
+### Remaining backend integration programme
+
+1. Build a complete route-to-service-to-model-to-permission map for every dashboard card and division, then add automated route/authorization coverage.
+2. Replace display-only staff consoles with data-backed queues and safe, audited actions; enforce division scopes at both page and API layers.
+3. Finish the HR appointment/delegation and staff lifecycle workflow, while retaining Group Owner final authority.
+4. Complete finance accounting, payroll statutory rules, reconciliations and provider-specific sandbox disbursement adapters only after provider onboarding and owner approval.
+5. Complete Enock Shopping order creation, inventory reservation, authenticated payment, delivery, refund and settlement lifecycle end to end.
+6. Implement the planned ETG product backends in priority order; keep unavailable products labelled planned rather than linking them to fake or empty functionality.
+7. Add integration tests, failure/retry/idempotency tests, browser/device tests, observability, backup/restore proof and launch gates for each module.
