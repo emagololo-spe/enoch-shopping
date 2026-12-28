@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .permissions import ETGFinancePermission
+from .permissions import ETGFinanceSupervisorPermission
 
 from commissions.models import CommissionEntry, RefundAdjustment
 from orders.models import Order, RefundRequest
@@ -301,6 +302,105 @@ class FinanceOperationsQueueView(StaffAPIView):
                 "Refund approval is not a provider-confirmed refund, and payout approval is not proof of payment.",
                 "Payout destination references and payment credentials are intentionally excluded.",
                 "Amounts are grouped by currency and are never added across currencies.",
+            ],
+        })
+
+
+class SellerSettlementReadinessView(APIView):
+    """Read-only seller balances earned on delivered orders, grouped by currency."""
+    permission_classes = [ETGFinanceSupervisorPermission]
+
+    def get(self, request):
+        try:
+            limit = int(request.query_params.get("limit", "100"))
+        except (TypeError, ValueError):
+            return Response({"detail": "limit must be an integer from 1 to 200."}, status=400)
+        if limit < 1 or limit > 200:
+            return Response({"detail": "limit must be between 1 and 200."}, status=400)
+
+        eligible = CommissionEntry.objects.filter(
+            status=CommissionEntry.Status.APPROVED,
+            order_item__order__status=Order.Status.DELIVERED,
+        )
+        earned_rows = list(
+            eligible.values(
+                "seller_id", "seller__store_name", "seller__user__username", "currency",
+            ).annotate(
+                earned=Sum("seller_net_amount"), entries=Count("id"),
+            ).order_by("seller__store_name", "currency")[:limit]
+        )
+        if not earned_rows:
+            return Response({"results": [], "read_only": True})
+
+        seller_ids = {row["seller_id"] for row in earned_rows}
+        currencies = {row["currency"] for row in earned_rows}
+        reversal_rows = RefundAdjustment.objects.filter(
+            commission_entry__in=eligible,
+            commission_entry__seller_id__in=seller_ids,
+            currency__in=currencies,
+        ).values(
+            "commission_entry__seller_id", "currency",
+        ).annotate(reversed=Sum("seller_net_reversal_amount"))
+        reversals = {
+            (row["commission_entry__seller_id"], row["currency"]): row["reversed"] or ZERO
+            for row in reversal_rows
+        }
+        reservation_rows = SellerPayout.objects.filter(
+            seller_id__in=seller_ids,
+            currency__in=currencies,
+            status__in=[
+                SellerPayout.Status.PENDING,
+                SellerPayout.Status.PROCESSING,
+                SellerPayout.Status.PAID,
+            ],
+        ).values("seller_id", "currency").annotate(reserved=Sum("amount"))
+        reservations = {
+            (row["seller_id"], row["currency"]): row["reserved"] or ZERO
+            for row in reservation_rows
+        }
+        profiles = {
+            item.pk: item
+            for item in __import__("sellers.models", fromlist=["SellerProfile"]).SellerProfile.objects
+            .select_related("payout_destination").filter(pk__in=seller_ids)
+        }
+
+        results = []
+        for row in earned_rows:
+            key = (row["seller_id"], row["currency"])
+            earned = row["earned"] or ZERO
+            reversed_amount = reversals.get(key, ZERO)
+            reserved = reservations.get(key, ZERO)
+            available = earned - reversed_amount - reserved
+            profile = profiles.get(row["seller_id"])
+            destination = getattr(profile, "payout_destination", None) if profile else None
+            results.append({
+                "seller_id": row["seller_id"],
+                "seller": row["seller__store_name"],
+                "seller_username": row["seller__user__username"],
+                "currency": row["currency"],
+                "delivered_commission_entries": row["entries"],
+                "earned": format(earned, ".2f"),
+                "refund_reversals": format(reversed_amount, ".2f"),
+                "payouts_reserved_or_paid": format(reserved, ".2f"),
+                "available_for_payout_review": format(max(available, ZERO), ".2f"),
+                "negative_balance_exception": available < ZERO,
+                "destination": {
+                    "status": destination.status if destination else "not_registered",
+                    "method": destination.method if destination else None,
+                    "provider_name": destination.provider_name if destination else None,
+                    "masked_destination": destination.masked_destination if destination else None,
+                    "verified": bool(destination and destination.status == destination.Status.VERIFIED),
+                },
+            })
+        return Response({
+            "read_only": True,
+            "basis": "Approved seller commission entries for delivered orders, less confirmed seller-net refund reversals and pending, processing or paid payout reservations.",
+            "results": results,
+            "safety_notes": [
+                "Balances are grouped by seller and currency; different currencies are never combined.",
+                "This is a readiness report, not an approval or instruction to transfer money.",
+                "Only masked payout destination details are shown; provider recipient tokens are excluded.",
+                "Negative balances are flagged for Finance investigation and are not treated as payable.",
             ],
         })
 
