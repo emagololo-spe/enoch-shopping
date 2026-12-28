@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
@@ -61,6 +62,8 @@ class CODCashDeclarationCreateView(APIView):
             item = submit_cod_cash_declaration(courier=request.user, **data.validated_data)
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=400)
+        except IntegrityError:
+            return Response({"detail": "A cash declaration already exists or conflicts with this shipment."}, status=409)
         return Response({
             "id": item.pk, "order_id": item.order_id, "shipment_id": item.shipment_id,
             "declared_amount": str(item.declared_amount), "currency": item.currency,
@@ -80,6 +83,8 @@ class CODDepositCreateView(APIView):
             item = record_cod_central_deposit(actor=request.user, **data.validated_data)
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=400)
+        except IntegrityError:
+            return Response({"detail": "This provider deposit reference has already been recorded."}, status=409)
         return Response({
             "id": item.pk, "provider": item.provider, "provider_reference": item.provider_reference,
             "destination_code": item.destination_code, "amount": str(item.amount),
@@ -103,6 +108,8 @@ class CODReconciliationQueueView(APIView):
         except (DjangoValidationError, CODCashDeclaration.DoesNotExist, CODDeposit.DoesNotExist) as exc:
             detail = exc.messages if isinstance(exc, DjangoValidationError) else "Declaration or deposit not found."
             return Response({"detail": detail}, status=400)
+        except IntegrityError:
+            return Response({"detail": "This declaration or deposit has already been allocated to a reconciliation."}, status=409)
         return Response(_reconciliation_data(item), status=201)
 
 
