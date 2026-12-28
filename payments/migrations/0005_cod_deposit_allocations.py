@@ -23,6 +23,51 @@ def backfill_legacy_allocations(apps, schema_editor):
         )
 
 
+
+def validate_legacy_reconciliations(apps, schema_editor):
+    """Fail before schema changes if legacy financial evidence is inconsistent."""
+    Reconciliation = apps.get_model("payments", "CODReconciliation")
+    errors = []
+    for item in Reconciliation.objects.select_related("deposit").iterator():
+        deposit = item.deposit
+        problems = []
+        if deposit is None:
+            problems.append("missing linked deposit")
+        else:
+            if item.matched_amount is None or item.matched_amount <= 0:
+                problems.append("non-positive matched amount")
+            elif item.matched_amount > deposit.amount:
+                problems.append("matched amount exceeds deposit amount")
+            if (item.currency or "").strip().upper() != (deposit.currency or "").strip().upper():
+                problems.append("reconciliation/deposit currency mismatch")
+            if not (deposit.provider_reference or "").strip():
+                problems.append("missing provider reference")
+            if not (deposit.statement_evidence_reference or "").strip():
+                problems.append("missing statement evidence reference")
+            if deposit.status != "recorded":
+                problems.append("linked deposit is not in recorded status")
+        if item.status == "pending":
+            if item.approved_by_id or item.approved_at or item.payment_id:
+                problems.append("pending reconciliation contains approval/payment fields")
+        elif item.status == "approved":
+            if not item.approved_by_id or not item.approved_at or not item.payment_id:
+                problems.append("approved reconciliation is missing approval/payment evidence")
+        elif item.status == "rejected":
+            if not item.approved_by_id or not item.approved_at or item.payment_id:
+                problems.append("rejected reconciliation has invalid decision fields")
+        else:
+            problems.append("unknown reconciliation status")
+        if problems:
+            errors.append(f"reconciliation {item.pk}: " + "; ".join(problems))
+    if errors:
+        preview = "\\n".join(errors[:25])
+        extra = f"\\n... and {len(errors) - 25} more." if len(errors) > 25 else ""
+        raise RuntimeError(
+            "COD allocation migration stopped before schema changes because legacy "
+            "financial records need manual review:\\n" + preview + extra
+        )
+
+
 class Migration(migrations.Migration):
     dependencies = [
         ("payments", "0004_cod_deposit_reversal"),
@@ -30,6 +75,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(validate_legacy_reconciliations, migrations.RunPython.noop),
         migrations.AlterField(
             model_name="codreconciliation",
             name="deposit",
