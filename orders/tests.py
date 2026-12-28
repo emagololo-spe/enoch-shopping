@@ -886,7 +886,7 @@ class CustomerOrderShipmentSummaryTests(APITestCase):
         self.assertEqual(response.status_code, 404)
 
 
-class ManualDeliveryAssessmentCheckoutTests(APITestCase):
+class ManualDeliveryAssessmentFixtureMixin:
     def setUp(self):
         from django.contrib.auth import get_user_model
         from django.utils import timezone
@@ -945,6 +945,7 @@ class ManualDeliveryAssessmentCheckoutTests(APITestCase):
             }, format="json",
         )
 
+class ManualDeliveryAssessmentCheckoutTests(APITestCase, ManualDeliveryAssessmentFixtureMixin):
     def test_accepted_manual_assessment_is_included_in_order_total_without_fabricated_distance(self):
         from shipping.models import OrderDeliveryLeg
         response = self.checkout()
@@ -974,7 +975,7 @@ class ManualDeliveryAssessmentCheckoutTests(APITestCase):
         self.assertEqual(Order.objects.count(), 0)
 
 
-class ManualDeliveryAssessmentCustomerLifecycleTests(ManualDeliveryAssessmentCheckoutTests):
+class ManualDeliveryAssessmentCustomerLifecycleTests(APITestCase, ManualDeliveryAssessmentFixtureMixin):
     def test_customer_can_list_only_own_assessments_with_status_and_events(self):
         from django.urls import reverse
         from shipping.models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
@@ -1020,7 +1021,7 @@ class ManualDeliveryAssessmentCustomerLifecycleTests(ManualDeliveryAssessmentChe
         self.assertEqual(response.status_code, 409)
 
 
-class ManualDeliveryAssessmentRequestApiTests(ManualDeliveryAssessmentCheckoutTests):
+class ManualDeliveryAssessmentRequestApiTests(APITestCase, ManualDeliveryAssessmentFixtureMixin):
     def test_customer_can_request_manual_assessment_for_own_saved_address(self):
         from django.urls import reverse
         from shipping.models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
