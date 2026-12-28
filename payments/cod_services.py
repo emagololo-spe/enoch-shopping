@@ -257,6 +257,8 @@ def reject_cod_reconciliation(*, reconciliation_id, actor, note):
     note = str(note or "").strip()
     if item.status != CODReconciliation.Status.PENDING:
         raise ValidationError("Only pending COD reconciliations can be rejected.")
+    if item.allocations.filter(status=CODDepositAllocation.Status.APPROVED).exists():
+        raise ValidationError("A reconciliation with approved deposit allocations cannot be rejected through this endpoint; approved funds require a formal reversal/refund workflow.")
     proof = DeliveryProof.objects.filter(shipment=item.declaration.shipment).first()
     if not note:
         raise ValidationError("A reason is required when rejecting a reconciliation.")
@@ -403,6 +405,8 @@ def decide_cod_deposit_allocation(*, allocation_id, actor, decision, note=""):
         "deposit", "created_by"
     ).get(pk=allocation_id)
     note = str(note or "").strip()
+    if allocation.reconciliation.status != CODReconciliation.Status.PENDING:
+        raise ValidationError("Allocations can only be decided while their reconciliation remains pending.")
     if allocation.status != CODDepositAllocation.Status.PENDING:
         raise ValidationError("Only pending allocations can be decided.")
     if decision not in {"approve", "reject"}:
