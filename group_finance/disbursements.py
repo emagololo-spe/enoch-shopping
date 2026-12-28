@@ -23,7 +23,7 @@ def _provider_code(name):
 
 
 def _active_finance_actor(actor):
-    if not actor or not actor.is_authenticated or not actor.is_active or not actor.is_staff or actor.is_superuser:
+    if not actor or not actor.is_authenticated or not actor.is_active or not actor.is_staff:
         raise ValidationError("An active ETG Finance staff account is required.")
 
 
