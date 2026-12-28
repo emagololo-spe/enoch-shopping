@@ -4104,4 +4104,11 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Earning status changes use controlled atomic service transitions and append-only earning events; journal references are unique per earning.
 - No live provider API or transfer is initiated. Settlement records an externally completed transfer with evidence only.
 - Added group_finance.0013_courier_payable_posting_map; not applied to Codespaces or production.
-- Added Finance workflow tests. GitHub Actions for the current branch head must pass before this work is considered verified.
+- Added Finance workflow tests. Exact branch-head CI passed on commit 2b511a3f6dc16d91320b748a3f0d5547d6d2b112 (Django CI run 52381639243). The isolated database migration rehearsal and user Codespaces tests remain pending.
+
+
+## 2026-12-28 — Courier Finance CI verification
+
+- Exact branch-head commit `2b511a3f6dc16d91320b748a3f0d5547d6d2b112` passed GitHub Actions Django CI (run `52381639243`).
+- This verifies the workflow on GitHub's CI database; it does not apply migrations to Codespaces or production, validate provider accounts, or execute real payouts.
+- Follow-up: add API-level regression coverage that denies non-Finance users and confirms the Finance queue returns only masked payout destination details, never opaque recipient tokens.
