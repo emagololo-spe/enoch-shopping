@@ -198,7 +198,7 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                     }, status=409)
 
                 from .services import confirm_verified_order_payment
-                confirm_verified_order_payment(
+                payment = confirm_verified_order_payment(
                     payment=payment,
                     order=order,
                     actor=request.user,
