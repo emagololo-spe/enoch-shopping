@@ -4438,6 +4438,18 @@ reconciliation and owner approval are complete.
 - CI for these commits was still running at last inspection; do not mark tests passed until the latest branch-head workflow completes successfully.
 - No production database changes, migrations, deployments, provider calls or money movement were performed.
 
+
+### HR invitation authority hardening — 2026-12-29
+
+- Tightened the existing ETG invitation service so HR administrators can issue only staff/viewer invitations, not division supervisor or division owner access.
+- HR administrators may revoke only pending staff/viewer invitations they personally issued. The Group Owner retains authority to issue/revoke all valid division invitation levels.
+- Invitation acceptance remains bound to the authenticated, active, email-verified user whose email matches the invitation; it grants only the single invited division group and does not change the marketplace customer/seller role.
+- Added automated service tests for HR role ceilings and invitation-revocation ownership.
+- Commits: `bb754a1023ff941d70e731cd1d35d4436ea365fd`, `f94c57062e806f63d8eb3cff5ef4672d870832fc`.
+- This is a security hardening step, not a complete appointment/delegation workflow. Formal product-owner and division-director appointments, scoped approval requests, append-only appointment records and broader HR case management remain outstanding.
+- CI for the exact latest commit must pass before this change is treated as verified. No deployment, production migration or real-money action was performed.
+
+
 ### Remaining backend integration programme
 
 1. Build a complete route-to-service-to-model-to-permission map for every dashboard card and division, then add automated route/authorization coverage.
