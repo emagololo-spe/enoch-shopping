@@ -2,6 +2,10 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.utils import timezone
+from decimal import Decimal
+from unittest.mock import patch
+
+from .disbursements import approve_disbursement_instruction, prepare_disbursement_instruction
 
 from .models import DisbursementAttempt, DisbursementEvent, DisbursementInstruction
 
@@ -10,6 +14,9 @@ class DisbursementEngineModelTests(TestCase):
     def setUp(self):
         self.actor = get_user_model().objects.create_user(
             username="finance-maker", password="test-password", is_staff=True
+        )
+        self.reviewer = get_user_model().objects.create_user(
+            username="finance-reviewer", password="test-password", is_staff=True
         )
         self.instruction = DisbursementInstruction.objects.create(
             source_kind=DisbursementInstruction.SourceKind.PAYROLL_LINE,
@@ -71,3 +78,49 @@ class DisbursementEngineModelTests(TestCase):
         event.detail = "edited"
         with self.assertRaises(ValidationError):
             event.save()
+
+
+class DisbursementServiceTests(TestCase):
+    def setUp(self):
+        self.maker = get_user_model().objects.create_user(username="disbursement-maker", password="test-password", is_staff=True)
+        self.checker = get_user_model().objects.create_user(username="disbursement-checker", password="test-password", is_staff=True)
+        self.snapshot = {
+            "reference": "payroll-line:1234", "amount": Decimal("75000.00"), "currency": "UGX",
+            "provider": "mtn_momo", "recipient_reference": "opaque-recipient",
+            "recipient_masked": "+256 7** *** 5678", "recipient_verified_at": timezone.now(),
+        }
+
+    @patch("group_finance.disbursements._source_snapshot")
+    def test_prepare_snapshots_source_without_provider_submission(self, source_snapshot):
+        source_snapshot.return_value = self.snapshot
+        instruction = prepare_disbursement_instruction(source_kind=DisbursementInstruction.SourceKind.PAYROLL_LINE, source_id=1234, actor=self.maker, idempotency_key="test-idempotency-1234")
+        self.assertEqual(instruction.status, DisbursementInstruction.Status.AWAITING_APPROVAL)
+        self.assertEqual(instruction.amount, Decimal("75000.00"))
+        self.assertFalse(instruction.submitted_at)
+        self.assertEqual(instruction.events.count(), 1)
+
+    @patch("group_finance.disbursements._source_snapshot")
+    def test_independent_checker_can_approve_instruction(self, source_snapshot):
+        source_snapshot.return_value = self.snapshot
+        instruction = prepare_disbursement_instruction(source_kind=DisbursementInstruction.SourceKind.PAYROLL_LINE, source_id=1235, actor=self.maker)
+        approved = approve_disbursement_instruction(instruction_id=instruction.pk, actor=self.checker)
+        self.assertEqual(approved.status, DisbursementInstruction.Status.APPROVED)
+        self.assertEqual(approved.approved_by_id, self.checker.pk)
+        self.assertFalse(approved.submitted_at)
+
+    @patch("group_finance.disbursements._source_snapshot")
+    def test_creator_cannot_approve_instruction(self, source_snapshot):
+        source_snapshot.return_value = self.snapshot
+        instruction = prepare_disbursement_instruction(source_kind=DisbursementInstruction.SourceKind.PAYROLL_LINE, source_id=1236, actor=self.maker)
+        with self.assertRaises(ValidationError):
+            approve_disbursement_instruction(instruction_id=instruction.pk, actor=self.maker)
+
+    @patch("group_finance.disbursements._source_snapshot")
+    def test_changed_recipient_snapshot_blocks_approval(self, source_snapshot):
+        source_snapshot.return_value = self.snapshot
+        instruction = prepare_disbursement_instruction(source_kind=DisbursementInstruction.SourceKind.PAYROLL_LINE, source_id=1237, actor=self.maker)
+        changed = dict(self.snapshot)
+        changed["recipient_reference"] = "different-recipient"
+        source_snapshot.return_value = changed
+        with self.assertRaises(ValidationError):
+            approve_disbursement_instruction(instruction_id=instruction.pk, actor=self.checker)
