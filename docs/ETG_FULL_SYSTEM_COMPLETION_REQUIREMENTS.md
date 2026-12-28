@@ -286,3 +286,7 @@ Application approval alone does not grant job access or trigger payment. No real
 - [x] Resolution moves the earning only to pending Finance review; it does not approve or pay.
 - [x] COD release remains blocked until cash-remittance and bank-deposit reconciliation with independent Finance controls are implemented.
 - [ ] Run exact branch-head CI and isolated migration/database rehearsal.
+
+
+- [x] COD unused-deposit reversal safeguard: independent Finance-supervisor action, immutable deposit event, Finance audit, no self-reversal, and allocation/approval rejection for reversed deposits.
+- [ ] COD partial/excess/multi-order deposit allocation and formal reversal/refund handling remain outstanding.
