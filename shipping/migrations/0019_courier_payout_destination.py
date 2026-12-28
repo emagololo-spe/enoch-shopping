@@ -5,7 +5,7 @@ import django.db.models.deletion
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("shipping", "0018_order_delivery_leg"),
+        ("shipping", "0023_delivery_leg_source_constraint"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
