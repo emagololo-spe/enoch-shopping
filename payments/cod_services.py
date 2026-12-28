@@ -39,6 +39,8 @@ def submit_cod_cash_declaration(*, shipment_id, courier, amount, currency, colle
     evidence_reference = str(evidence_reference or "").strip()
     if amount <= 0 or currency != order.currency.upper() or not evidence_reference:
         raise ValidationError("A positive amount, the order currency and an evidence reference are required.")
+    if collected_at > timezone.now():
+        raise ValidationError("The cash collection time cannot be in the future.")
     return CODCashDeclaration.objects.create(
         order=order, shipment=shipment, courier=courier, declared_amount=amount,
         currency=currency, expected_order_total=order.total,
@@ -85,6 +87,8 @@ def create_cod_reconciliation(*, actor, declaration_id, deposit_id):
         raise ValidationError("The order total changed after the courier declaration; manual exception review is required.")
     if deposit.amount != declaration.declared_amount or deposit.currency.upper() != declaration.currency.upper():
         raise ValidationError("Deposit amount and currency must exactly match the courier declaration.")
+    if deposit.deposited_at < declaration.collected_at:
+        raise ValidationError("The central deposit cannot predate the courier's cash collection.")
     if actor.pk in {declaration.courier_id, proof.recorded_by_id, deposit.recorded_by_id}:
         raise ValidationError("The courier, delivery actor and deposit recorder cannot create the reconciliation request.")
     if Payment.objects.filter(order=order).exists():
@@ -113,14 +117,28 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
     deposit = item.deposit
     order = Order.objects.select_for_update().get(pk=declaration.order_id)
     proof = DeliveryProof.objects.filter(shipment=declaration.shipment).first()
-    if proof is None or declaration.shipment.status != Shipment.Status.DELIVERED:
-        raise ValidationError("Delivery proof and delivered shipment status must still be valid.")
+    if (
+        proof is None
+        or declaration.shipment.status != Shipment.Status.DELIVERED
+        or declaration.shipment.order_id != order.pk
+        or order.payment_method != "cash_on_delivery"
+    ):
+        raise ValidationError("The COD order, delivered shipment and delivery proof must still match.")
+    earning = CourierEarning.objects.select_for_update().filter(
+        shipment=declaration.shipment,
+        courier_user=declaration.courier,
+        status=CourierEarning.Status.ON_HOLD,
+    ).first()
+    if earning is None:
+        raise ValidationError("The declaring courier must still have the held earning for this delivered shipment.")
     if actor.pk in {item.recorded_by_id, deposit.recorded_by_id, declaration.courier_id, proof.recorded_by_id}:
         raise ValidationError("The reconciliation requester, deposit recorder, courier and delivery actor cannot approve.")
     if deposit.destination_code not in _approved_destination_codes():
         raise ValidationError("The deposit destination is not currently an approved ETG central collection account.")
     if not deposit.statement_evidence_reference.strip():
         raise ValidationError("Independent bank or provider statement evidence is required.")
+    if deposit.deposited_at < declaration.collected_at:
+        raise ValidationError("The central deposit timestamp cannot predate cash collection.")
     if not (
         declaration.declared_amount == declaration.expected_order_total == deposit.amount == order.total
         and declaration.currency.upper() == declaration.expected_currency.upper() == deposit.currency.upper() == order.currency.upper()
