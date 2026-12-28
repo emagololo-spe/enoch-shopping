@@ -1655,3 +1655,43 @@ class ETGDriverOperationsPortalTests(APITestCase):
         self.assertEqual(response.status_code, 403)
         self.shipment.refresh_from_db()
         self.assertEqual(self.shipment.status, "in_transit")
+
+
+class ManualDeliveryAssessmentPermissionTests(APITestCase):
+    def test_assessment_request_and_acceptance_require_login(self):
+        self.assertEqual(
+            self.client.post("/api/shipping/manual-delivery-assessments/", {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+        self.assertEqual(
+            self.client.post("/api/shipping/manual-delivery-assessments/999/accept/", {}, format="json").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_review_requires_logistics_supervisor_not_generic_staff(self):
+        from django.contrib.auth import get_user_model
+        staff = get_user_model().objects.create_user(
+            username="manual-review-unscoped", is_staff=True
+        )
+        self.client.force_authenticate(staff)
+        response = self.client.post(
+            "/api/shipping/manual-delivery-assessments/999/review/",
+            {"decision": "approve", "note": "Reviewing delivery request."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_logistics_viewer_cannot_review_manual_assessment(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        viewer = get_user_model().objects.create_user(
+            username="manual-review-viewer", is_staff=True
+        )
+        viewer.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:viewer"))
+        self.client.force_authenticate(viewer)
+        response = self.client.post(
+            "/api/shipping/manual-delivery-assessments/999/review/",
+            {"decision": "approve", "note": "Reviewing delivery request."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
