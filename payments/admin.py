@@ -30,7 +30,7 @@ class PaymentEventAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
-from .models import CODCashDeclaration, CODDeposit, CODReconciliation, CODReconciliationEvent
+from .models import CODCashDeclaration, CODDeposit, CODDepositEvent, CODReconciliation, CODReconciliationEvent
 
 
 class CODReadOnlyAdmin(admin.ModelAdmin):
@@ -52,7 +52,7 @@ class CODCashDeclarationAdmin(CODReadOnlyAdmin):
 
 @admin.register(CODDeposit)
 class CODDepositAdmin(CODReadOnlyAdmin):
-    list_display = ("provider", "provider_reference", "destination_code", "amount", "currency", "recorded_by", "deposited_at")
+    list_display = ("provider", "provider_reference", "destination_code", "amount", "currency", "status", "recorded_by", "deposited_at")
     search_fields = ("provider_reference", "destination_code", "statement_evidence_reference")
     readonly_fields = tuple(field.name for field in CODDeposit._meta.fields)
 
@@ -68,3 +68,9 @@ class CODReconciliationAdmin(CODReadOnlyAdmin):
 class CODReconciliationEventAdmin(CODReadOnlyAdmin):
     list_display = ("reconciliation", "action", "actor", "created_at")
     readonly_fields = tuple(field.name for field in CODReconciliationEvent._meta.fields)
+
+
+@admin.register(CODDepositEvent)
+class CODDepositEventAdmin(CODReadOnlyAdmin):
+    list_display = ("deposit", "action", "actor", "created_at")
+    readonly_fields = tuple(field.name for field in CODDepositEvent._meta.fields)
