@@ -4081,7 +4081,7 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Added append-only earning events and read-only Django admin visibility.
 - Added courier-only GET /api/shipping/courier/earnings/; each courier sees only their own earning records and a clear notice that an earning is not proof of payout.
 - Duplicate delivery calls cannot create a second earning because the shipment relation is one-to-one and the service is idempotent.
-- The earning service does not initiate transfers, mark earnings paid, or create a carrier payment journal. Finance review, separate carrier payable posting, and payout settlement evidence remain future work. Courier payout destination self-service and Finance verification endpoints already exist; the courier must have a verified destination before any future approval/settlement workflow can proceed. Provider disbursement remains unimplemented.
+- Added Finance-supervisor-only courier earning queue, approve/reject workflow, and evidence-based settlement endpoints. Approval requires a verified courier destination and posts a separate debit to courier expense / credit to courier payable journal. Settlement requires a different Finance actor, unchanged verified destination, provider reference, settlement evidence and reconciliation reference; it posts debit courier payable / credit clearing and marks the earning paid in one transaction. No provider transfer is initiated automatically.
 - COD orders without a matching successful central Payment record remain on hold; no assumed cash collection is treated as ETG-reconciled money.
 - Migration shipping.0024_courier_earning_ledger.py is not applied to any database; it follows the reconciled shipping migration chain.
 
@@ -4092,3 +4092,16 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Updated seller payout fixtures to use DELIVERED orders, matching the actual rule that seller earnings are withdrawable only after delivery.
 - Latest commits: `bb57554609d5404267a4100f5c8e8a64478caee3` (seller payout fixture correction), `a705a27bcd0e6fbbff0afed9d8df5f89d3ca4601` (courier destination tests), `95070b172c6dede6a225ac85ff0ac8d2b1baf49a` (documentation correction).
 - GitHub Actions for the corrected fixtures and new tests is running; do not treat tests as passed until the latest branch-head run completes successfully.
+
+
+### Courier Finance approval and payable settlement foundation — implemented, CI pending
+
+- Added a dedicated courier payable posting map with distinct active Expense, Liability and Asset accounts; it is separate from seller payable and delivery-fee income mappings.
+- Added Finance supervisor endpoints for the courier earning queue, approve/reject review, and evidenced settlement.
+- Approval is blocked without Finance-verified payout destination, delivered shipment, delivery proof, reconciled successful payment snapshot, approved rate and configured courier account mapping.
+- Courier, delivery-recording actor and approval actor cannot perform conflicting approval/settlement actions. Settlement is performed by a different Finance supervisor.
+- Approval posts the courier expense and payable journal. Settlement posts payable reduction against clearing only with provider, evidence and reconciliation references.
+- Earning status changes use controlled atomic service transitions and append-only earning events; journal references are unique per earning.
+- No live provider API or transfer is initiated. Settlement records an externally completed transfer with evidence only.
+- Added group_finance.0013_courier_payable_posting_map; not applied to Codespaces or production.
+- Added Finance workflow tests. GitHub Actions for the current branch head must pass before this work is considered verified.
