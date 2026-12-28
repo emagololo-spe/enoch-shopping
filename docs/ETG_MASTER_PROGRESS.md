@@ -4199,3 +4199,6 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - [x] Added reconciliation lifecycle safeguards: final rejection is blocked after any deposit allocation is approved; pending allocations are released when a reconciliation is rejected; allocation decisions are blocked once their parent reconciliation is no longer pending.
 - [x] Added regression tests for approved-allocation rejection protection, late allocation decisions after reconciliation rejection, and deposit balance release after allocation rejection.
 - Latest COD lifecycle guard commits: `308b63fd99807e25ef07add5b07685741a75c6f6` (service safeguards) and `d42b7e7bee8c1f2b2f7eb031687db005e3e9ea0f` (release-balance tests). Exact latest-commit CI is not yet visible in GitHub Actions; do not treat the earlier migration-only passing run as validation of these changes.
+
+- [x] Added COD Finance API permission regression tests: Finance viewer can read the reconciliation queue, Finance staff cannot read it, non-Finance staff cannot record central deposits, and only a Finance supervisor can reach allocation decision processing.
+- Latest API permission test commit: `13ac873934d4978b93ad169fd38d0f7fe28da693`. Exact branch-head CI remains pending; prior Actions runs were queued/in progress.
