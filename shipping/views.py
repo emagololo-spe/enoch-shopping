@@ -1435,6 +1435,33 @@ class ManualDeliveryAssessmentCreateView(APIView):
     """Customer requests a fee-only assessment for a saved manual address."""
     permission_classes = [permissions.IsAuthenticated]
 
+    def get(self, request):
+        from .models import ManualDeliveryAssessment
+        assessments = ManualDeliveryAssessment.objects.filter(
+            customer=request.user
+        ).select_related("seller", "delivery_location").prefetch_related("events")
+        return Response([
+            {
+                "assessment_id": item.pk,
+                "seller_id": item.seller_id,
+                "seller_name": item.seller.store_name,
+                "delivery_location_id": item.delivery_location_id,
+                "address": item.address_snapshot,
+                "status": item.status,
+                "currency": item.currency_snapshot or None,
+                "delivery_fee": str(item.fee_snapshot) if item.fee_snapshot is not None else None,
+                "decision_note": item.decision_note,
+                "expires_at": item.expires_at.isoformat() if item.expires_at else None,
+                "accepted": item.accepted_at is not None,
+                "created_at": item.created_at.isoformat(),
+                "events": [
+                    {"action": event.action, "detail": event.detail, "created_at": event.created_at.isoformat()}
+                    for event in item.events.all()
+                ],
+            }
+            for item in assessments
+        ])
+
     def post(self, request):
         from sellers.models import SellerProfile
         from .models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
@@ -1489,9 +1516,10 @@ class ManualDeliveryAssessmentReviewView(APIView):
         assessment.reviewed_at = timezone.now()
         assessment.decision_note = note
         if decision == "approve":
+            from .distance import DistanceQuoteError
             try:
                 tariff = select_delivery_tariff(seller=assessment.seller)
-            except Exception as exc:
+            except DistanceQuoteError as exc:
                 return Response({"detail": str(exc)}, status=409)
             if tariff.manual_address_fee is None:
                 return Response({"detail": "No owner-configured manual-address fee is active for this seller."}, status=409)
@@ -1546,3 +1574,29 @@ class ManualDeliveryAssessmentAcceptView(APIView):
             "delivery_fee": str(assessment.fee_snapshot),
             "message": "Fee accepted and recorded. This has not placed an order or initiated payment.",
         })
+
+
+class ManualDeliveryAssessmentCancelView(APIView):
+    """Customer may withdraw an unconsumed assessment request."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, assessment_id):
+        from .models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        assessment = ManualDeliveryAssessment.objects.select_for_update().filter(
+            pk=assessment_id, customer=request.user
+        ).first()
+        if assessment is None:
+            return Response({"detail": "Assessment not found."}, status=404)
+        if assessment.status not in {
+            ManualDeliveryAssessment.Status.PENDING,
+            ManualDeliveryAssessment.Status.APPROVED,
+        } or assessment.accepted_at is not None:
+            return Response({"detail": "Only a pending or unaccepted approved assessment can be cancelled."}, status=409)
+        assessment.status = ManualDeliveryAssessment.Status.CANCELLED
+        assessment.save(update_fields=["status"])
+        ManualDeliveryAssessmentEvent.objects.create(
+            assessment=assessment, actor=request.user, action="cancelled",
+            detail="Customer withdrew the manual delivery assessment request.",
+        )
+        return Response({"assessment_id": assessment.pk, "status": assessment.status})
