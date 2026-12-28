@@ -1032,13 +1032,15 @@ class DisbursementInstruction(models.Model):
             )
             if any(getattr(old, field) != getattr(self, field) for field in protected):
                 raise ValidationError("Disbursement source and recipient snapshots are immutable.")
-            if old.status in {self.Status.SUBMITTED, self.Status.UNKNOWN, self.Status.SUCCEEDED, self.Status.FAILED, self.Status.CANCELLED} and old.status != self.status:
+            if old.status != self.status:
                 allowed = {
+                    self.Status.AWAITING_APPROVAL: {self.Status.APPROVED, self.Status.CANCELLED},
+                    self.Status.APPROVED: {self.Status.SUBMITTED, self.Status.CANCELLED},
                     self.Status.SUBMITTED: {self.Status.UNKNOWN, self.Status.SUCCEEDED, self.Status.FAILED},
                     self.Status.UNKNOWN: {self.Status.SUCCEEDED, self.Status.FAILED},
                 }
                 if self.status not in allowed.get(old.status, set()):
-                    raise ValidationError("This disbursement state cannot be reversed or retried.")
+                    raise ValidationError("This disbursement state transition is not permitted; retries and reversals are blocked.")
         else:
             if self.status != self.Status.AWAITING_APPROVAL:
                 raise ValidationError("New disbursement instructions must await independent approval.")
