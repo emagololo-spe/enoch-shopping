@@ -117,6 +117,11 @@ class CODDeposit(models.Model):
     currency = models.CharField(max_length=10)
     deposited_at = models.DateTimeField()
     statement_evidence_reference = models.CharField(max_length=240)
+    class Status(models.TextChoices):
+        RECORDED = "recorded", "Recorded and available"
+        REVERSED = "reversed", "Reversed; unavailable for allocation"
+
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.RECORDED)
     recorded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="recorded_cod_deposits"
     )
@@ -135,6 +140,33 @@ class CODDeposit(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("COD deposit records cannot be deleted.")
+
+
+class CODDepositEvent(models.Model):
+    """Append-only evidence trail for deposit status changes."""
+    deposit = models.ForeignKey(
+        CODDeposit, on_delete=models.PROTECT, related_name="events"
+    )
+    action = models.CharField(max_length=24)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="cod_deposit_events",
+    )
+    note = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("COD deposit events are immutable.")
+        if not self.note.strip():
+            raise ValueError("A COD deposit event requires an audit note.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("COD deposit events cannot be deleted.")
 
 
 class CODReconciliation(models.Model):
