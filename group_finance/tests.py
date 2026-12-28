@@ -1256,3 +1256,41 @@ class DeliveryFeeLedgerRecognitionTests(APITestCase):
         self.client.force_authenticate(self.staff)
         response = self.client.get("/api/admin/group-finance/seller-settlement-readiness/?limit=201")
         self.assertEqual(response.status_code, 400)
+
+
+class DeliveryCostDiscoveryReportTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.viewer = User.objects.create_user(
+            username="delivery-discovery-viewer",
+            email="delivery-discovery-viewer@example.test",
+            password="strong-test-password",
+        )
+        self.owner = User.objects.create_superuser(
+            username="delivery-discovery-owner",
+            email="delivery-discovery-owner@example.test",
+            password="strong-test-password",
+        )
+
+    def test_discovery_report_requires_finance_access(self):
+        self.client.force_authenticate(self.viewer)
+        response = self.client.get("/api/admin/group-finance/delivery-cost-discovery/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_owner_can_read_empty_discovery_report_without_mutations(self):
+        from shipping.models import OrderDeliveryLeg, CourierEarning
+        self.client.force_authenticate(self.owner)
+        before_legs = OrderDeliveryLeg.objects.count()
+        before_earnings = CourierEarning.objects.count()
+        response = self.client.get("/api/admin/group-finance/delivery-cost-discovery/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data["read_only"])
+        self.assertEqual(response.data["delivery_legs"], [])
+        self.assertEqual(response.data["courier_earnings"], [])
+        self.assertEqual(OrderDeliveryLeg.objects.count(), before_legs)
+        self.assertEqual(CourierEarning.objects.count(), before_earnings)
+
+    def test_discovery_report_rejects_unbounded_limit(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.get("/api/admin/group-finance/delivery-cost-discovery/?limit=201")
+        self.assertEqual(response.status_code, 400)
