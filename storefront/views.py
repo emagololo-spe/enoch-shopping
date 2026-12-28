@@ -668,6 +668,9 @@ def business_os(request):
     Access is limited to authenticated staff. Role and group changes remain
     in Django's permission-managed admin until the dedicated workflow is built.
     """
+    from users.access_control import has_division_access
+    can_view_finance = has_division_access(request.user, "finance", "viewer")
+
     divisions = BusinessDivision.objects.annotate(
         budget_count=Count("budgets", distinct=True),
         expense_count=Count("expenses", distinct=True),
@@ -678,36 +681,34 @@ def business_os(request):
     ).order_by("name")
     # Keep currencies separate: unlike-currency figures must never be added
     # together or displayed as a single group total.
-    verified_income_rows = IncomeRecord.objects.filter(
+    verified_income_rows = (IncomeRecord.objects.filter(
         status=IncomeRecord.Status.VERIFIED
     ).values("division__name", "currency").annotate(
         total=Sum("amount")
-    ).order_by("division__name", "currency")
-    paid_expense_rows = Expense.objects.filter(
+    ).order_by("division__name", "currency") if can_view_finance else [])
+    paid_expense_rows = (Expense.objects.filter(
         status=Expense.Status.PAID
     ).values("division__name", "currency").annotate(
         total=Sum("amount")
-    ).order_by("division__name", "currency")
+    ).order_by("division__name", "currency") if can_view_finance else [])
     # Commission snapshots and provider-confirmed refund adjustments are
     # operational marketplace liabilities/reversals, not proof of cash paid.
-    commission_ledger_rows = CommissionEntry.objects.values(
+    commission_ledger_rows = (CommissionEntry.objects.values(
         "currency", "status"
     ).annotate(
         entry_count=Count("id"),
         gross_total=Sum("gross_amount"),
         commission_total=Sum("commission_amount"),
         seller_net_total=Sum("seller_net_amount"),
-    ).order_by("currency", "status")
-    refund_adjustment_rows = RefundAdjustment.objects.values(
+    ).order_by("currency", "status") if can_view_finance else [])
+    refund_adjustment_rows = (RefundAdjustment.objects.values(
         "currency"
     ).annotate(
         refund_count=Count("id"),
         refunded_gross_total=Sum("refunded_gross_amount"),
         commission_reversal_total=Sum("commission_reversal_amount"),
         seller_net_reversal_total=Sum("seller_net_reversal_amount"),
-    ).order_by("currency")
-
-    from users.access_control import has_division_access
+    ).order_by("currency") if can_view_finance else [])
 
     return render(
         request,
@@ -715,6 +716,7 @@ def business_os(request):
         {
             "site_name": "ETG Business OS",
             "divisions": divisions,
+            "can_view_finance": can_view_finance,
             "access_groups": access_groups,
             "active_division_count": divisions.filter(is_active=True).count(),
             "staff_group_count": access_groups.count(),
@@ -722,12 +724,12 @@ def business_os(request):
             "paid_expense_rows": paid_expense_rows,
             "commission_ledger_rows": commission_ledger_rows,
             "refund_adjustment_rows": refund_adjustment_rows,
-            "pending_income_count": IncomeRecord.objects.filter(status=IncomeRecord.Status.RECORDED).count(),
-            "submitted_expense_count": Expense.objects.filter(status=Expense.Status.SUBMITTED).count(),
-            "pending_asset_event_count": AssetEvent.objects.filter(status=AssetEvent.Status.PENDING).count(),
+            "pending_income_count": IncomeRecord.objects.filter(status=IncomeRecord.Status.RECORDED).count() if can_view_finance else 0,
+            "submitted_expense_count": Expense.objects.filter(status=Expense.Status.SUBMITTED).count() if can_view_finance else 0,
+            "pending_asset_event_count": AssetEvent.objects.filter(status=AssetEvent.Status.PENDING).count() if can_view_finance else 0,
             "can_view_storage": has_division_access(request.user, "infrastructure", "viewer"),
             "can_review_delivery_assessments": has_division_access(request.user, "logistics", "supervisor"),
-            "draft_budget_count": Budget.objects.filter(status=Budget.Status.DRAFT).count(),
+            "draft_budget_count": Budget.objects.filter(status=Budget.Status.DRAFT).count() if can_view_finance else 0,
         },
     )
 
