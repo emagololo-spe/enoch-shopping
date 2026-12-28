@@ -58,6 +58,17 @@
   </section>
 
   <section class="delivery-panel">
+    <h2>GPS road-route delivery quote</h2>
+    <p class="delivery-muted">Use this only if you want to share a one-time location pin for a road-route estimate. Your browser will ask for location permission after you submit, and the coordinates are saved only with your explicit consent.</p>
+    <form id="gpsQuoteForm" class="delivery-form">
+      <div class="full"><label for="gpsAddressText">Delivery address / directions</label><textarea id="gpsAddressText" maxlength="500" rows="2" required placeholder="Describe the delivery location or nearest landmark"></textarea></div>
+      <div class="full"><label><input id="gpsConsent" type="checkbox" required style="width:auto;margin-right:8px">I consent to save these GPS coordinates with this delivery address for delivery quotation.</label></div>
+      <div class="full"><button class="delivery-action" type="submit">Share location and calculate road quote</button></div>
+    </form>
+    <div id="gpsQuoteResult" class="delivery-note" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="delivery-panel">
     <div class="delivery-assessment-head"><div><h2>My assessment requests</h2><p class="delivery-muted">Review status, fee decisions and acceptance history.</p></div><button class="delivery-action secondary" id="refreshAssessments" type="button">Refresh</button></div>
     <div id="assessmentList" aria-live="polite"><p class="delivery-muted">Loading your requests…</p></div>
   </section>
@@ -132,6 +143,40 @@ document.addEventListener("DOMContentLoaded",function(){
       event.target.reset();await loadAll();
     }catch(error){byId("addressMessage").textContent=error.message;}
     finally{button.disabled=false;}
+  });
+  byId("gpsQuoteForm").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!byId("gpsConsent").checked){byId("gpsQuoteResult").textContent="Please give explicit consent before sharing your GPS location.";return;}
+    if(!byId("sellerSelect").value){byId("gpsQuoteResult").textContent="Choose a verified seller above first.";return;}
+    if(!navigator.geolocation){byId("gpsQuoteResult").textContent="This browser does not support location sharing.";return;}
+    const button=event.submitter;button.disabled=true;
+    byId("gpsQuoteResult").textContent="Waiting for your device location permission…";
+    navigator.geolocation.getCurrentPosition(async position=>{
+      try{
+        const saved=await request(api.locations,{method:"POST",body:JSON.stringify({
+          label:"GPS delivery location",
+          address:byId("gpsAddressText").value.trim(),
+          latitude:position.coords.latitude,
+          longitude:position.coords.longitude,
+          gps_consent:true
+        })});
+        await loadAll();
+        byId("gpsQuoteResult").textContent="Location saved with your consent. Requesting the seller's road-route quote…";
+        const quote=await request("/api/shipping/delivery-quotes/",{method:"POST",body:JSON.stringify({
+          seller_id:Number(byId("sellerSelect").value),delivery_location_id:Number(saved.id)
+        })});
+        const distance=Number(quote.distance_km);
+        const minutes=Math.ceil(Number(quote.duration_seconds||0)/60);
+        byId("gpsQuoteResult").innerHTML='<strong>Road-route quote: '+escapeHtml(quote.currency)+' '+escapeHtml(Number(quote.delivery_fee).toLocaleString())+'</strong><br>Road distance: '+(Number.isFinite(distance)?escapeHtml(distance.toFixed(2))+" km":"Not available")+' · Estimated route time: '+minutes+' minutes<br>Quote reference: '+escapeHtml(quote.quote_reference)+'<br><span>This is a quote only. It has not been added to an order or charged. It expires '+escapeHtml(new Date(quote.expires_at).toLocaleString())+'.</span>';
+        byId("gpsAddressText").value="";
+        byId("gpsConsent").checked=false;
+      }catch(error){byId("gpsQuoteResult").textContent=error.message;}
+      finally{button.disabled=false;}
+    },error=>{
+      const messages={1:"Location permission was denied. No coordinates were saved.",2:"Your device could not determine its location. No coordinates were saved.",3:"Location request timed out. No coordinates were saved."};
+      byId("gpsQuoteResult").textContent=messages[error.code]||"Unable to obtain location. No coordinates were saved.";
+      button.disabled=false;
+    },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
   });
   byId("assessmentRequestForm").addEventListener("submit",async event=>{
     event.preventDefault();const button=event.submitter;button.disabled=true;
