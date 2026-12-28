@@ -877,3 +877,57 @@ class DeliveryFeePostingMap(models.Model):
     def __str__(self):
         return "Delivery fee clearing and income posting map"
 
+
+
+class CourierPayablePostingMap(models.Model):
+    """Separate expense, courier liability and clearing accounts for courier earnings."""
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_active"], condition=models.Q(is_active=True),
+                name="etg_one_active_courier_map",
+            ),
+        ]
+
+    courier_expense_account = models.ForeignKey(
+        LedgerAccount, on_delete=models.PROTECT,
+        related_name="courier_expense_maps",
+    )
+    courier_payable_account = models.ForeignKey(
+        LedgerAccount, on_delete=models.PROTECT,
+        related_name="courier_payable_maps",
+    )
+    clearing_asset_account = models.ForeignKey(
+        LedgerAccount, on_delete=models.PROTECT,
+        related_name="courier_clearing_maps",
+    )
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        accounts = [
+            self.courier_expense_account,
+            self.courier_payable_account,
+            self.clearing_asset_account,
+        ]
+        if any(account is None for account in accounts):
+            return
+        if len({account.pk for account in accounts}) != 3:
+            raise ValidationError("Courier expense, payable and clearing accounts must be different.")
+        if any(not account.is_active for account in accounts):
+            raise ValidationError("Courier posting maps require active accounts.")
+        expected = [
+            LedgerAccount.AccountType.EXPENSE,
+            LedgerAccount.AccountType.LIABILITY,
+            LedgerAccount.AccountType.ASSET,
+        ]
+        if [account.account_type for account in accounts] != expected:
+            raise ValidationError("Courier posting accounts must be expense, liability and asset respectively.")
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return "Courier expense, payable and clearing posting map"
