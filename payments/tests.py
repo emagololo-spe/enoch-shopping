@@ -1075,6 +1075,63 @@ class CODCashServiceFlowTests(TestCase):
             )
 
 
+class CODAllocationAPIPermissionTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        self.viewer = User.objects.create_user(
+            username="cod-api-finance-viewer", email="cod-api-finance-viewer@example.test",
+            password="Test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="cod-api-finance-staff", email="cod-api-finance-staff@example.test",
+            password="Test-password-123", is_staff=True,
+        )
+        self.supervisor = User.objects.create_user(
+            username="cod-api-finance-supervisor", email="cod-api-finance-supervisor@example.test",
+            password="Test-password-123", is_staff=True,
+        )
+        for user, role in ((self.viewer, "viewer"), (self.staff, "staff"), (self.supervisor, "supervisor")):
+            group, _ = Group.objects.get_or_create(name=division_group_name("finance", role))
+            user.groups.add(group)
+
+    def test_finance_viewer_can_read_cod_queue(self):
+        self.client.force_authenticate(self.viewer)
+        response = self.client.get("/api/admin/group-finance/cod-reconciliations/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("unallocated_deposits", response.data)
+
+    def test_finance_staff_cannot_read_finance_queue(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.get("/api/admin/group-finance/cod-reconciliations/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_non_finance_user_cannot_create_central_deposit(self):
+        outsider = User.objects.create_user(
+            username="cod-api-outsider", email="cod-api-outsider@example.test",
+            password="Test-password-123", is_staff=True,
+        )
+        self.client.force_authenticate(outsider)
+        response = self.client.post(
+            "/api/admin/group-finance/cod-deposits/",
+            {"provider":"bank","provider_reference":"API-REF-1",
+             "destination_code":"ETG-CENTRAL-UGX","amount":"10000.00",
+             "currency":"UGX","deposited_at":timezone.now().isoformat(),
+             "statement_evidence_reference":"BANK-STATEMENT-API-1"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_finance_supervisor_can_reach_allocation_decision_endpoint(self):
+        self.client.force_authenticate(self.supervisor)
+        response = self.client.post(
+            "/api/admin/group-finance/cod-allocations/999999/approve/",
+            {"note":"Independent review."}, format="json",
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.data["detail"], "COD allocation not found.")
+
+
 class CODDepositReversalTests(TestCase):
     def setUp(self):
         from shipping.models import Shipment
