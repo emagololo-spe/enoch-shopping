@@ -74,3 +74,13 @@ The existing shipment QR + shipment-bound OTP and delivery-proof workflow remain
 - Shared verified-payment confirmation service has been extracted and regression tests added; latest full CI validation is still required before COD can reuse it.
 - No real bank deposit, payment or payout is performed by this design.
 - No production migration, deployment or payment activation is authorised by this document.
+
+## Deposit reversal control added
+
+- COD central deposits now have an explicit recorded/reversed state and an append-only deposit event trail.
+- A Finance supervisor can reverse an unused deposit through `POST /api/admin/group-finance/cod-deposits/{id}/reverse/`, with a mandatory reason/evidence reference.
+- The original deposit record and provider reference are retained; the reversal is audited in both the deposit event stream and Finance audit log.
+- The deposit recorder cannot reverse their own record.
+- A deposit already linked to a reconciliation cannot be reversed through this endpoint. Pending/rejected reconciliation records must be dealt with separately; an approved COD payment requires the formal payment reversal/refund workflow.
+- Reversed deposits are excluded from the unallocated-deposit queue and cannot be allocated or approved.
+- Exact full-order amount/currency matching remains mandatory. Partial deposits, excess deposits and one deposit covering multiple orders are still exception-only and cannot confirm payment.
