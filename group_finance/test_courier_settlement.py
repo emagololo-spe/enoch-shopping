@@ -205,3 +205,8 @@ class CourierFinanceSettlementTests(APITestCase):
                 "PROVIDER-TRANSFER-COURIER-003", "BANK-STATEMENT-COURIER-003",
                 "FINANCE-RECON-COURIER-003",
             )
+
+    def test_courier_rate_creator_and_rate_approver_cannot_approve_earning(self):
+        self.verify_destination()
+        with self.assertRaises(ValidationError):
+            review_courier_earning(self.earning.pk, self.rate_approver, "approve")
