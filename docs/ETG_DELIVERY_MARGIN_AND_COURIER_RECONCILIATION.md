@@ -108,3 +108,7 @@ This design does not activate a routing provider, payment collection, wallet, co
 - `GET /api/admin/group-finance/delivery-cost-discovery/?limit=100` provides a Finance-protected, bounded read-only source inventory for delivery legs and courier earning snapshots, including source journal status and discrepancy flags.
 - It deliberately does not infer allocations or calculate delivery margin. Review the report and investigate discrepancies before designing any allocation bridge.
 - Automated tests cover access denial, empty read-only behaviour and maximum limit validation; verify exact branch-head CI before treating this feature as release-ready.
+
+
+### Multi-seller journal check clarification
+The discovery report checks the order-level delivery-fee journal once against the order's total shipping fee, and separately verifies that the sum of immutable delivery legs equals that order total. It does not compare each seller leg individually against the full order journal. The currency-level difference between delivery-fee source totals and approved courier source totals is labelled as a source-total difference only, never as margin or profit.
