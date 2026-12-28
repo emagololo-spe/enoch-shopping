@@ -38,6 +38,23 @@ class SellerPayoutListCreateView(APIView):
         if not key or len(key) > 100:
             return Response({"detail": "Provide an Idempotency-Key header (maximum 100 characters)."}, status=400)
 
+        # Validate malformed amounts/currencies before requiring a verified destination,
+        # so clients receive useful field errors rather than a misleading profile error.
+        try:
+            preliminary_amount = Decimal(str(request.data.get("amount", "")))
+            if not preliminary_amount.is_finite() or preliminary_amount <= 0:
+                return Response({"detail": "Amount must be a finite positive monetary value."}, status=400)
+        except (InvalidOperation, TypeError, ValueError):
+            return Response({"detail": "Enter a valid payout amount."}, status=400)
+        preliminary_currency = str(request.data.get("currency", seller.default_currency)).strip()
+        if (
+            len(preliminary_currency) != 3
+            or not preliminary_currency.isascii()
+            or not preliminary_currency.isalpha()
+            or preliminary_currency != preliminary_currency.upper()
+        ):
+            return Response({"detail": "Currency must be an uppercase three-letter code."}, status=400)
+
         # Lock the seller row so concurrent requests cannot reserve the same balance.
         seller = SellerProfile.objects.select_for_update().get(pk=seller.pk)
         destination_profile = SellerPayoutDestination.objects.select_for_update().filter(
