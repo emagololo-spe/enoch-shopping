@@ -9,8 +9,7 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .permissions import ETGFinancePermission
-from .permissions import ETGFinanceSupervisorPermission
+from .permissions import ETGFinancePermission, ETGFinanceSupervisorPermission
 
 from commissions.models import CommissionEntry, RefundAdjustment
 from orders.models import Order, RefundRequest
