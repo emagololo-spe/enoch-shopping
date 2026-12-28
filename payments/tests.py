@@ -767,6 +767,131 @@ class CODCashServiceFlowTests(TestCase):
         self.assertEqual(FinanceAuditEvent.objects.filter(entity_type="cod_deposit", action="recorded").count(), 1)
         self.assertEqual(FinanceAuditEvent.objects.filter(entity_type="cod_reconciliation", action="approved").count(), 1)
 
+    def test_multiple_deposits_can_fully_fund_one_cod_order(self):
+        from datetime import timedelta
+        from django.test import override_settings
+        from .cod_services import (
+            add_cod_deposit_allocation, approve_cod_reconciliation,
+            create_cod_reconciliation, record_cod_central_deposit,
+            submit_cod_cash_declaration,
+        )
+        collected = timezone.now() - timedelta(minutes=2)
+        declaration = submit_cod_cash_declaration(
+            shipment_id=self.shipment.pk, courier=self.courier,
+            amount=Decimal("28000.00"), currency="UGX",
+            collected_at=collected, evidence_reference="COD-MULTI-DECL-01",
+        )
+        with override_settings(ETG_COD_APPROVED_DESTINATION_CODES=("ETG-CENTRAL-UGX",)):
+            first = record_cod_central_deposit(
+                actor=self.cashier, provider="bank", provider_reference="COD-MULTI-DEP-01",
+                destination_code="ETG-CENTRAL-UGX", amount=Decimal("10000.00"),
+                currency="UGX", deposited_at=timezone.now(),
+                statement_evidence_reference="BANK-MULTI-STATEMENT-01",
+            )
+            second = record_cod_central_deposit(
+                actor=self.cashier, provider="bank", provider_reference="COD-MULTI-DEP-02",
+                destination_code="ETG-CENTRAL-UGX", amount=Decimal("18000.00"),
+                currency="UGX", deposited_at=timezone.now(),
+                statement_evidence_reference="BANK-MULTI-STATEMENT-02",
+            )
+            reconciliation = create_cod_reconciliation(
+                actor=self.requester, declaration_id=declaration.pk,
+                deposit_id=first.pk, amount=Decimal("10000.00"),
+            )
+            add_cod_deposit_allocation(
+                reconciliation_id=reconciliation.pk, deposit_id=second.pk,
+                amount=Decimal("18000.00"), actor=self.requester,
+            )
+            approved = approve_cod_reconciliation(
+                reconciliation_id=reconciliation.pk, actor=self.approver,
+                note="Both deposits independently checked against statements.",
+            )
+        from .models import CODDepositAllocation
+        self.assertEqual(approved.status, approved.Status.APPROVED)
+        self.assertEqual(CODDepositAllocation.objects.filter(
+            reconciliation=approved, status=CODDepositAllocation.Status.APPROVED,
+        ).count(), 2)
+        self.assertEqual(Payment.objects.filter(order=self.order, status=Payment.Status.SUCCEEDED).count(), 1)
+
+    def test_one_central_deposit_can_fund_multiple_cod_orders_without_overallocation(self):
+        from datetime import timedelta
+        from django.test import override_settings
+        from shipping.models import DeliveryProof, Shipment
+        from .cod_services import create_cod_reconciliation, record_cod_central_deposit, submit_cod_cash_declaration
+        from .models import CODDeposit
+        collected = timezone.now() - timedelta(minutes=2)
+        second_customer = User.objects.create_user(username="cod-second-customer", email="cod-second-customer@example.test")
+        second_courier = User.objects.create_user(username="cod-second-courier", email="cod-second-courier@example.test")
+        second_delivery_actor = User.objects.create_user(username="cod-second-delivery", email="cod-second-delivery@example.test")
+        second_order = Order.objects.create(
+            user=second_customer, status=Order.Status.DELIVERED, currency="UGX",
+            subtotal=Decimal("20000.00"), total=Decimal("20000.00"),
+            payment_method="cash_on_delivery",
+        )
+        second_shipment = Shipment.objects.create(order=second_order, status=Shipment.Status.DELIVERED)
+        DeliveryProof.objects.create(
+            shipment=second_shipment, recipient_name="Second Buyer",
+            method=DeliveryProof.Method.RECIPIENT, recorded_by=second_delivery_actor,
+        )
+        first_declaration = submit_cod_cash_declaration(
+            shipment_id=self.shipment.pk, courier=self.courier,
+            amount=Decimal("28000.00"), currency="UGX",
+            collected_at=collected, evidence_reference="COD-SHARED-DECL-01",
+        )
+        second_declaration = submit_cod_cash_declaration(
+            shipment_id=second_shipment.pk, courier=second_courier,
+            amount=Decimal("20000.00"), currency="UGX",
+            collected_at=collected, evidence_reference="COD-SHARED-DECL-02",
+        )
+        with override_settings(ETG_COD_APPROVED_DESTINATION_CODES=("ETG-CENTRAL-UGX",)):
+            deposit = record_cod_central_deposit(
+                actor=self.cashier, provider="bank", provider_reference="COD-SHARED-DEP-01",
+                destination_code="ETG-CENTRAL-UGX", amount=Decimal("50000.00"),
+                currency="UGX", deposited_at=timezone.now(),
+                statement_evidence_reference="BANK-SHARED-STATEMENT-01",
+            )
+            first_recon = create_cod_reconciliation(
+                actor=self.requester, declaration_id=first_declaration.pk,
+                deposit_id=deposit.pk, amount=Decimal("28000.00"),
+            )
+            second_recon = create_cod_reconciliation(
+                actor=self.requester, declaration_id=second_declaration.pk,
+                deposit_id=deposit.pk, amount=Decimal("20000.00"),
+            )
+        deposit.refresh_from_db()
+        self.assertEqual(first_recon.deposit_id, deposit.pk)
+        self.assertEqual(second_recon.deposit_id, deposit.pk)
+        self.assertEqual(deposit.available_amount, Decimal("2000.00"))
+
+    def test_partial_funding_cannot_confirm_cod_payment(self):
+        from datetime import timedelta
+        from django.core.exceptions import ValidationError
+        from django.test import override_settings
+        from .cod_services import approve_cod_reconciliation, create_cod_reconciliation, record_cod_central_deposit, submit_cod_cash_declaration
+        collected = timezone.now() - timedelta(minutes=2)
+        declaration = submit_cod_cash_declaration(
+            shipment_id=self.shipment.pk, courier=self.courier,
+            amount=Decimal("28000.00"), currency="UGX",
+            collected_at=collected, evidence_reference="COD-PARTIAL-DECL-01",
+        )
+        with override_settings(ETG_COD_APPROVED_DESTINATION_CODES=("ETG-CENTRAL-UGX",)):
+            deposit = record_cod_central_deposit(
+                actor=self.cashier, provider="bank", provider_reference="COD-PARTIAL-DEP-01",
+                destination_code="ETG-CENTRAL-UGX", amount=Decimal("10000.00"),
+                currency="UGX", deposited_at=timezone.now(),
+                statement_evidence_reference="BANK-PARTIAL-STATEMENT-01",
+            )
+            reconciliation = create_cod_reconciliation(
+                actor=self.requester, declaration_id=declaration.pk,
+                deposit_id=deposit.pk, amount=Decimal("10000.00"),
+            )
+            with self.assertRaises(ValidationError):
+                approve_cod_reconciliation(
+                    reconciliation_id=reconciliation.pk, actor=self.approver,
+                    note="Attempt to approve a partially funded order.",
+                )
+        self.assertFalse(Payment.objects.filter(order=self.order).exists())
+
     def test_cod_payment_cannot_be_confirmed_without_approved_reconciliation(self):
         from django.core.exceptions import ValidationError
         from payments.services import confirm_verified_order_payment
