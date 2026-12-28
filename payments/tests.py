@@ -681,6 +681,7 @@ class CODCashServiceFlowTests(TestCase):
         self.cashier = User.objects.create_user(username="cod-flow-cashier", email="cod-flow-cashier@example.test")
         self.requester = User.objects.create_user(username="cod-flow-requester", email="cod-flow-requester@example.test")
         self.approver = User.objects.create_user(username="cod-flow-approver", email="cod-flow-approver@example.test")
+        self.allocation_approver = User.objects.create_user(username="cod-flow-allocation-approver", email="cod-flow-allocation-approver@example.test")
         self.order = Order.objects.create(
             user=self.customer, status=Order.Status.DELIVERED,
             currency="UGX", subtotal=Decimal("25000.00"),
@@ -714,7 +715,7 @@ class CODCashServiceFlowTests(TestCase):
         from django.test import override_settings
         from .cod_services import (
             approve_cod_reconciliation, create_cod_reconciliation,
-            record_cod_central_deposit, submit_cod_cash_declaration,
+            decide_cod_deposit_allocation, record_cod_central_deposit, submit_cod_cash_declaration,
         )
 
         declaration = submit_cod_cash_declaration(
@@ -742,6 +743,11 @@ class CODCashServiceFlowTests(TestCase):
             self.assertEqual(reconciliation.status, reconciliation.Status.PENDING)
             self.assertEqual(Payment.objects.filter(order=self.order).count(), 0)
 
+            allocation = reconciliation.allocations.get()
+            decide_cod_deposit_allocation(
+                allocation_id=allocation.pk, actor=self.allocation_approver,
+                decision="approve", note="Deposit statement checked independently.",
+            )
             approved = approve_cod_reconciliation(
                 reconciliation_id=reconciliation.pk,
                 actor=self.approver,
@@ -798,10 +804,16 @@ class CODCashServiceFlowTests(TestCase):
                 actor=self.requester, declaration_id=declaration.pk,
                 deposit_id=first.pk, amount=Decimal("10000.00"),
             )
-            add_cod_deposit_allocation(
+            second_allocation = add_cod_deposit_allocation(
                 reconciliation_id=reconciliation.pk, deposit_id=second.pk,
                 amount=Decimal("18000.00"), actor=self.requester,
             )
+            from .cod_services import decide_cod_deposit_allocation
+            for allocation in reconciliation.allocations.all():
+                decide_cod_deposit_allocation(
+                    allocation_id=allocation.pk, actor=self.allocation_approver,
+                    decision="approve", note="Independently checked against bank statement.",
+                )
             approved = approve_cod_reconciliation(
                 reconciliation_id=reconciliation.pk, actor=self.approver,
                 note="Both deposits independently checked against statements.",
