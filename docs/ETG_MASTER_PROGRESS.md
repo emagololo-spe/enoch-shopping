@@ -4202,3 +4202,12 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 
 - [x] Added COD Finance API permission regression tests: Finance viewer can read the reconciliation queue, Finance staff cannot read it, non-Finance staff cannot record central deposits, and only a Finance supervisor can reach allocation decision processing.
 - Latest API permission test commit: `13ac873934d4978b93ad169fd38d0f7fe28da693`. Exact branch-head CI remains pending; prior Actions runs were queued/in progress.
+
+
+### COD additional-allocation validation hardening — 2026-12-29
+- Additional deposit allocations now revalidate that the parent record still represents a delivered COD order, that the declared order total/currency has not changed, and that no Payment record already exists.
+- They reject central deposits timestamped before the courier's cash collection and require statement evidence before reserving funds.
+- Added a regression test for a deposit that predates the cash collection.
+- Commits: `c3a6ee240afbcb8ec900c25b18bf0834ef09d892` (service validation) and `8866ca9e37bd246273cc79f412d39f9d82521c57` (regression test).
+- The preceding exact branch-head commit `dd50d409b49ab91a3e471ad8572fd1c1629ae151` passed complete GitHub CI (run 52397481077). These new changes require their own exact-head CI run.
+- No production migration, COD activation, external bank integration or real-money movement is enabled.
