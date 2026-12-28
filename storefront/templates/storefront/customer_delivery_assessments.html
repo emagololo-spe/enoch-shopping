@@ -148,6 +148,8 @@ document.addEventListener("DOMContentLoaded",function(){
     event.preventDefault();
     if(!byId("gpsConsent").checked){byId("gpsQuoteResult").textContent="Please give explicit consent before sharing your GPS location.";return;}
     if(!byId("sellerSelect").value){byId("gpsQuoteResult").textContent="Choose a verified seller above first.";return;}
+    const selectedSeller=sellers.find(item=>Number(item.id)===Number(byId("sellerSelect").value));
+    if(!selectedSeller||!selectedSeller.store_location_verified){byId("gpsQuoteResult").textContent="This seller's collection-point GPS location has not yet been verified by ETG Logistics. You can still request a manual-address assessment.";return;}
     if(!navigator.geolocation){byId("gpsQuoteResult").textContent="This browser does not support location sharing.";return;}
     const button=event.submitter;button.disabled=true;
     byId("gpsQuoteResult").textContent="Waiting for your device location permission…";
