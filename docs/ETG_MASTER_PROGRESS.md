@@ -4162,3 +4162,6 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - COD commission posting uses the existing `cod_delivered` eligibility event; seller notifications identify reconciled COD after delivery instead of telling sellers to prepare already-delivered orders.
 - Declaration and central-deposit records also create append-only ETG Finance audit events. Timestamp checks prevent future collection/deposit records and deposits predating cash collection.
 - Latest migration consistency check passed on commit `7d2bf37...`; full automated tests have been running in GitHub Actions. Later route/security/audit refinements have new CI runs queued or in progress; do not mark the COD workflow fully validated until the latest branch head passes.
+
+
+- **COD deposit reversal safeguard:** added recorded/reversed deposit state, immutable reversal events, independent Finance-supervisor endpoint, and guards that keep reversed deposits out of allocation/approval. Partial/excess and multi-order deposits remain unsupported; no money movement or production migration is enabled.
