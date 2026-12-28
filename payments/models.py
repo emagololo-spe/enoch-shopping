@@ -179,8 +179,10 @@ class CODReconciliation(models.Model):
     declaration = models.OneToOneField(
         CODCashDeclaration, on_delete=models.PROTECT, related_name="reconciliation"
     )
-    deposit = models.OneToOneField(
-        CODDeposit, on_delete=models.PROTECT, related_name="reconciliation"
+    # Legacy primary deposit reference retained for backwards compatibility.
+    # All allocation balances are calculated from CODDepositAllocation rows.
+    deposit = models.ForeignKey(
+        CODDeposit, on_delete=models.PROTECT, related_name="reconciliations"
     )
     matched_amount = models.DecimalField(max_digits=14, decimal_places=2)
     currency = models.CharField(max_length=10)
@@ -221,6 +223,88 @@ class CODReconciliation(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("COD reconciliation records cannot be deleted.")
+
+
+
+class CODDepositAllocation(models.Model):
+    """Immutable reservation of part of a central deposit for one COD order."""
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting independent approval"
+        APPROVED = "approved", "Approved allocation"
+        REJECTED = "rejected", "Rejected and released"
+
+    reconciliation = models.ForeignKey(
+        CODReconciliation, on_delete=models.PROTECT, related_name="allocations"
+    )
+    deposit = models.ForeignKey(
+        CODDeposit, on_delete=models.PROTECT, related_name="allocations"
+    )
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    currency = models.CharField(max_length=10)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_cod_allocations"
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="approved_cod_allocations"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.CharField(max_length=500, blank=True)
+    provider_reference_snapshot = models.CharField(max_length=160)
+    statement_evidence_snapshot = models.CharField(max_length=240)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="cod_alloc_amount_positive"),
+            models.UniqueConstraint(fields=["reconciliation", "deposit"], name="cod_alloc_recon_deposit_uniq"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(("status", "pending"), ("approved_by__isnull", True), ("approved_at__isnull", True))
+                    | models.Q(("status", "approved"), ("approved_by__isnull", False), ("approved_at__isnull", False))
+                    | models.Q(("status", "rejected"), ("approved_by__isnull", False), ("approved_at__isnull", False))
+                ),
+                name="cod_alloc_decision_state_valid",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("COD deposit allocation snapshots are immutable; use Finance services.")
+        if self.amount <= 0 or self.currency.upper() != self.deposit.currency.upper():
+            raise ValueError("COD allocation amount and currency must match the deposit.")
+        if not self.provider_reference_snapshot or not self.statement_evidence_snapshot:
+            raise ValueError("COD allocation must snapshot deposit evidence.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("COD deposit allocations cannot be deleted.")
+
+
+class CODDepositAllocationEvent(models.Model):
+    """Append-only audit events for COD deposit allocation decisions."""
+    allocation = models.ForeignKey(
+        CODDepositAllocation, on_delete=models.PROTECT, related_name="events"
+    )
+    action = models.CharField(max_length=24)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="cod_allocation_events"
+    )
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("COD allocation events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("COD allocation events cannot be deleted.")
 
 
 class CODReconciliationEvent(models.Model):
