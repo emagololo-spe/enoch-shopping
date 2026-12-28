@@ -67,9 +67,9 @@ rehearsal and explicit approval.
 - `/api/localization/rates/`
 - `/api/payments/`
 - `/api/payments/cod/declarations/` (authenticated assigned-courier cash declaration; not payment confirmation)
-- `/api/payments/admin/group-finance/cod-deposits/` (Finance deposit recording; requires configured approved destination alias)
-- `/api/payments/admin/group-finance/cod-reconciliations/` (Finance queue and reconciliation submission)
-- `/api/payments/admin/group-finance/cod-reconciliations/{id}/approve/` and `/reject/` (Finance supervisor decisions)
+- `/api/admin/group-finance/cod-deposits/` (Finance deposit recording; requires configured approved destination alias)
+- `/api/admin/group-finance/cod-reconciliations/` (Finance queue and reconciliation submission)
+- `/api/admin/group-finance/cod-reconciliations/{id}/approve/` and `/reject/` (Finance supervisor decisions)
 - `/api/shipping/`
 
 ## Render
