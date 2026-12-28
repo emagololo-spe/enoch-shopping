@@ -888,6 +888,7 @@ class CustomerOrderShipmentSummaryTests(APITestCase):
 
 class ManualDeliveryAssessmentFixtureMixin:
     def setUp(self):
+        super().setUp()
         from django.contrib.auth import get_user_model
         from django.utils import timezone
         from datetime import timedelta
