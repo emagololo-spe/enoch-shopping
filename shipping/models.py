@@ -1048,15 +1048,15 @@ class CourierEarning(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(source_type="fleet", fleet_assignment__isnull=False, dispatch_job__isnull=True)
-                    | models.Q(source_type="independent", fleet_assignment__isnull=True, dispatch_job__isnull=False)
+                    models.Q(("source_type", "fleet"), ("fleet_assignment__isnull", False), ("dispatch_job__isnull", True))
+                    | models.Q(("source_type", "independent"), ("fleet_assignment__isnull", True), ("dispatch_job__isnull", False))
                 ),
                 name="ship_cour_earn_source",
             ),
             models.CheckConstraint(
                 condition=(
-                    models.Q(status="on_hold")
-                    | models.Q(rate__isnull=False, amount__gt=0, currency__gt="", payment_reference__gt="")
+                    models.Q(("status", "on_hold"))
+                    | models.Q(("rate__isnull", False), ("amount__gt", 0), ("currency__gt", ""), ("payment_reference__gt", ""))
                 ),
                 name="ship_cour_earn_ready",
             ),
