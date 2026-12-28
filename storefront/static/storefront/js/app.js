@@ -926,15 +926,26 @@ function openCheckout() {
         provider integration and confirmation.
       </p>
 
-      <button class="primary" type="submit">
-        Place order
+      <button class="primary" type="submit" disabled>
+        Checkout is temporarily unavailable
       </button>
+      <p class="modal-note" role="status">
+        Ordering is temporarily disabled while GPS delivery quotes, stock validation,
+        payment confirmation and finance reconciliation are completed. Your cart is saved.
+        No order or payment will be submitted from this preview.
+      </p>
     </form>
   `);
 }
 
 async function submitCheckout(event) {
   event.preventDefault();
+
+  // Safety gate: the customer-facing quote and payment workflow is not yet
+  // enabled. Keep the cart intact and do not call the order API from this
+  // legacy modal until the complete checkout acceptance tests pass.
+  toast("Checkout is temporarily unavailable. Your cart has been saved.");
+  return;
 
   const button = event.submitter;
   if (button) button.disabled = true;
