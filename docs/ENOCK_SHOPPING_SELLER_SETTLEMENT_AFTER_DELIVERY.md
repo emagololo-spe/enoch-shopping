@@ -177,9 +177,9 @@ These endpoints record a Finance verification decision and provider-issued recip
   - `POST /api/admin/group-finance/courier-earnings/{id}/settle/`
 - Finance queue exposes only operational fields and masked payout destination details; it never returns provider recipient tokens.
 - Approval requires a pending-review earning, an independently verified courier destination, delivered shipment, delivery proof, successful payment snapshot, approved rate, and active courier ledger mapping.
-- The delivery-recording actor and courier cannot approve the earning. Rejection requires a reason and is audited.
+- The delivery-recording actor, courier, courier-rate creator and courier-rate approver cannot approve the earning. Rejection requires a reason and is audited.
 - Approval posts a balanced journal: debit courier delivery expense, credit courier payable. The separate map requires three distinct active accounts of the correct types.
-- Settlement requires a different Finance supervisor from the approver, a still-verified unchanged payout destination, unique provider reference, settlement evidence and reconciliation reference.
+- Settlement requires a different Finance supervisor from the approver, a still-verified unchanged payout destination (including the same verification timestamp), unique provider reference, settlement evidence and reconciliation reference. Re-verification invalidates the earlier approval.
 - Settlement posts a second balanced journal: debit courier payable, credit clearing asset. The earning is marked paid only in the same transaction that posts the journal and append-only evidence events.
 - Both journal references are idempotent per earning. No provider API is called; the endpoint records an externally completed transfer only. Automatic disbursement and provider callback/reconciliation adapters remain future work.
 - Added migration `group_finance.0013_courier_payable_posting_map`; it is not applied to any database.
