@@ -133,6 +133,10 @@ class SellerPayout(models.Model):
         max_length=180, blank=True,
         help_text="Masked account/mobile-money reference only; never store PINs or full credentials.",
     )
+    destination_verified_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Snapshot of Finance verification time; re-verification invalidates this payout request.",
+    )
     idempotency_key = models.CharField(max_length=100, unique=True, default=uuid.uuid4, editable=False)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
