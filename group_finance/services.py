@@ -549,8 +549,10 @@ def review_seller_payout(payout_id, actor, decision, note=""):
         or destination.status != destination.Status.VERIFIED
         or destination.method != payout.payout_method
         or destination.masked_destination != payout.destination_reference
+        or not payout.destination_verified_at
+        or destination.verified_at != payout.destination_verified_at
     ):
-        raise ValidationError("Seller payout destination is missing, unverified or has changed; cancel and request again after Finance review.")
+        raise ValidationError("Seller payout destination is missing, unverified, re-verified or has changed; cancel and request again after Finance review.")
     if payout.status != SellerPayout.Status.PENDING:
         raise ValidationError("Only pending seller payouts can be reviewed.")
     if payout.seller.user_id == actor.pk:
@@ -606,8 +608,10 @@ def settle_seller_payout_with_evidence(
         or destination.status != destination.Status.VERIFIED
         or destination.method != payout.payout_method
         or destination.masked_destination != payout.destination_reference
+        or not payout.destination_verified_at
+        or destination.verified_at != payout.destination_verified_at
     ):
-        raise ValidationError("The seller payout destination is no longer verified or no longer matches this payout.")
+        raise ValidationError("The seller payout destination is no longer verified or its verification has changed since this payout was requested.")
     provider_reference = str(provider_reference or "").strip()
     evidence_reference = str(evidence_reference or "").strip()
     refund_reconciliation_reference = str(refund_reconciliation_reference or "").strip()
