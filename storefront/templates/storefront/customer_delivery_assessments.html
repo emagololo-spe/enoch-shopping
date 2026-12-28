@@ -1,0 +1,163 @@
+{% extends "storefront/base.html" %}
+{% load static %}
+{% block title %}{{ site_name }} | Enock Shopping Center{% endblock %}
+{% block extra_css %}
+<style>
+.delivery-workspace{max-width:1080px;margin:0 auto;padding:28px 16px 60px;color:#172033}
+.delivery-panel{background:#fff;border:1px solid #e7eaf2;border-radius:16px;padding:22px;margin:18px 0;box-shadow:0 4px 16px rgba(16,24,40,.035)}
+.delivery-panel h2{font-size:19px;font-weight:800;margin:0 0 8px}
+.delivery-muted{color:#667085;font-size:13px;line-height:1.6}
+.delivery-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.delivery-form .full{grid-column:1/-1}
+.delivery-form label{display:block;font-size:12px;font-weight:750;margin-bottom:6px}
+.delivery-form input,.delivery-form select,.delivery-form textarea{width:100%;padding:11px 12px;border:1px solid #d0d5dd;border-radius:9px;background:#fff;color:#172033}
+.delivery-action{border:0;border-radius:9px;padding:11px 16px;background:#4338ca;color:#fff;font-weight:750;cursor:pointer}
+.delivery-action.secondary{background:#fff;color:#344054;border:1px solid #d0d5dd}
+.delivery-action.danger{background:#fff;color:#b42318;border:1px solid #fda29b}
+.delivery-action:disabled{opacity:.55;cursor:not-allowed}
+.delivery-status{display:inline-block;padding:5px 9px;border-radius:999px;background:#f2f4f7;color:#344054;font-size:11px;font-weight:800;text-transform:capitalize}
+.delivery-status.approved{background:#ecfdf3;color:#027a48}.delivery-status.rejected,.delivery-status.cancelled{background:#fef3f2;color:#b42318}.delivery-status.pending{background:#fffaeb;color:#b54708}
+.delivery-assessment{border:1px solid #eaecf0;border-radius:12px;padding:16px;margin-top:12px}
+.delivery-assessment-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.delivery-assessment-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.delivery-note{font-size:12px;color:#667085;margin:10px 0 0;line-height:1.6}
+.delivery-alert{padding:12px;border-radius:9px;background:#fffaeb;color:#92400e;font-size:12px;line-height:1.6}
+@media(max-width:640px){.delivery-form{grid-template-columns:1fr}.delivery-form .full{grid-column:auto}.delivery-panel{padding:16px}.delivery-assessment-head{display:block}.delivery-assessment-head .delivery-status{margin-top:8px}}
+</style>
+{% endblock %}
+{% block content %}
+<section class="delivery-workspace">
+  <div class="page-header">
+    <div><span class="eyebrow">Enock Shopping Center · Customer delivery</span>
+      <h1>Delivery addresses & assessments</h1>
+      <p class="page-subtitle">Save a manual delivery address, request a seller-specific fee assessment and accept the fee before checkout.</p>
+    </div>
+  </div>
+  <div class="delivery-alert"><strong>Important:</strong> A manual-address assessment does not calculate road distance. A Logistics supervisor must review the address and the active owner-configured fee. Accepting a fee does not place an order or start payment.</div>
+
+  <section class="delivery-panel">
+    <h2>Save a manual delivery address</h2>
+    <p class="delivery-muted">Enter an address without GPS coordinates. This address will be saved to your account and can be selected for a manual assessment.</p>
+    <form id="manualAddressForm" class="delivery-form">
+      <div><label for="addressLabel">Address label</label><input id="addressLabel" maxlength="80" required placeholder="e.g. Home, Office"></div>
+      <div class="full"><label for="addressText">Delivery address / directions</label><textarea id="addressText" maxlength="500" rows="3" required placeholder="Village, parish, trading centre, nearby landmark and directions"></textarea></div>
+      <div class="full"><button class="delivery-action" type="submit">Save manual address</button></div>
+    </form>
+    <p class="delivery-note" id="addressMessage" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="delivery-panel">
+    <h2>Request a seller delivery assessment</h2>
+    <p class="delivery-muted">Choose a verified seller and one of your saved manual addresses. Each seller is assessed separately.</p>
+    <form id="assessmentRequestForm" class="delivery-form">
+      <div><label for="sellerSelect">Verified seller</label><select id="sellerSelect" required><option value="">Loading sellers…</option></select></div>
+      <div><label for="locationSelect">Saved manual address</label><select id="locationSelect" required><option value="">Loading addresses…</option></select></div>
+      <div class="full"><button class="delivery-action" type="submit">Request delivery fee assessment</button></div>
+    </form>
+    <p class="delivery-note" id="requestMessage" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="delivery-panel">
+    <div class="delivery-assessment-head"><div><h2>My assessment requests</h2><p class="delivery-muted">Review status, fee decisions and acceptance history.</p></div><button class="delivery-action secondary" id="refreshAssessments" type="button">Refresh</button></div>
+    <div id="assessmentList" aria-live="polite"><p class="delivery-muted">Loading your requests…</p></div>
+  </section>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded",function(){
+  const api={
+    locations:"/api/shipping/delivery-locations/",
+    sellers:"/api/sellers/",
+    assessments:"/api/shipping/manual-delivery-assessments/"
+  };
+  const byId=id=>document.getElementById(id);
+  const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const csrfToken=()=>{const part=document.cookie.split(";").map(v=>v.trim()).find(v=>v.startsWith("csrftoken="));return part?decodeURIComponent(part.substring(10)):"";};
+  let locations=[],sellers=[];
+  async function request(url,options={}){
+    const headers={"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":csrfToken()}:{}),...(options.headers||{})};
+    const response=await fetch(url,{credentials:"same-origin",...options,headers});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){const detail=data.detail||Object.values(data).flat().join(" ");throw new Error(detail||"Request failed ("+response.status+").");}
+    return data;
+  }
+  function listData(data){return Array.isArray(data)?data:(Array.isArray(data.results)?data.results:[]);}
+  function renderLocations(){
+    const select=byId("locationSelect");
+    const manual=locations.filter(x=>!x.latitude&&!x.longitude);
+    select.innerHTML='<option value="">Choose a manual address</option>'+manual.map(x=>'<option value="'+Number(x.id)+'">'+escapeHtml(x.label)+' — '+escapeHtml(x.address)+'</option>').join("");
+    if(!manual.length)select.innerHTML='<option value="">Save a manual address first</option>';
+  }
+  function renderSellers(){
+    const select=byId("sellerSelect");
+    const verified=sellers.filter(x=>x.status==="verified");
+    select.innerHTML='<option value="">Choose a verified seller</option>'+verified.map(x=>'<option value="'+Number(x.id)+'">'+escapeHtml(x.store_name)+'</option>').join("");
+    if(!verified.length)select.innerHTML='<option value="">No verified sellers currently available</option>';
+  }
+  function canAct(item){
+    const active=item.status==="pending"||(item.status==="approved"&&!item.accepted);
+    const expired=item.expires_at&&new Date(item.expires_at).getTime()<=Date.now();
+    return active&&!expired;
+  }
+  function renderAssessments(items){
+    const target=byId("assessmentList");
+    if(!items.length){target.innerHTML='<p class="delivery-muted">You have not requested any manual delivery assessments yet.</p>';return;}
+    target.innerHTML=items.map(item=>{
+      const approved=item.status==="approved";
+      const expired=item.expires_at&&new Date(item.expires_at).getTime()<=Date.now();
+      const fee=approved&&item.delivery_fee!==null?'<p><strong>Assessed fee: '+escapeHtml(item.currency)+' '+escapeHtml(Number(item.delivery_fee).toLocaleString())+'</strong></p>':"";
+      const note=item.decision_note?'<p class="delivery-note">Logistics note: '+escapeHtml(item.decision_note)+'</p>':"";
+      const expiry=item.expires_at?'<p class="delivery-note">Fee expires: '+escapeHtml(new Date(item.expires_at).toLocaleString())+'</p>':"";
+      const accepted=item.accepted?'<p class="delivery-note">You accepted this fee. It has not placed an order.</p>':"";
+      const distance='<p class="delivery-note">Distance: not measured (manual address).</p>';
+      const buttons=canAct(item)?'<div class="delivery-assessment-actions">'+(approved?'<button class="delivery-action" data-action="accept" data-id="'+Number(item.assessment_id)+'" type="button">Accept assessed fee</button>':"")+'<button class="delivery-action danger" data-action="cancel" data-id="'+Number(item.assessment_id)+'" type="button">Cancel request</button></div>':"";
+      return '<article class="delivery-assessment"><div class="delivery-assessment-head"><div><strong>'+escapeHtml(item.seller_name)+'</strong><p class="delivery-note">'+escapeHtml(item.address)+'</p></div><span class="delivery-status '+escapeHtml(item.status)+'">'+escapeHtml(item.status.replaceAll("_"," "))+'</span></div>'+fee+note+expiry+accepted+distance+buttons+'</article>';
+    }).join("");
+  }
+  async function loadAll(){
+    const [locData,sellerData,assessmentData]=await Promise.all([
+      request(api.locations),request(api.sellers),request(api.assessments)
+    ]);
+    locations=listData(locData);sellers=listData(sellerData);
+    renderLocations();renderSellers();renderAssessments(listData(assessmentData));
+  }
+  byId("manualAddressForm").addEventListener("submit",async event=>{
+    event.preventDefault();const button=event.submitter;button.disabled=true;
+    byId("addressMessage").textContent="Saving address…";
+    try{
+      const result=await request(api.locations,{method:"POST",body:JSON.stringify({label:byId("addressLabel").value.trim(),address:byId("addressText").value.trim(),gps_consent:false})});
+      byId("addressMessage").textContent="Address saved. It contains no GPS coordinates.";
+      event.target.reset();await loadAll();
+    }catch(error){byId("addressMessage").textContent=error.message;}
+    finally{button.disabled=false;}
+  });
+  byId("assessmentRequestForm").addEventListener("submit",async event=>{
+    event.preventDefault();const button=event.submitter;button.disabled=true;
+    byId("requestMessage").textContent="Submitting assessment request…";
+    try{
+      const result=await request(api.assessments,{method:"POST",body:JSON.stringify({seller_id:Number(byId("sellerSelect").value),delivery_location_id:Number(byId("locationSelect").value)})});
+      byId("requestMessage").textContent=result.message||"Request submitted for Logistics review.";
+      await loadAll();
+    }catch(error){byId("requestMessage").textContent=error.message;}
+    finally{button.disabled=false;}
+  });
+  byId("assessmentList").addEventListener("click",async event=>{
+    const button=event.target.closest("button[data-action]");if(!button)return;
+    const action=button.dataset.action,id=Number(button.dataset.id);
+    button.disabled=true;
+    try{
+      const result=await request(api.assessments+id+"/"+action+"/",{method:"POST",body:JSON.stringify({})});
+      byId("requestMessage").textContent=action==="accept"?(result.message||"Fee acceptance recorded."):"Assessment request cancelled.";
+      await loadAll();
+    }catch(error){byId("requestMessage").textContent=error.message;button.disabled=false;}
+  });
+  byId("refreshAssessments").addEventListener("click",()=>loadAll().catch(error=>byId("requestMessage").textContent=error.message));
+  loadAll().catch(error=>{
+    byId("assessmentList").innerHTML='<p class="delivery-muted">Could not load delivery information: '+escapeHtml(error.message)+'</p>';
+    byId("sellerSelect").innerHTML='<option value="">Unable to load sellers</option>';
+    byId("locationSelect").innerHTML='<option value="">Unable to load addresses</option>';
+  });
+});
+</script>
+{% endblock %}
