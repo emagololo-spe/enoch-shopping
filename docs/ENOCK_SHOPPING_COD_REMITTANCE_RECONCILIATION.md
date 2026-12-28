@@ -53,17 +53,24 @@ The existing shipment QR + shipment-bound OTP and delivery-proof workflow remain
 ## Safe implementation sequence
 
 1. **Foundation implemented, CI pending:** `payments/services.py` now contains a reusable transaction-safe confirmation service, and MTN MoMo status refresh calls it. The service retains stock, commission, delivery-fee and seller-notification effects. Full CI must pass before this foundation is accepted.
-2. **Record foundation implemented:** immutable COD cash declaration, central deposit, one-to-one reconciliation snapshot and append-only event models; migration and read-only admin audit views added. Finance APIs and controlled lifecycle services remain outstanding.
+2. **Core workflow implemented; CI pending:** immutable COD declaration/deposit/reconciliation records, courier declaration API, Finance deposit and reconciliation APIs, strict amount/currency matching, two-person approval, approved destination allowlist, and shared verified-payment posting. Partial or mismatched amounts are held for exception review.
 3. Add strict two-person approval, unique allocation, amount/currency/order matching, immutable evidence snapshots and idempotency.
 4. Invoke the shared payment-success service only after independent reconciliation approval.
 5. Add integration tests proving seller commission, delivery-fee journal, order state, payment events and courier hold resolution occur exactly once.
 6. Test partial, excess, duplicate, reversed, wrong-currency, wrong-order, unauthorised, self-approval and concurrent reconciliation attempts.
-7. Run full CI and migration checks on a disposable database, then request explicit owner approval before any production migration or activation.
+7. Run full CI and migration checks on a disposable database, configure approved ETG central destination aliases, test with bank/provider evidence, then request explicit owner approval before any production migration or activation.
+
+## Configuration and current limitations
+
+- Configure `ETG_COD_APPROVED_DESTINATION_CODES` as a comma-separated allowlist of non-secret ETG central-account aliases before Finance can record a deposit. Do not put bank account numbers or credentials in this setting.
+- The deposit API records the cashier's statement reference; it does not connect to a bank or independently verify the statement. Independent supervisor review remains mandatory.
+- COD declaration endpoint: `POST /api/payments/cod/declarations/`.
+- Finance endpoints: `POST /api/payments/admin/group-finance/cod-deposits/`, `GET/POST /api/payments/admin/group-finance/cod-reconciliations/`, and `POST /api/payments/admin/group-finance/cod-reconciliations/{id}/approve/` or `/reject/`.
 
 ## Current limitations
 
-- COD courier earnings are deliberately blocked from hold resolution.
-- No COD declaration/deposit/reconciliation models or automated bank-statement integration are active yet.
+- COD courier earnings remain on hold until the payment is linked to an approved COD reconciliation; only then may Finance separately resolve the earning hold.
+- No bank-statement API/import integration exists. Finance must independently inspect the statement evidence reference; manually entered deposit records are not themselves proof until a different Finance supervisor approves the reconciliation.
 - Shared verified-payment confirmation service has been extracted and regression tests added; latest full CI validation is still required before COD can reuse it.
 - No real bank deposit, payment or payout is performed by this design.
 - No production migration, deployment or payment activation is authorised by this document.
