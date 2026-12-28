@@ -276,6 +276,47 @@ class CourierFinanceSettlementTests(APITestCase):
         self.earning.refresh_from_db()
         self.assertEqual(self.earning.status, CourierEarning.Status.ON_HOLD)
 
+    def test_cod_courier_hold_requires_approved_reconciliation_linked_to_payment(self):
+        from payments.models import CODCashDeclaration, CODDeposit, CODReconciliation, Payment as PaymentRecord
+
+        self.order.payment_method = "cash_on_delivery"
+        self.order.save(update_fields=["payment_method"])
+        PaymentRecord.objects.filter(order=self.order).delete()
+        CourierEarning.objects.filter(pk=self.earning.pk).update(
+            status=CourierEarning.Status.ON_HOLD, rate=None, currency="",
+            amount=None, payment_reference="", payment_amount=None,
+            hold_reason="COD deposit reconciliation pending.",
+        )
+        declaration = CODCashDeclaration.objects.create(
+            order=self.order, shipment=self.shipment, courier=self.courier,
+            declared_amount=Decimal("10000.00"), currency="UGX",
+            expected_order_total=Decimal("10000.00"), expected_currency="UGX",
+            collected_at=timezone.now(), evidence_reference="COD-COURIER-DECL-01",
+        )
+        deposit = CODDeposit.objects.create(
+            provider="bank", provider_reference="COD-BANK-DEP-01",
+            destination_code="ETG-CENTRAL-UGX", amount=Decimal("10000.00"),
+            currency="UGX", deposited_at=timezone.now(),
+            statement_evidence_reference="BANK-STATEMENT-LINE-01",
+            recorded_by=self.finance_payer,
+        )
+        payment = PaymentRecord.objects.create(
+            order=self.order, user=self.customer, provider="cash_on_delivery",
+            reference="COD-RECON-APPROVED-01", amount=Decimal("10000.00"),
+            currency="UGX", status=PaymentRecord.Status.SUCCEEDED,
+        )
+        CODReconciliation.objects.create(
+            declaration=declaration, deposit=deposit, matched_amount=Decimal("10000.00"),
+            currency="UGX", status=CODReconciliation.Status.APPROVED,
+            recorded_by=self.destination_verifier, approved_by=self.finance_approver,
+            approved_at=timezone.now(), payment=payment,
+        )
+        earning = resolve_courier_earning_hold(
+            self.earning.pk, self.destination_verifier,
+            "Approved central deposit reconciliation verified.",
+        )
+        self.assertEqual(earning.status, CourierEarning.Status.PENDING_REVIEW)
+        self.assertEqual(earning.payment_reference, payment.reference)
     def test_delivery_actor_cannot_resolve_earning_hold(self):
         from payments.models import Payment as PaymentRecord
 
