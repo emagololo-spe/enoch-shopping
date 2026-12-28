@@ -2265,6 +2265,8 @@ class CustomerDeliveryAssessmentWorkspaceTests(TestCase):
         self.assertContains(response, "I consent to save these GPS coordinates")
         self.assertContains(response, "navigator.geolocation.getCurrentPosition")
         self.assertContains(response, "selectedSeller.store_location_verified")
+        self.assertContains(response, "Remove GPS pin")
+        self.assertContains(response, "gps_consent:false")
 
     def test_customer_account_links_to_delivery_workspace(self):
         customer = User.objects.create_user(
