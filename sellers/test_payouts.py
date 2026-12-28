@@ -5,7 +5,7 @@ from django.test import TestCase
 from rest_framework.test import APITestCase
 
 from commissions.models import CommissionEntry, RefundAdjustment
-from .models import SellerPayout, SellerProfile
+from .models import SellerPayout, SellerPayoutDestination, SellerProfile
 
 
 class SellerPayoutAPITests(APITestCase):
@@ -15,6 +15,21 @@ class SellerPayoutAPITests(APITestCase):
         self.seller = SellerProfile.objects.create(
             user=self.user, store_name="Payout Store", store_slug="payout-store",
             status=SellerProfile.Status.VERIFIED,
+        )
+        verifier = User.objects.create_user(
+            username="payout-destination-verifier", email="payout-destination-verifier@example.test"
+        )
+        from django.utils import timezone
+        SellerPayoutDestination.objects.create(
+            seller=self.seller,
+            method=SellerPayoutDestination.Method.MOBILE_MONEY,
+            provider_name="MTN MoMo",
+            masked_destination="******1234",
+            provider_recipient_reference="PROVIDER-RECIPIENT-PAYOUT-TEST",
+            status=SellerPayoutDestination.Status.VERIFIED,
+            verification_evidence_reference="DESTINATION-CHECK-PAYOUT-TEST",
+            verified_by=verifier,
+            verified_at=timezone.now(),
         )
         buyer = User.objects.create_user(username="payout-buyer", email="payout-buyer@example.test")
         from group_finance.models import LedgerAccount, MarketplaceCommissionPostingMap
