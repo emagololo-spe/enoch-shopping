@@ -41,12 +41,21 @@ def submit_cod_cash_declaration(*, shipment_id, courier, amount, currency, colle
         raise ValidationError("A positive amount, the order currency and an evidence reference are required.")
     if collected_at > timezone.now() or collected_at < shipment.created_at:
         raise ValidationError("Cash collection time must be within the shipment's delivery period and cannot be in the future.")
-    return CODCashDeclaration.objects.create(
+    declaration = CODCashDeclaration.objects.create(
         order=order, shipment=shipment, courier=courier, declared_amount=amount,
         currency=currency, expected_order_total=order.total,
         expected_currency=order.currency.upper(), collected_at=collected_at,
         evidence_reference=evidence_reference[:240],
     )
+    from group_finance.models import FinanceAuditEvent
+    FinanceAuditEvent.objects.create(
+        entity_type="cod_cash_declaration", object_id=declaration.pk,
+        action="submitted", actor=courier,
+        note="Courier cash declaration recorded; this is not payment confirmation.",
+        metadata={"order_id": order.pk, "shipment_id": shipment.pk,
+                  "amount": str(amount), "currency": currency},
+    )
+    return declaration
 
 
 @transaction.atomic
@@ -63,12 +72,21 @@ def record_cod_central_deposit(*, actor, provider, provider_reference, destinati
         raise ValidationError("Provider, unique deposit reference, positive amount, currency and statement evidence are required.")
     if deposited_at > timezone.now():
         raise ValidationError("A central deposit cannot have a future timestamp.")
-    return CODDeposit.objects.create(
+    deposit = CODDeposit.objects.create(
         provider=provider[:40], provider_reference=provider_reference[:160],
         destination_code=destination_code[:64], amount=amount, currency=currency,
         deposited_at=deposited_at, statement_evidence_reference=statement_evidence_reference[:240],
         recorded_by=actor,
     )
+    from group_finance.models import FinanceAuditEvent
+    FinanceAuditEvent.objects.create(
+        entity_type="cod_deposit", object_id=deposit.pk, action="recorded", actor=actor,
+        note="Central COD deposit evidence recorded for independent reconciliation.",
+        metadata={"provider": deposit.provider, "provider_reference": deposit.provider_reference,
+                  "destination_code": deposit.destination_code, "amount": str(deposit.amount),
+                  "currency": deposit.currency},
+    )
+    return deposit
 
 
 @transaction.atomic
