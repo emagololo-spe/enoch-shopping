@@ -206,3 +206,13 @@ Current COD APIs and models are a guarded foundation, not a bank integration. Th
 ## COD deposit control follow-up
 
 Unused central deposit records can now be reversed by an independent Finance supervisor with an audited reason. Reversal does not delete the deposit evidence and is blocked once a reconciliation record exists. This does not replace the payment reversal/refund process for an already approved COD payment. Partial/excess and multi-order deposit allocation remain unsupported and must stay in exception review.
+
+
+## Seller payout recipient-verification snapshot safeguard (2026-12-29)
+
+- Every new seller payout request now snapshots the exact Finance destination-verification timestamp, in addition to the masked method/destination.
+- Finance review and settlement both require the destination to remain verified with that exact timestamp. If a recipient is re-verified—even when its masked display is unchanged—the existing payout request is blocked and must be cancelled/re-requested against the newly verified destination.
+- Idempotent retries also compare the verification snapshot.
+- Added migration `sellers.0009_seller_payout_verification_snapshot` and regression coverage for re-verification between request/review and review/settlement.
+- Existing payout records receive a null snapshot and intentionally fail closed; Finance must cancel and have the seller submit a fresh request after confirming the currently verified destination. The migration does not guess historical verification state.
+- This workflow still records evidence for externally completed payouts; no MTN/Airtel/bank disbursement API is called.
