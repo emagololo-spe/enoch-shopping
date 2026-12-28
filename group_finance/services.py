@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from .models import AccountingPeriod, Budget, Expense, FinanceAuditEvent, LedgerPostingMap, JournalEntry, JournalLine
@@ -989,7 +989,7 @@ def resolve_courier_earning_hold(earning_id, actor, note=""):
         is_active=True,
         effective_from__lte=delivered_on,
     ).filter(
-        models.Q(effective_until__isnull=True) | models.Q(effective_until__gte=delivered_on)
+        Q(effective_until__isnull=True) | Q(effective_until__gte=delivered_on)
     ).order_by("-effective_from", "-pk").first()
     if rate is None or not rate.approved_by_id or not rate.approved_at:
         raise ValidationError("An active, independently approved courier rate for this transport mode and currency is required.")
