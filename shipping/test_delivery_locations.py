@@ -93,3 +93,38 @@ class CustomerDeliveryLocationPrivacyTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 400)
+
+
+class CustomerDeliveryLocationModelValidationTests(APITestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(
+            username="delivery-model-customer",
+            email="delivery-model-customer@example.test",
+        )
+
+    def test_direct_model_creation_normalizes_numeric_string_coordinates(self):
+        from decimal import Decimal
+
+        location = CustomerDeliveryLocation.objects.create(
+            user=self.customer,
+            address="Kampala",
+            latitude="0.400000",
+            longitude="32.600000",
+            gps_consent=True,
+        )
+        location.refresh_from_db()
+        self.assertEqual(location.latitude, Decimal("0.400000"))
+        self.assertEqual(location.longitude, Decimal("32.600000"))
+        self.assertIsNotNone(location.gps_consent_at)
+
+    def test_direct_model_creation_rejects_non_finite_coordinates(self):
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
+            CustomerDeliveryLocation.objects.create(
+                user=self.customer,
+                address="Kampala",
+                latitude="NaN",
+                longitude="32.600000",
+                gps_consent=True,
+            )
