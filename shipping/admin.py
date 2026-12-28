@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import DeliveryPartnerApplication, OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ManualDeliveryAssessment, ManualDeliveryAssessmentEvent, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
+from .models import DeliveryPartnerApplication, OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ManualDeliveryAssessment, ManualDeliveryAssessmentEvent, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent, CourierEarningRate, CourierEarning, CourierEarningEvent
 
 
 @admin.register(ShippingZone)
@@ -307,6 +307,57 @@ class ManualDeliveryAssessmentEventAdmin(admin.ModelAdmin):
     list_filter = ["action", "created_at"]
     search_fields = ["assessment__customer__username", "assessment__seller__store_name", "actor__username"]
     readonly_fields = tuple(field.name for field in ManualDeliveryAssessmentEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CourierEarningRate)
+class CourierEarningRateAdmin(admin.ModelAdmin):
+    list_display = ["transport_mode", "currency", "amount_per_delivery", "effective_from", "effective_until", "is_active", "approved_by", "approved_at"]
+    list_filter = ["transport_mode", "currency", "is_active"]
+    search_fields = ["transport_mode", "currency"]
+    readonly_fields = ["created_at"]
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CourierEarning)
+class CourierEarningAdmin(admin.ModelAdmin):
+    list_display = ["shipment", "courier_user", "source_type", "transport_mode", "currency", "amount", "status", "created_at"]
+    list_filter = ["status", "source_type", "transport_mode", "currency"]
+    search_fields = ["shipment__tracking_number", "courier_user__username", "payment_reference"]
+    readonly_fields = tuple(field.name for field in CourierEarning._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(CourierEarningEvent)
+class CourierEarningEventAdmin(admin.ModelAdmin):
+    list_display = ["earning", "action", "actor", "created_at"]
+    list_filter = ["action", "created_at"]
+    search_fields = ["earning__shipment__tracking_number", "earning__courier_user__username"]
+    readonly_fields = tuple(field.name for field in CourierEarningEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
