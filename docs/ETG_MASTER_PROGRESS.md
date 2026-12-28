@@ -4280,3 +4280,11 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Backend remains authoritative for verified payment, delivery proof, approved rate, Finance-verified payout destination, independent approver/payer, destination verification snapshot, provider reference uniqueness and courier payable journal posting.
 - Courier expense/payable accounting is distinct from seller commission liability and customer delivery-fee income. No external transfer is initiated.
 - Added supervisor/unscoped-staff/customer queue permission tests and optimized destination loading. CI must be checked on exact latest branch head; no production migration/deployment.
+
+
+## Delivery-fee and courier-cost reconciliation design (2026-12-29)
+- Added `docs/ETG_DELIVERY_MARGIN_AND_COURIER_RECONCILIATION.md` to define a safe allocation bridge between paid seller delivery legs and approved courier earning snapshots.
+- Documented that delivery-fee income and courier expense/payable are separate existing journals; neither currently proves order-level courier cost allocation or delivery contribution.
+- Defined amount/currency caps, immutable allocation snapshots, pending reservations, independent approval, transactional concurrency controls, refunds/reversals and exception queues.
+- No allocation model/API/report or migration was added in this design step. The next implementation phase must begin with a read-only discovery report and tests; do not infer ambiguous historical relationships.
+- No production migration, deployment, live payment or payout was performed.
