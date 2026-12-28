@@ -15,7 +15,7 @@
   <div id="manualAssessmentEmpty" class="alert alert-light border" hidden>No pending manual delivery assessments.</div>
 </section>
 {% endblock %}
-{% block scripts %}
+{% block extra_js %}
 <script>
 document.addEventListener("DOMContentLoaded",()=>{
   const endpoint="/api/shipping/manual-delivery-assessments/review-queue/";
