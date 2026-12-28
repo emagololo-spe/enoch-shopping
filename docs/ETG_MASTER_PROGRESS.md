@@ -4147,3 +4147,11 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - Database constraints require positive amounts and consistent pending/approved/rejected decision fields. Reconciliation records are not editable through Django admin; admin views are read-only.
 - Added tests for uniqueness, immutability, append-only events and decision-state constraints.
 - **Not yet implemented:** courier declaration endpoint, Finance deposit/reconciliation APIs, two-person approval service, shared payment confirmation integration for COD, and COD activation. No migration has been applied to any database.
+### COD cash declaration and central-deposit reconciliation workflow
+- Added courier cash declarations linked to a delivered shipment and the assigned courier's held earning. The declaration snapshots order total/currency and does not create a payment.
+- Added Finance-only central deposit recording with a unique provider reference and configured approved destination alias. `ETG_COD_APPROVED_DESTINATION_CODES` must be configured; arbitrary destinations are rejected.
+- Added Finance reconciliation queue/create, supervisor approve and reject endpoints. One declaration and one deposit can be allocated only once; exact amount, order total and currency must match.
+- Independent approval excludes the courier, delivery actor, deposit recorder and reconciliation requester. Approval creates a COD Payment and calls the same shared verified-payment service used by online payments, preserving stock, commissions, delivery-fee accounting and notifications.
+- COD courier earning hold resolution now additionally requires the payment to link to an approved CODReconciliation. A manually created/succeeded Payment or courier cash claim alone cannot release it.
+- Added service-flow tests for assigned courier checks, approved destination allowlisting, exact central deposit reconciliation, payment confirmation and preserving the delivered order state.
+- Remaining: full CI on the latest commit, bank statement API/import, deposit reversals/partial/multi-order exception workflows, and explicit owner approval before any production migration or COD activation.
