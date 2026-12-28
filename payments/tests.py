@@ -809,6 +809,13 @@ class CODCashServiceFlowTests(TestCase):
                 amount=Decimal("18000.00"), actor=self.requester,
             )
             from .cod_services import decide_cod_deposit_allocation
+            first_allocation = reconciliation.allocations.first()
+            from django.core.exceptions import ValidationError
+            with self.assertRaises(ValidationError):
+                decide_cod_deposit_allocation(
+                    allocation_id=first_allocation.pk, actor=self.requester,
+                    decision="approve", note="Attempted self-approval.",
+                )
             for allocation in reconciliation.allocations.all():
                 decide_cod_deposit_allocation(
                     allocation_id=allocation.pk, actor=self.allocation_approver,
