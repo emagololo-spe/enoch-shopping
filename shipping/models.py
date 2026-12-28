@@ -1105,6 +1105,107 @@ class CourierEarning(models.Model):
         return f"Courier earning for shipment #{self.shipment_id} ({self.status})"
 
 
+
+class DeliveryCostAllocation(models.Model):
+    """Finance-reviewed bridge between a paid seller delivery leg and courier cost."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting Finance approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    delivery_leg = models.ForeignKey(
+        OrderDeliveryLeg, on_delete=models.PROTECT, related_name="cost_allocations"
+    )
+    courier_earning = models.ForeignKey(
+        CourierEarning, on_delete=models.PROTECT, related_name="delivery_cost_allocations"
+    )
+    currency = models.CharField(max_length=3)
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="delivery_cost_allocations_created"
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="delivery_cost_allocations_reviewed",
+    )
+    review_note = models.CharField(max_length=500, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["delivery_leg", "courier_earning"], name="ship_delivery_courier_pair_once"),
+            models.CheckConstraint(condition=models.Q(amount__gt=0), name="ship_delivery_cost_alloc_positive"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="pending", reviewed_by__isnull=True, reviewed_at__isnull=True)
+                    | models.Q(status__in=["approved", "rejected"], reviewed_by__isnull=False, reviewed_at__isnull=False)
+                ),
+                name="ship_delivery_cost_alloc_review_state",
+            ),
+        ]
+
+    def clean(self):
+        if not self.currency or len(self.currency) != 3 or not self.currency.isascii() or not self.currency.isalpha():
+            raise ValidationError({"currency": "Use a three-letter currency code."})
+        if self.delivery_leg_id and self.courier_earning_id:
+            if self.delivery_leg.currency != self.currency or self.courier_earning.currency != self.currency:
+                raise ValidationError("Allocation currency must match both source records.")
+            if self.delivery_leg.order_id != self.courier_earning.shipment.order_id:
+                raise ValidationError("Courier earning shipment must belong to the same customer order.")
+        if self.status == self.Status.PENDING and any((self.reviewed_by_id, self.reviewed_at)):
+            raise ValidationError("Pending allocations cannot have review evidence.")
+        if self.status != self.Status.PENDING and not all((self.reviewed_by_id, self.reviewed_at)):
+            raise ValidationError("A decided allocation requires reviewer and timestamp.")
+        if self.reviewed_by_id and self.reviewed_by_id == self.created_by_id:
+            raise ValidationError("Allocation creator cannot approve or reject their own allocation.")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous = type(self).objects.get(pk=self.pk)
+            protected = ("delivery_leg_id", "courier_earning_id", "currency", "amount", "created_by_id", "created_at")
+            if any(getattr(previous, field) != getattr(self, field) for field in protected):
+                raise ValidationError("Allocation source and amount snapshots are immutable.")
+            if previous.status != self.Status.PENDING:
+                raise ValidationError("A decided allocation is immutable.")
+            if self.status == self.Status.PENDING:
+                raise ValidationError("Use the Finance decision service to decide an allocation.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Delivery cost allocations cannot be deleted.")
+
+
+class DeliveryCostAllocationEvent(models.Model):
+    """Append-only evidence for delivery-cost allocation decisions."""
+
+    allocation = models.ForeignKey(
+        DeliveryCostAllocation, on_delete=models.PROTECT, related_name="events"
+    )
+    action = models.CharField(max_length=24)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="delivery_cost_allocation_events",
+    )
+    detail = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Allocation events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Allocation events cannot be deleted.")
+
+
 class CourierEarningEvent(models.Model):
     """Append-only operational and Finance history for a courier earning."""
 
