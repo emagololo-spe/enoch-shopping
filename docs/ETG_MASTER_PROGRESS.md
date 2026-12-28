@@ -4221,3 +4221,13 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - PostgreSQL concurrency testing and migration rehearsal against a disposable/restored legacy database remain release gates.
 
 - Marked `payments.0005_cod_deposit_allocations` intentionally forward-only. A downgrade to the previous one-to-one deposit relation is not safe once deposits are shared; rollout therefore requires a rehearsed backup/restore and forward-repair plan.
+
+## COD allocation migration and CI review (2026-12-29 continuation)
+- Reviewed `payments.0005_cod_deposit_allocations`: it converts the legacy reconciliation deposit relation to many-to-one, creates allocation and append-only event tables, and backfills one allocation per existing reconciliation while preserving the linked deposit reference, amount, currency, decision status, actor/time, note and evidence snapshots.
+- The migration is intentionally forward-only because a simple reverse cannot restore the former one-to-one relationship after deposits are shared.
+- Hardened allocation approval and final reconciliation to revalidate allocation/deposit/order currency, positive amounts, deposit status, date and evidence snapshots before payment confirmation.
+- Corrected the allocation design document so it no longer presents an old CI result as validation of current code.
+- Commits: `87207ab`, `2285191`, `b84e7a0`, `c7dcb0e`, `df21540`, `0cc1a46`, `b99f5b6`.
+- Latest branch head at this documentation update: `b99f5b6d4976e7dd6fb768c6299ba8469e021f4b`.
+- Latest exact-head CI has not yet been confirmed successful. Several GitHub Actions runs remain in progress; do not treat older commit CI as proof for this head.
+- No migration was applied. The migration still requires a rehearsal on a disposable/restored database with representative legacy records and PostgreSQL concurrency testing before production approval.
