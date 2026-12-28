@@ -283,8 +283,14 @@ def reject_cod_reconciliation(*, reconciliation_id, actor, note):
     proof = DeliveryProof.objects.filter(shipment=item.declaration.shipment).first()
     if not note:
         raise ValidationError("A reason is required when rejecting a reconciliation.")
-    if actor.pk in {item.recorded_by_id, item.deposit.recorded_by_id, item.declaration.courier_id, getattr(proof, "recorded_by_id", None)}:
-        raise ValidationError("The requester, deposit recorder, courier and delivery actor cannot reject this reconciliation.")
+    blocked_actors = {
+        item.recorded_by_id, item.declaration.courier_id,
+        getattr(proof, "recorded_by_id", None),
+        *(item.allocations.values_list("created_by_id", flat=True)),
+        *(item.allocations.values_list("deposit__recorded_by_id", flat=True)),
+    }
+    if actor.pk in blocked_actors:
+        raise ValidationError("The requester, allocation creators, deposit recorders, courier and delivery actor cannot reject this reconciliation.")
     now = timezone.now()
     CODReconciliation.objects.filter(pk=item.pk, status=CODReconciliation.Status.PENDING).update(
         status=CODReconciliation.Status.REJECTED, approved_by=actor, approved_at=now, decision_note=note[:500],
@@ -316,7 +322,7 @@ def reverse_cod_deposit(*, deposit_id, actor, note):
         raise ValidationError("The deposit recorder cannot reverse their own deposit.")
     if deposit.status != CODDeposit.Status.RECORDED:
         raise ValidationError("Only an available recorded deposit can be reversed.")
-    if CODDepositAllocation.objects.filter(
+    if CODReconciliation.objects.filter(deposit=deposit).exists() or CODDepositAllocation.objects.filter(
         deposit=deposit,
         status__in=[CODDepositAllocation.Status.PENDING, CODDepositAllocation.Status.APPROVED],
     ).exists():
