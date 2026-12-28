@@ -5,6 +5,7 @@ from .payroll_views import (
     StaffCompensationListCreateView, StaffCompensationApproveView, StaffCompensationDeactivateView,
     PayrollRunListCreateView, PayrollRunApproveView, PayrollLineSettleView,
 )
+from .payout_destination_views import VerifySellerPayoutDestinationView, VerifyCourierPayoutDestinationView
 from .views import (
     DivisionListView, DeliveryFeePostingView, ExpenseCategoryListView, BudgetListCreateView, FinanceOperationsQueueView, SellerPayoutReviewView, SellerPayoutSettleView,
     BudgetApproveView, ExpenseListCreateView, ExpenseReviewView,
@@ -14,6 +15,8 @@ from .views import (
 )
 
 urlpatterns = [
+    path("payout-destinations/sellers/<int:seller_id>/verify/", VerifySellerPayoutDestinationView.as_view(), name="group-finance-verify-seller-payout-destination"),
+    path("payout-destinations/couriers/<int:user_id>/verify/", VerifyCourierPayoutDestinationView.as_view(), name="group-finance-verify-courier-payout-destination"),
     path("delivery-fees/orders/<int:order_id>/post/", DeliveryFeePostingView.as_view(), name="group-finance-delivery-fee-post"),
     path("staff/payment-profile/", EmployeePaymentProfileSelfView.as_view(), name="etg-staff-payment-profile"),
     path("staff/payment-profiles/<int:user_id>/verify/", FinancePaymentProfileVerificationView.as_view(), name="etg-staff-payment-profile-verify"),
