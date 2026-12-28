@@ -25,11 +25,8 @@ def _json_request(method, url, *, headers=None, payload=None, timeout=30):
             raw = response.read().decode("utf-8")
             return response.status, json.loads(raw) if raw else {}
     except HTTPError as exc:
-        raw = exc.read().decode("utf-8", errors="replace")
-        try:
-            detail = json.loads(raw)
-        except json.JSONDecodeError:
-            detail = {"raw": raw}
+        # Do not read or retain raw provider error bodies; they may contain
+        # personal data, credentials, or transaction details.
         raise ProviderError(f"Payment provider returned HTTP {exc.code}.") from exc
     except URLError as exc:
         raise ProviderError(f"Provider connection failed: {exc.reason}") from exc
@@ -111,54 +108,31 @@ class MTNMoMoProvider:
 
 
 class AirtelMoneyProvider:
+    """Disabled adapter until the merchant-specific Airtel Uganda contract is verified."""
+
     name = "airtel_money"
 
     def __init__(self):
-        self.base_url = os.getenv("AIRTEL_MONEY_BASE_URL", "https://openapi.airtel.africa").rstrip("/")
         self.client_id = os.getenv("AIRTEL_MONEY_CLIENT_ID", "")
         self.client_secret = os.getenv("AIRTEL_MONEY_CLIENT_SECRET", "")
         self.country = os.getenv("AIRTEL_MONEY_COUNTRY", "UG")
         self.currency = os.getenv("AIRTEL_MONEY_CURRENCY", "UGX")
-        self.collection_path = os.getenv("AIRTEL_MONEY_COLLECTION_PATH", "/merchant/v1/payments/")
 
     def configured(self):
-        # Historical endpoint/payload assumptions are not verified against
-        # this merchant's approved Uganda application. Fail closed for now.
+        # Credentials alone are insufficient: the current endpoint, signing,
+        # status-query and disbursement contracts must be verified first.
         return False
 
-    def _token(self):
-        raise ProviderError(
-            "Airtel Money integration is disabled until its approved Uganda "
-            "API contract and credentials are verified."
-        )
-        status, data = _json_request(
-            "POST",
-            f"{self.base_url}/auth/oauth2/token",
-            headers={"Authorization": "Basic " + base64.b64encode(f"{self.client_id}:{self.client_secret}".encode()).decode()},
-            payload={"client_id": self.client_id, "client_secret": self.client_secret, "grant_type": "client_credentials"},
-        )
-        token = data.get("access_token")
-        if not token:
-            raise ProviderError("Airtel token response did not contain an access token.")
-        return token
-
     def collect(self, *, amount: Decimal, currency: str, phone: str, reference: str):
-        token = self._token()
-        status, data = _json_request(
-            "POST",
-            f"{self.base_url}{self.collection_path}",
-            headers={
-                "Authorization": f"Bearer {token}",
-                "X-Country": self.country,
-                "X-Currency": currency or self.currency,
-            },
-            payload={
-                "reference": reference,
-                "subscriber": {"country": self.country, "currency": currency or self.currency, "msisdn": phone},
-                "transaction": {"amount": float(amount), "country": self.country, "currency": currency or self.currency, "id": reference},
-            },
+        raise ProviderError(
+            "Airtel Money is disabled until the approved Uganda collection "
+            "contract, callback authentication and transaction-status API are verified."
         )
-        return {"reference": reference, "provider_response": data, "http_status": status}
+
+    def status(self, reference: str):
+        raise ProviderError(
+            "Airtel Money status checks are disabled until the approved Uganda API contract is verified."
+        )
 
 
 class CardProvider:
