@@ -115,9 +115,16 @@ class CourierEarningAccrualTests(APITestCase):
             order=no_proof_order, status=Shipment.Status.DELIVERED,
             actual_delivery_date=date.today(),
         )
+        other_courier = get_user_model().objects.create_user(username="earning-no-proof-courier")
+        other_application = DeliveryPartnerApplication.objects.create(
+            user=other_courier, full_name="Courier Without Proof", phone="+256700000003",
+            transport_mode=DeliveryPartnerApplication.TransportMode.BICYCLE,
+            service_area="Kampala", terms_accepted=True,
+            status=DeliveryPartnerApplication.Status.APPROVED,
+        )
         CourierDispatchJob.objects.create(
             shipment=no_proof_shipment, status=CourierDispatchJob.Status.ACCEPTED,
-            opened_by=self.rate_creator, accepted_by=self.application,
+            opened_by=self.rate_creator, accepted_by=other_application,
             accepted_at=timezone.now(),
         )
         earning = create_courier_earning_for_delivery(no_proof_shipment.pk, actor=self.rate_creator)
