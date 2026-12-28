@@ -104,3 +104,44 @@ The courier is a separate payee from the seller. Enock Shopping must maintain a 
 - Seller payout and courier payout have separate ledgers, references, permissions and journal postings.
 - Courier cannot view or modify seller payout profile; seller cannot view or modify courier payout profile.
 - Failed/ambiguous provider transfer is reconciled before retry; duplicate payout is prevented by idempotency.
+
+
+## Implemented foundation — private payout destination profiles
+
+The repository now contains private seller and courier payout destination registration and Finance verification foundations.
+
+### Seller endpoints
+- `GET/PUT /api/sellers/payout-destination/`
+- Seller must own a verified seller profile.
+- Seller submits method, provider name and a masked display value only.
+- Full phone numbers, bank account numbers, PINs and OTPs are not accepted as destination values.
+- Seller cannot submit verification status, provider recipient token or Finance evidence.
+
+### Courier endpoints
+- `GET/PUT /api/shipping/courier/payout-destination/`
+- Requires an active approved independent delivery-partner application or an active fleet-driver account linked to the user.
+- Courier can manage only their own masked payout destination.
+
+### Finance verification endpoints
+- `POST /api/admin/group-finance/payout-destinations/sellers/{seller_id}/verify/`
+- `POST /api/admin/group-finance/payout-destinations/couriers/{user_id}/verify/`
+- Requires ETG Finance supervisor access.
+- Stores an opaque provider recipient reference and verification evidence reference; the API never returns the opaque token.
+- Verification is separately audited in ETG Finance.
+- Any change to method, provider or masked destination resets verification and clears the old provider reference and audit fields.
+
+### Seller payout safeguards added
+- New seller payout requests require a Finance-verified payout destination.
+- Payout requests cannot override the verified method or destination.
+- Only approved commission entries belonging to orders with authoritative `DELIVERED` status are included in the available seller balance.
+- Finance rechecks that the destination remains verified and matches the payout snapshot before review and settlement.
+
+### Important verification boundary
+These endpoints record a Finance verification decision and provider-issued recipient reference. They do not yet call MTN, Airtel or bank account-validation APIs. Finance must complete its approved recipient check before entering the opaque reference and evidence record.
+
+### Still not implemented
+- Courier earnings calculation/rate approval and the separate courier payable ledger.
+- Automatic creation of courier earnings from a delivered shipment and accepted courier assignment.
+- Seller and courier provider disbursement APIs, callback authentication, status reconciliation and automated receipts.
+- Automated refund/dispute holds beyond the existing seller commission/refund controls.
+- Production migration, real transfers and deployment remain disabled pending owner approval.
