@@ -4186,9 +4186,11 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - [x] Added transaction-locked allocation creation and decisions, same-currency checks, pending/approved balance reservations, duplicate pair protection and remaining deposit balance reporting.
 - [x] Added separate allocation approval/rejection and final reconciliation approval by a different Finance actor. Final payment confirmation requires all allocations approved and their aggregate to equal the exact COD order total.
 - [x] Added APIs for additional deposit allocations and allocation decisions; updated Finance queue data, read-only admin records and dashboard controls.
-- [x] Added tests for multiple deposits funding one order, one deposit funding multiple orders, available deposit remainder, partial funding not confirming payment, and reversal blocked while funds remain reserved.
+- [x] Added tests for multiple deposits funding one order, one deposit funding multiple orders, available deposit remainder, partial funding not confirming payment, allocation self-approval prevention, and reversal blocked while funds remain reserved.
 - [ ] Exact branch-head CI is not yet confirmed. The workflow run associated with the first migration commit is still running its automated test step; later implementation commits need their own exact-head run.
 - [ ] Remaining: duplicate/concurrency/rejection-release/API permission tests, inspect the exact CI test output, and rehearse migration/backfill on a disposable copy of the intended database.
 - No production migration, COD activation, bank integration, disbursement or real-money transfer is enabled.
 
 - Latest COD allocation code checkpoint: `83b86eebdf0f07602ae40c6cd9e7618fdb4f7a10` (Finance dashboard now shows aggregate allocated/approved/remaining order balances). The full latest branch still requires a completed exact-head CI run; no production database was migrated.
+
+- Latest allocation regression-test commit: `60addd2c4616767024e2ffe831f84b6635896274`. Exact branch-head CI remains pending; the earlier migration-only commit passed system checks, migration consistency and tests, but does not validate all later service/API/UI changes.
