@@ -4129,3 +4129,9 @@ Added `CourierDispatchJob` and append-only `CourierDispatchEvent` records, with 
 - COD cannot create a successful Payment or release seller/courier settlement until independent deposit reconciliation invokes the same reusable verified-payment posting pathway used by online payments.
 - COD remains blocked from courier earning hold resolution; no COD reconciliation models/API, bank integration, production migration or payment activation has been implemented.
 - Next engineering step: extract and regression-test shared online payment-success posting service before implementing COD records and reconciliation endpoints.
+## Shared verified-payment confirmation service
+- Added `payments/services.py` with `confirm_verified_order_payment`, a transaction-safe, idempotent service for payment confirmation after a trusted caller has independently verified evidence.
+- Refactored MTN MoMo status refresh to use the shared service, preserving order-paid transition, stock reservation consumption, seller commission snapshots/accounting, delivery-fee journal posting or Finance pending audit, and seller notifications.
+- Added service tests for idempotent repeated confirmation and rejection of payment/order amount mismatch.
+- This is a foundation for COD reconciliation only. It does not accept courier/client claims, does not implement COD deposits, and does not enable COD payments or payouts.
+- Follow-up validation: full CI must pass for the latest branch head; confirm the payment refresh response serializes the updated payment instance (fixed by assigning the service return value).
