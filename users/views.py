@@ -490,27 +490,43 @@ def etg_access_control_centre(request):
             )
             return redirect("etg_access_control_centre")
 
-    staff = User.objects.filter(is_staff=True, is_active=True).prefetch_related("groups").order_by("username")
-    assignments = []
-    for member in staff:
-        for group in member.groups.filter(name__startswith="ETG:DIVISION:").order_by("name"):
-            parts = group.name.split(":")
-            if len(parts) == 4 and parts[2] in dict(DIVISIONS) and parts[3] in DIVISION_ROLES:
-                assignments.append({
-                    "user": member,
-                    "division": parts[2],
-                    "division_label": dict(DIVISIONS)[parts[2]],
-                    "role": parts[3],
-                })
+    if is_group_owner:
+        staff = User.objects.filter(
+            is_staff=True, is_active=True
+        ).prefetch_related("groups").order_by("username")
+        assignments = []
+        for member in staff:
+            for group in member.groups.filter(name__startswith="ETG:DIVISION:").order_by("name"):
+                parts = group.name.split(":")
+                if len(parts) == 4 and parts[2] in dict(DIVISIONS) and parts[3] in DIVISION_ROLES:
+                    assignments.append({
+                        "user": member,
+                        "division": parts[2],
+                        "division_label": dict(DIVISIONS)[parts[2]],
+                        "role": parts[3],
+                    })
+        invitations = ETGStaffInvitation.objects.filter(
+            accepted_at__isnull=True, revoked_at__isnull=True
+        )
+    else:
+        # HR recruitment is deliberately limited to invitations HR issued.
+        # Do not expose the wider staff directory, division assignments or other
+        # recruiters' pending invitee details to delegated HR users.
+        staff = User.objects.none()
+        assignments = []
+        invitations = ETGStaffInvitation.objects.filter(
+            invited_by=request.user,
+            accepted_at__isnull=True, revoked_at__isnull=True,
+        )
+
     return render(request, "users/etg_access_control_centre.html", {
+        "is_group_owner": is_group_owner,
         "staff_members": staff,
         "hr_admins": staff.filter(groups__name=HR_ADMIN_GROUP).distinct(),
         "divisions": DIVISIONS,
         "division_roles": DIVISION_ROLES,
         "assignments": assignments,
-        "invitations": ETGStaffInvitation.objects.filter(
-            accepted_at__isnull=True, revoked_at__isnull=True
-        ).select_related("invited_by").order_by("-created_at")[:50],
+        "invitations": invitations.select_related("invited_by").order_by("-created_at")[:50],
         "one_time_invitation_token": one_time_invitation_token,
         "invitation_email": invitation_email,
     })
