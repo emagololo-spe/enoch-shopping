@@ -30,7 +30,7 @@ def ticket_list(request):
 @login_required
 def ticket_create(request):
     if request.method == "POST":
-        form = SupportTicketForm(request.POST)
+        form = SupportTicketForm(request.POST, user=request.user)
         if form.is_valid():
             ticket = form.save(commit=False)
             ticket.requester = request.user
@@ -39,7 +39,7 @@ def ticket_create(request):
             messages.success(request, f"Support request {ticket.reference} was created.")
             return redirect("support:ticket_detail", ticket_id=ticket.pk)
     else:
-        form = SupportTicketForm()
+        form = SupportTicketForm(user=request.user)
     return render(request, "support/ticket_form.html", {"form": form})
 
 
