@@ -31,7 +31,7 @@ class CourierPayoutDestinationView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
-        if not _is_approved_courier(request.user):
+        if not request.user.is_active or not _is_approved_courier(request.user):
             return Response({"detail": "An approved active courier account is required."}, status=403)
         destination = CourierPayoutDestination.objects.filter(user=request.user).first()
         if destination is None:
