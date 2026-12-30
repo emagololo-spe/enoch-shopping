@@ -17,14 +17,22 @@ class _PayoutDestinationVerificationBase(APIView):
     def _verify(self, request, destination, entity_type):
         if destination.status != destination.Status.PENDING:
             return Response({"detail": "Only pending payout destinations can be verified."}, status=409)
-        recipient_reference = str(request.data.get("provider_recipient_reference", "")).strip()
-        evidence_reference = str(request.data.get("verification_evidence_reference", "")).strip()
-        if not recipient_reference or len(recipient_reference) > 180:
-            return Response({"detail": "A provider-issued opaque recipient reference is required."}, status=400)
+        raw_recipient_reference = request.data.get("provider_recipient_reference")
+        raw_evidence_reference = request.data.get("verification_evidence_reference")
+        if not isinstance(raw_recipient_reference, str) or not isinstance(raw_evidence_reference, str):
+            return Response({"detail": "Provider recipient and verification evidence references must be text."}, status=400)
+        recipient_reference = raw_recipient_reference.strip()
+        evidence_reference = raw_evidence_reference.strip()
+        for label, value in (
+            ("Provider recipient reference", recipient_reference),
+            ("Verification evidence reference", evidence_reference),
+        ):
+            if not value or len(value) > 180:
+                return Response({"detail": f"{label} must contain 1–180 characters."}, status=400)
+            if any(ord(character) < 32 or ord(character) == 127 for character in value):
+                return Response({"detail": f"{label} cannot contain control characters."}, status=400)
         if recipient_reference.isdigit():
             return Response({"detail": "Do not store a raw phone or bank account number as the provider recipient reference."}, status=400)
-        if not evidence_reference or len(evidence_reference) > 180:
-            return Response({"detail": "A verification evidence reference is required."}, status=400)
         destination.provider_recipient_reference = recipient_reference
         destination.verification_evidence_reference = evidence_reference
         destination.status = destination.Status.VERIFIED
