@@ -1604,6 +1604,38 @@ class CODCashServiceFlowTests(TestCase):
             )
 
 
+    def test_allocation_cannot_be_decided_twice_or_create_duplicate_events(self):
+        from django.core.exceptions import ValidationError
+        from .cod_services import decide_cod_deposit_allocation
+        from .models import CODDepositAllocation, CODDepositAllocationEvent
+
+        reconciliation = self._create_pending_cod_reconciliation("DOUBLE-DECISION")
+        allocation = reconciliation.allocations.get()
+        reviewer = User.objects.create_user(
+            username="cod-double-decision-reviewer",
+            email="cod-double-decision-reviewer@example.test",
+        )
+        decide_cod_deposit_allocation(
+            allocation_id=allocation.pk, actor=reviewer,
+            decision="reject", note="Statement evidence did not match.",
+        )
+        with self.assertRaises(ValidationError):
+            decide_cod_deposit_allocation(
+                allocation_id=allocation.pk, actor=reviewer,
+                decision="approve", note="Attempted second decision.",
+            )
+        allocation.refresh_from_db()
+        self.assertEqual(allocation.status, CODDepositAllocation.Status.REJECTED)
+        self.assertEqual(
+            CODDepositAllocationEvent.objects.filter(allocation=allocation).count(), 2
+        )
+        self.assertEqual(
+            CODDepositAllocationEvent.objects.filter(
+                allocation=allocation, action=CODDepositAllocation.Status.APPROVED
+            ).count(), 0
+        )
+
+
 class CODAllocationAPIPermissionTests(APITestCase):
     def setUp(self):
         from django.contrib.auth.models import Group
