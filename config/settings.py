@@ -477,6 +477,17 @@ SECURE_PROXY_SSL_HEADER = (
     "https",
 )
 
+# Browser-facing cookie and response protections. Secure flags follow the
+# deployment's HTTPS mode so local HTTP development remains usable.
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+
 
 # ============================================================
 # PRODUCTION SECURITY
