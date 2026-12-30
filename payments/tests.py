@@ -1774,6 +1774,25 @@ class CODDepositReversalTests(TestCase):
         self.assertEqual(self.deposit.status, "recorded")
 
 
+    def test_reversed_cod_deposit_cannot_be_reversed_twice(self):
+        from django.core.exceptions import ValidationError
+        from .cod_services import reverse_cod_deposit
+        from .models import CODDeposit, CODDepositEvent
+
+        reverse_cod_deposit(
+            deposit_id=self.deposit.pk, actor=self.supervisor,
+            note="Independent review confirmed duplicate bank statement credit.",
+        )
+        with self.assertRaises(ValidationError):
+            reverse_cod_deposit(
+                deposit_id=self.deposit.pk, actor=self.supervisor,
+                note="Attempted duplicate reversal.",
+            )
+        self.deposit.refresh_from_db()
+        self.assertEqual(self.deposit.status, CODDeposit.Status.REVERSED)
+        self.assertEqual(CODDepositEvent.objects.filter(deposit=self.deposit).count(), 1)
+
+
 class CODAdditionalAllocationValidationTests(TestCase):
     def test_additional_deposit_cannot_predate_cash_collection(self):
         from django.core.exceptions import ValidationError
