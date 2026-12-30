@@ -5236,3 +5236,14 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Latest branch-head CI must pass before this UI is considered validated. No production migration or deployment has been performed.
 
 - Added an integration regression test using a real pending seller request to confirm the supervisor page displays product, seller and reason details. This test is included in the inventory API test module and exercises the page through the configured route.
+
+
+## Configurable low-stock thresholds and supervisor decision history — 2026-12-30
+
+- Added `Product.low_stock_threshold` (default 5, bounded 0–100,000) with migration `catalog.0006_product_low_stock_threshold`.
+- Verified sellers can configure the threshold independently for each of their own products from the seller inventory dashboard. The endpoint validates a whole-number range, keeps threshold changes separate from stock adjustments, and exposes the threshold plus current low-stock state in the seller-scoped inventory API.
+- Seller dashboard low-stock counts and status labels now use each product's configured threshold instead of a hard-coded value. In-app low-stock notifications trigger only when an adjustment crosses from above that product's threshold to at-or-below it.
+- Inventory Approval Centre now shows the latest 50 approved/rejected requests, including product, seller, requesting seller, reviewer, decision time, request reason and review note.
+- Added tests for threshold update/readback, invalid thresholds, notification behavior using a configured threshold, and the approval-history display after a supervisor decision.
+- Threshold settings are seller-managed alert preferences only; they do not change stock or authorise an adjustment. The exceptional-adjustment threshold of 50 units remains a separate fixed policy pending governance review.
+- Browser QA, latest branch-head CI, PostgreSQL concurrency validation and review of all migration dependencies remain required. No production migration or deployment was performed.
