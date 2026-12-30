@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import SupportTicketForm, TicketReplyForm
-from .models import SupportTicket
+from .models import SupportTicket, TicketReply
 from .sla import ticket_response_sla, privacy_review_overdue
 from .customer_notifications import notify_ticket_customer, notify_ticket_assignee
 
@@ -34,7 +34,12 @@ def ticket_create(request):
         if form.is_valid():
             ticket = form.save(commit=False)
             ticket.requester = request.user
-            ticket.save()
+            with transaction.atomic():
+                ticket.save()
+                TicketReply.objects.create(
+                    ticket=ticket, author=request.user,
+                    body=form.cleaned_data["description"],
+                )
             notify_ticket_customer(ticket, event="created")
             messages.success(request, f"Support request {ticket.reference} was created.")
             return redirect("support:ticket_detail", ticket_id=ticket.pk)
