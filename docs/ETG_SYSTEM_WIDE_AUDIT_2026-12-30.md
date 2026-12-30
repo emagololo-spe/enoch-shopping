@@ -81,3 +81,15 @@ One exception escalation test expected a `results` collection but received a per
 ## Safety boundary
 
 This audit did not change login arrangements, migrate a production database, deploy to Render, activate payment providers, send customer communications, publish marketing content or move real money. No live transfer is enabled by this audit.
+
+
+## Follow-up test-fixture corrections — 30 December 2026
+
+After reviewing the failed CI output, the test suite was updated to reflect the existing least-privilege authorization model:
+
+- Shipping test actors now receive explicit Logistics viewer or supervisor scope where the scenario is intended to exercise an authorized operation. Negative tests for unscoped staff remain unchanged.
+- ETG fulfilment dashboard, Returns & Refunds and Finance reconciliation tests now grant the relevant Logistics, Shopping or Finance division role.
+- Global Connect management tests now expect ordinary staff to be denied and use a Group Owner account for connection configuration. This matches the current Group Owner-only management policy.
+- The stale delivery-verification test previously could not reach its intended stale-proof assertion because its staff actor lacked Logistics supervisor scope; the test actor now has that scope.
+
+These are test-fixture and expectation corrections, not permission relaxations in production code. GitHub Actions runs for the follow-up commits were still in progress when this note was written. The full suite must be rerun on the final branch head before any release claim.
