@@ -188,7 +188,14 @@ class ProductImage(models.Model):
 
 
 class StockMovement(models.Model):
-    """Append-only audit record for seller-initiated available-stock adjustments."""
+    """Append-only audit record for every available-stock balance change."""
+
+    class MovementType(models.TextChoices):
+        SELLER_ADJUSTMENT = "seller_adjustment", "Seller adjustment"
+        COUNT_RECONCILIATION = "count_reconciliation", "Approved count reconciliation"
+        ORDER_RESERVED = "order_reserved", "Order stock reserved"
+        RESERVATION_RELEASED = "reservation_released", "Reservation released"
+
     product = models.ForeignKey(
         Product, on_delete=models.PROTECT, related_name="stock_movements"
     )
@@ -200,6 +207,11 @@ class StockMovement(models.Model):
     quantity_before = models.PositiveIntegerField()
     quantity_after = models.PositiveIntegerField()
     reason = models.CharField(max_length=300)
+    movement_type = models.CharField(
+        max_length=24, choices=MovementType.choices,
+        default=MovementType.SELLER_ADJUSTMENT,
+    )
+    source_reference = models.CharField(max_length=100, blank=True, db_index=True)
     idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
