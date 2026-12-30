@@ -15,6 +15,7 @@ from .permissions import (
     ETGLogisticsDispatchPermission,
     ETGLogisticsSupervisorPermission,
     ETGShoppingSupervisorPermission,
+    ETGReturnOperationsPermission,
 )
 from users.access_control import has_division_access
 
