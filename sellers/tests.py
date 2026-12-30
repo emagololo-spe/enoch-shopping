@@ -515,7 +515,7 @@ class SellerStoreLocationPrivacyTests(APITestCase):
     def test_only_seller_owner_can_read_private_store_location(self):
         self.client.force_authenticate(self.other_user)
         response = self.client.get(f"/api/sellers/{self.seller.pk}/store-location/")
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 403)
         self.client.force_authenticate(self.seller_user)
         response = self.client.get(f"/api/sellers/{self.seller.pk}/store-location/")
         self.assertEqual(response.status_code, 200)
