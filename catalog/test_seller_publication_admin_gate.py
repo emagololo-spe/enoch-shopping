@@ -22,11 +22,11 @@ class SellerAgreementAdminPermissionTests(TestCase):
             password="test-password-123",
         )
         self.generic_staff = User.objects.create_user(
-            username="agreement-generic-staff", is_staff=True,
+            username="agreement-generic-staff", email="agreement-generic@example.test", is_staff=True,
             password="test-password-123",
         )
         self.shopping_supervisor = User.objects.create_user(
-            username="agreement-shopping-supervisor", is_staff=True,
+            username="agreement-shopping-supervisor", email="agreement-shopping@example.test", is_staff=True,
             password="test-password-123",
         )
         from django.contrib.auth.models import Group
