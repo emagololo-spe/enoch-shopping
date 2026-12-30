@@ -4572,3 +4572,12 @@ reconciliation and owner approval are complete.
 - Added registry tests for unique product entries, capability ownership, empty capability lists for unimplemented APIs and defensive copies.
 - This is an internal source-of-truth foundation, not a public developer portal, API key issuer, webhook manager or proof that every ETG product is integrated.
 - Validation must be confirmed by GitHub Actions on the exact branch head before this work is treated as passing.
+
+
+## Group Owner integration registry dashboard (2026-12-30)
+
+- Added `/business-os/integration-registry/`, a read-only Group Owner page combining all 15 ETG products, active product-owner appointments and explicitly registered capabilities.
+- Added owner-only dashboard shortcut. Existing ETG and Enock Shopping login flows were not changed.
+- Added access and read-only behavior tests for anonymous, ordinary staff and Group Owner users.
+- The page does not issue API credentials, change permissions, enable providers or approve production integrations. Only the read-only public catalogue search is currently registered as callable.
+- Exact-commit CI must pass before this work is treated as verified.
