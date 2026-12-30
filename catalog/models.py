@@ -179,3 +179,47 @@ class ProductImage(models.Model):
 
     def __str__(self):
         return f"Image for {self.product_id} (asset {self.asset_id})"
+
+
+class StockMovement(models.Model):
+    """Append-only audit record for seller-initiated available-stock adjustments."""
+    product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, related_name="stock_movements"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="catalog_stock_movements",
+    )
+    quantity_delta = models.IntegerField()
+    quantity_before = models.PositiveIntegerField()
+    quantity_after = models.PositiveIntegerField()
+    reason = models.CharField(max_length=300)
+    idempotency_key = models.UUIDField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(quantity_delta=0),
+                name="catalog_stock_movement_nonzero",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity_after__gte=0),
+                name="catalog_stock_movement_nonnegative",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("product", "-created_at")),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError("Stock movement records are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Stock movement records cannot be deleted.")
+
+    def __str__(self):
+        return f"Stock movement for product #{self.product_id}: {self.quantity_delta:+d}"
