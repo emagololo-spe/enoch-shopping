@@ -118,7 +118,8 @@ def ticket_update_status(request, ticket_id):
     valid = {value for value, _label in SupportTicket.Status.choices}
     if not isinstance(new_status, str) or new_status not in valid:
         messages.error(request, "Choose one valid ticket status.")
-        return redirect("support:ticket_detail", ticket_id=ticket_id)
+        from django.http import HttpResponseBadRequest
+        return HttpResponseBadRequest("Choose one valid ticket status.")
     allowed_transitions = {
         SupportTicket.Status.OPEN: {
             SupportTicket.Status.IN_PROGRESS, SupportTicket.Status.WAITING_CUSTOMER,
