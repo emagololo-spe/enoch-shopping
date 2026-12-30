@@ -11,6 +11,8 @@ class SellerOwnerOrReadOnly(BasePermission):
     def has_object_permission(self, request, view, obj):
         if request.method in SAFE_METHODS:
             return True
+        if request.user.is_superuser:
+            return True
         if obj.user_id == request.user.id:
             return True
         if getattr(view, "action", None) == "verify_store_location":
