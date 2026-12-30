@@ -71,7 +71,7 @@ def ticket_detail(request, ticket_id):
                     notify_ticket_customer(ticket, event="staff_reply")
                 else:
                     notify_ticket_assignee(ticket)
-                if request.user.is_staff:
+                if _has_customer_care_access(request.user, "staff"):
                     if ticket.status == SupportTicket.Status.OPEN:
                         ticket.status = SupportTicket.Status.IN_PROGRESS
                     ticket.assigned_to = ticket.assigned_to or request.user
