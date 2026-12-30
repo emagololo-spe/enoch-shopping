@@ -1,5 +1,6 @@
 from django import forms
 from .models import SupportTicket, TicketReply
+from orders.models import Order
 
 
 class SupportTicketForm(forms.ModelForm):
@@ -7,9 +8,9 @@ class SupportTicketForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["related_order"].required = False
         self.fields["related_order"].queryset = (
-            __import__("orders.models", fromlist=["Order"]).Order.objects.filter(user=user).order_by("-created_at")
+            Order.objects.filter(user=user).order_by("-created_at")
             if user and user.is_authenticated else
-            __import__("orders.models", fromlist=["Order"]).Order.objects.none()
+            Order.objects.none()
         )
         self.fields["related_order"].label = "Related order (optional)"
         self.fields["related_order"].empty_label = "Not related to a specific order"
