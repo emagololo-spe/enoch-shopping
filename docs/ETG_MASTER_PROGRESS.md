@@ -4865,3 +4865,4 @@ reconciliation and owner approval are complete.
 - Status messaging distinguishes Finance approval (awaiting provider-confirmed refund) from a provider-confirmed refund recorded in the ledger.
 - Output values are HTML-escaped before rendering. The panel is read-only; customer refund creation and Finance decisions continue through their existing permission-checked APIs.
 - Browser/device QA and exact-head CI remain required. No new endpoint, money movement, production migration or deployment was performed.
+- Staff returns/refunds UI now matches backend validation: approval and rejection both require a customer-visible note between 5 and 1,000 characters, with client-side validation before submission. The backend remains authoritative.
