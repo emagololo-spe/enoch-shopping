@@ -93,3 +93,25 @@ class IntegrationHealthMonitoringTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+    def test_provider_verification_is_required_to_restore_connected_status(self):
+        record_successful_connection_check(
+            self.connection.pk, verifier=lambda connection: True,
+        )
+        for _ in range(3):
+            record_connection_health_result(
+                self.connection.pk, outcome=IntegrationHealthEvent.Outcome.FAILURE,
+                error_code="provider_unavailable",
+            )
+
+        # A green health observation is not provider authentication.
+        self.connection = record_connection_health_result(
+            self.connection.pk, outcome=IntegrationHealthEvent.Outcome.SUCCESS,
+        )
+        self.assertEqual(self.connection.status, IntegrationConnection.Status.ERROR)
+
+        # Only the separate provider-verification service can reconnect it.
+        self.connection = record_successful_connection_check(
+            self.connection.pk, verifier=lambda connection: True,
+        )
+        self.assertEqual(self.connection.status, IntegrationConnection.Status.CONNECTED)
+        self.assertIsNotNone(self.connection.last_verified_at)
