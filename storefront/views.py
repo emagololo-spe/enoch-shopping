@@ -341,6 +341,60 @@ def seller_order_management(request):
 
 @login_required
 @ensure_csrf_cookie
+@login_required
+@ensure_csrf_cookie
+def seller_account_status(request):
+    """Private seller application, verification and appeal history."""
+    from sellers.models import SellerAppeal, SellerAppealEvent, SellerVerificationEvent
+
+    try:
+        seller = request.user.seller_profile
+    except SellerProfile.DoesNotExist:
+        raise PermissionDenied("A seller profile is required to view seller application status.")
+
+    if request.method == "POST":
+        if seller.status != SellerProfile.Status.SUSPENDED:
+            messages.error(request, "An appeal can only be submitted for a suspended seller account.")
+            return redirect("storefront:seller_account_status")
+        reason = request.POST.get("reason", "")
+        evidence_reference = request.POST.get("evidence_reference", "")
+        if not reason.strip() or len(reason) > 1500 or len(evidence_reference) > 180:
+            messages.error(request, "Enter an appeal reason of up to 1,500 characters and a valid evidence reference.")
+            return redirect("storefront:seller_account_status")
+        try:
+            with transaction.atomic():
+                appeal = SellerAppeal.objects.create(
+                    seller=seller,
+                    submitted_by=request.user,
+                    reason=reason.strip(),
+                    evidence_reference=evidence_reference.strip(),
+                )
+                SellerAppealEvent.objects.create(
+                    appeal=appeal,
+                    actor=request.user,
+                    previous_status="",
+                    new_status=appeal.status,
+                    note="Seller submitted an appeal through Seller Centre.",
+                )
+        except IntegrityError:
+            messages.error(request, "You already have an open appeal. Please follow its progress below.")
+        else:
+            messages.success(request, "Your appeal was submitted and recorded for review.")
+        return redirect("storefront:seller_account_status")
+
+    appeals = seller.appeals.all().prefetch_related("events")
+    open_appeal = appeals.filter(status__in=[
+        SellerAppeal.Status.SUBMITTED, SellerAppeal.Status.IN_REVIEW,
+    ]).exists()
+    return render(request, "storefront/seller_account_status.html", {
+        "site_name": "Seller application status",
+        "seller": seller,
+        "verification_events": seller.verification_events.all(),
+        "appeals": appeals,
+        "open_appeal": open_appeal,
+    })
+
+
 def seller_dashboard(request):
     """Seller-only overview backed by this seller's verified commerce ledgers."""
     from django.db.models import Count, Sum
