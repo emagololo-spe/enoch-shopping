@@ -18,6 +18,7 @@ urlpatterns = [
     path("delivery-partner/", views.delivery_partner_portal, name="delivery_partner_portal"),
     path("business-os/product-governance/", views.etg_product_governance, name="etg_product_governance"),
     path("business-os/integration-registry/", views.etg_integration_registry, name="etg_integration_registry"),
+    path("business-os/integration-requests/", views.etg_integration_requests, name="etg_integration_requests"),
     path("search/", views.global_search, name="global_search"),
     path("news/", views.news_feed, name="news_feed"),
     path("business-os/", views.business_os, name="business_os"),
