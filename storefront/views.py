@@ -665,6 +665,21 @@ def etg_dashboard(request):
         has_current_ai_data_consent(request.user) if request.user.is_authenticated else False
     )
     from integrations.models import IntegrationProvider
+    # Public dashboard cards expose provider names and coarse connection state only.
+    # Secret references, configuration notes and credentials remain staff-only.
+    dashboard_integrations = list(
+        IntegrationProvider.objects.filter(is_listed=True)
+        .order_by("category", "name")
+        .values(
+            "name", "category",
+            "connection__status", "connection__health_status",
+        )[:18]
+    )
+    for provider in dashboard_integrations:
+        provider["category_label"] = dict(IntegrationProvider.Category.choices).get(
+            provider["category"], "Other"
+        )
+
     integration_counts = IntegrationProvider.objects.filter(is_listed=True).values(
         "category"
     ).annotate(
@@ -909,6 +924,7 @@ def etg_dashboard(request):
             "logistics_metrics": logistics_metrics,
             "can_view_customer_care": can_view_customer_care,
             "customer_care_metrics": customer_care_metrics,
+            "dashboard_integrations": dashboard_integrations,
             "paid_sales_rows": paid_sales_rows,
             "paid_order_customers": paid_order_customers,
             "current_month_customers": current_month_customers,
