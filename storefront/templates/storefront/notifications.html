@@ -31,6 +31,10 @@ document.addEventListener("DOMContentLoaded",()=>{
   function render(){
     const unread=notifications.filter(n=>!n.is_read).length;
     document.getElementById("unreadNotificationTotal").textContent=unread+" unread";
+    const navBadge=document.querySelector("[data-unread-count]");
+    if(navBadge){navBadge.hidden=unread===0;navBadge.textContent=unread>99?"99+":String(unread);}
+    const navLink=document.querySelector("[data-notification-link]");
+    if(navLink)navLink.setAttribute("aria-label",unread?"Notifications, "+unread+" unread":"Notifications");
     const markAll=document.getElementById("markAllNotifications");
     markAll.disabled=unread===0;
     list.innerHTML=notifications.map(n=>'<article class="notification-card '+(n.is_read?"":"unread")+'"><div class="d-flex justify-content-between align-items-start gap-2"><div><div class="notification-kind">'+safe(n.notification_type||"system")+'</div><h2 class="h6 fw-bold mt-1 mb-2">'+(n.target_url?'<a class="notification-target" href="'+safe(n.target_url)+'">'+safe(n.title)+'</a>':safe(n.title))+'</h2></div>'+(n.is_read?'':'<span class="badge text-bg-primary">New</span>')+'</div><p class="notification-message mb-2">'+safe(n.message)+'</p><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><span class="notification-date">'+safe(new Date(n.created_at).toLocaleString())+'</span><span class="d-flex gap-2">'+(n.target_url?'<a class="btn btn-sm btn-outline-secondary" href="'+safe(n.target_url)+'">View order</a>':'')+(n.is_read?'':'<button class="btn btn-sm btn-outline-primary" data-read="'+Number(n.id)+'">Mark as read</button>')+'</span></div></article>').join("");
