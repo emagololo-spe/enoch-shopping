@@ -1,7 +1,6 @@
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import F
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -85,24 +84,47 @@ class SellerInventoryView(APIView):
                 product = Product.objects.select_for_update().select_related("seller").get(
                     pk=product_id, seller=seller
                 )
+                # Recheck after taking the product lock so concurrent retries on
+                # the same product cannot apply the same idempotency key twice.
+                existing = StockMovement.objects.filter(idempotency_key=key).first()
+                if existing:
+                    if (
+                        existing.actor_id != request.user.pk
+                        or existing.product_id != product_id
+                        or existing.quantity_delta != delta
+                        or existing.reason != reason.strip()
+                    ):
+                        return Response({"detail": "This idempotency key was already used for a different request."}, status=409)
+                    movement = existing
+                    replayed = True
+                else:
+                    replayed = False
                 before = product.stock_quantity
                 after = before + delta
-                if after < 0:
+                if replayed:
+                    pass
+                elif after < 0:
                     return Response(
                         {"detail": "This adjustment would make available stock negative. Existing order reservations cannot be reduced."},
                         status=409,
                     )
-                product.stock_quantity = after
-                product.save(update_fields=["stock_quantity", "updated_at"])
-                movement = StockMovement.objects.create(
-                    product=product,
-                    actor=request.user,
-                    quantity_delta=delta,
-                    quantity_before=before,
-                    quantity_after=after,
-                    reason=reason.strip(),
-                    idempotency_key=key,
-                )
+                else:
+                    product.stock_quantity = after
+                    product.save(update_fields=["stock_quantity", "updated_at"])
+                    movement = StockMovement.objects.create(
+                        product=product,
+                        actor=request.user,
+                        quantity_delta=delta,
+                        quantity_before=before,
+                        quantity_after=after,
+                        reason=reason.strip(),
+                        idempotency_key=key,
+                    )
+                if replayed:
+                    return Response(self._movement_payload(movement), status=200)
+                # The transaction commits the balance and movement together.
+                
+
         except Product.DoesNotExist:
             return Response({"detail": "Product not found."}, status=404)
         except Exception:
