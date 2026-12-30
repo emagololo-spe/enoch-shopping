@@ -215,7 +215,7 @@ def _stripe_currency_exponent(currency):
     code = str(currency).upper()
     # Stripe retains a two-decimal representation for UGX for backwards
     # compatibility, and requires amounts to be whole shillings.
-    if code == "UGX":
+    if code in {"UGX", "ISK"}:
         return 2
     return 0 if code in _STRIPE_ZERO_DECIMAL_CURRENCIES else 2
 
@@ -228,8 +228,8 @@ def _stripe_minor_units(amount, currency):
     minor = value * (Decimal(10) ** exponent)
     if minor != minor.to_integral_value():
         raise ProviderError("Card payment amount has unsupported fractional currency precision.")
-    if currency.upper() == "UGX" and value != value.to_integral_value():
-        raise ProviderError("Stripe requires UGX card amounts to be whole shillings.")
+    if currency.upper() in {"UGX", "ISK"} and value != value.to_integral_value():
+        raise ProviderError("Stripe requires UGX and ISK card amounts to be whole currency units.")
     minor_int = int(minor)
     if minor_int > 99_999_999:
         raise ProviderError("Card payment amount exceeds the supported processor limit.")
