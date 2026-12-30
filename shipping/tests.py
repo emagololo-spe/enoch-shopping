@@ -659,6 +659,36 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         ).status_code, 405)
         self.assertEqual(self.client.delete(f"/api/shipping/returns/{request_id}/").status_code, 405)
 
+    def test_unrelated_customer_cannot_list_retrieve_or_filter_another_customers_return(self):
+        created = self.submit()
+        self.assertEqual(created.status_code, 201, created.data)
+        return_id = created.data["id"]
+
+        self.client.force_authenticate(self.other_customer)
+        listing = self.client.get("/api/shipping/returns/")
+        filtered = self.client.get(
+            "/api/shipping/returns/", {"order_id": self.order.pk}
+        )
+        detail = self.client.get(f"/api/shipping/returns/{return_id}/")
+
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(len(listing.data["results"]), 0)
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(len(filtered.data["results"]), 0)
+        self.assertEqual(detail.status_code, 404)
+
+    def test_invalid_return_order_filter_returns_no_records(self):
+        created = self.submit()
+        self.assertEqual(created.status_code, 201, created.data)
+        self.client.force_authenticate(self.other_customer)
+        for value in ("invalid", "0", "-5"):
+            with self.subTest(order_id=value):
+                response = self.client.get(
+                    "/api/shipping/returns/", {"order_id": value}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(response.data["results"]), 0)
+
     def test_staff_review_collection_and_inspection_are_separate_steps(self):
         from notifications.models import Notification
         self.assertEqual(self.submit().status_code, 201)
