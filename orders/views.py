@@ -97,7 +97,6 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         # Lock product rows in ascending primary-key order to reduce deadlock
         # risk when concurrent carts contain overlapping products in different
         # client-supplied orders.
-        locked_products = {}
         for product_id in sorted(quantities_by_product):
             try:
                 product = Product.objects.select_for_update().select_related("seller").get(
@@ -113,7 +112,6 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
             currency = product.currency
             subtotal += product.price * quantity
             prepared.append((product, quantity))
-            locked_products[product_id] = product
 
         # Each marketplace seller needs exactly one accepted delivery price.
         # GPS road-route quotes and accepted manual assessments may be mixed
