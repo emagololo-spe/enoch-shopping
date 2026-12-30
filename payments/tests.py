@@ -348,6 +348,107 @@ class PaymentSecurityTests(APITestCase):
         )
 
 
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
+    @patch("stripe.Webhook.construct_event")
+    def test_signed_stripe_success_confirms_matching_order(self, construct_event):
+        payment = Payment.objects.create(
+            order=self.order, user=self.user, provider="card",
+            reference="pi_signed_success", amount=Decimal("50000.00"),
+            currency="UGX", status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-STRIPE-ORDER-1"},
+        )
+        construct_event.return_value = {
+            "id": "evt_signed_success",
+            "type": "payment_intent.succeeded",
+            "data": {"object": {
+                "id": "pi_signed_success", "status": "succeeded",
+                "amount": 5000000, "currency": "ugx",
+                "metadata": {"enock_reference": "ENOCK-STRIPE-ORDER-1"},
+            }},
+        }
+        response = self.client.post(
+            "/api/payments/webhooks/stripe/",
+            data=b'{"id":"evt_signed_success"}',
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="t=123,v1=valid",
+        )
+        self.assertEqual(response.status_code, 200)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(self.order.status, Order.Status.PAID)
+        construct_event.assert_called_once()
+
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
+    @patch("stripe.Webhook.construct_event")
+    def test_stripe_webhook_rejects_amount_mismatch_without_paying_order(self, construct_event):
+        payment = Payment.objects.create(
+            order=self.order, user=self.user, provider="card",
+            reference="pi_bad_amount", amount=Decimal("50000.00"),
+            currency="UGX", status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-STRIPE-ORDER-2"},
+        )
+        construct_event.return_value = {
+            "id": "evt_bad_amount", "type": "payment_intent.succeeded",
+            "data": {"object": {
+                "id": "pi_bad_amount", "status": "succeeded",
+                "amount": 100, "currency": "ugx",
+                "metadata": {"enock_reference": "ENOCK-STRIPE-ORDER-2"},
+            }},
+        }
+        response = self.client.post(
+            "/api/payments/webhooks/card/", data=b"{}",
+            content_type="application/json", HTTP_STRIPE_SIGNATURE="t=123,v1=valid",
+        )
+        self.assertEqual(response.status_code, 200)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(self.order.status, Order.Status.PENDING)
+        self.assertTrue(PaymentEvent.objects.filter(
+            payment=payment,
+            event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+        ).exists())
+
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
+    @patch("stripe.Webhook.construct_event")
+    def test_duplicate_stripe_success_webhook_is_idempotent(self, construct_event):
+        payment = Payment.objects.create(
+            order=self.order, user=self.user, provider="card",
+            reference="pi_duplicate", amount=Decimal("50000.00"),
+            currency="UGX", status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-STRIPE-ORDER-3"},
+        )
+        construct_event.return_value = {
+            "id": "evt_duplicate", "type": "payment_intent.succeeded",
+            "data": {"object": {
+                "id": "pi_duplicate", "status": "succeeded",
+                "amount": 5000000, "currency": "ugx",
+                "metadata": {"enock_reference": "ENOCK-STRIPE-ORDER-3"},
+            }},
+        }
+        url = "/api/payments/webhooks/stripe/"
+        first = self.client.post(url, data=b"{}", content_type="application/json", HTTP_STRIPE_SIGNATURE="t=123,v1=valid")
+        second = self.client.post(url, data=b"{}", content_type="application/json", HTTP_STRIPE_SIGNATURE="t=123,v1=valid")
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertTrue(second.data["duplicate"])
+        self.assertEqual(PaymentEvent.objects.filter(
+            payment=payment, event_type=PaymentEvent.EventType.SUCCEEDED,
+        ).count(), 1)
+
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": ""}, clear=False)
+    def test_stripe_webhook_fails_closed_without_webhook_secret(self):
+        response = self.client.post(
+            "/api/payments/webhooks/stripe/", data=b"{}",
+            content_type="application/json", HTTP_STRIPE_SIGNATURE="t=123,v1=valid",
+        )
+        self.assertEqual(response.status_code, 503)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.PENDING)
+
+
+
 class MTNProviderIdempotencyTests(TestCase):
     @patch("payments.providers._json_request")
     def test_same_payment_reference_reuses_same_mtn_transaction_id(self, json_request):
