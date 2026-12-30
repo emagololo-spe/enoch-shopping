@@ -212,6 +212,39 @@ class SellerCaseEvidenceTests(TestCase):
         self.assertEqual(returned.pk, evidence.pk)
         self.assertEqual(body.read(), self.pdf)
 
+    def test_assigned_reviewer_cannot_access_evidence_from_closed_appeal(self):
+        reviewer = User.objects.create_user(
+            username="closed-evidence-reviewer", email="closed-evidence@example.test",
+            password="StrongPass!234", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name=division_group_name("shopping", "supervisor")
+        )
+        reviewer.groups.add(group)
+        self.appeal.status = SellerAppeal.Status.CLOSED
+        self.appeal.save(update_fields=["status"])
+        asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.SELLER_EVIDENCE,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/closed-appeal",
+            sha256_checksum="e" * 64,
+            content_type="application/pdf",
+            file_size_bytes=len(self.pdf),
+            processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
+            owner=self.seller_user,
+            created_by=self.seller_user,
+            scanned_at=timezone.now(),
+        )
+        evidence = SellerCaseEvidence.objects.create(
+            seller=self.seller, appeal=self.appeal, asset=asset,
+            evidence_type="business", uploaded_by=self.seller_user,
+        )
+        SellerCaseReview.objects.create(
+            seller=self.seller, reviewer=reviewer, assigned_by=self.owner,
+        )
+        with self.assertRaises(PermissionDenied):
+            open_seller_case_evidence(evidence.pk, actor=reviewer)
+
     def test_pending_scan_evidence_is_never_downloadable(self):
         asset = GeneralMediaAsset.objects.create(
             asset_type=GeneralMediaAsset.AssetType.SELLER_EVIDENCE,
