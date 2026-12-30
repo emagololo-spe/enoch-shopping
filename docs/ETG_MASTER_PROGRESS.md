@@ -5000,3 +5000,10 @@ reconciliation and owner approval are complete.
 - Added lazy-loaded product images using only primary image records and the existing public media endpoint, which retains malware scan, moderation and release checks.
 - Product cards now show currency, price, stock availability and a direct product detail link. Search and empty states are mobile-friendly and accessible.
 - Added regression tests for seller ownership, active-only filtering, search and category/sort selection. CI and browser/device QA remain pending.
+
+
+## Buyer trust — verified product reviews
+
+The product review API now limits public review visibility to active products. Creating a review requires an order item for that product belonging to the authenticated customer, a delivered order, and a succeeded payment record. The server sets the verified-purchase flag; callers cannot self-assert it. Reviews can be edited or deleted only by their author. Ratings are constrained to whole numbers from 1 to 5 and review text is length-bounded. A payment prompt, courier cash declaration, or shipment QR scan is not treated as payment confirmation.
+
+This is a first buyer-trust control, not a complete moderation or reputation system. Review reporting, moderation queues, seller response workflow, aggregate-rating UI and abuse/rate-limit controls remain outstanding. COD reviews remain unavailable until a trusted payment record exists. No money movement, production database migration or deployment was performed.
