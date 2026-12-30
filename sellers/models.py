@@ -465,6 +465,10 @@ class SellerCaseReview(models.Model):
             not self.findings.strip() or not self.recommendation or not self.submitted_at
         ):
             raise ValueError("Submitted seller case findings require a recommendation, findings and timestamp.")
+        if self.status == self.Status.SUBMITTED and self.recommendation not in {
+            choice[0] for choice in self._meta.get_field("recommendation").choices
+        }:
+            raise ValueError("Choose a valid seller case recommendation.")
         if self.status == self.Status.ASSIGNED and (self.findings or self.recommendation or self.submitted_at):
             raise ValueError("An assigned seller case cannot contain submitted findings.")
         super().save(*args, **kwargs)
@@ -491,6 +495,17 @@ class SellerCaseReviewEvent(models.Model):
     )
     event_type = models.CharField(max_length=12, choices=EventType.choices)
     note = models.CharField(max_length=1000, blank=True)
+    findings_snapshot = models.CharField(max_length=3000, blank=True)
+    recommendation_snapshot = models.CharField(
+        max_length=20,
+        choices=[
+            ("verify", "Recommend verification"),
+            ("maintain", "Recommend maintaining current status"),
+            ("suspend", "Recommend suspension"),
+            ("reassess", "Recommend further assessment"),
+        ],
+        blank=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
