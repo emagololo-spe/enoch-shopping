@@ -5048,3 +5048,14 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Cart items currently persist product ID and quantity plus display metadata; the cart does not yet retain a verified seller-to-quote selection. A customer-facing quote/location selector and end-to-end tests are still required to connect multiple sellers to the API safely.
 - Road-route quotation also depends on a configured routing provider. No route is to be estimated with straight-line distance or a fabricated fee when routing is unavailable.
 - This audit is a source-level finding, not proof of browser operation. No live payment, payout, production migration or deployment was performed.
+
+
+## Marketplace cart delivery-quote interface — 2026-12-30
+
+- The Enock marketplace cart now retains the seller ID alongside each newly added product line (legacy cart entries resolve seller ownership from the loaded catalogue when possible).
+- Replaced the cart modal's permanently disabled preview with a guarded COD flow. Platform-owned-only carts need no seller quote; carts containing marketplace sellers require a separate server-generated delivery quote for every seller before the Place Order control is enabled.
+- The customer must enter the full address, town and district, then explicitly request GPS use through the browser permission prompt. The browser creates a customer-owned delivery-location record with consent and the exact composed destination, then requests one quote per seller through the existing authenticated API.
+- Only opaque quote references are submitted to checkout. The browser never supplies delivery prices, distances, seller ownership, or payment confirmation. The order API remains authoritative for quote ownership, expiry, currency, seller/location snapshot matching, address matching, stock, product prices and delivery-fee calculation.
+- COD remains the only selectable payment method. Mobile money/card, manual assessment selection, pickup, and automatic routing fallback are not enabled by this cart modal. If browser GPS is unavailable/denied, the routing service is unconfigured, a seller is not verified/location-ready, or any quote fails, the customer cannot submit this seller order from this flow; no fabricated fee is shown.
+- Quote references are held in page memory only and are not persisted as trusted checkout state. A changed address or expired/used quote is rejected by the backend; the customer must request fresh quotes.
+- This is a frontend integration slice. JavaScript/browser tests, multi-seller end-to-end tests, GPS permission UX, routing-provider configuration and full CI remain outstanding. No live payment, production migration or deployment was performed.
