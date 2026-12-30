@@ -155,7 +155,7 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
         appeal_id = request.data.get("appeal_id")
         outcome = request.data.get("outcome")
         note = request.data.get("note")
-        if outcome not in {
+        if not isinstance(outcome, str) or outcome not in {
             SellerAppeal.Status.IN_REVIEW, SellerAppeal.Status.UPHELD,
             SellerAppeal.Status.REINSTATED, SellerAppeal.Status.CLOSED,
         }:
