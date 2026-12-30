@@ -91,6 +91,12 @@ class SellerCaseReviewServiceTests(TestCase):
         with self.assertRaises(ValidationError):
             assign_seller_case_review(self.owner, self.seller.pk, self.seller_user.pk)
 
+    def test_verified_seller_cannot_be_queued_for_application_investigation(self):
+        self.seller.status = SellerProfile.Status.VERIFIED
+        self.seller.save(update_fields=["status"])
+        with self.assertRaises(ValidationError):
+            assign_seller_case_review(self.owner, self.seller.pk, self.reviewer.pk)
+
     def test_assigned_reviewer_can_submit_recommendation_without_changing_seller_status(self):
         assign_seller_case_review(self.owner, self.seller.pk, self.reviewer.pk)
         review = submit_seller_case_findings(
