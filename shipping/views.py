@@ -124,7 +124,10 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         shipment = Shipment.objects.select_for_update().select_related("order__user").filter(pk=pk).first()
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
-        purpose = str(request.data.get("purpose", "")).strip().lower()
+        raw_purpose = request.data.get("purpose", "")
+        if not isinstance(raw_purpose, str):
+            return Response({"detail": "purpose must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        purpose = raw_purpose.strip().lower()
         if purpose not in ShipmentVerificationChallenge.Purpose.values:
             return Response({"detail": "purpose must be collection or delivery."}, status=status.HTTP_400_BAD_REQUEST)
         customer = shipment.order.user
@@ -159,9 +162,13 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
         challenge_id = request.data.get("challenge_id")
-        code = str(request.data.get("code", "")).strip()
-        qr_token = str(request.data.get("qr_token", "")).strip()
-        if not code.isdigit() or len(code) != 6 or not qr_token or len(qr_token) > 200:
+        raw_code = request.data.get("code", "")
+        raw_qr_token = request.data.get("qr_token", "")
+        if not isinstance(raw_code, str) or not isinstance(raw_qr_token, str):
+            return Response({"detail": "code and qr_token must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        code = raw_code.strip()
+        qr_token = raw_qr_token.strip()
+        if not code.isdigit() or len(code) != 6 or not qr_token or len(qr_token) > 200 or any(ord(char) < 32 for char in qr_token):
             return Response({"detail": "A six-digit OTP and customer QR token are required."}, status=status.HTTP_400_BAD_REQUEST)
         challenge = ShipmentVerificationChallenge.objects.select_for_update().filter(
             pk=challenge_id, shipment=shipment, consumed_at__isnull=True,
@@ -720,7 +727,10 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             Shipment.Status.PICKED_UP: Shipment.Status.IN_TRANSIT,
             Shipment.Status.IN_TRANSIT: Shipment.Status.OUT_FOR_DELIVERY,
         }.get(shipment.status)
-        requested_status = str(request.data.get("status", "")).strip()
+        raw_status = request.data.get("status", "")
+        if not isinstance(raw_status, str):
+            return Response({"detail": "status must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        requested_status = raw_status.strip()
         if requested_status != next_status:
             return Response({
                 "detail": "Drivers may only confirm the next permitted stage. Delivery completion requires staff verification and proof.",
@@ -971,11 +981,12 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
         event_id = request.data.get("event_id")
-        decision = str(request.data.get("decision", "")).strip().lower()
+        raw_decision = request.data.get("decision", "")
+        decision = raw_decision.strip().lower() if isinstance(raw_decision, str) else None
         note = request.data.get("note", "")
         if decision not in {"resolved", "escalated"}:
             return Response({"detail": "decision must be resolved or escalated."}, status=status.HTTP_400_BAD_REQUEST)
-        if not isinstance(note, str) or len(note.strip()) < 5 or len(note) > 2000:
+        if not isinstance(note, str) or len(note.strip()) < 5 or len(note) > 2000 or any(ord(char) < 32 and ord(char) != 9 for char in note):
             return Response({"detail": "A review note of 5 to 2000 characters is required."}, status=status.HTTP_400_BAD_REQUEST)
         event = ShipmentEvent.objects.select_for_update().filter(
             pk=event_id, shipment=shipment,
