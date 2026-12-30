@@ -711,7 +711,7 @@ def etg_dashboard(request):
     # issuing separate full-table aggregates for lifetime/current/previous month.
     paid_sales_rows = list(
         paid_orders.values("currency").annotate(
-            total=Sum("total"),
+            paid_total=Sum("total"),
             current_month_total=Sum(
                 "total",
                 filter=Q(created_at__date__gte=month_start, created_at__date__lte=today),
