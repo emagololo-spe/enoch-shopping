@@ -454,6 +454,7 @@ def seller_case_evidence_download(request, evidence_id):
     return response
 
 
+@login_required
 def seller_dashboard(request):
     """Seller-only overview backed by this seller's verified commerce ledgers."""
     from django.db.models import Count, Sum
