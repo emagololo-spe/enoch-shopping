@@ -2372,3 +2372,72 @@ class StripeProviderErrorHandlingTests(TestCase):
                 CardProvider().create_intent(
                     amount=Decimal("10.00"), currency="USD", reference="ETG-TIMEOUT-1"
                 )
+
+class PaymentSerializerSensitiveMetadataTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="payment-serializer-buyer",
+            email="payment-serializer-buyer@example.test",
+        )
+        self.order = Order.objects.create(
+            user=self.user,
+            currency="UGX",
+            subtotal=Decimal("8000.00"),
+            total=Decimal("8000.00"),
+            payment_method="card",
+        )
+
+    def test_card_serializer_exposes_only_checkout_client_secret(self):
+        from .serializers import PaymentSerializer
+
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="card",
+            reference="pi_private_reference",
+            amount=self.order.total,
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            customer_phone="+256700000000",
+            metadata={
+                "client_secret": "pi_checkout_secret",
+                "access_token": "must-not-leak",
+                "provider_response": {"customer": "private"},
+                "raw_webhook": "must-not-leak",
+                "external_id": "private-external-id",
+            },
+        )
+
+        serialized = PaymentSerializer(payment).data
+        self.assertEqual(serialized["metadata"], {
+            "client_secret": "pi_checkout_secret",
+        })
+        rendered = str(serialized)
+        self.assertNotIn("must-not-leak", rendered)
+        self.assertNotIn("private-external-id", rendered)
+        self.assertNotIn("private_reference", rendered)
+
+    def test_mobile_money_serializer_never_exposes_provider_metadata(self):
+        from .serializers import PaymentSerializer
+
+        payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="mtn_private_reference",
+            amount=self.order.total,
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            customer_phone="+256700000000",
+            metadata={
+                "access_token": "mobile-token",
+                "external_id": "private-mobile-id",
+                "provider_response": {"phone": "+256700000000"},
+            },
+        )
+
+        serialized = PaymentSerializer(payment).data
+        self.assertEqual(serialized["metadata"], {})
+        self.assertNotIn("mobile-token", str(serialized))
+        self.assertNotIn("private-mobile-id", str(serialized))
+
