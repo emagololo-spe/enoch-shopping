@@ -12,6 +12,23 @@ class CustomerDeliveryLocationSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "gps_consent_at", "gps_consent_version", "created_at", "updated_at"]
 
+    @staticmethod
+    def _validate_location_text(value, minimum=1):
+        if not isinstance(value, str):
+            raise serializers.ValidationError("Enter plain text.")
+        if any(ord(char) < 32 or ord(char) == 127 for char in value):
+            raise serializers.ValidationError("Control characters are not allowed.")
+        cleaned = value.strip()
+        if len(cleaned) < minimum:
+            raise serializers.ValidationError("This field cannot be blank.")
+        return cleaned
+
+    def validate_label(self, value):
+        return self._validate_location_text(value, minimum=0)
+
+    def validate_address(self, value):
+        return self._validate_location_text(value, minimum=5)
+
     def validate(self, attrs):
         instance = self.instance
         latitude = attrs.get("latitude", getattr(instance, "latitude", None))
