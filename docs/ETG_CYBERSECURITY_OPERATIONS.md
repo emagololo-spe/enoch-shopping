@@ -97,3 +97,10 @@ An advisory is not proof that ETG is affected. Match each alert to the actual pa
 - Referrer policy is strict-origin-when-cross-origin; content-type sniffing is disabled and framing is denied.
 - HTTPS redirect and HSTS remain production-only. Local HTTP development remains usable.
 - These response headers reduce common browser-side exposure but do not replace CSP design, dependency review, object-level authorization, MFA or penetration testing.
+
+
+## Dependency advisory tracking — 2026-12-30
+
+- The application dependency constraint currently allows Pillow 13.x because the configured package index exposes 13.0.0 but does not expose 13.1.0. A requirement for 13.1.0 made both dependency installation and the Django test job fail before tests could start.
+- Pillow 13.0.0 remains subject to the ImageMath overflow advisory tracked as CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9. This is an acknowledged unresolved dependency risk, not a security fix.
+- Keep the dependency audit enabled and failing closed while the package source has no installable fixed release. Recheck the official package index and advisory before widening or raising the pin. Do not suppress the advisory merely to obtain a green CI badge.
