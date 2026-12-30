@@ -342,6 +342,23 @@ class SellerItemFulfilmentSecurityTests(APITestCase):
         self.assertNotIn("DO NOT EXPOSE", str(results))
         self.assertNotIn("customer", results[0])
 
+    def test_inactive_seller_cannot_list_or_transition_fulfilment(self):
+        self.seller_user.is_active = False
+        self.seller_user.save(update_fields=["is_active"])
+        listing = self.client.get("/api/shipping/seller-fulfilments/")
+        self.assertEqual(listing.status_code, 200)
+        results = listing.data["results"] if isinstance(listing.data, dict) else listing.data
+        self.assertEqual(results, [])
+        transition = self.client.post(
+            f"/api/shipping/seller-fulfilments/{self.fulfilment.pk}/transition/",
+            {"status": "accepted", "note": "Attempt by inactive account."},
+            format="json",
+        )
+        self.assertEqual(transition.status_code, 403)
+        self.fulfilment.refresh_from_db()
+        self.assertEqual(self.fulfilment.status, "pending")
+        self.assertEqual(self.fulfilment.events.count(), 1)
+
     def test_seller_can_progress_own_item_to_handover_without_delivering_order(self):
         from .models import SellerItemFulfilment, Shipment
         for new_status in ["accepted", "preparing", "ready", "handed_over"]:
