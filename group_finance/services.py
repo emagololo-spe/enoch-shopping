@@ -126,7 +126,9 @@ def review_income_record(record_id, actor, decision, note=""):
     return record
 
 @transaction.atomic
+@transaction.atomic
 def review_asset_event(event_id, actor, decision, note=""):
+    """Review one asset event and append its audit record in one transaction."""
     from .models import AssetEvent
 
     event = AssetEvent.objects.select_for_update().get(pk=event_id)
@@ -142,9 +144,13 @@ def review_asset_event(event_id, actor, decision, note=""):
     if decision == "reject" and not note:
         raise ValidationError("A reason is required when rejecting an asset event.")
     new_status = AssetEvent.Status.APPROVED if decision == "approve" else AssetEvent.Status.REJECTED
-    AssetEvent.objects.filter(pk=event.pk, status=AssetEvent.Status.PENDING).update(
+    updated = AssetEvent.objects.filter(
+        pk=event.pk, status=AssetEvent.Status.PENDING
+    ).update(
         status=new_status, reviewed_by=actor, reviewed_at=timezone.now(), review_note=note
     )
+    if updated != 1:
+        raise ValidationError("This asset event has already been reviewed; refresh the register.")
     event.refresh_from_db()
     FinanceAuditEvent.objects.create(
         entity_type="asset_event", object_id=event.pk, action=new_status, actor=actor, note=note,
