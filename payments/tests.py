@@ -2096,6 +2096,50 @@ class StripePaymentCurrencyAndStatusTests(TestCase):
 
 class CardPaymentStatusRefreshTests(APITestCase):
     @patch("payments.views.get_payment_provider")
+    def test_card_status_lookup_recovers_created_payment_and_checkout_secret(self, get_provider):
+        user = User.objects.create_user(
+            username="card-recovery-buyer", email="card-recovery-buyer@example.test"
+        )
+        order = Order.objects.create(
+            user=user, currency="UGX", subtotal=Decimal("5000.00"),
+            total=Decimal("5000.00"), payment_method="card",
+        )
+        payment = Payment.objects.create(
+            order=order, user=user, provider="card",
+            reference="ENOCK-RECOVERY-ORDER-1",
+            amount=order.total, currency="UGX", status=Payment.Status.CREATED,
+            metadata={"external_id": "ENOCK-RECOVERY-ORDER-1"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "reference": "pi_recovered_checkout",
+            "client_secret": "pi_recovered_checkout_secret",
+            "provider_status": "REQUIRES_PAYMENT_METHOD",
+            "provider_response": {
+                "amount": "5000", "currency": "UGX",
+                "externalId": "ENOCK-RECOVERY-ORDER-1",
+            },
+        }
+        get_provider.return_value = provider
+        self.client.force_authenticate(user)
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+        self.assertEqual(response.status_code, 200, response.data)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(payment.reference, "pi_recovered_checkout")
+        self.assertEqual(
+            payment.metadata["client_secret"],
+            "pi_recovered_checkout_secret",
+        )
+        self.assertTrue(PaymentEvent.objects.filter(
+            payment=payment,
+            previous_status=Payment.Status.CREATED,
+            current_status=Payment.Status.PENDING,
+            safe_metadata__verification_result="provider_reference_recovered",
+        ).exists())
+
+    @patch("payments.views.get_payment_provider")
     def test_verified_card_status_confirms_matching_order_without_persisting_raw_payload(self, get_provider):
         from group_finance.models import LedgerAccount, MarketplaceCommissionPostingMap
 
