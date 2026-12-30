@@ -5117,3 +5117,12 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Added a storefront template regression test for the refresh control, status region and event-history container. The existing API serializer supplies only shipment status, tracking number, dates and event types/timestamps for the order owner.
 - The customer order-list and modal loader functions were inspected and are already declared async; the earlier apparent missing async was a truncated inspection excerpt, not a confirmed source defect. No change was made to those functions.
 - Browser/device QA and full CI remain outstanding. This refresh is customer-initiated, not continuous live GPS tracking. No deployment, production migration or provider transfer was performed.
+
+
+## Customer shipment milestone notifications — 2026-12-30
+
+- Shipment state transitions now create customer in-app shipment notifications for processing, pickup, in-transit, out-for-delivery, returned and cancelled milestones. Existing delivered-order notification and its COD commission/verified-delivery controls are retained.
+- Notifications are linked to the shipment record and use generic progress messages. They do not include the private customer address, courier GPS coordinates, internal Logistics notes, OTPs or QR tokens.
+- Added a regression test that advances a shipment through preparation, pickup, transit and out-for-delivery and checks the four customer notifications and absence of internal address/notes.
+- Seller item preparation already sends separate customer order notifications for accepted, preparing, ready and handed-over states; this change connects the Logistics shipment milestones to the same customer notification experience without allowing seller updates to advance the shipment or mark the order delivered.
+- Tests and CI must still run on the final branch head. This creates in-app notifications only; email/SMS/push delivery channels require separately configured and tested providers. No production deployment, migration or real-money transfer was performed.
