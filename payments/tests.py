@@ -1771,7 +1771,12 @@ class CardPaymentStatusRefreshTests(APITestCase):
         payment = Payment.objects.create(
             order=order, user=user, provider="card", reference="pi_status_test",
             amount=order.total, currency="UGX", status=Payment.Status.PENDING,
-            metadata={"external_id": "ETG-CARD-ORDER-2", "client_secret": "pi_secret"},
+            metadata={
+                "external_id": "ETG-CARD-ORDER-2",
+                "client_secret": "pi_secret",
+                "provider_response": {"raw_secret": "legacy-secret"},
+                "access_token": "legacy-token",
+            },
         )
         provider = Mock()
         provider.status.return_value = {
@@ -1792,6 +1797,9 @@ class CardPaymentStatusRefreshTests(APITestCase):
         self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
         self.assertEqual(order.status, Order.Status.PAID)
         self.assertNotIn("raw_secret", str(payment.metadata))
+        self.assertNotIn("provider_response", payment.metadata)
+        self.assertNotIn("access_token", payment.metadata)
+        self.assertNotIn("client_secret", payment.metadata)
         self.assertEqual(payment.metadata["verified_provider_status"], {"status": "SUCCEEDED"})
 
 
