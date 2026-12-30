@@ -411,11 +411,13 @@ def provider_webhook(request, provider):
         provider="card", reference=intent_id
     ).first()
     if payment is None and actual_external_id:
-        candidates = Payment.objects.select_for_update().select_related("order", "user").filter(
-            provider="card", metadata__external_id=str(actual_external_id)
+        candidates = list(
+            Payment.objects.select_for_update().select_related("order", "user").filter(
+                provider="card", metadata__external_id=str(actual_external_id)
+            )[:2]
         )
-        if candidates.count() == 1:
-            payment = candidates.first()
+        if len(candidates) == 1:
+            payment = candidates[0]
             if payment.status in {Payment.Status.CREATED, Payment.Status.PENDING}:
                 previous_status = payment.status
                 payment.reference = intent_id
