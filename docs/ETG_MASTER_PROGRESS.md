@@ -4798,3 +4798,16 @@ reconciliation and owner approval are complete.
 - Investigation assignment validation now limits this queue to pending applications and suspended seller cases; already verified sellers cannot be assigned as application investigations. Missing seller IDs return a controlled validation error rather than an unhandled lookup failure. Regression coverage added.
 
 - Investigation audit administration: the current investigation assignment and report records, plus their historical events and report snapshots, are now registered in Django admin as read-only and Group Owner-only. Shopping supervisors cannot use the admin to inspect private investigation narratives or modify case records.
+
+
+## Private seller appeal evidence — 2026-12-30
+
+- Extended the existing general-media quarantine category list with `seller_evidence`; seller evidence remains separate from public advertising/product media and the trade-evidence queue.
+- Added bounded PDF/JPEG/PNG/WebP intake (default 10 MiB via `ETG_SELLER_EVIDENCE_MAX_BYTES`), signature-based content detection, generated private quarantine keys, SHA-256 and byte-count metadata. Original filenames are not stored.
+- Added SellerCaseEvidence, SellerCaseEvidenceEvent and SellerCaseEvidenceAccessEvent records with application-level append-only event protection and seller/appeal/asset ownership checks.
+- Sellers can attach files to their own submitted/in-review appeal. Uploads fail closed while private media storage is disabled or unavailable.
+- The existing general-media ClamAV worker scans queued seller evidence. Only clean-scanned assets can be retrieved, and retrieval rechecks private bucket controls, object size, checksum and detected content type.
+- Authenticated retrieval is limited to the seller, Group Owner or currently assigned Shopping investigator. Files stream as private attachments with no-store/nosniff headers; no public or signed URL is generated. Every successful access is audited.
+- Added evidence visibility in the seller account status page, Group Owner private case file and assigned investigator workspace, plus tests for PDF quarantine, oversized/invalid signature rejection, seller ownership, clean-scan gate, access audit and investigator access.
+- Migrations: `integrations.0014_seller_evidence_media_type` and `sellers.0013_seller_case_evidence`.
+- Feature remains disabled until private S3-compatible storage and ClamAV worker are configured and verified. No bucket, scanner, production environment or feature switch was changed. Retention/legal-hold policy, real-bucket tests, malware-positive testing, restore testing and independent security review remain outstanding. See `docs/ETG_SELLER_CASE_EVIDENCE_SECURITY.md`.
