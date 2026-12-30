@@ -879,19 +879,22 @@ function openCheckout() {
     <div class="cart-item"><div><b>${state.cart.length} cart line(s)</b><p class="modal-note">Items subtotal (server recalculates): ${money(cartTotal(), currencies[0] || "UGX")}</p></div></div>
     <form class="form" onsubmit="submitCheckout(event)">
       <label for="shipAddress">Full delivery address</label>
-      <textarea id="shipAddress" required maxlength="500" placeholder="House, road, area and delivery instructions"></textarea>
+      <textarea id="shipAddress" required maxlength="500" onchange="invalidateCheckoutDelivery()" placeholder="House, road, area and delivery instructions"></textarea>
       <label for="shipCountry">Country</label>
       <input id="shipCountry" required maxlength="100" value="${esc(state.user.country || "Uganda")}">
       <label for="shipTown">Town / City</label>
-      <input id="shipTown" required maxlength="120" placeholder="e.g. Kampala">
+      <input id="shipTown" required maxlength="120" onchange="invalidateCheckoutDelivery()" placeholder="e.g. Kampala">
       <label for="shipDistrict">District</label>
-      <input id="shipDistrict" required maxlength="120" placeholder="e.g. Kampala">
+      <input id="shipDistrict" required maxlength="120" onchange="invalidateCheckoutDelivery()" placeholder="e.g. Kampala">
       ${sellerCount ? `
         <section class="checkout-delivery-quotes">
           <h3>Seller delivery prices</h3>
           <p class="modal-note">This order contains ${sellerCount} marketplace seller(s). Give permission to use your current GPS pin to request a road-route quote for each seller. Your pin is saved only with your explicit action.</p>
           <button type="button" class="secondary" id="quoteDeliveryButton" onclick="requestCheckoutQuotes()">Use my GPS pin and calculate delivery</button>
-          <div id="deliveryQuoteStatus" class="modal-note" role="status" aria-live="polite">Delivery quotes are required before ordering.</div>
+          <button type="button" class="secondary" id="manualAssessmentButton" onclick="requestManualCheckoutAssessments()">Request manual-address delivery assessment</button>
+          <button type="button" class="secondary" id="refreshManualAssessmentButton" onclick="refreshManualCheckoutAssessments()">Check manual assessment status</button>
+          <div id="deliveryQuoteStatus" class="modal-note" role="status" aria-live="polite">Choose GPS quotes or request a Logistics assessment for each seller. Orders cannot proceed until every seller's fee is accepted.</div>
+          <div id="manualAssessmentStatus" aria-live="polite"></div>
         </section>` : `
         <p class="modal-note">This cart contains only Enock Shopping-owned products; no seller delivery quote is required.</p>`}
       <label for="paymentMethod">Payment method</label>
@@ -945,15 +948,116 @@ async function requestCheckoutQuotes() {
       references.push(quote.quote_reference);
     }
     window.checkoutDeliveryQuoteReferences = references;
+    window.checkoutManualAssessmentIds = [];
     if (statusNode) statusNode.textContent = "Delivery price(s) calculated for all " + sellerIds.length + " seller(s). Total delivery fees will be recalculated and validated by the server at order placement.";
     const submit = $("submitCheckoutButton");
     if (submit) submit.disabled = false;
   } catch (error) {
     window.checkoutDeliveryQuoteReferences = [];
+    window.checkoutManualAssessmentIds = [];
     if (statusNode) statusNode.textContent = error.message || "Delivery quote could not be calculated. No order was placed.";
     toast(error.message || "Unable to calculate delivery.");
   } finally {
     if (button) button.disabled = false;
+  }
+}
+
+function invalidateCheckoutDelivery() {
+  window.checkoutDeliveryQuoteReferences = [];
+  window.checkoutManualAssessmentIds = [];
+  const submit = $("submitCheckoutButton");
+  if (submit && checkoutSellerIds().length) submit.disabled = true;
+  const statusNode = $("deliveryQuoteStatus");
+  if (statusNode && checkoutSellerIds().length) statusNode.textContent = "Delivery address changed. Request fresh quotes or assessments for every seller.";
+  const manualNode = $("manualAssessmentStatus");
+  if (manualNode) manualNode.innerHTML = "";
+}
+
+async function requestManualCheckoutAssessments() {
+  const button = $("manualAssessmentButton");
+  const statusNode = $("deliveryQuoteStatus");
+  const address = $("shipAddress")?.value.trim();
+  const town = $("shipTown")?.value.trim();
+  const district = $("shipDistrict")?.value.trim();
+  if (!address || !town || !district) {
+    toast("Enter your full delivery address, town and district first.");
+    return;
+  }
+  if (button) button.disabled = true;
+  if (statusNode) statusNode.textContent = "Submitting a manual delivery assessment request for each seller…";
+  try {
+    const location = await api("/api/shipping/delivery-locations/", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf() },
+      body: JSON.stringify({
+        label: "Checkout manual delivery",
+        address: address + ", " + town + ", " + district,
+        gps_consent: false
+      })
+    });
+    const ids = checkoutSellerIds();
+    const requests = [];
+    for (const sellerId of ids) {
+      const result = await api("/api/shipping/manual-delivery-assessments/", {
+        method: "POST",
+        headers: { "X-CSRFToken": csrf() },
+        body: JSON.stringify({ seller_id: sellerId, delivery_location_id: location.id })
+      });
+      requests.push(result.assessment_id);
+    }
+    window.checkoutManualAssessmentIds = requests;
+    window.checkoutDeliveryQuoteReferences = [];
+    if (statusNode) statusNode.textContent = "Requests submitted. Logistics must review each seller's delivery fee. No distance or price is assumed.";
+    await refreshManualCheckoutAssessments();
+  } catch (error) {
+    window.checkoutManualAssessmentIds = [];
+    if (statusNode) statusNode.textContent = error.message || "Manual assessment request failed.";
+    toast(error.message || "Unable to request manual delivery assessment.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function refreshManualCheckoutAssessments() {
+  const statusNode = $("manualAssessmentStatus");
+  if (!statusNode) return;
+  try {
+    const records = await api("/api/shipping/manual-delivery-assessments/");
+    const selected = new Set(window.checkoutManualAssessmentIds || []);
+    const mine = (Array.isArray(records) ? records : []).filter(item => selected.has(Number(item.assessment_id)));
+    if (!mine.length) {
+      statusNode.textContent = "No manual assessment requests have been submitted in this checkout session.";
+      return;
+    }
+    statusNode.innerHTML = mine.map(item => {
+      const fee = item.delivery_fee && item.currency ? money(Number(item.delivery_fee), item.currency) : "Fee pending";
+      const accepted = Boolean(item.accepted);
+      const expired = item.expires_at ? new Date(item.expires_at).getTime() <= Date.now() : false;
+      const canAccept = item.status === "approved" && !accepted && !expired;
+      return `<div class="cart-item"><div><b>${esc(item.seller_name || ("Seller " + item.seller_id))}</b><p>${esc(item.status)} · ${esc(fee)}</p><p class="modal-note">${esc(item.decision_note || "Awaiting Logistics review.")}</p>${canAccept ? `<button type="button" class="secondary" onclick="acceptManualCheckoutAssessment(${Number(item.assessment_id)})">Accept this delivery fee</button>` : accepted ? '<span>Fee accepted</span>' : expired ? '<span>Assessment expired; request a new one.</span>' : ""}</div></div>`;
+    }).join("");
+    const allAccepted = mine.length === checkoutSellerIds().length && mine.every(item => item.status === "approved" && item.accepted && item.expires_at && new Date(item.expires_at).getTime() > Date.now());
+    const submit = $("submitCheckoutButton");
+    if (submit) submit.disabled = !allAccepted;
+    if (allAccepted) {
+      window.checkoutManualAssessmentIds = mine.map(item => Number(item.assessment_id));
+      if ($("deliveryQuoteStatus")) $("deliveryQuoteStatus").textContent = "Every seller's manual delivery fee has been accepted. The server will revalidate the assessments at checkout.";
+    }
+  } catch (error) {
+    statusNode.textContent = error.message || "Could not refresh assessment status.";
+  }
+}
+
+async function acceptManualCheckoutAssessment(assessmentId) {
+  try {
+    await api("/api/shipping/manual-delivery-assessments/" + encodeURIComponent(assessmentId) + "/accept/", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf() },
+      body: JSON.stringify({})
+    });
+    await refreshManualCheckoutAssessments();
+  } catch (error) {
+    toast(error.message || "Could not accept this delivery fee.");
   }
 }
 
@@ -965,12 +1069,13 @@ async function submitCheckout(event) {
   const district = $("shipDistrict")?.value.trim();
   const sellerIds = checkoutSellerIds();
   const references = window.checkoutDeliveryQuoteReferences || [];
+  const manualIds = window.checkoutManualAssessmentIds || [];
   if (!address || !country || !town || !district) {
     toast("Complete your delivery address, town and district.");
     return;
   }
-  if (sellerIds.length && references.length !== sellerIds.length) {
-    toast("Calculate a valid delivery quote for every marketplace seller first.");
+  if (sellerIds.length && references.length !== sellerIds.length && manualIds.length !== sellerIds.length) {
+    toast("Obtain and accept a delivery quote or Logistics assessment for every marketplace seller first.");
     return;
   }
   const button = $("submitCheckoutButton");
@@ -985,7 +1090,7 @@ async function submitCheckout(event) {
         shipping_country: country,
         payment_method: "cash_on_delivery",
         delivery_quote_references: references,
-        manual_delivery_assessment_ids: []
+        manual_delivery_assessment_ids: manualIds
       })
     });
     if (!order || !order.id) throw new Error("The server did not return a confirmed order number. Your cart has been kept.");
