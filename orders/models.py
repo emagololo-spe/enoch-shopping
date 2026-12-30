@@ -80,6 +80,66 @@ class RefundRequest(models.Model):
         return f"Refund request #{self.pk} — order item {self.order_item_id}"
 
 
+class RefundDispute(models.Model):
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        CUSTOMER_UPHELD = "customer_upheld", "Customer decision upheld"
+        FINANCE_UPHELD = "finance_upheld", "Finance decision upheld"
+
+    refund_request = models.OneToOneField(
+        RefundRequest, on_delete=models.PROTECT, related_name="dispute"
+    )
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="refund_disputes"
+    )
+    reason = models.TextField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUBMITTED)
+    resolution_note = models.TextField(blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="resolved_refund_disputes",
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "created_at"], name="orders_disp_status_date_idx"),
+            models.Index(fields=["customer", "created_at"], name="orders_disp_customer_date_idx"),
+        ]
+
+    def __str__(self):
+        return f"Dispute for refund #{self.refund_request_id}"
+
+
+class RefundDisputeEvent(models.Model):
+    dispute = models.ForeignKey(
+        RefundDispute, on_delete=models.PROTECT, related_name="events"
+    )
+    from_status = models.CharField(max_length=20, blank=True)
+    to_status = models.CharField(max_length=20, choices=RefundDispute.Status.choices)
+    action = models.CharField(max_length=48)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.PROTECT, related_name="refund_dispute_events",
+    )
+    note = models.CharField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Refund dispute events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Refund dispute events cannot be deleted.")
+
+
 class RefundRequestEvent(models.Model):
     """Append-only audit history for customer and finance refund decisions."""
 
