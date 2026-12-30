@@ -19,7 +19,7 @@
 <tr>
 <td><strong>{{ product.name }}</strong><br><small class="text-muted">SKU: {{ product.sku }}</small></td>
 <td><strong>{{ product.stock_quantity }}</strong></td>
-<td>{% if product.stock_quantity <= 5 %}<span class="badge bg-warning text-dark">Low stock</span>{% else %}<span class="badge bg-success">In stock</span>{% endif %}</td>
+<td>{% if product.stock_quantity <= product.low_stock_threshold %}<span class="badge bg-warning text-dark">Low stock · threshold {{ product.low_stock_threshold }}</span>{% else %}<span class="badge bg-success">In stock · alert at {{ product.low_stock_threshold }}</span>{% endif %}</td>
 <td>
 <form class="seller-inventory-adjust-form d-flex flex-wrap gap-2" data-product-id="{{ product.id }}">
 {% csrf_token %}
@@ -33,6 +33,12 @@
 <p class="small text-muted" data-history-status>Open to load movement history.</p>
 <ol class="small mb-0" data-history-list></ol>
 </details>
+<form class="seller-inventory-threshold-form d-flex flex-wrap align-items-center gap-2 mt-2" data-product-id="{{ product.id }}">
+{% csrf_token %}
+<label class="small mb-0" for="low-threshold-{{ product.id }}">Alert at:</label>
+<input class="form-control form-control-sm" id="low-threshold-{{ product.id }}" style="max-width:95px" type="number" name="low_stock_threshold" min="0" max="100000" step="1" value="{{ product.low_stock_threshold }}" required>
+<button class="btn btn-sm btn-outline-secondary" type="submit">Save alert level</button>
+</form>
 </td>
 </tr>
 {% endfor %}
@@ -152,6 +158,30 @@
       }
     });
   });
+  document.querySelectorAll(".seller-inventory-threshold-form").forEach(form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const button = form.querySelector('button[type="submit"]');
+    const data = new FormData(form);
+    const threshold = Number(data.get("low_stock_threshold"));
+    const csrf = String(data.get("csrfmiddlewaretoken") || "");
+    button.disabled = true;
+    status.textContent = "Saving low-stock alert level…";
+    try {
+      const response = await fetch("/api/catalog/products/" + encodeURIComponent(form.dataset.productId) + "/inventory/", {
+        method: "POST", credentials: "same-origin",
+        headers: {"Content-Type":"application/json","X-CSRFToken":csrf},
+        body: JSON.stringify({low_stock_threshold: threshold})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not save alert level.");
+      status.textContent = "Low-stock alert level saved: " + payload.low_stock_threshold + " units. Refreshing…";
+      window.setTimeout(() => window.location.reload(), 700);
+    } catch (error) {
+      status.textContent = error.message || "Could not save alert level.";
+      button.disabled = false;
+    }
+  }));
   forms.forEach(form => form.addEventListener("submit", async event => {
     event.preventDefault();
     if (!form.reportValidity()) return;
