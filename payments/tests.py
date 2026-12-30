@@ -324,6 +324,19 @@ class PaymentSecurityTests(APITestCase):
     def test_confirmed_failed_payment_can_start_a_new_audited_attempt(self, get_provider):
         import uuid
 
+        self.payment = Payment.objects.create(
+            order=self.order,
+            user=self.user,
+            provider="mtn_momo",
+            reference="old-provider-transaction",
+            amount=self.order.total,
+            currency=self.order.currency,
+            status=Payment.Status.FAILED,
+            metadata={
+                "external_id": "OLD-ETG-REFERENCE",
+                "verified_provider_status": {"status": "FAILED"},
+            },
+        )
         self.payment.status = Payment.Status.FAILED
         self.payment.reference = "old-provider-transaction"
         self.payment.metadata = {
@@ -338,7 +351,7 @@ class PaymentSecurityTests(APITestCase):
             "reference": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
         }
         get_provider.return_value = provider
-        self.client.force_authenticate(self.owner)
+        self.client.force_authenticate(self.user)
 
         response = self.client.post(
             "/api/payments/initialize/",
