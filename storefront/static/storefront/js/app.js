@@ -1594,7 +1594,7 @@ function initPage(page) {
     return;
   }
 
-  if (page === "login" || page === "register") return;
+  if (page === "login" || page === "register" || page === "tracking") return;
   if (page === "orders") {
     loadOrdersPage();
     return;
