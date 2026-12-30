@@ -264,7 +264,7 @@ class EtgDivisionAccessControlTests(TestCase):
         self.assertFalse(has_division_access(self.staff, "unknown-division", "viewer"))
 
     def test_owner_only_access_centre_and_audited_grant_revoke(self):
-        from django.contrib.admin.models import LogEntry
+        from users.models import ETGAccessControlEvent
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get("/business-os/access-control/").status_code, 403)
         self.client.force_login(self.customer)
@@ -285,8 +285,9 @@ class EtgDivisionAccessControlTests(TestCase):
         })
         self.assertRedirects(revoked, "/business-os/access-control/")
         self.assertFalse(self.staff.groups.filter(name="ETG:DIVISION:finance:supervisor").exists())
-        self.assertEqual(LogEntry.objects.filter(
-            user=self.owner, change_message__contains="ETG division access",
+        self.assertEqual(ETGAccessControlEvent.objects.filter(
+            actor=self.owner, target=self.staff,
+            action__in=(ETGAccessControlEvent.Action.DIVISION_GRANTED, ETGAccessControlEvent.Action.DIVISION_REVOKED),
         ).count(), 2)
 
     def test_owner_cannot_assign_access_to_customer_or_invalid_division(self):
@@ -295,7 +296,7 @@ class EtgDivisionAccessControlTests(TestCase):
             "action": "grant", "user_id": self.customer.pk,
             "division": "finance", "role": "owner",
         })
-        self.assertEqual(denied.status_code, 404)
+        self.assertRedirects(denied, "/business-os/access-control/")
         invalid = self.client.post("/business-os/access-control/", {
             "action": "grant", "user_id": self.staff.pk,
             "division": "not-a-division", "role": "owner",
