@@ -635,7 +635,7 @@ class GroupFinanceAssetLifecycleTests(APITestCase):
         self.assertEqual(event.status, AssetEvent.Status.APPROVED)
         self.assertEqual(event.reviewed_by_id, self.reviewer.pk)
         self.assertEqual(FinanceAuditEvent.objects.filter(
-            entity_type="asset_event", object_id=event.pk
+            entity_type="asset_event", object_id=event.pk, action="approved"
         ).count(), 1)
 
     def test_asset_event_rejection_requires_reason_and_transfer_fields(self):
@@ -715,6 +715,13 @@ class GroupFinanceGeneralLedgerTests(APITestCase):
         )
         self.assertEqual(created.status_code, 201, created.data)
         self.assertEqual(created.data["status"], "draft")
+        poster = User.objects.create_user(
+            username="ledger-independent-poster",
+            email="ledger-independent-poster@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        poster.groups.add(Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")[0])
+        self.client.force_authenticate(poster)
         posted = self.client.post(
             f"/api/admin/group-finance/ledger/journals/{created.data['id']}/post/", {}, format="json"
         )
