@@ -4949,3 +4949,13 @@ reconciliation and owner approval are complete.
 - Added a regression test creating a customer's refund/dispute and another user's private refund, then checking only the signed-in customer's cases appear.
 - This is a read-only customer tracking surface; refund decisions, disputes, payment reconciliation and disbursements remain owned by their existing workflows.
 - CI has not yet completed for the latest changes. No production migration or deployment was performed.
+
+
+## Customer communication centre — delivery and returns integration (2026-12-30)
+
+- Added shipment and return counts to the customer communication centre.
+- Shows up to five latest shipments and five latest return requests, with status, tracking reference, carrier and estimated delivery date where available. Case links return to the customer's own order detail page.
+- Shipment and return querysets are restricted to the authenticated user: `Shipment.order__user=user` and `ReturnRequest.user=user, order__user=user`. No courier GPS coordinates, private delivery notes or another customer's return reasons are displayed.
+- This is a read-only status view. Existing Logistics QR/OTP verification, delivery proof, return review and Finance refund workflows remain authoritative and unchanged.
+- Added a regression test proving the communication centre lists only the signed-in customer's shipments and returns.
+- No schema migration, production deployment, payment or payout action was performed. CI verification is pending.
