@@ -425,7 +425,9 @@ class GroupFinanceIncomeTests(APITestCase):
             username="income-reviewer", email="income-reviewer@example.test",
             password="strong-test-password", is_staff=True,
         )
-        self.reviewer.groups.add(Group.objects.create(name="ETG:DIVISION:finance:supervisor"))
+        self.reviewer.groups.add(Group.objects.get_or_create(
+            name="ETG:DIVISION:finance:supervisor"
+        )[0])
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
         cash = LedgerAccount.objects.create(code="TEST-INCOME-CASH", name="Test receipts", account_type="asset", normal_balance="debit")
         income_account = LedgerAccount.objects.create(code="TEST-INCOME", name="Test income", account_type="income", normal_balance="credit")
