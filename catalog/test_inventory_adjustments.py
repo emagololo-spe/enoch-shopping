@@ -142,6 +142,96 @@ class SellerInventoryAdjustmentTests(APITestCase):
         self.assertEqual(second.status_code, 201)
         self.assertEqual(notice.count(), 1)
 
+    def test_large_adjustment_waits_for_supervisor_approval(self):
+        from catalog.models import InventoryAdjustmentRequest
+        response = self._adjust(50, reason="Large supplier delivery")
+        self.assertEqual(response.status_code, 202, response.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 8)
+        request_row = InventoryAdjustmentRequest.objects.get()
+        self.assertEqual(request_row.status, InventoryAdjustmentRequest.Status.PENDING)
+        self.assertFalse(StockMovement.objects.filter(product=self.product).exists())
+
+    def _shopping_supervisor(self):
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        supervisor = User.objects.create_user(
+            username="shopping-supervisor", email="shopping-supervisor@example.test",
+            password="test-password-123", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name=division_group_name("shopping", "supervisor")
+        )
+        supervisor.groups.add(group)
+        return supervisor
+
+    def test_shopping_supervisor_can_approve_large_adjustment(self):
+        from catalog.models import InventoryAdjustmentRequest
+        self._adjust(50, reason="Large supplier delivery")
+        request_row = InventoryAdjustmentRequest.objects.get()
+        self.client.force_authenticate(self._shopping_supervisor())
+        response = self.client.post(
+            f"/api/catalog/inventory/adjustment-requests/{request_row.pk}/review/",
+            {"decision": "approve", "review_note": "Supplier delivery checked"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.product.refresh_from_db()
+        request_row.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 58)
+        self.assertEqual(request_row.status, InventoryAdjustmentRequest.Status.APPROVED)
+        movement = StockMovement.objects.get(product=self.product)
+        self.assertEqual(movement.quantity_delta, 50)
+        self.assertEqual(movement.actor, self.user)
+
+    def test_generic_staff_cannot_review_inventory_requests(self):
+        from catalog.models import InventoryAdjustmentRequest
+        self._adjust(50, reason="Large supplier delivery")
+        request_row = InventoryAdjustmentRequest.objects.get()
+        generic_staff = User.objects.create_user(
+            username="generic-staff", email="generic-staff@example.test",
+            password="test-password-123", is_staff=True,
+        )
+        self.client.force_authenticate(generic_staff)
+        response = self.client.get("/api/catalog/inventory/adjustment-requests/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_reviewer_cannot_approve_own_adjustment_request(self):
+        from catalog.models import InventoryAdjustmentRequest
+        self._adjust(50, reason="Large supplier delivery")
+        request_row = InventoryAdjustmentRequest.objects.get()
+        self.user.is_staff = True
+        self.user.save(update_fields=["is_staff"])
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        group, _ = Group.objects.get_or_create(name=division_group_name("shopping", "supervisor"))
+        self.user.groups.add(group)
+        response = self.client.post(
+            f"/api/catalog/inventory/adjustment-requests/{request_row.pk}/review/",
+            {"decision": "approve", "review_note": "I approve my own request"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 8)
+
+    def test_rejected_large_adjustment_does_not_change_stock(self):
+        from catalog.models import InventoryAdjustmentRequest
+        self._adjust(50, reason="Large supplier delivery")
+        request_row = InventoryAdjustmentRequest.objects.get()
+        self.client.force_authenticate(self._shopping_supervisor())
+        response = self.client.post(
+            f"/api/catalog/inventory/adjustment-requests/{request_row.pk}/review/",
+            {"decision": "reject", "review_note": "Count evidence is insufficient"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.product.refresh_from_db()
+        request_row.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 8)
+        self.assertEqual(request_row.status, InventoryAdjustmentRequest.Status.REJECTED)
+        self.assertFalse(StockMovement.objects.filter(product=self.product).exists())
+
     def test_inventory_history_is_limited_to_own_product(self):
         self._adjust(2)
         response = self.client.get(self.url)
