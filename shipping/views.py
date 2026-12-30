@@ -1,3 +1,4 @@
+import math
 import json
 from datetime import datetime, timedelta
 
@@ -1059,8 +1060,13 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         except (TypeError, ValueError):
             return Response({"detail": "Latitude and longitude must be valid numbers."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
-            return Response({"detail": "Latitude must be between -90 and 90 and longitude between -180 and 180."}, status=status.HTTP_400_BAD_REQUEST)
+        if (
+            not math.isfinite(latitude)
+            or not math.isfinite(longitude)
+            or not -90 <= latitude <= 90
+            or not -180 <= longitude <= 180
+        ):
+            return Response({"detail": "Latitude and longitude must be finite numbers within their valid geographic ranges."}, status=status.HTTP_400_BAD_REQUEST)
 
         valid_statuses = dict(Shipment.Status.choices)
         if status_value == Shipment.Status.CANCELLED:
@@ -1083,12 +1089,20 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if accuracy not in (None, ""):
             try:
                 accuracy = float(accuracy)
-                if accuracy < 0:
+                if not math.isfinite(accuracy) or accuracy < 0:
                     raise ValueError
             except (TypeError, ValueError):
                 return Response({"detail": "accuracy must be a non-negative number."}, status=status.HTTP_400_BAD_REQUEST)
         else:
             accuracy = None
+
+        if not isinstance(address, str) or not isinstance(status_note, str):
+            return Response({"detail": "Address and status note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        if len(address) > 500 or len(status_note) > 255 or any(
+            ord(char) < 32 and char not in "\\t" or ord(char) == 127
+            for value in (address, status_note) for char in value
+        ):
+            return Response({"detail": "Address or status note contains invalid characters or exceeds its length limit."}, status=status.HTTP_400_BAD_REQUEST)
 
         location = ShipmentLocation.objects.create(
             shipment=shipment,
