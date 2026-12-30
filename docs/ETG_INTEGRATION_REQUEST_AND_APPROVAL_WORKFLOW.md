@@ -98,7 +98,7 @@ The current callable registry still contains only the read-only public Enock Sho
 ## Database-backed workflow foundation — 2026-12-30
 
 - Added `IntegrationRequest` and `IntegrationRequestEvent` database models, including request status, product/capability identity, bounded risk metadata, reviewer assignment, Group Owner decision fields and append-only transition events.
-- Added migration `integrations.0002_integration_request_workflow`, dependent on the current ETG product-owner appointment migration.
+- Added migration `integrations.0020_integration_request_workflow`, dependent on the current ETG product-owner appointment migration.
 - Added `integrations/request_services.py`: active appointed product owners (or Group Owner) can submit validated requests; only the active Group Owner can transition review states and make final governance decisions. Creator cannot be assigned as their own reviewer. Written reasons are required for changes requested, rejection and approval.
 - Approval is explicitly governance-only. The request service does not modify the callable capability allowlist, provider connection status, credentials or external systems.
 - Added read-only Django admin visibility for requests and events, plus workflow tests covering owner eligibility, customer/staff denial, Group Owner decisions, separation of duties and append-only events.
