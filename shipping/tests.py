@@ -252,6 +252,37 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
         self.shipment.refresh_from_db()
         self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
 
+    def test_location_update_rejects_non_finite_coordinates_and_accuracy(self):
+        endpoint = f"/api/shipping/shipments/{self.shipment.pk}/update-location/"
+        invalid_payloads = (
+            {"latitude": "nan", "longitude": "32.5825"},
+            {"latitude": "0.3476", "longitude": "inf"},
+            {"latitude": "0.3476", "longitude": "32.5825", "accuracy": "nan"},
+            {"latitude": "0.3476", "longitude": "32.5825", "accuracy": "inf"},
+        )
+        for payload in invalid_payloads:
+            response = self.client.post(endpoint, payload, format="json")
+            self.assertEqual(response.status_code, 400, (payload, response.data))
+        from .models import ShipmentLocation
+        self.assertEqual(ShipmentLocation.objects.filter(shipment=self.shipment).count(), 0)
+        self.shipment.refresh_from_db()
+        self.assertIsNone(self.shipment.current_latitude)
+        self.assertIsNone(self.shipment.current_longitude)
+
+    def test_location_update_rejects_control_characters_and_oversized_text(self):
+        endpoint = f"/api/shipping/shipments/{self.shipment.pk}/update-location/"
+        base = {"latitude": "0.3476", "longitude": "32.5825"}
+        invalid_payloads = (
+            {**base, "address": "Gate\\x00 address"},
+            {**base, "status_note": "x" * 256},
+            {**base, "address": "x" * 501},
+        )
+        for payload in invalid_payloads:
+            response = self.client.post(endpoint, payload, format="json")
+            self.assertEqual(response.status_code, 400, (payload, response.data))
+        from .models import ShipmentLocation
+        self.assertEqual(ShipmentLocation.objects.filter(shipment=self.shipment).count(), 0)
+
     def test_cancelled_order_cannot_enter_fulfilment(self):
         from orders.models import Order
         from .models import Shipment
