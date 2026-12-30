@@ -494,13 +494,15 @@ class MTNProviderIdempotencyTests(TestCase):
                 amount=Decimal("1000.00"),
                 currency="EUR",
                 phone="256700000000",
-                reference="ENOCK-ORDER-123",
+                reference="f47ac10b-58cc-4372-a567-0e02b2c3d479",
+                external_id="ENOCK-ORDER-123",
             )
             second = provider.collect(
                 amount=Decimal("1000.00"),
-                currency="UGX",
+                currency="EUR",
                 phone="256700000000",
-                reference="ENOCK-ORDER-123",
+                reference="f47ac10b-58cc-4372-a567-0e02b2c3d479",
+                external_id="ENOCK-ORDER-123",
             )
 
         self.assertEqual(first["reference"], second["reference"])
@@ -508,6 +510,22 @@ class MTNProviderIdempotencyTests(TestCase):
             json_request.call_args_list[0].kwargs["headers"]["X-Reference-Id"],
             json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
         )
+
+    def test_mtn_collection_rejects_non_uuid_v4_reference_without_request(self):
+        from payments.providers import MTNMoMoProvider, ProviderError
+
+        provider = MTNMoMoProvider()
+        provider.currency = "EUR"
+        with patch.object(provider, "_token") as token:
+            with self.assertRaisesRegex(ProviderError, "UUID v4"):
+                provider.collect(
+                    amount=Decimal("100.00"),
+                    currency="EUR",
+                    phone="256700000000",
+                    reference="ETG-ORDER-NOT-UUID",
+                    external_id="ETG-ORDER-123",
+                )
+            token.assert_not_called()
 
     def test_uganda_msisdn_accepts_local_and_international_formats(self):
         from payments.providers import _normalize_mtn_msisdn
@@ -545,7 +563,8 @@ class MTNProviderIdempotencyTests(TestCase):
             amount=Decimal("15000.00"),
             currency="UGX",
             phone="0772 123 456",
-            reference="ENOCK-UGANDA-COLLECTION-001",
+            reference="f47ac10b-58cc-4372-a567-0e02b2c3d479",
+            external_id="ENOCK-UGANDA-COLLECTION-001",
         )
 
         self.assertEqual(result["http_status"], 202)
