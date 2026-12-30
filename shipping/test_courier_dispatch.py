@@ -71,6 +71,33 @@ class IndependentCourierDispatchTests(TestCase):
         self.assertEqual(job.status, CourierDispatchJob.Status.OPEN)
         self.assertEqual(job.events.get().action, "opened")
 
+    def test_publish_rejects_malformed_shipment_identifiers_without_server_error(self):
+        self.client.force_authenticate(self.owner)
+        for invalid in (None, "", 0, -1, True, [], {}, "not-a-number", "1.5"):
+            with self.subTest(shipment_id=repr(invalid)):
+                response = self.client.post(
+                    "/api/shipping/courier/jobs/publish/",
+                    {"shipment_id": invalid}, format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+        self.assertFalse(CourierDispatchJob.objects.filter(shipment=self.shipment).exists())
+
+    def test_inactive_staff_cannot_publish_courier_jobs(self):
+        inactive_owner = User.objects.create_superuser(
+            username="inactive-dispatch-owner",
+            email="inactive-dispatch-owner@example.test",
+            password="Strong-test-pass-123",
+        )
+        inactive_owner.is_active = False
+        inactive_owner.save(update_fields=["is_active"])
+        self.client.force_authenticate(inactive_owner)
+        response = self.client.post(
+            "/api/shipping/courier/jobs/publish/",
+            {"shipment_id": self.shipment.pk}, format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(CourierDispatchJob.objects.filter(shipment=self.shipment).exists())
+
     def test_open_board_hides_exact_customer_and_seller_locations(self):
         self.client.force_authenticate(self.owner)
         self.client.post(
