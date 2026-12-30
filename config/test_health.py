@@ -114,7 +114,7 @@ class ETGHealthCentreTests(TestCase):
         self.assertEqual(response.status_code, 200)
         integration_check = next(item for item in response.context["checks"] if item["label"] == "External integrations")
         self.assertEqual(integration_check["status"], "ok")
-        self.assertIn("1 connection(s) have recent healthy observations", integration_check["detail"])
+        self.assertIn("All 1 integration connection(s) have a recent healthy observation", integration_check["detail"])
 
     def test_health_centre_summarises_incidents_without_disclosing_descriptions(self):
         from integrations.models import ETGOperationalIncident
