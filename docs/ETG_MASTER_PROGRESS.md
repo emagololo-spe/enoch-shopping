@@ -4857,3 +4857,11 @@ reconciliation and owner approval are complete.
 - Migration: `orders.0008_refund_amount_positive`, depending on `orders.0007_refundrequest_return_request`.
 - Existing customer request validation still enforces positive amount, bounded reason and remaining refundable balance. Finance decision notifications and Finance-scoped reconciliation controls remain in place.
 - Migration has been authored but has not been applied to any database. Check exact-head CI and validate the migration on a disposable database before any production planning.
+
+
+### Customer order refund tracking panel — 2026-12-30
+- Added a Buyer Protection refund-history section to the Enock Shopping order detail page.
+- It retrieves the authenticated customer's refund-request API list, filters records to the current order ID, and displays request status, requested amount, item, customer reason, Finance decision note, and available refund event history.
+- Status messaging distinguishes Finance approval (awaiting provider-confirmed refund) from a provider-confirmed refund recorded in the ledger.
+- Output values are HTML-escaped before rendering. The panel is read-only; customer refund creation and Finance decisions continue through their existing permission-checked APIs.
+- Browser/device QA and exact-head CI remain required. No new endpoint, money movement, production migration or deployment was performed.
