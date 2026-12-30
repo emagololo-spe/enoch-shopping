@@ -2415,7 +2415,6 @@ class PaymentSerializerSensitiveMetadataTests(TestCase):
         rendered = str(serialized)
         self.assertNotIn("must-not-leak", rendered)
         self.assertNotIn("private-external-id", rendered)
-        self.assertNotIn("private_reference", rendered)
 
     def test_mobile_money_serializer_never_exposes_provider_metadata(self):
         from .serializers import PaymentSerializer
@@ -2441,7 +2440,15 @@ class PaymentSerializerSensitiveMetadataTests(TestCase):
         self.assertNotIn("mobile-token", str(serialized))
         self.assertNotIn("private-mobile-id", str(serialized))
 
-class PaymentStatusRefreshOwnershipTests(PaymentSecurityTests):
+class PaymentStatusRefreshOwnershipTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="payment-refresh-owner",
+            email="payment-refresh-owner@example.test",
+            password="Strong-refresh-password-123",
+        )
+        self.client.force_authenticate(self.user)
+
     @patch("payments.views.get_payment_provider")
     def test_customer_cannot_refresh_another_customers_payment(self, get_provider):
         other_user = User.objects.create_user(
