@@ -90,3 +90,16 @@ class SellerCaseReviewWorkspaceTests(TestCase):
         )
         self.client.force_login(self.owner)
         self.assertEqual(self.client.get(self.assigned_queue_url).status_code, 403)
+
+    def test_dashboard_links_authorised_investigator_to_assigned_queue(self):
+        self.client.force_login(self.reviewer)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "My Seller Investigations")
+        self.assertContains(response, self.assigned_queue_url)
+
+    def test_dashboard_does_not_advertise_investigation_queue_to_unscoped_staff(self):
+        self.client.force_login(self.unassigned)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "My Seller Investigations")
