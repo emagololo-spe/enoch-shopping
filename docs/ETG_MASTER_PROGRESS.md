@@ -4496,3 +4496,16 @@ reconciliation and owner approval are complete.
 - Added read-only Django admin visibility and tests for owner-only access, eligibility, invalid products, replacement, idempotency and audit history.
 - Migration: users.0012_etg_product_owner_appointments. Not applied to production.
 - Verification status: awaiting CI on the latest branch commit; do not treat this as passed until the full workflow succeeds.
+
+
+## Division-scoped staff workspace and logistics API hardening — 2026-12-30
+
+- ETG Finance and Logistics staff pages now require explicit division-level access rather than relying only on the generic Django staff flag: Financial Control and ledger reconciliation require Finance viewer; refund reconciliation requires Finance supervisor; fulfilment requires Logistics viewer; returns/refunds requires Shopping supervisor.
+- Updated the Finance workspace tests to assign the explicit Finance viewer role.
+- Shipment operations now use Logistics division roles for shipment-wide access, QR/OTP challenge issue and confirmation, verification history, operations summary, dispatch board, shipment transitions, exception review/resolution and location updates. Read-only functions require Logistics viewer; operational decisions require Logistics supervisor.
+- The shipment verification console now requires Logistics supervisor access. The existing QR + shipment-specific OTP verification flow is preserved; it remains separate from payment confirmation and does not itself trigger seller/courier payout.
+- Staff without Logistics viewer scope no longer receive group-wide shipment lists. Staff without Shopping viewer scope do not receive group-wide return or seller-fulfilment lists.
+- Added an automated regression test that an unscoped staff account cannot read group shipments or the Logistics operations summary. The test is pagination-independent.
+- Commits: `9984b6252a7f69eb31d564ac12ec4debf1aff9f5`, `972225ea39437337e0e3529f18bc3e81b2bf74d8`, `71ebf408656a528591d0d08e83fd07953b30557d`, `fe7a799de5af01feeb97e7da4b7916beb73db747`, `62a069124fdb8f06daeb61b45ca4f541ccd94b64`.
+- Verification: GitHub Actions for the preceding branch head were still running when these later changes were committed; no successful CI result is yet confirmed for this exact head. Do not treat this work as fully tested until the latest push and pull-request workflows pass.
+- Scope remains partial: a full route-to-service-to-model permission audit, all endpoint tests, browser/device QA, and independent review of finance/HR/shipping workflows are still required. No production deployment, migration, live provider integration or real-money transfer was performed.
