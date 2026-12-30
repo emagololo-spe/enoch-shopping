@@ -4883,3 +4883,13 @@ reconciliation and owner approval are complete.
 - Migration `orders.0009_refund_disputes` is committed but has not been applied to any database. Exact-head CI and browser QA are pending. No live refund API, production migration, deployment or money movement was performed.
 - Finance supervisor workspace now includes a separate independent-dispute queue, shows the customer's dispute reason and original Finance note, and supports customer-upheld or Finance-upheld decisions with a required written explanation. It refreshes the queue after a decision and explicitly confirms that dispute resolution does not transfer funds. Page regression assertions cover the new queue and API route. Corrected the page's stale company wordmark to ELEVATE TECHNOLOGIES GROUP. Browser interaction and CI remain pending.
 - Regression fix from CI: the generic storefront page renderer now accepts route keyword arguments and retains the order ID in template context. The previous signature caused `/orders/<id>/` to raise a TypeError. The original Finance reviewer and decision note are preserved when an independent dispute upholds a rejected refund; the separate dispute record identifies the independent resolver.
+
+
+## Refund-dispute review and returns workspace consistency — 2026-12-30
+
+- Refund disputes are represented separately from refund requests, with a one-dispute-per-refund constraint and event history. Customers can dispute reviewed decisions; Finance supervisors resolve disputes, and the original refund decision-maker is barred from resolving their own decision's dispute.
+- An independent decision upholding a rejected refund can move it to approved only after order eligibility and remaining refundable value are rechecked. Approval still does not initiate a provider refund; external provider confirmation and Finance reconciliation remain separate.
+- The Finance Refund Reconciliation Centre includes an independent dispute queue and resolution controls. Customer order detail displays dispute status and resolution notes.
+- Corrected the stale company wordmark in the Returns & Refunds workspace to **ELEVATE TECHNOLOGIES GROUP**. This is a branding correction only; no login, account, payment or production configuration changed.
+- Latest code commit before this note: `0aaa0601bb4c44f6d3af2531ebcab5ef057e1aca`. CI for the prior dispute implementation commit had passed Django system checks and migration-file consistency; automated tests were still running when checked. The new branding-only commit requires its own CI run.
+- No migration has been applied to any database; no deployment, provider refund, or money movement was performed.
