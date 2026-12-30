@@ -166,6 +166,15 @@ class StaffCustomerCareDashboardTests(TestCase):
             password="Strong-test-password-123", is_staff=True,
         )
         grant_customer_care_access(self.other_agent, "staff")
+        self.ordinary_staff = User.objects.create_user(
+            username="ordinary-etg-staff", email="ordinary-etg-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.care_supervisor = User.objects.create_user(
+            username="care-supervisor", email="care-supervisor@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        grant_customer_care_access(self.care_supervisor, "supervisor")
         self.ticket = SupportTicket.objects.create(
             requester=self.customer, subject="Customer order issue",
         )
@@ -180,6 +189,15 @@ class StaffCustomerCareDashboardTests(TestCase):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(reverse("support:staff_customer_care")).status_code, 403)
         self.assertEqual(self.client.post(reverse("support:staff_assign_ticket_to_me", args=[self.ticket.pk])).status_code, 403)
+
+    def test_generic_etg_staff_without_customer_care_scope_cannot_open_staff_queue(self):
+        self.client.force_login(self.ordinary_staff)
+        self.assertEqual(self.client.get(reverse("support:staff_customer_care")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("support:ticket_detail", args=[self.ticket.pk])).status_code, 404)
+        self.assertEqual(self.client.post(
+            reverse("support:ticket_update_status", args=[self.ticket.pk]),
+            {"status": "resolved"},
+        ).status_code, 403)
 
     def test_staff_dashboard_shows_metrics_without_private_descriptions(self):
         self.client.force_login(self.agent)
@@ -340,19 +358,19 @@ class StaffCustomerCareDashboardTests(TestCase):
             description="Confidential request details",
         )
         CustomerDataRightsRequest.objects.filter(pk=privacy.pk).update(received_at=timezone.now() - timedelta(days=9))
-        self.client.force_login(self.agent)
+        self.client.force_login(self.care_supervisor)
         with override_settings(ETG_PRIVACY_REVIEW_TARGET_DAYS=7):
             response = self.client.post(
                 reverse("support:staff_escalate_privacy_request", args=[privacy.pk]),
-                {"supervisor_id": self.agent.pk},
+                {"supervisor_id": self.care_supervisor.pk},
             )
         self.assertRedirects(response, reverse("support:staff_customer_care"))
         privacy.refresh_from_db()
-        self.assertEqual(privacy.assigned_to, self.agent)
+        self.assertEqual(privacy.assigned_to, self.care_supervisor)
         event = CustomerDataRightsEvent.objects.get(request=privacy)
         self.assertIn("Overdue case escalated", event.note)
-        self.assertTrue(LogEntry.objects.filter(object_id=str(privacy.pk), user=self.agent, change_message__contains="Escalated overdue privacy request").exists())
-        notice = Notification.objects.get(user=self.agent, related_type="privacy_request", related_id=privacy.pk)
+        self.assertTrue(LogEntry.objects.filter(object_id=str(privacy.pk), user=self.care_supervisor, change_message__contains="Escalated overdue privacy request").exists())
+        notice = Notification.objects.get(user=self.care_supervisor, related_type="privacy_request", related_id=privacy.pk)
         self.assertNotIn("Confidential request details", notice.message)
 
     def test_customer_cannot_escalate_privacy_request(self):
