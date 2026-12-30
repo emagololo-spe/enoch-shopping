@@ -5156,3 +5156,12 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Corrected the obsolete ENOCK TECHNOLOGIES GROUP page title to Enock Shopping. Seller and customer authentication are unchanged.
 - Existing backend restrictions remain authoritative: verified seller only, seller-owned item only, legal sequential preparation transitions, online orders require successful amount/currency-matched payment, and sellers cannot advance shipment state or confirm delivery. Customer delivery QR/OTP and delivery proof remain separate Logistics controls.
 - Added a seller workspace template regression test for pagination controls, same-origin request guard and product identity. CI and browser/device QA remain outstanding. No migration, deployment or payment provider action was performed.
+
+
+## Checkout duplicate-line inventory protection — 2026-12-30
+
+- Hardened `OrderViewSet.checkout`: repeated occurrences of the same product ID are consolidated into one requested quantity before inventory validation. This closes a concrete oversell edge case where each duplicate line could individually pass against the same unchanged stock balance.
+- Product rows are locked in ascending product ID order within the existing atomic checkout transaction, reducing deadlock risk for concurrent carts containing overlapping products in different client-supplied orders.
+- A successful checkout creates one order item and one stock reservation for the combined quantity; the existing inventory decrement, reservation lifecycle, expiry/cancellation release rules and payment-confirmation consumption flow remain in place.
+- Added regression tests: duplicate lines whose combined quantity exceeds stock are rejected without creating an order or changing inventory; duplicate lines within stock are merged into one order item/reservation and decrement stock once by the combined quantity.
+- This improves transaction-level protection on databases supporting row locks (notably PostgreSQL). SQLite development behavior is not a substitute for concurrent PostgreSQL staging tests. CI and database concurrency tests remain pending; no production migration, deployment or real payment action was performed.
