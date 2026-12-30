@@ -4675,3 +4675,11 @@ reconciliation and owner approval are complete.
 - A seller can still view their own pending profile, and authorised Shopping viewers or the Group Owner can access the wider directory for review.
 - Added regression tests for anonymous listing, pending-profile detail denial, seller self-access and authorised Shopping review.
 - This change does not approve sellers automatically. Seller verification remains an explicit ETG review decision, and seller-owned product creation/publication permissions require separate end-to-end audit.
+
+
+## Verified seller catalogue write boundary (2026-12-30)
+- `catalog/permissions.py` now requires an outside seller to have a verified `SellerProfile` before creating or editing catalogue listings. Pending and suspended sellers remain unable to write; existing read-only catalogue access is unchanged.
+- ETG staff still require explicit Shopping staff division access for catalogue writes.
+- New tests in `catalog/test_verified_seller_catalogue_gate.py` cover pending/suspended denial, verified seller draft submission, and cross-seller edit isolation.
+- Seller-submitted products remain drafts; this change does not grant sellers publication or activation authority. Product activation and commission-agreement enforcement remain separate staff/governance controls to audit.
+- No production deployment, migration, payment activation or money movement was performed. CI must pass on the latest branch head before this change is considered verified.
