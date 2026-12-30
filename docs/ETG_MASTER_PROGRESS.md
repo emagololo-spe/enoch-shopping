@@ -4937,3 +4937,5 @@ reconciliation and owner approval are complete.
 - Additional assignment hardening: supervisor reassignment now accepts only active staff with Customer Care staff-level access; overdue privacy escalation requires a Customer Care supervisor as its destination. Unscoped ETG staff cannot be assigned customer cases. Tests cover this boundary.
 
 - Workload and assignee lists are also scoped to Customer Care staff/supervisors (plus existing Group Owner/global administrator authority); unrelated ETG division staff are not exposed as support assignees or included in Customer Care workload views. A regression test covers this boundary.
+
+- Customer Care viewer access is read-only: viewers may inspect the scoped ticket queue and ticket details but cannot post replies or change ticket status. Regression coverage added.
