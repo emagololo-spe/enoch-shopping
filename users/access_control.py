@@ -5,6 +5,7 @@ from django.core.exceptions import PermissionDenied
 
 DIVISIONS = (
     ("business-os", "Business OS and Administration"),
+    ("customer-care", "Customer Care and Privacy Requests"),
     ("shopping", "Enock Shopping Center and Marketplace"),
     ("finance", "Finance and Commission Exchange"),
     ("ai-automation", "AI and Automation"),
