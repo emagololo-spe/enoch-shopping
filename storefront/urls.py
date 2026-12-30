@@ -59,6 +59,7 @@ urlpatterns = [
     path("business-os/product-moderation/", views.staff_product_moderation, name="staff_product_moderation"),
     path("business-os/seller-reviews/", views.staff_seller_review_center, name="staff_seller_review_center"),
     path("business-os/seller-reviews/<int:seller_id>/", views.staff_seller_case_detail, name="staff_seller_case_detail"),
+    path("business-os/seller-reviews/<int:seller_id>/decision/", views.staff_seller_case_decision, name="staff_seller_case_decision"),
     path("business-os/seller-reviews/<int:seller_id>/assign/", views.staff_assign_seller_case_review, name="staff_assign_seller_case_review"),
     path("business-os/my-seller-investigations/", views.staff_assigned_seller_cases, name="staff_assigned_seller_cases"),
     path("business-os/my-seller-investigations/<int:seller_id>/", views.staff_assigned_seller_case_detail, name="staff_assigned_seller_case_detail"),
