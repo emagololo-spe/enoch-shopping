@@ -158,6 +158,13 @@ class GroupFinanceAPITests(APITestCase):
 
     def test_refund_queue_distinguishes_finance_approval_from_provider_confirmation(self):
         from orders.models import Order, OrderItem, RefundRequest
+        from catalog.models import Category, Product
+        category = Category.objects.create(name="Refund queue test", slug="refund-queue-test")
+        product = Product.objects.create(
+            name="Refund queue item", slug="refund-queue-item", category=category,
+            sku="REFUND-QUEUE-001", price=Decimal("10000.00"), currency="UGX",
+            stock_quantity=0,
+        )
         customer = get_user_model().objects.create_user(
             username="refund-queue-customer", email="refund-queue-customer@example.test"
         )
@@ -166,7 +173,7 @@ class GroupFinanceAPITests(APITestCase):
             payment_method="cash_on_delivery", currency="UGX",
         )
         item = OrderItem.objects.create(
-            order=order, product_id=1, product_name="Refund queue item",
+            order=order, product=product, product_name=product.name,
             unit_price=Decimal("10000.00"), quantity=1,
         )
         pending = RefundRequest.objects.create(
