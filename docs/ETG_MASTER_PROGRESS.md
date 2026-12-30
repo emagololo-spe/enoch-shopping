@@ -4660,3 +4660,11 @@ reconciliation and owner approval are complete.
 - Added a recovery test proving a successful health observation does not automatically reconnect an integration after the failure threshold; explicit provider verification remains required.
 - Updated the system-wide audit report with these safeguards.
 - Latest changes are committed on `solid-invention`; GitHub Actions remains queued/in progress and the exact latest head has not yet passed. No provider adapters or production activation were introduced.
+
+## Public customer registration hardening (2026-12-30)
+
+- The public customer registration API now validates email format and length, validates passwords with the configured Django password validators, rejects non-text field values, and normalizes email addresses to lowercase.
+- Registration always creates a CUSTOMER account; client-supplied role, staff and superuser fields cannot grant elevated access.
+- The create operation is transactional and catches unique-email race conflicts so concurrent duplicate registrations return a controlled client error.
+- Added regression tests for valid registration/login, malformed email, weak password, case-insensitive duplicate email, non-text input and attempted privilege escalation.
+- This hardening does not yet provide verified-email activation, SMS delivery, production abuse/rate-limit controls or end-to-end browser testing. Those remain release requirements.
