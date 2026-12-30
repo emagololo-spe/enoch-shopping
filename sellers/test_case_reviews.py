@@ -105,6 +105,11 @@ class SellerCaseReviewServiceTests(TestCase):
         self.assertEqual(
             SellerCaseReviewEvent.objects.filter(seller=self.seller).count(), 3
         )
+        prior_submission = SellerCaseReviewEvent.objects.get(
+            seller=self.seller, event_type=SellerCaseReviewEvent.EventType.SUBMITTED
+        )
+        self.assertEqual(prior_submission.findings_snapshot, "Initial investigation finding.")
+        self.assertEqual(prior_submission.recommendation_snapshot, "reassess")
 
     def test_case_review_events_reject_update_and_delete(self):
         assign_seller_case_review(self.owner, self.seller.pk, self.reviewer.pk)
