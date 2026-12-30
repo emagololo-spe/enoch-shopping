@@ -191,6 +191,8 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
                 return Response({"detail": "This appeal has already been decided."}, status=409)
             if outcome == SellerAppeal.Status.IN_REVIEW and appeal.status == SellerAppeal.Status.IN_REVIEW:
                 return Response({"detail": "This appeal is already in review. Choose a final outcome when the review is complete."}, status=409)
+            if outcome == SellerAppeal.Status.REINSTATED and seller.status != SellerProfile.Status.SUSPENDED:
+                return Response({"detail": "Only a currently suspended seller can be reinstated through an appeal."}, status=409)
             previous = appeal.status
             appeal.status = outcome
             appeal.reviewer = request.user
