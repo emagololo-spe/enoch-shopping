@@ -469,6 +469,29 @@ class GroupFinanceIncomeTests(APITestCase):
         row = next(item for item in dashboard.data["division_balances"] if item["division_code"] == self.division.code)
         self.assertEqual(row["verified_income"], "250000.00")
 
+    def test_verified_income_cannot_be_reviewed_twice_or_posted_twice(self):
+        response = self.create_income()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.client.force_authenticate(self.reviewer)
+        url = f"/api/admin/group-finance/income/{response.data['id']}/review/"
+        first = self.client.post(url, {"decision": "verify"}, format="json")
+        self.assertEqual(first.status_code, 200, first.data)
+        second = self.client.post(
+            url, {"decision": "reject", "verification_note": "Attempted duplicate review."},
+            format="json",
+        )
+        self.assertEqual(second.status_code, 400, second.data)
+        from .models import IncomeRecord
+        record = IncomeRecord.objects.get(pk=response.data["id"])
+        self.assertEqual(record.status, IncomeRecord.Status.VERIFIED)
+        self.assertEqual(record.verified_by_id, self.reviewer.pk)
+        self.assertEqual(FinanceAuditEvent.objects.filter(
+            entity_type="income", object_id=record.pk
+        ).count(), 1)
+        self.assertEqual(JournalEntry.objects.filter(
+            reference=f"AUTO-VERIFIED_INCOME-{record.pk}", status=JournalEntry.Status.POSTED
+        ).count(), 1)
+
     def test_income_without_evidence_cannot_be_verified_and_rejection_needs_reason(self):
         response = self.create_income(evidence="")
         self.client.force_authenticate(self.reviewer)
