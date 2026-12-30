@@ -522,6 +522,10 @@ class StaffFinanceReconciliationCenterTests(TestCase):
         self.assertContains(response, "Refund Reconciliation Centre")
         self.assertContains(response, "/api/commissions/refund-reconciliation/")
         self.assertContains(response, "/api/commissions/refund-adjustments/")
+        self.assertContains(response, "Independent refund dispute reviews")
+        self.assertContains(response, "/api/orders/refund-requests/")
+        self.assertContains(response, "resolve-dispute/")
+        self.assertContains(response, "ELEVATE TECHNOLOGIES GROUP")
 
     def test_non_staff_cannot_open_finance_reconciliation_centre(self):
         customer = self.User.objects.create_user(
