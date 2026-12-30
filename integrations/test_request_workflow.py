@@ -3,8 +3,8 @@ from django.test import TestCase
 from django.contrib.auth.models import Group
 
 from users.models import User, ETGProductOwnerAppointment
-from .request_models import IntegrationRequest, IntegrationRequestEvent, IntegrationRequestReview
-from .request_services import (submit_integration_request, transition_integration_request, assign_integration_request_review, submit_integration_review)
+from .request_models import IntegrationRequest, IntegrationRequestEvent, IntegrationRequestReview, IntegrationReleaseGate, IntegrationReleaseGateEvent
+from .request_services import (submit_integration_request, transition_integration_request, assign_integration_request_review, submit_integration_review, save_integration_release_assessment, RELEASE_CHECK_FIELDS)
 
 
 class IntegrationRequestWorkflowTests(TestCase):
@@ -250,3 +250,72 @@ class IntegrationRequestWorkflowTests(TestCase):
         self.assertEqual(reopened.status, IntegrationRequestReview.Status.PENDING)
         self.assertIsNone(reopened.reviewed_at)
         self.assertEqual(request.events.filter(action="finance_compliance_changes_requested").count(), 1)
+
+
+    def _approved_request(self):
+        request = submit_integration_request(actor=self.product_owner, payload=self.payload())
+        transition_integration_request(
+            actor=self.owner, request_id=request.pk,
+            new_status=IntegrationRequest.Status.IN_REVIEW,
+        )
+        transition_integration_request(
+            actor=self.owner, request_id=request.pk,
+            new_status=IntegrationRequest.Status.RECOMMENDED,
+        )
+        return transition_integration_request(
+            actor=self.owner, request_id=request.pk,
+            new_status=IntegrationRequest.Status.APPROVED,
+            note="Approved for controlled release assessment only.",
+        )
+
+    def test_release_gate_requires_every_check_before_staging_readiness(self):
+        request = self._approved_request()
+        checks = {field: True for field in RELEASE_CHECK_FIELDS}
+        checks["sandbox_tested"] = False
+        with self.assertRaises(ValidationError):
+            save_integration_release_assessment(
+                actor=self.owner, request_id=request.pk, checks=checks,
+                evidence_summary="Sandbox run evidence is incomplete.",
+                ready_for_staging=True,
+            )
+
+    def test_product_owner_can_submit_assessment_but_only_group_owner_can_mark_staging_ready(self):
+        request = self._approved_request()
+        checks = {field: True for field in RELEASE_CHECK_FIELDS}
+        draft = save_integration_release_assessment(
+            actor=self.product_owner, request_id=request.pk, checks=checks,
+            evidence_summary="All isolated sandbox and control evidence reviewed.",
+            evidence_url="https://example.org/evidence/run-123",
+            ready_for_staging=False,
+        )
+        self.assertEqual(draft.status, IntegrationReleaseGate.Status.DRAFT)
+        with self.assertRaises(PermissionDenied):
+            save_integration_release_assessment(
+                actor=self.product_owner, request_id=request.pk, checks=checks,
+                evidence_summary="Attempted self-approval.",
+                ready_for_staging=True,
+            )
+        ready = save_integration_release_assessment(
+            actor=self.owner, request_id=request.pk, checks=checks,
+            evidence_summary="Group Owner verified the evidence package.",
+            evidence_url="https://example.org/evidence/run-123",
+            ready_for_staging=True,
+        )
+        self.assertEqual(ready.status, IntegrationReleaseGate.Status.READY_FOR_STAGING)
+        self.assertEqual(ready.events.count(), 2)
+
+    def test_release_gate_rejects_unapproved_request_and_non_https_evidence(self):
+        request = submit_integration_request(actor=self.product_owner, payload=self.payload())
+        checks = {field: True for field in RELEASE_CHECK_FIELDS}
+        with self.assertRaises(ValidationError):
+            save_integration_release_assessment(
+                actor=self.owner, request_id=request.pk, checks=checks,
+                evidence_summary="Not approved request.",
+            )
+        approved = self._approved_request()
+        with self.assertRaises(ValidationError):
+            save_integration_release_assessment(
+                actor=self.owner, request_id=approved.pk, checks=checks,
+                evidence_summary="Evidence link must be HTTPS.",
+                evidence_url="http://example.org/evidence",
+            )
