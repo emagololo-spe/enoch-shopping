@@ -470,6 +470,8 @@ class SellerCaseEvidence(models.Model):
                 raise ValidationError("The media asset is not registered as seller evidence.")
             if self.asset.owner_id != self.seller.user_id:
                 raise ValidationError("The private evidence asset owner does not match the seller.")
+            if self.asset.parent_type != "seller_appeal" or self.asset.parent_id != self.appeal_id:
+                raise ValidationError("The private evidence asset must be bound to this seller appeal.")
 
     def save(self, *args, **kwargs):
         if self.pk:
