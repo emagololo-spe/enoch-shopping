@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import (User, CustomerVerificationCredential, OneTimeCode, CustomerDataRightsRequest, CustomerDataRightsEvent, ETGStaffTask, ETGStaffTaskEvent, ETGStaffAttendance, ETGStaffLeaveRequest, ETGStaffLeaveEvent)
+from .models import (User, CustomerVerificationCredential, OneTimeCode, CustomerDataRightsRequest, CustomerDataRightsEvent, ETGStaffTask, ETGStaffTaskEvent, ETGStaffAttendance, ETGStaffLeaveRequest, ETGStaffLeaveEvent, ETGAccessControlEvent)
 admin.site.register(User, UserAdmin)
 
 
@@ -143,6 +143,23 @@ class ETGStaffLeaveEventAdmin(admin.ModelAdmin):
     list_display = ("request", "actor", "action", "previous_status", "new_status", "occurred_at")
     list_filter = ("action", "new_status", "occurred_at")
     readonly_fields = tuple(field.name for field in ETGStaffLeaveEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ETGAccessControlEvent)
+class ETGAccessControlEventAdmin(admin.ModelAdmin):
+    list_display = ("action", "actor", "target", "division", "role", "occurred_at")
+    list_filter = ("action", "division", "occurred_at")
+    search_fields = ("actor__username", "target__username", "target__email", "note")
+    readonly_fields = tuple(field.name for field in ETGAccessControlEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
