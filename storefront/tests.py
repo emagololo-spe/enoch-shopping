@@ -75,6 +75,15 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertEqual(str(response.context["paid_sales_rows"][0]["total"]), "1200.00")
         self.assertNotContains(response, "UGX 2,000.00")
 
+    def test_public_dashboard_hides_internal_group_financial_kpis(self):
+        self.client.logout()
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "ETG Group Overview")
+        self.assertNotContains(response, "Confirmed Sales Revenue")
+        self.assertNotContains(response, "Total paid sales")
+        self.assertContains(response, "Enock Shopping")
+
     def test_marketplace_homepage_remains_available(self):
         response = self.client.get(reverse("storefront:home"))
 
