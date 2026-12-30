@@ -510,6 +510,67 @@ class CustomerRefundRequestTests(APITestCase):
         self.assertEqual(review.status_code, 403)
 
 
+    def test_customer_can_filter_refund_history_to_one_order(self):
+        from orders.models import RefundRequest, OrderItem
+        from decimal import Decimal
+        RefundRequest.objects.create(
+            order_item=self.item, customer=self.customer,
+            requested_amount=Decimal("1000.00"), reason="First order refund",
+        )
+        second_order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            currency="UGX", total=Decimal("10000.00"),
+            payment_method="cash_on_delivery",
+        )
+        second_item = OrderItem.objects.create(
+            order=second_order, product=self.item.product,
+            product_name=self.item.product_name,
+            unit_price=self.item.unit_price, quantity=1,
+        )
+        RefundRequest.objects.create(
+            order_item=second_item, customer=self.customer,
+            requested_amount=Decimal("500.00"), reason="Second order refund",
+        )
+        response = self.client.get(
+            reverse("refund-requests-list"), {"order_id": self.order.pk}
+        )
+        self.assertEqual(response.status_code, 200)
+        rows = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["order_id"], self.order.pk)
+
+    def test_customer_order_filter_does_not_expose_another_customers_refund(self):
+        from orders.models import RefundRequest, OrderItem
+        other_order = Order.objects.create(
+            user=self.other, status=Order.Status.DELIVERED,
+            currency="UGX", total=Decimal("10000.00"),
+            payment_method="cash_on_delivery",
+        )
+        other_item = OrderItem.objects.create(
+            order=other_order, product=self.item.product,
+            product_name=self.item.product_name,
+            unit_price=self.item.unit_price, quantity=1,
+        )
+        RefundRequest.objects.create(
+            order_item=other_item, customer=self.other,
+            requested_amount=Decimal("500.00"), reason="Private other customer refund",
+        )
+        response = self.client.get(
+            reverse("refund-requests-list"), {"order_id": other_order.pk}
+        )
+        self.assertEqual(response.status_code, 200)
+        rows = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual(rows, [])
+
+    def test_invalid_order_filter_returns_no_refund_records(self):
+        response = self.client.get(
+            reverse("refund-requests-list"), {"order_id": "not-an-order"}
+        )
+        self.assertEqual(response.status_code, 200)
+        rows = response.data["results"] if isinstance(response.data, dict) else response.data
+        self.assertEqual(rows, [])
+
+
 
 class StockReservationLifecycleTests(APITestCase):
     def setUp(self):
