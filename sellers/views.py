@@ -187,6 +187,37 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
             )
         return Response({"id": appeal.pk, "status": appeal.status})
 
+
+    @action(detail=True, methods=["post"], url_path="suspend-seller")
+    def suspend_seller(self, request, pk=None):
+        if not request.user.is_superuser:
+            return Response({"detail": "Only the Group Owner can suspend a seller."}, status=403)
+        seller = self.get_object()
+        if seller.status != SellerProfile.Status.VERIFIED:
+            return Response({"detail": "Only a verified seller can be suspended."}, status=409)
+        reason = request.data.get("reason")
+        evidence_reference = request.data.get("evidence_reference")
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 1000:
+            return Response({"detail": "A written suspension reason is required."}, status=400)
+        if not isinstance(evidence_reference, str) or not evidence_reference.strip() or len(evidence_reference) > 180:
+            return Response({"detail": "A non-sensitive evidence reference is required."}, status=400)
+        with transaction.atomic():
+            seller = SellerProfile.objects.select_for_update().get(pk=seller.pk)
+            if seller.status != SellerProfile.Status.VERIFIED:
+                return Response({"detail": "Seller status changed; refresh and review again."}, status=409)
+            seller.status = SellerProfile.Status.SUSPENDED
+            seller.save(update_fields=["status", "updated_at"])
+            SellerVerificationEvent.objects.create(
+                seller=seller, actor=request.user,
+                previous_status=SellerProfile.Status.VERIFIED,
+                new_status=SellerProfile.Status.SUSPENDED,
+                reason=reason.strip(), evidence_reference=evidence_reference.strip(),
+            )
+        return Response({
+            "seller_id": seller.pk, "status": seller.status,
+            "detail": "Seller suspended. The seller may submit an appeal.",
+        })
+
     @action(detail=True, methods=["post"], url_path="verify-seller")
     def verify_seller(self, request, pk=None):
         if not request.user.is_superuser:
