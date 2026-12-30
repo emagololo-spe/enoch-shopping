@@ -125,6 +125,46 @@ def transition_shipment(shipment_id, new_status, actor, note="", delivery_proof=
         actor=actor if getattr(actor, "is_authenticated", False) else None,
     )
 
+    # Notify the customer of each meaningful fulfilment milestone. Keep
+    # internal notes, exact locations and GPS coordinates out of notifications.
+    customer_updates = {
+        Shipment.Status.PROCESSING: (
+            "Your order is being prepared",
+            f"Order #{order.pk} has entered fulfilment.",
+        ),
+        Shipment.Status.PICKED_UP: (
+            "Your order has been collected",
+            f"Order #{order.pk} has been handed to the delivery team.",
+        ),
+        Shipment.Status.IN_TRANSIT: (
+            "Your order is on the way",
+            f"Order #{order.pk} is moving through the delivery network.",
+        ),
+        Shipment.Status.OUT_FOR_DELIVERY: (
+            "Your order is out for delivery",
+            f"Order #{order.pk} is on the final delivery stage.",
+        ),
+        Shipment.Status.RETURNED: (
+            "Your order is being returned",
+            f"Order #{order.pk} has entered the return process. Contact Customer Care if you need assistance.",
+        ),
+        Shipment.Status.CANCELLED: (
+            "Your shipment was cancelled",
+            f"The shipment for order #{order.pk} has been cancelled. Contact Customer Care if this is unexpected.",
+        ),
+    }
+    customer_update = customer_updates.get(new_status)
+    if customer_update:
+        from notifications.services import create_notification
+        create_notification(
+            order.user,
+            customer_update[0],
+            customer_update[1],
+            notification_type="shipment",
+            related_id=shipment.pk,
+            related_type="shipment",
+        )
+
     if new_status == Shipment.Status.DELIVERED:
         # Snapshot the assigned courier's earning before fleet assignment release.
         # This creates a Finance-review record only; it never sends money.
