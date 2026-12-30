@@ -692,39 +692,52 @@ def etg_dashboard(request):
     previous_month_end = month_start - timedelta(days=1)
     previous_month_start = previous_month_end.replace(day=1)
     paid_orders = Order.objects.filter(status=Order.Status.PAID)
+    # Calculate all currency sales periods in one grouped query instead of
+    # issuing separate full-table aggregates for lifetime/current/previous month.
     paid_sales_rows = list(
-        paid_orders.values("currency")
-        .annotate(total=Sum("total"))
-        .order_by("currency")
+        paid_orders.values("currency").annotate(
+            total=Sum("total"),
+            current_month_total=Sum(
+                "total",
+                filter=Q(created_at__date__gte=month_start, created_at__date__lte=today),
+            ),
+            previous_month_total=Sum(
+                "total",
+                filter=Q(
+                    created_at__date__gte=previous_month_start,
+                    created_at__date__lte=previous_month_end,
+                ),
+            ),
+        ).order_by("currency")
     )
-    current_month_sales = {
-        row["currency"]: row["total"] or 0
-        for row in paid_orders.filter(
-            created_at__date__gte=month_start, created_at__date__lte=today
-        ).values("currency").annotate(total=Sum("total"))
-    }
-    previous_month_sales = {
-        row["currency"]: row["total"] or 0
-        for row in paid_orders.filter(
-            created_at__date__gte=previous_month_start,
-            created_at__date__lte=previous_month_end,
-        ).values("currency").annotate(total=Sum("total"))
-    }
     for row in paid_sales_rows:
-        current_total = current_month_sales.get(row["currency"], 0)
-        previous_total = previous_month_sales.get(row["currency"], 0)
+        current_total = row.pop("current_month_total") or 0
+        previous_total = row.pop("previous_month_total") or 0
         row["month_growth_percent"] = (
             round(float((current_total - previous_total) / previous_total * 100), 1)
             if previous_total else None
         )
-    paid_order_customers = paid_orders.values("user_id").distinct().count()
-    current_month_customers = paid_orders.filter(
-        created_at__date__gte=month_start, created_at__date__lte=today
-    ).values("user_id").distinct().count()
-    previous_month_customers = paid_orders.filter(
-        created_at__date__gte=previous_month_start,
-        created_at__date__lte=previous_month_end,
-    ).values("user_id").distinct().count()
+
+    # Conditional distinct counts keep customer-growth reporting to one query.
+    customer_counts = paid_orders.aggregate(
+        all_customers=Count("user_id", distinct=True),
+        current_month_customers=Count(
+            "user_id",
+            distinct=True,
+            filter=Q(created_at__date__gte=month_start, created_at__date__lte=today),
+        ),
+        previous_month_customers=Count(
+            "user_id",
+            distinct=True,
+            filter=Q(
+                created_at__date__gte=previous_month_start,
+                created_at__date__lte=previous_month_end,
+            ),
+        ),
+    )
+    paid_order_customers = customer_counts["all_customers"]
+    current_month_customers = customer_counts["current_month_customers"]
+    previous_month_customers = customer_counts["previous_month_customers"]
     customer_growth_percent = (
         round((current_month_customers - previous_month_customers) / previous_month_customers * 100, 1)
         if previous_month_customers else None
