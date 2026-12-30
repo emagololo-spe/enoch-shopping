@@ -349,3 +349,86 @@ class PublicRegistrationPrivilegeBoundaryTests(APITestCase):
         account = User.objects.get(email="attempted-admin@example.test")
         self.assertEqual(account.role, User.Role.CUSTOMER)
         self.assertFalse(account.is_staff)
+
+
+class ETGCybersecurityOperationsCentreTests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+        from django.contrib.auth.models import Group
+        from django.utils import timezone
+        from users.models import ETGAccessControlEvent, ETGStaffInvitation
+
+        User = get_user_model()
+        self.viewer = User.objects.create_user(
+            username="cyber-viewer", email="cyber-viewer@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.supervisor = User.objects.create_user(
+            username="cyber-supervisor", email="cyber-supervisor@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.owner = User.objects.create_user(
+            username="cyber-audit-owner", email="cyber-owner@example.test",
+            password="Strong-test-password-123", is_staff=True, is_superuser=True,
+        )
+        self.target = User.objects.create_user(
+            username="audited-staff-member", email="private-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        viewer_group, _ = Group.objects.get_or_create(name="ETG:DIVISION:cybersecurity:viewer")
+        supervisor_group, _ = Group.objects.get_or_create(name="ETG:DIVISION:cybersecurity:supervisor")
+        self.viewer.groups.add(viewer_group)
+        self.supervisor.groups.add(supervisor_group)
+
+        ETGAccessControlEvent.objects.create(
+            actor=self.owner, target=self.target,
+            action=ETGAccessControlEvent.Action.DIVISION_GRANTED,
+            division="finance", role="supervisor",
+            note="Approved access review.",
+        )
+        ETGStaffInvitation.objects.create(
+            email="invitee-private@example.test",
+            token_hash="a" * 64,
+            division="finance", role="staff", invited_by=self.owner,
+            expires_at=timezone.now() + timedelta(days=3),
+        )
+
+    def test_cybersecurity_centre_requires_division_scope(self):
+        unscoped = get_user_model().objects.create_user(
+            username="unscoped-cyber-user", password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(unscoped)
+        self.assertEqual(self.client.get("/business-os/cybersecurity/").status_code, 403)
+
+    def test_anonymous_user_is_redirected_to_etg_login(self):
+        response = self.client.get("/business-os/cybersecurity/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/etg/login/", response.url)
+
+    def test_viewer_sees_aggregate_metrics_but_not_personnel_event_details(self):
+        self.client.force_login(self.viewer)
+        response = self.client.get("/business-os/cybersecurity/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["metrics"]["active_staff"], 4)
+        self.assertEqual(response.context["metrics"]["pending_invitations"], 1)
+        self.assertEqual(response.context["metrics"]["invitations_expiring_7d"], 1)
+        self.assertFalse(response.context["can_review_events"])
+        self.assertNotContains(response, "audited-staff-member")
+        self.assertNotContains(response, "private-staff@example.test")
+        self.assertNotContains(response, "invitee-private@example.test")
+        self.assertNotContains(response, "a" * 64)
+        self.assertTrue(response.has_header("Cache-Control"))
+
+    def test_supervisor_can_review_audited_access_events_without_secret_material(self):
+        self.client.force_login(self.supervisor)
+        response = self.client.get("/business-os/cybersecurity/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_review_events"])
+        self.assertContains(response, "Division access granted")
+        self.assertContains(response, "cyber-audit-owner")
+        self.assertContains(response, "audited-staff-member")
+        self.assertContains(response, "finance")
+        self.assertNotContains(response, "private-staff@example.test")
+        self.assertNotContains(response, "invitee-private@example.test")
+        self.assertNotContains(response, "a" * 64)
