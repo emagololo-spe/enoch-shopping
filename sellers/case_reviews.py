@@ -72,9 +72,6 @@ def assign_seller_case_review(actor, seller_id, reviewer_id, note=""):
             event_type=event_type, note=event_note,
         )
         from notifications.services import create_notification
-        if review.reviewer_id == reviewer.pk and event_type == SellerCaseReviewEvent.EventType.REASSIGNED:
-            # Reassignment to the same reviewer is a fresh review cycle; the recipient still needs notice.
-            pass
         create_notification(
             reviewer,
             "Seller investigation assigned",
@@ -128,4 +125,16 @@ def submit_seller_case_findings(actor, seller_id, findings, recommendation):
             findings_snapshot=findings,
             recommendation_snapshot=recommendation,
         )
+        from django.contrib.auth import get_user_model
+        from notifications.services import create_notification
+        owner_model = get_user_model()
+        for owner in owner_model.objects.filter(is_active=True, is_superuser=True):
+            create_notification(
+                owner,
+                "Seller investigation findings submitted",
+                f"The assigned investigator submitted findings for seller case #{review.seller_id} ({review.seller.store_name}). Review the private seller case file.",
+                notification_type="account",
+                related_id=review.seller_id,
+                related_type="seller_case_review",
+            )
         return review
