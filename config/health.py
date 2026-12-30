@@ -80,12 +80,18 @@ def _worker_health_status(now=None):
     from datetime import timedelta
     from integrations.models import ETGWorkerHeartbeat
     now = now or timezone.now()
-    stale_after = max(30, int(getattr(settings, "ETG_WORKER_HEARTBEAT_STALE_SECONDS", 180)))
+    try:
+        stale_after = max(30, int(getattr(settings, "ETG_WORKER_HEARTBEAT_STALE_SECONDS", 180)))
+    except (TypeError, ValueError):
+        stale_after = 180
     cutoff = now - timedelta(seconds=stale_after)
-    total = ETGWorkerHeartbeat.objects.count()
-    fresh = ETGWorkerHeartbeat.objects.filter(status=ETGWorkerHeartbeat.Status.RUNNING, last_seen_at__gte=cutoff).count()
-    stale = ETGWorkerHeartbeat.objects.filter(status=ETGWorkerHeartbeat.Status.RUNNING, last_seen_at__lt=cutoff).count()
-    errors = ETGWorkerHeartbeat.objects.filter(status=ETGWorkerHeartbeat.Status.ERROR).count()
+    try:
+        total = ETGWorkerHeartbeat.objects.count()
+        fresh = ETGWorkerHeartbeat.objects.filter(status=ETGWorkerHeartbeat.Status.RUNNING, last_seen_at__gte=cutoff).count()
+        stale = ETGWorkerHeartbeat.objects.filter(status=ETGWorkerHeartbeat.Status.RUNNING, last_seen_at__lt=cutoff).count()
+        errors = ETGWorkerHeartbeat.objects.filter(status=ETGWorkerHeartbeat.Status.ERROR).count()
+    except DatabaseError:
+        return {"label": "Background workers", "status": "unknown", "detail": "Worker heartbeat records are not readable yet; database schema or connectivity needs attention."}
     if not total:
         status, detail = "unknown", "No worker heartbeat has been registered. Background processing is not verified."
     elif stale or errors:
@@ -101,14 +107,20 @@ def _integration_health_status(now=None):
     from datetime import timedelta
     from integrations.models import IntegrationConnection
     now = now or timezone.now()
-    stale_after = max(60, int(getattr(settings, "ETG_INTEGRATION_HEALTH_STALE_SECONDS", 86400)))
+    try:
+        stale_after = max(60, int(getattr(settings, "ETG_INTEGRATION_HEALTH_STALE_SECONDS", 86400)))
+    except (TypeError, ValueError):
+        stale_after = 86400
     cutoff = now - timedelta(seconds=stale_after)
-    total = IntegrationConnection.objects.count()
-    recent = IntegrationConnection.objects.filter(last_health_check_at__gte=cutoff)
-    healthy = recent.filter(health_status="healthy").count()
-    degraded = IntegrationConnection.objects.filter(health_status="degraded").count()
-    recent_unknown = recent.exclude(health_status__in=("healthy", "degraded")).count()
-    unchecked = total - recent.count()
+    try:
+        total = IntegrationConnection.objects.count()
+        recent = IntegrationConnection.objects.filter(last_health_check_at__gte=cutoff)
+        healthy = recent.filter(health_status="healthy").count()
+        degraded = IntegrationConnection.objects.filter(health_status="degraded").count()
+        recent_unknown = recent.exclude(health_status__in=("healthy", "degraded")).count()
+        unchecked = total - recent.count()
+    except DatabaseError:
+        return {"label": "External integrations", "status": "unknown", "detail": "Integration health records are not readable yet; database schema or connectivity needs attention."}
     if not total or (healthy + degraded) == 0:
         status, detail = "unknown", "No recent recorded provider health observations exist. Connected status alone is not treated as a live health check."
     elif degraded:
@@ -125,11 +137,15 @@ def _integration_health_status(now=None):
 def _incident_health_status():
     """Expose aggregate incident counts only to the protected operations centre."""
     from integrations.models import ETGOperationalIncident
-    active = ETGOperationalIncident.objects.exclude(status=ETGOperationalIncident.Status.RESOLVED)
-    opened = active.filter(status=ETGOperationalIncident.Status.OPEN).count()
-    acknowledged = active.filter(status=ETGOperationalIncident.Status.ACKNOWLEDGED).count()
-    critical = active.filter(severity=ETGOperationalIncident.Severity.CRITICAL).count()
-    status = "attention" if critical or opened else ("unknown" if not ETGOperationalIncident.objects.exists() else "ok")
+    try:
+        active = ETGOperationalIncident.objects.exclude(status=ETGOperationalIncident.Status.RESOLVED)
+        opened = active.filter(status=ETGOperationalIncident.Status.OPEN).count()
+        acknowledged = active.filter(status=ETGOperationalIncident.Status.ACKNOWLEDGED).count()
+        critical = active.filter(severity=ETGOperationalIncident.Severity.CRITICAL).count()
+        has_history = ETGOperationalIncident.objects.exists()
+    except DatabaseError:
+        return {"label": "Operational incident register", "status": "unknown", "detail": "Incident records are not readable yet; database schema or connectivity needs attention."}
+    status = "attention" if critical or opened else ("unknown" if not has_history else "ok")
     detail = f"{opened} open, {acknowledged} acknowledged and {critical} critical active incident(s). Incident descriptions are not shown in this summary."
     return {"label": "Operational incident register", "status": status, "detail": detail}
 
