@@ -21,6 +21,8 @@ class _PayoutDestinationVerificationBase(APIView):
         raw_evidence_reference = request.data.get("verification_evidence_reference")
         if not isinstance(raw_recipient_reference, str) or not isinstance(raw_evidence_reference, str):
             return Response({"detail": "Provider recipient and verification evidence references must be text."}, status=400)
+        if any(ord(character) < 32 or ord(character) == 127 for value in (raw_recipient_reference, raw_evidence_reference) for character in value):
+            return Response({"detail": "Provider recipient and verification evidence references cannot contain control characters."}, status=400)
         recipient_reference = raw_recipient_reference.strip()
         evidence_reference = raw_evidence_reference.strip()
         for label, value in (
