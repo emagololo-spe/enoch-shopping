@@ -1556,12 +1556,45 @@ class FinanceReviewMalformedInputTests(APITestCase):
             username="finance-malformed-recorder", email="finance-malformed-recorder@example.test",
             password="strong-test-password",
         )
+        # Expense settlement validation uses independent maker/checker fixtures.
+        self.staff = self.recorder
+        self.payer = User.objects.create_user(
+            username="finance-malformed-payer", email="finance-malformed-payer@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        self.payer.groups.add(Group.objects.get_or_create(
+            name="ETG:DIVISION:finance:supervisor"
+        )[0])
+        self.category = ExpenseCategory.objects.get(code="software-services")
+        cash = LedgerAccount.objects.create(
+            code="MALFORMED-TEST-CASH", name="Malformed test cash",
+            account_type="asset", normal_balance="debit",
+        )
+        expense_account = LedgerAccount.objects.create(
+            code="MALFORMED-TEST-EXP", name="Malformed test expense",
+            account_type="expense", normal_balance="debit",
+        )
+        LedgerPostingMap.objects.create(
+            source_type="paid_expense", debit_account=expense_account,
+            credit_account=cash,
+        )
         self.reviewer = User.objects.create_user(
             username="finance-malformed-reviewer", email="finance-malformed-reviewer@example.test",
             password="strong-test-password", is_staff=True,
         )
         self.reviewer.groups.add(Group.objects.create(name="ETG:DIVISION:finance:supervisor"))
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
+
+    def create_expense(self):
+        self.client.force_authenticate(self.staff)
+        return self.client.post("/api/admin/group-finance/expenses/", {
+            "division": self.division.pk,
+            "category": self.category.pk,
+            "description": "Malformed settlement validation test",
+            "amount": "150000.00",
+            "currency": "UGX",
+            "expense_date": "2026-12-25",
+        }, format="json")
 
     def test_income_review_rejects_malformed_decision_and_note_without_mutation(self):
         from .models import IncomeRecord
