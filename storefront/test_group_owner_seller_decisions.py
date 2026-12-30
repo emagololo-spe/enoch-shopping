@@ -135,6 +135,41 @@ class GroupOwnerSellerDecisionCentreTests(TestCase):
             ).count(), 1,
         )
 
+    def test_appeal_can_enter_review_once_then_receive_final_outcome(self):
+        appeal = SellerAppeal.objects.create(
+            seller=self.seller, submitted_by=self.seller_user,
+            reason="Please reconsider the suspension.",
+        )
+        self.client.force_login(self.owner)
+        response = self.client.post(self.url, {
+            "action": "appeal", "appeal_id": appeal.pk, "outcome": "in_review",
+            "reason": "The case has been assigned for a detailed review.",
+        })
+        self.assertRedirects(response, self.case_url)
+        appeal.refresh_from_db()
+        self.assertEqual(appeal.status, SellerAppeal.Status.IN_REVIEW)
+        self.assertIsNone(appeal.reviewed_at)
+        self.assertEqual(appeal.events.count(), 1)
+
+        repeated = self.client.post(self.url, {
+            "action": "appeal", "appeal_id": appeal.pk, "outcome": "in_review",
+            "reason": "Keep reviewing the case.",
+        })
+        self.assertRedirects(repeated, self.case_url)
+        appeal.refresh_from_db()
+        self.assertEqual(appeal.status, SellerAppeal.Status.IN_REVIEW)
+        self.assertEqual(appeal.events.count(), 1)
+
+        final = self.client.post(self.url, {
+            "action": "appeal", "appeal_id": appeal.pk, "outcome": "upheld",
+            "reason": "The original decision is supported by the evidence.",
+        })
+        self.assertRedirects(final, self.case_url)
+        appeal.refresh_from_db()
+        self.assertEqual(appeal.status, SellerAppeal.Status.UPHELD)
+        self.assertIsNotNone(appeal.reviewed_at)
+        self.assertEqual(appeal.events.count(), 2)
+
     def test_closed_appeal_cannot_be_decided_again(self):
         self.seller.status = SellerProfile.Status.SUSPENDED
         self.seller.save(update_fields=["status"])
