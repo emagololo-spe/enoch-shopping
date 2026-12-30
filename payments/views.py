@@ -131,11 +131,13 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 )
 
             payment.reference = result.get("reference", payment.reference)
-            payment.metadata = {
+            safe_metadata = {
                 **(payment.metadata or {}),
-                **result,
                 "external_id": (payment.metadata or {}).get("external_id", payment.reference),
             }
+            if provider_name == "card" and result.get("client_secret"):
+                safe_metadata["client_secret"] = result["client_secret"]
+            payment.metadata = safe_metadata
             payment.status = Payment.Status.PENDING
             payment.save(update_fields=["reference", "metadata", "status", "updated_at"])
             return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
@@ -168,7 +170,7 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"detail": "Payment not found."}, status=404)
         if payment.status in {Payment.Status.SUCCEEDED, Payment.Status.FAILED, Payment.Status.REFUNDED}:
             return Response(PaymentSerializer(payment).data)
-        if payment.provider != "mtn_momo" or not payment.reference:
+        if payment.provider not in {"mtn_momo", "card"} or not payment.reference:
             return Response({
                 "payment": PaymentSerializer(payment).data,
                 "detail": "Provider status refresh is not configured for this provider.",
@@ -178,7 +180,7 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             result = get_payment_provider(payment.provider).status(payment.reference)
             provider_data = result.get("provider_response") or {}
             provider_status = str(result.get("provider_status") or "").upper()
-            if provider_status == "SUCCESSFUL":
+            if provider_status in {"SUCCESSFUL", "SUCCEEDED"}:
                 expected_external_id = (payment.metadata or {}).get("external_id")
                 try:
                     confirmed_amount = Decimal(str(provider_data.get("amount")))
@@ -227,9 +229,9 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                     actor=request.user,
                     provider_result=result,
                 )
-            elif provider_status in {"FAILED", "REJECTED"}:
+            elif provider_status in {"FAILED", "REJECTED", "CANCELED", "CANCELLED"}:
                 payment.status = Payment.Status.FAILED
-                payment.metadata = {**(payment.metadata or {}), "verified_provider_status": result}
+                payment.metadata = {**(payment.metadata or {}), "verified_provider_status": {"status": provider_status}}
                 payment.save(update_fields=["status", "metadata", "updated_at"])
                 PaymentEvent.objects.create(
                     payment=payment,
