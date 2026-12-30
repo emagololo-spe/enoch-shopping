@@ -99,6 +99,50 @@ class MarketplaceCheckoutTests(APITestCase):
         self.assertEqual(str(order.tax), "0.00")
         self.assertEqual(str(order.total), "200000.00")
 
+    def test_duplicate_cart_lines_cannot_oversell_combined_stock(self):
+        response = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [
+                    {"product_id": self.product.pk, "quantity": 4},
+                    {"product_id": self.product.pk, "quantity": 2},
+                ],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Not enough stock", response.data["detail"])
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 5)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_duplicate_cart_lines_are_merged_into_one_reserved_order_item(self):
+        from orders.models import StockReservation
+        response = self.client.post(
+            reverse("orders-checkout"),
+            {
+                "items": [
+                    {"product_id": self.product.pk, "quantity": 2},
+                    {"product_id": self.product.pk, "quantity": 3},
+                ],
+                "shipping_address": "Nabiganda",
+                "shipping_country": "Uganda",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        order = Order.objects.get(pk=response.data["id"])
+        self.assertEqual(order.items.count(), 1)
+        item = order.items.get()
+        self.assertEqual(item.quantity, 5)
+        reservation = StockReservation.objects.get(order_item=item)
+        self.assertEqual(reservation.quantity, 5)
+        self.assertEqual(reservation.state, StockReservation.State.ACTIVE)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 0)
+
     def test_platform_owned_product_can_be_checked_out(self):
         response = self.client.post(
             reverse("orders-checkout"),
