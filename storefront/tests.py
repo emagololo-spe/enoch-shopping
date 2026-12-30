@@ -1319,6 +1319,23 @@ class SellerDashboardTests(TestCase):
         self.assertContains(response, "100000.00")
         self.assertNotContains(response, "Other Dashboard Store")
 
+    def test_dashboard_shows_only_own_inventory_and_adjustment_controls(self):
+        self.product.stock_quantity = 4
+        self.product.save(update_fields=["stock_quantity"])
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("storefront:seller_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            list(response.context["inventory_products"].values_list("pk", flat=True)),
+            [self.product.pk],
+        )
+        self.assertEqual(response.context["inventory_product_total"], 1)
+        self.assertContains(response, "Inventory overview")
+        self.assertContains(response, "Low stock")
+        self.assertContains(response, f'data-product-id="{self.product.pk}"')
+        self.assertContains(response, "/api/catalog/products/")
+        self.assertNotContains(response, "Other Dashboard Product")
+
     def test_seller_fulfilment_workspace_has_paginated_queue_controls(self):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("storefront:seller_fulfilments"))
