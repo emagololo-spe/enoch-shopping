@@ -1,4 +1,5 @@
 """Seller-owned private evidence upload into ETG's scan-gated media quarantine."""
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
@@ -56,16 +57,13 @@ def store_seller_case_evidence(
                 note="Evidence uploaded to private malware-scan quarantine.",
             )
             from notifications.services import create_notification
+            User = get_user_model()
             recipients = set(
-                get_user.pk for get_user in
-                __import__("django.contrib.auth", fromlist=["get_user_model"]).get_user_model().objects.filter(
-                    is_active=True, is_superuser=True
-                )
+                User.objects.filter(is_active=True, is_superuser=True).values_list("pk", flat=True)
             )
             review = getattr(seller, "case_review", None)
             if review and review.reviewer_id:
                 recipients.add(review.reviewer_id)
-            User = __import__("django.contrib.auth", fromlist=["get_user_model"]).get_user_model()
             for recipient in User.objects.filter(pk__in=recipients):
                 create_notification(
                     recipient,
