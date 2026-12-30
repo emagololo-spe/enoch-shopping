@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from rest_framework.test import APITestCase
 from decimal import Decimal
@@ -295,6 +296,18 @@ class CustomerRefundRequestTests(APITestCase):
             unit_price=Decimal("10000.00"), quantity=2,
         )
         self.client.force_authenticate(self.customer)
+
+    def test_refund_model_rejects_zero_or_negative_amounts(self):
+        for amount in (Decimal("0.00"), Decimal("-0.01")):
+            with self.subTest(amount=amount):
+                refund = RefundRequest(
+                    order_item=self.item,
+                    customer=self.customer,
+                    requested_amount=amount,
+                    reason="Invalid refund amount",
+                )
+                with self.assertRaises(ValidationError):
+                    refund.full_clean()
 
     def test_customer_can_request_partial_refund_for_own_delivered_cod_item(self):
         response = self.client.post(
