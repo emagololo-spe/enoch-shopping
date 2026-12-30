@@ -99,6 +99,22 @@ class GlobalConnectTests(TestCase):
         self.assertIsNone(self.connection.last_verified_at)
 
 
+    def test_directory_shows_health_only_after_a_verified_connection(self):
+        from django.utils import timezone
+        record_successful_connection_check(self.connection.pk, verifier=lambda _connection: True)
+        self.connection.refresh_from_db()
+        self.connection.health_status = "healthy"
+        self.connection.last_health_check_at = timezone.now()
+        self.connection.save(update_fields=("health_status", "last_health_check_at", "updated_at"))
+
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("integrations:directory"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Connection:")
+        self.assertContains(response, "Healthy")
+        self.assertContains(response, "Last health check:")
+
+
 class PartnerNetworkTests(TestCase):
     def setUp(self):
         self.staff = get_user_model().objects.create_user(
