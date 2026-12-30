@@ -83,6 +83,33 @@ class IntegrationHealthMonitoringTests(TestCase):
             )
         self.assertEqual(self.connection.health_events.count(), 0)
 
+    def test_health_result_rejects_non_text_outcome_source_and_error_code(self):
+        for kwargs in (
+            {"outcome": ["success"]},
+            {"outcome": IntegrationHealthEvent.Outcome.SUCCESS, "source": ["manual"]},
+            {"outcome": IntegrationHealthEvent.Outcome.FAILURE, "error_code": {"secret": "x"}},
+        ):
+            values = {
+                "outcome": IntegrationHealthEvent.Outcome.SUCCESS,
+                "source": IntegrationHealthEvent.Source.ADAPTER,
+                "error_code": "",
+            }
+            values.update(kwargs)
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValidationError):
+                    record_connection_health_result(self.connection.pk, **values)
+        self.assertEqual(self.connection.health_events.count(), 0)
+
+    def test_provider_verifier_exception_fails_closed_without_leaking_exception(self):
+        def broken_verifier(_connection):
+            raise RuntimeError("provider secret payload must not be exposed")
+
+        result = record_successful_connection_check(
+            self.connection.pk, verifier=broken_verifier,
+        )
+        self.assertEqual(result.status, IntegrationConnection.Status.ERROR)
+        self.assertIsNone(result.last_verified_at)
+
     def test_health_events_are_append_only(self):
         record_connection_health_result(
             self.connection.pk, outcome=IntegrationHealthEvent.Outcome.SUCCESS,
