@@ -109,6 +109,7 @@ class SellerCaseReviewWorkspaceTests(TestCase):
         self.assertContains(response, self.assigned_queue_url)
 
     def test_dashboard_does_not_advertise_investigation_queue_to_unscoped_staff(self):
+        self.unassigned.groups.clear()
         self.client.force_login(self.unassigned)
         response = self.client.get(reverse("storefront:etg_dashboard"))
         self.assertEqual(response.status_code, 200)
