@@ -52,3 +52,8 @@ The ETG Agent Gateway is a broker, not a superuser. It may call only registered 
 The repository now has a shared registry in `integrations/product_registry.py`. It reuses the ETG service catalogue as the source of product identity and maturity, and separately allowlists callable capabilities. The first registered capability is the read-only public Enock Shopping catalogue search used by the Agent Gateway. Products with no registered capability remain visible with an empty capability list; they are not represented as API-ready.
 
 The Agent Gateway imports its capability allowlist from this shared registry. This prevents the gateway and product directory from silently maintaining different capability lists. The registry is a code-level allowlist, not yet a public developer portal, credential issuer, webhook manager or complete service-to-service integration platform. Product owners and API permissions still require their own authoritative approval and enforcement.
+
+
+## Group Owner integration registry view
+
+A read-only Group Owner page is available at `/business-os/integration-registry/`. It combines the 15-product service catalogue, current active product-owner appointments and the explicit callable-capability allowlist. Only the Group Owner can view it. Products without registered capabilities are shown as having no callable integration. The page does not issue credentials, alter permissions, activate providers or approve production integrations. The ETG dashboard exposes a Group Owner-only shortcut. Automated access and read-only behavior tests are included.
