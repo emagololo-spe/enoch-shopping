@@ -915,11 +915,17 @@ def staff_inventory_approval_center(request):
     pending_requests = InventoryAdjustmentRequest.objects.filter(
         status=InventoryAdjustmentRequest.Status.PENDING
     ).select_related("product", "actor", "product__seller").order_by("created_at", "pk")[:100]
+    reviewed_requests = InventoryAdjustmentRequest.objects.exclude(
+        status=InventoryAdjustmentRequest.Status.PENDING
+    ).select_related("product", "actor", "reviewed_by", "product__seller").order_by(
+        "-reviewed_at", "-pk"
+    )[:50]
 
     return render(request, "storefront/inventory_approval_center.html", {
         "site_name": "Inventory Approval Centre",
         "pending_requests": pending_requests,
         "pending_request_count": len(pending_requests),
+        "reviewed_requests": reviewed_requests,
     })
 
 
