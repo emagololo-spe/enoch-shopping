@@ -130,9 +130,16 @@ class FinancePaymentProfileVerificationView(APIView):
         profile = EmployeePaymentProfile.objects.select_for_update().filter(user_id=user_id).first()
         if profile is None:
             return Response({"detail": "Employee payment profile not found."}, status=404)
-        recipient_reference = str(request.data.get("provider_recipient_reference") or "").strip()
-        if not recipient_reference or len(recipient_reference) > 180:
-            return Response({"detail": "A valid opaque recipient reference from the payout provider is required."}, status=400)
+        raw_recipient_reference = request.data.get("provider_recipient_reference")
+        if not isinstance(raw_recipient_reference, str):
+            return Response({"detail": "Provider recipient reference must be text."}, status=400)
+        recipient_reference = raw_recipient_reference.strip()
+        if (
+            not recipient_reference
+            or len(recipient_reference) > 180
+            or any(ord(character) < 32 or ord(character) == 127 for character in recipient_reference)
+        ):
+            return Response({"detail": "A valid opaque recipient reference from the payout provider is required (1–180 characters, without control characters)."}, status=400)
         if profile.user_id == request.user.pk:
             return Response({"detail": "You cannot verify your own payroll destination."}, status=403)
         if EmployeePaymentProfile.objects.filter(
