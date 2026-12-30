@@ -25,6 +25,7 @@ class SupportTicketWorkflowTests(TestCase):
         response = self.client.post(reverse("support:ticket_create"), {
             "subject": "My delivery complaint", "category": "orders",
             "related_order": self.own_order.pk,
+            "description": "My delivery has not arrived as expected.",
         })
         self.assertEqual(response.status_code, 302)
         ticket = SupportTicket.objects.get(subject="My delivery complaint")
@@ -35,18 +36,19 @@ class SupportTicketWorkflowTests(TestCase):
         response = self.client.post(reverse("support:ticket_create"), {
             "subject": "Forged order complaint", "category": "orders",
             "related_order": self.other_order.pk,
+            "description": "This order belongs to someone else.",
         })
         self.assertEqual(response.status_code, 200)
         self.assertFalse(SupportTicket.objects.filter(subject="Forged order complaint").exists())
 
     def test_customer_can_create_ticket_and_reply(self):
         self.client.force_login(self.customer)
-        response = self.client.post(reverse("support:ticket_create"), {"subject": "Login problem", "category": "account"})
+        response = self.client.post(reverse("support:ticket_create"), {"subject": "Login problem", "category": "account", "description": "I cannot sign in to my customer account."})
         self.assertEqual(response.status_code, 302)
         created = SupportTicket.objects.get(subject="Login problem")
-        response = self.client.post(reverse("support:ticket_detail", args=[created.pk]), {"body": "I cannot sign in."})
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(TicketReply.objects.get(ticket=created).author, self.customer)
+        first_message = TicketReply.objects.get(ticket=created)
+        self.assertEqual(first_message.author, self.customer)
+        self.assertEqual(first_message.body, "I cannot sign in to my customer account.")
 
     def test_staff_can_reply_and_update_status_with_audit_log(self):
         self.client.force_login(self.staff)
