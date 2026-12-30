@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Order, OrderItem, RefundRequest, RefundRequestEvent, OrderTaxSnapshot
+from .models import Order, OrderItem, RefundRequest, RefundRequestEvent, RefundDispute, RefundDisputeEvent, OrderTaxSnapshot
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
@@ -76,8 +76,27 @@ class RefundRequestEventSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class RefundDisputeEventSerializer(serializers.ModelSerializer):
+    actor_username = serializers.CharField(source="actor.username", read_only=True, allow_null=True)
+
+    class Meta:
+        model = RefundDisputeEvent
+        fields = ["id", "from_status", "to_status", "action", "actor_username", "note", "created_at"]
+        read_only_fields = fields
+
+
+class RefundDisputeSerializer(serializers.ModelSerializer):
+    events = RefundDisputeEventSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = RefundDispute
+        fields = ["id", "reason", "status", "resolution_note", "resolved_at", "created_at", "events"]
+        read_only_fields = fields
+
+
 class RefundRequestSerializer(serializers.ModelSerializer):
     events = RefundRequestEventSerializer(many=True, read_only=True)
+    dispute = RefundDisputeSerializer(read_only=True)
     customer_username = serializers.CharField(source="customer.username", read_only=True)
     order_id = serializers.IntegerField(source="order_item.order_id", read_only=True)
     product_name = serializers.CharField(source="order_item.product_name", read_only=True)
@@ -88,7 +107,7 @@ class RefundRequestSerializer(serializers.ModelSerializer):
         fields = [
             "id", "order_item", "return_request", "order_id", "customer_username", "product_name", "currency",
             "requested_amount", "reason", "status", "review_note",
-            "reviewed_by", "reviewed_at", "created_at", "updated_at", "events",
+            "reviewed_by", "reviewed_at", "created_at", "updated_at", "events", "dispute",
         ]
         read_only_fields = [
             "id", "order_id", "product_name", "currency", "status",
