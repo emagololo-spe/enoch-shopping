@@ -133,16 +133,23 @@ def customer_communication_centre(request):
     """Private customer hub combining support, privacy requests and notifications."""
     from notifications.models import Notification
     from users.models import CustomerDataRightsRequest
+    from orders.models import RefundRequest, RefundDispute
 
     user = request.user
     tickets = SupportTicket.objects.filter(requester=user)
     privacy_requests = CustomerDataRightsRequest.objects.filter(requester=user)
+    refunds = RefundRequest.objects.filter(customer=user).select_related("order_item__order")
+    disputes = RefundDispute.objects.filter(customer=user).select_related("refund_request__order_item__order")
     context = {
         "ticket_count": tickets.count(),
         "privacy_count": privacy_requests.count(),
+        "refund_count": refunds.count(),
+        "dispute_count": disputes.count(),
         "unread_count": Notification.objects.filter(user=user, is_read=False).count(),
         "recent_tickets": tickets.order_by("-updated_at")[:5],
         "recent_privacy_requests": privacy_requests.order_by("-received_at")[:5],
+        "recent_refunds": refunds.order_by("-created_at")[:5],
+        "recent_disputes": disputes.order_by("-created_at")[:5],
     }
     return render(request, "support/customer_communication_centre.html", context)
 
