@@ -160,6 +160,22 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Unsupported appeal outcome."}, status=400)
         if not isinstance(note, str) or not note.strip() or len(note) > 1500:
             return Response({"detail": "A written review finding of up to 1500 characters is required."}, status=400)
+        reinstatement_checks = {
+            "identity_checked": request.data.get("identity_checked") is True,
+            "business_checked": request.data.get("business_checked") is True,
+            "contact_checked": request.data.get("contact_checked") is True,
+            "location_checked": request.data.get("location_checked") is True,
+        }
+        reinstatement_evidence = request.data.get("verification_evidence_reference", "")
+        if outcome == SellerAppeal.Status.REINSTATED and (
+            not all(reinstatement_checks.values())
+            or not isinstance(reinstatement_evidence, str)
+            or not reinstatement_evidence.strip()
+            or len(reinstatement_evidence) > 180
+        ):
+            return Response({
+                "detail": "Reinstatement requires fresh identity, business, contact and location checks plus a verification evidence reference."
+            }, status=400)
         with transaction.atomic():
             appeal = SellerAppeal.objects.select_for_update().filter(
                 pk=appeal_id, seller=seller
@@ -179,6 +195,14 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
             if outcome == SellerAppeal.Status.REINSTATED:
                 seller.status = SellerProfile.Status.VERIFIED
                 seller.save(update_fields=["status", "updated_at"])
+                SellerVerificationEvent.objects.create(
+                    seller=seller, actor=request.user,
+                    previous_status=SellerProfile.Status.SUSPENDED,
+                    new_status=SellerProfile.Status.VERIFIED,
+                    reason=note.strip(),
+                    evidence_reference=reinstatement_evidence.strip(),
+                    **reinstatement_checks,
+                )
             SellerAppealEvent.objects.create(
                 appeal=appeal, actor=request.user, previous_status=previous,
                 new_status=outcome, note=note.strip(),
