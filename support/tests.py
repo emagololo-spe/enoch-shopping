@@ -396,9 +396,13 @@ class StaffCustomerCareDashboardTests(TestCase):
 
     def test_status_update_rejects_multiple_submitted_status_values(self):
         self.client.force_login(self.agent)
+        from django.http import QueryDict
+        payload = QueryDict("", mutable=True)
+        payload.appendlist("status", SupportTicket.Status.RESOLVED)
+        payload.appendlist("status", SupportTicket.Status.CLOSED)
         response = self.client.post(
             reverse("support:ticket_update_status", args=[self.ticket.pk]),
-            [("status", SupportTicket.Status.RESOLVED), ("status", SupportTicket.Status.CLOSED)],
+            payload,
         )
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.status, SupportTicket.Status.OPEN)
