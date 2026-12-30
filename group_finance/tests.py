@@ -1066,6 +1066,28 @@ class AccountingPeriodCloseTests(APITestCase):
         self.period.refresh_from_db()
         self.assertEqual(self.period.status, "open")
 
+    def test_inactive_staff_cannot_close_accounting_period(self):
+        from django.core.exceptions import ValidationError
+        from .services import close_accounting_period
+        inactive = get_user_model().objects.create_user(
+            username="period-close-inactive",
+            email="period-close-inactive@example.test",
+            password="strong-test-password",
+            is_staff=True,
+            is_active=False,
+        )
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Only active, authenticated Finance staff can close an accounting period.",
+        ):
+            close_accounting_period(self.period.pk, inactive, self.retained.pk)
+        self.period.refresh_from_db()
+        self.assertEqual(self.period.status, "open")
+        self.assertIsNone(self.period.closed_by_id)
+        self.assertFalse(FinanceAuditEvent.objects.filter(
+            entity_type="accounting_period", object_id=self.period.pk, action="closed",
+        ).exists())
+
     def test_close_api_and_period_listing_are_staff_only(self):
         self.client.force_authenticate(self.customer)
         self.assertEqual(self.client.get("/api/admin/group-finance/ledger/periods/").status_code, 403)
