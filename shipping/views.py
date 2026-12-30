@@ -12,6 +12,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from .permissions import ETGLogisticsDispatchPermission, ETGLogisticsSupervisorPermission
+from users.access_control import has_division_access
 
 from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 from .services import transition_shipment
@@ -103,7 +104,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        if user.is_staff:
+        if user.is_staff and has_division_access(user, "logistics", "viewer"):
             return Shipment.objects.all().prefetch_related("locations", "events")
         return Shipment.objects.filter(order__user=user).prefetch_related("locations", "events")
 
@@ -112,8 +113,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def request_verification(self, request, pk=None):
         """Issue a short-lived customer email OTP for collection or delivery."""
-        if not request.user.is_staff:
-            return Response({"detail": "Only authorised staff can issue shipment verification challenges."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_division_access(request.user, "logistics", "supervisor"):
+            return Response({"detail": "ETG Logistics supervisor access is required."}, status=status.HTTP_403_FORBIDDEN)
         shipment = Shipment.objects.select_for_update().select_related("order__user").filter(pk=pk).first()
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -146,8 +147,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def confirm_verification(self, request, pk=None):
         """Require both the customer's active QR token and shipment-bound OTP."""
-        if not request.user.is_staff:
-            return Response({"detail": "Only authorised staff can confirm shipment verification."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_division_access(request.user, "logistics", "supervisor"):
+            return Response({"detail": "ETG Logistics supervisor access is required."}, status=status.HTTP_403_FORBIDDEN)
         shipment = Shipment.objects.select_for_update().select_related("order__user").filter(pk=pk).first()
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -194,8 +195,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["get"], url_path="verification/history")
     def verification_history(self, request, pk=None):
         """Staff-only recent verification audit for one shipment; excludes customer PII."""
-        if not request.user.is_staff:
-            return Response({"detail": "Only authorised staff can view shipment verification history."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_division_access(request.user, "logistics", "viewer"):
+            return Response({"detail": "ETG Logistics viewer access is required."}, status=status.HTTP_403_FORBIDDEN)
         shipment = Shipment.objects.filter(pk=pk).first()
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -217,9 +218,9 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["get"], url_path="operations-summary")
     def operations_summary(self, request):
         """Staff-only aggregate logistics dashboard; never returns customer-level data."""
-        if not request.user.is_staff:
+        if not has_division_access(request.user, "logistics", "viewer"):
             return Response(
-                {"detail": "Only authorised staff can view logistics operations reports."},
+                {"detail": "ETG Logistics viewer access is required."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -738,8 +739,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["get"], url_path="dispatch-board")
     def dispatch_board(self, request):
         """Staff-only prioritised dispatch queue and live resource workload; no customer location data."""
-        if not request.user.is_staff:
-            return Response({"detail": "Only authorised staff can view the dispatch board."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_division_access(request.user, "logistics", "viewer"):
+            return Response({"detail": "ETG Logistics viewer access is required."}, status=status.HTTP_403_FORBIDDEN)
         today = timezone.localdate()
         now = timezone.now()
         trend_start = today - timedelta(days=6)
@@ -833,8 +834,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def assign_dispatch(self, request, pk=None):
         """Assign or reassign one eligible shipment to an available partner, driver and vehicle."""
-        if not request.user.is_staff:
-            return Response({"detail": "Only authorised staff can assign dispatch resources."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_division_access(request.user, "logistics", "supervisor"):
+            return Response({"detail": "ETG Logistics supervisor access is required."}, status=status.HTTP_403_FORBIDDEN)
         shipment = Shipment.objects.select_for_update().filter(pk=pk).first()
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -883,8 +884,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"], url_path="transition")
     @transaction.atomic
     def transition(self, request, pk=None):
-        if not request.user.is_staff:
-            return Response({"detail": "Only authorised staff can update fulfilment status."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_division_access(request.user, "logistics", "supervisor"):
+            return Response({"detail": "ETG Logistics supervisor access is required."}, status=status.HTTP_403_FORBIDDEN)
         new_status = request.data.get("status")
         note = request.data.get("note", "")
         delivery_proof = request.data.get("delivery_proof")
@@ -907,8 +908,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["get"], url_path="exceptions")
     def exceptions(self, request):
         """Staff-only exception queue; internal review notes never enter customer tracking."""
-        if not request.user.is_staff:
-            return Response({"detail": "Only authorised staff can review delivery exceptions."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_division_access(request.user, "logistics", "viewer"):
+            return Response({"detail": "ETG Logistics viewer access is required."}, status=status.HTTP_403_FORBIDDEN)
 
         content_type = ContentType.objects.get_for_model(ShipmentEvent)
         events = ShipmentEvent.objects.filter(
@@ -958,8 +959,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     @transaction.atomic
     def resolve_exception(self, request, pk=None):
         """Append a staff review record without editing/deleting the original shipment event."""
-        if not request.user.is_staff:
-            return Response({"detail": "Only authorised staff can resolve delivery exceptions."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_division_access(request.user, "logistics", "supervisor"):
+            return Response({"detail": "ETG Logistics supervisor access is required."}, status=status.HTTP_403_FORBIDDEN)
         shipment = Shipment.objects.select_for_update().filter(pk=pk).first()
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -1035,8 +1036,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     def update_location(self, request, pk=None):
         shipment = self.get_object()
 
-        if not request.user.is_staff:
-            return Response({"detail": "Only admins can update shipment locations."}, status=status.HTTP_403_FORBIDDEN)
+        if not has_division_access(request.user, "logistics", "supervisor"):
+            return Response({"detail": "ETG Logistics supervisor access is required."}, status=status.HTTP_403_FORBIDDEN)
 
         latitude = request.data.get("latitude")
         longitude = request.data.get("longitude")
@@ -1132,7 +1133,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = ReturnRequest.objects.select_related("order", "user", "reviewed_by", "collected_by", "received_by")
-        if self.request.user.is_staff:
+        if self.request.user.is_staff and has_division_access(self.request.user, "shopping", "viewer"):
             return queryset.order_by("-created_at")
         return queryset.filter(user=self.request.user).order_by("-created_at")
 
@@ -1322,7 +1323,7 @@ class SellerItemFulfilmentViewSet(viewsets.ReadOnlyModelViewSet):
         queryset = SellerItemFulfilment.objects.select_related(
             "seller", "order_item__order", "order_item__product"
         ).prefetch_related("events__actor")
-        if user.is_staff:
+        if user.is_staff and has_division_access(user, "shopping", "viewer"):
             return queryset
         try:
             seller = user.seller_profile
@@ -1365,9 +1366,9 @@ from django.shortcuts import render
 
 
 @login_required
-@user_passes_test(lambda user: user.is_staff)
+@user_passes_test(lambda user: user.is_staff and has_division_access(user, "logistics", "supervisor"))
 def shipment_verification_console(request):
-    """Staff-only QR scanner and shipment OTP verification console."""
+    """Logistics supervisor QR scanner and shipment OTP verification console."""
     return render(request, "shipping/verification_console.html")
 
 @login_required
