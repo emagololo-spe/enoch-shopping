@@ -514,7 +514,7 @@ def seller_dashboard(request):
         "commission_approved_count": entries.filter(status=CommissionEntry.Status.APPROVED).count(),
     })
 
-def page(request, template):
+def page(request, template, **route_kwargs):
     """
     Generic storefront page renderer.
 
@@ -526,6 +526,11 @@ def page(request, template):
         "site_name": "Enock Shopping Center",
         "currency": "UGX",
     }
+
+    # Some generic pages, including order details, carry a path identifier.
+    # Preserve it in context while keeping the shared renderer compatible.
+    if "order_id" in route_kwargs:
+        context["order_id"] = route_kwargs["order_id"]
 
     return render(
         request,
