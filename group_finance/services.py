@@ -196,8 +196,12 @@ def post_journal_entry(journal_id, actor):
 
 @transaction.atomic
 def close_accounting_period(period_id, actor, retained_earnings_account_id):
-    if not getattr(actor, "is_staff", False):
-        raise ValidationError("Only authorised finance staff can close an accounting period.")
+    if not (
+        getattr(actor, "is_authenticated", False)
+        and getattr(actor, "is_active", False)
+        and getattr(actor, "is_staff", False)
+    ):
+        raise ValidationError("Only active, authenticated Finance staff can close an accounting period.")
     period = AccountingPeriod.objects.select_for_update().get(pk=period_id)
     if period.status != AccountingPeriod.Status.OPEN:
         raise ValidationError("Only open accounting periods can be closed.")
