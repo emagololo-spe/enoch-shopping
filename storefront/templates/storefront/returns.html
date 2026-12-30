@@ -809,9 +809,30 @@ document.addEventListener("DOMContentLoaded", function () {
             const dispositionQuantity = disposition
                 ? escapeHTML(disposition.quantity)
                 : "";
+            const eventLabels = {
+                customer_submitted: "Return request submitted",
+                staff_review: "Return request reviewed",
+                collection_recorded: "Returned item collected",
+                inspection_recorded: "Returned item received",
+                stock_disposition: "Item condition decision recorded"
+            };
+            const timeline = Array.isArray(item.events) ? item.events : [];
+            const timelineHTML = timeline.map(function (event) {
+                const label = eventLabels[event.action] || eventLabels[event.to_status] || "Return updated";
+                const date = event.created_at ? new Date(event.created_at) : null;
+                const dateLabel = date && !Number.isNaN(date.getTime())
+                    ? escapeHTML(date.toLocaleString())
+                    : "";
+                return `
+                    <li class="return-timeline-event">
+                        <strong>${escapeHTML(label)}</strong>
+                        ${dateLabel ? `<span>${dateLabel}</span>` : ""}
+                    </li>
+                `;
+            }).join("");
 
             return `
-                <div class="return-request-card">
+                <article class="return-request-card">
                     <div>
                         <strong>Order #${orderId}</strong>
                         <p>${reason}</p>
@@ -822,9 +843,15 @@ document.addEventListener("DOMContentLoaded", function () {
                                 Refund processing is separate.
                             </p>
                         ` : ""}
+                        ${timelineHTML ? `
+                            <details class="return-timeline">
+                                <summary>View return progress</summary>
+                                <ol>${timelineHTML}</ol>
+                            </details>
+                        ` : ""}
                     </div>
                     <span class="return-status">${status}</span>
-                </div>
+                </article>
             `;
         }).join("");
     };
