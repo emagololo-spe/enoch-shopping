@@ -651,6 +651,12 @@ class EmployeePaymentProfile(models.Model):
             raise ValidationError("A verified payment profile requires a provider recipient reference and verification audit.")
         if self.verified_by_id == self.user_id and self.verified_by_id:
             raise ValidationError("Employees cannot verify their own payroll destination.")
+        if self.verified_by_id and (
+            not self.verified_by.is_active
+            or not self.verified_by.is_staff
+            or self.verified_by.is_superuser
+        ):
+            raise ValidationError("Only an active ETG staff member can verify a payroll destination.")
 
     def save(self, *args, **kwargs):
         self.full_clean()
