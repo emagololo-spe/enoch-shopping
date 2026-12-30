@@ -97,3 +97,10 @@ The old API User/API Key variables are retained only for sandbox compatibility. 
 Live processing remains disabled unless the production configuration is complete and `ETG_LIVE_MONEY_ENABLED=true` is separately approved. This code update does not enable live payments or replace merchant onboarding, callback authentication, replay protection, reconciliation or production certification.
 
 Official MTN migration notice: https://momodevelopercommunity.mtn.com/product-updates (MoMo API Upgrade — One API, 12 October 2026).
+
+
+## Build and CI hardening — 2026-12-30
+
+- The Render build script now runs `python -m pip check` after dependency installation to catch incompatible installed packages before startup.
+- Django CI now runs the same dependency-consistency check and collects static assets with `python manage.py collectstatic --no-input`, matching the deployment build path more closely.
+- These checks are newly added and remain unverified until the latest exact branch-head workflows complete successfully.
