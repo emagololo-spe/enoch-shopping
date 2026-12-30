@@ -4562,3 +4562,13 @@ reconciliation and owner approval are complete.
 - Explicitly states that the current Agent Gateway remains limited to read-only public catalogue search; the contract does not activate order, payment, payout, refund or staff capabilities.
 - This is an architecture and acceptance contract, not proof that all existing product APIs already conform. Existing endpoints require a separate route-to-service audit and compatibility tests before any claim of full interoperability.
 - No production deployment, migration execution, external provider activation or real-money operation was performed.
+
+
+## Shared ETG product integration registry (2026-12-30)
+
+- Added `integrations/product_registry.py`, reusing `storefront.etg_products.ETG_PRODUCTS` as the source of product identity and maturity.
+- Added an explicit capability allowlist. Only the existing read-only `marketplace.catalogue.search` Agent Gateway capability is registered; unimplemented products show no callable capabilities.
+- Updated `ai_assistant/agent_gateway.py` to consume the shared capability registry instead of maintaining a separate list.
+- Added registry tests for unique product entries, capability ownership, empty capability lists for unimplemented APIs and defensive copies.
+- This is an internal source-of-truth foundation, not a public developer portal, API key issuer, webhook manager or proof that every ETG product is integrated.
+- Validation must be confirmed by GitHub Actions on the exact branch head before this work is treated as passing.
