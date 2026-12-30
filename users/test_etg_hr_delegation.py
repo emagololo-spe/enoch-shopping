@@ -183,6 +183,39 @@ class ETGAccessControlAuditTests(TestCase):
                 operation()
         self.assertEqual(ETGAccessControlEvent.objects.count(), 0)
 
+    def test_group_owner_can_view_append_only_access_audit(self):
+        from .etg_access_services import set_hr_administrator
+        set_hr_administrator(
+            actor=self.owner, target_user_id=self.staff.pk, enabled=True,
+        )
+        from django.test import Client
+        client = Client()
+        client.force_login(self.owner)
+        response = client.get("/business-os/access-control/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Append-only access and appointment audit")
+        self.assertContains(response, "HR administrator appointed")
+        self.assertContains(response, self.staff.username)
+
+    def test_hr_cannot_view_group_access_audit(self):
+        from django.contrib.auth.models import Group
+        from .access_control import HR_ADMIN_GROUP
+        from .etg_access_services import set_hr_administrator
+        set_hr_administrator(
+            actor=self.owner, target_user_id=self.staff.pk, enabled=True,
+        )
+        hr = User.objects.create_user(
+            username="audit-view-hr", email="audit-view-hr@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        hr.groups.add(Group.objects.get(name=HR_ADMIN_GROUP))
+        from django.test import Client
+        client = Client()
+        client.force_login(hr)
+        response = client.get("/business-os/access-control/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Append-only access and appointment audit")
+
     def test_superuser_cannot_be_appointed_as_hr_administrator(self):
         from .etg_access_services import set_hr_administrator
         with self.assertRaises(ValidationError):
