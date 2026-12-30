@@ -724,7 +724,8 @@ class GroupFinanceGeneralLedgerTests(APITestCase):
         approved_post = self.client.post(endpoint, {}, format="json")
         self.assertEqual(approved_post.status_code, 200, approved_post.data)
         self.assertEqual(approved_post.data["status"], "posted")
-        self.assertEqual(approved_post.data["posted_by"], independent_poster.username)
+        self.assertEqual(approved_post.data["posted_by"], independent_poster.pk)
+        self.assertEqual(approved_post.data["posted_by_name"], independent_poster.username)
 
     def test_unbalanced_journal_stays_draft_and_cannot_be_posted(self):
         from .models import JournalEntry
