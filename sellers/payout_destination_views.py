@@ -39,9 +39,16 @@ class SellerPayoutDestinationView(APIView):
             "verification_evidence_reference",
         )):
             return Response({"detail": "Finance verification fields cannot be supplied by a seller."}, status=400)
-        method = str(request.data.get("method", "")).strip().lower()
-        provider = str(request.data.get("provider_name", "")).strip()
-        masked = str(request.data.get("masked_destination", "")).strip()
+        raw_method = request.data.get("method", "")
+        raw_provider = request.data.get("provider_name", "")
+        raw_masked = request.data.get("masked_destination", "")
+        if not all(isinstance(value, str) for value in (raw_method, raw_provider, raw_masked)):
+            return Response({"detail": "Method, provider name and masked destination must be plain text."}, status=400)
+        if any(ord(char) < 32 or ord(char) == 127 for value in (raw_method, raw_provider, raw_masked) for char in value):
+            return Response({"detail": "Payout destination fields cannot contain control characters."}, status=400)
+        method = raw_method.strip().lower()
+        provider = raw_provider.strip()
+        masked = raw_masked.strip()
         if method not in SellerPayoutDestination.Method.values:
             return Response({"detail": "Choose mobile_money or bank."}, status=400)
         if not provider or len(provider) > 80 or not masked or len(masked) > 80:
