@@ -57,6 +57,13 @@ class SellerCaseReviewServiceTests(TestCase):
         with self.assertRaises(PermissionDenied):
             assign_seller_case_review(self.owner, self.seller.pk, self.unscoped.pk)
 
+    def test_global_group_admin_without_explicit_shopping_scope_is_not_an_investigator(self):
+        from users.access_control import GLOBAL_ADMIN_GROUP
+        global_group, _ = Group.objects.get_or_create(name=GLOBAL_ADMIN_GROUP)
+        self.unscoped.groups.add(global_group)
+        with self.assertRaises(PermissionDenied):
+            assign_seller_case_review(self.owner, self.seller.pk, self.unscoped.pk)
+
     def test_seller_cannot_be_assigned_to_investigate_own_case(self):
         with self.assertRaises(ValidationError):
             assign_seller_case_review(self.owner, self.seller.pk, self.seller_user.pk)
