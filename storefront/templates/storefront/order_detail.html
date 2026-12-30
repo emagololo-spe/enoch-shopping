@@ -1589,7 +1589,7 @@ document.addEventListener("DOMContentLoaded", function () {
             });
         }
         try {
-            const response = await fetch("/api/shipping/returns/", {
+            const response = await fetch("/api/shipping/returns/?order_id=" + encodeURIComponent(String(orderNumber)), {
                 method: "GET",
                 credentials: "same-origin",
                 headers: { "Accept": "application/json" }
