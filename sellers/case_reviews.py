@@ -26,7 +26,11 @@ def assign_seller_case_review(actor, seller_id, reviewer_id, note=""):
     with transaction.atomic():
         seller = SellerProfile.objects.select_for_update().select_related("user").get(pk=seller_id)
         from django.contrib.auth import get_user_model
-        reviewer = get_user_model().objects.select_for_update().get(pk=reviewer_id)
+        User = get_user_model()
+        try:
+            reviewer = User.objects.select_for_update().get(pk=reviewer_id)
+        except (User.DoesNotExist, ValueError, TypeError):
+            raise ValidationError("Choose an existing ETG staff investigator.")
         if not reviewer.is_active or not reviewer.is_staff:
             raise ValidationError("The investigator must be an active ETG staff member.")
         if reviewer.pk == seller.user_id:
