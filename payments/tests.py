@@ -2051,6 +2051,32 @@ class StripePaymentCurrencyAndStatusTests(TestCase):
         self.assertEqual(stripe.PaymentIntent.create.call_args.kwargs["amount"], 500000)
 
     @patch.dict("os.environ", {"STRIPE_SECRET_KEY": "sk_test_placeholder"})
+    def test_card_provider_recovers_timed_out_intent_by_etg_metadata_reference(self):
+        import sys
+        from payments.providers import CardProvider
+
+        intent = Mock(
+            id="pi_recovered_test",
+            client_secret="pi_recovered_secret",
+            status="requires_payment_method",
+            amount=500000,
+            currency="ugx",
+            metadata={"enock_reference": "ENOCK-RECOVERY-001"},
+        )
+        search_result = Mock(data=[intent])
+        stripe = Mock()
+        stripe.PaymentIntent.search.return_value = search_result
+        with patch.dict(sys.modules, {"stripe": stripe}):
+            result = CardProvider().status("ENOCK-RECOVERY-001")
+        stripe.PaymentIntent.search.assert_called_once_with(
+            query="metadata['enock_reference']:'ENOCK-RECOVERY-001'",
+            limit=2,
+        )
+        self.assertEqual(result["reference"], "pi_recovered_test")
+        self.assertEqual(result["client_secret"], "pi_recovered_secret")
+        self.assertEqual(result["provider_status"], "REQUIRES_PAYMENT_METHOD")
+
+    @patch.dict("os.environ", {"STRIPE_SECRET_KEY": "sk_test_placeholder"})
     def test_card_provider_status_returns_normalized_verified_fields_only(self):
         import sys
         from payments.providers import CardProvider
