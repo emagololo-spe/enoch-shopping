@@ -139,7 +139,7 @@ def transition_shipment(shipment_id, new_status, actor, note="", delivery_proof=
     customer_updates = {
         Shipment.Status.PROCESSING: (
             "Your order is being prepared",
-            f"Order #{order.pk} has entered fulfilment.",
+            f"Order #{order.pk} is being prepared and has entered fulfilment.",
         ),
         Shipment.Status.PICKED_UP: (
             "Your order has been collected",
