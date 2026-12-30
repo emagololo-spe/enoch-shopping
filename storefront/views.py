@@ -784,7 +784,8 @@ def etg_dashboard(request):
     )
     customer_care_metrics = None
     if can_view_customer_care:
-        from support.models import SupportTicket
+        from django.db.models import Exists, OuterRef
+        from support.models import SupportTicket, TicketReply
         from support.sla import ticket_response_sla
         active_support_statuses = (
             SupportTicket.Status.OPEN,
@@ -792,14 +793,20 @@ def etg_dashboard(request):
             SupportTicket.Status.WAITING_CUSTOMER,
         )
         active_support_tickets = SupportTicket.objects.filter(status__in=active_support_statuses)
+        staff_replies = TicketReply.objects.filter(
+            ticket_id=OuterRef("pk"), author__is_staff=True,
+        )
+        unanswered_support_tickets = active_support_tickets.annotate(
+            has_staff_response=Exists(staff_replies),
+        ).filter(has_staff_response=False)
         support_now = timezone.now()
         customer_care_metrics = {
             "open_tickets": active_support_tickets.count(),
             "unassigned_tickets": active_support_tickets.filter(assigned_to__isnull=True).count(),
             "urgent_tickets": active_support_tickets.filter(priority=SupportTicket.Priority.URGENT).count(),
             "overdue_response_tickets": sum(
-                1 for ticket in active_support_tickets.only(
-                    "created_at", "priority", "status", "requester_id", "assigned_to_id"
+                1 for ticket in unanswered_support_tickets.only(
+                    "created_at", "priority", "status"
                 ) if ticket_response_sla(ticket, support_now)["overdue"]
             ),
         }
