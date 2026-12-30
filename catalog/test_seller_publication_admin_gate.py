@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase
 
@@ -34,7 +35,7 @@ class SellerAgreementAdminPermissionTests(TestCase):
             name=division_group_name("shopping", "supervisor")
         )
         self.shopping_supervisor.groups.add(group)
-        self.model_admin = SellerProfileAdmin(SellerProfile, __import__("django").contrib.admin.site)
+        self.model_admin = SellerProfileAdmin(SellerProfile, admin.site)
 
     def request(self, user):
         request = self.factory.get("/admin/")
