@@ -1,4 +1,8 @@
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import permissions, viewsets
@@ -62,22 +66,39 @@ def csrf(request):
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 def register(request):
-    email = (request.data.get("email") or "").strip().lower()
-    password = request.data.get("password") or ""
-    name = (request.data.get("name") or "").strip()
+    raw_email = request.data.get("email", "")
+    password = request.data.get("password", "")
+    raw_name = request.data.get("name", "")
+    if not isinstance(raw_email, str) or not isinstance(password, str) or not isinstance(raw_name, str):
+        return Response({"detail": "Email, name and password must be text values."}, status=400)
+
+    email = raw_email.strip().lower()
+    name = raw_name.strip()
     if not email or not password:
         return Response({"detail": "Email and password are required."}, status=400)
-    if len(password) < 8:
-        return Response({"detail": "Password must be at least 8 characters."}, status=400)
-    if User.objects.filter(email=email).exists():
+    if len(email) > 254 or len(name) > 150:
+        return Response({"detail": "Email or name is too long."}, status=400)
+    try:
+        validate_email(email)
+        validate_password(password)
+    except ValidationError as exc:
+        return Response({"detail": list(exc.messages)}, status=400)
+
+    if User.objects.filter(email__iexact=email).exists():
         return Response({"detail": "An account with that email already exists."}, status=400)
-    user = User.objects.create_user(
-        username=_username_for(email, name),
-        email=email,
-        password=password,
-        first_name=name,
-        role=User.Role.CUSTOMER,
-    )
+    try:
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=_username_for(email, name),
+                email=email,
+                password=password,
+                first_name=name,
+                role=User.Role.CUSTOMER,
+            )
+    except IntegrityError:
+        # Handles concurrent registrations racing on the unique email constraint.
+        return Response({"detail": "An account with that email already exists."}, status=400)
+
     login(request, user)
     return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
