@@ -56,13 +56,9 @@ vercel_url = os.getenv("VERCEL_URL")
 if vercel_url:
     ALLOWED_HOSTS.append(vercel_url)
 
-# Optional comma-separated extra hosts
-for host in [
-    ".onrender.com",
-    ".vercel.app",
-]:
-    if host not in ALLOWED_HOSTS:
-        ALLOWED_HOSTS.append(host)
+# Platform hostnames are allowlisted only when the exact deployment hostname
+# is supplied by the hosting platform or explicitly configured above. Do not
+# trust every tenant on a shared hosting suffix such as *.onrender.com.
 
 # Optional independent application hostnames. Leave blank until domains exist.
 ETG_APP_HOST = os.getenv("ETG_APP_HOST", "").strip().lower().rstrip(".")
