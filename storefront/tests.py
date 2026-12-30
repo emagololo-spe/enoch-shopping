@@ -1332,6 +1332,7 @@ class SellerDashboardTests(TestCase):
         self.assertEqual(response.context["inventory_product_total"], 1)
         self.assertContains(response, "Inventory overview")
         self.assertContains(response, "Low stock")
+        self.assertContains(response, "Recent stock movements")
         self.assertContains(response, f'data-product-id="{self.product.pk}"')
         self.assertContains(response, "/api/catalog/products/")
         self.assertNotContains(response, "Other Dashboard Product")
