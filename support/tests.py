@@ -405,6 +405,7 @@ class StaffCustomerCareDashboardTests(TestCase):
             payload.urlencode(),
             content_type="application/x-www-form-urlencoded",
         )
+        self.assertEqual(response.status_code, 400)
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.status, SupportTicket.Status.OPEN)
 
