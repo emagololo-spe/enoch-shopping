@@ -1,9 +1,25 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from .models import SupportTicket, TicketReply
 from orders.models import Order
 
 
 class SupportTicketForm(forms.ModelForm):
+    description = forms.CharField(
+        min_length=10, max_length=5000,
+        widget=forms.Textarea(attrs={
+            "class": "form-control", "rows": 5, "maxlength": 5000,
+            "placeholder": "Explain what happened, what you need help with, and any useful reference details.",
+        }),
+        help_text="Please provide at least 10 characters. Do not include passwords, PINs or one-time codes.",
+    )
+
+    def clean_description(self):
+        value = self.cleaned_data["description"].strip()
+        if len(value) < 10:
+            raise ValidationError("Please provide at least 10 characters describing the issue.")
+        return value
+
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["related_order"].required = False
