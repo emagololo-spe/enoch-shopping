@@ -17,6 +17,18 @@ from users.access_control import has_division_access
 def _has_customer_care_access(user, minimum_role="staff"):
     return has_division_access(user, "customer-care", minimum_role)
 
+def _customer_care_staff_queryset(minimum_role="staff"):
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q
+    from users.access_control import division_group_name, GLOBAL_ADMIN_GROUP
+
+    roles = ("staff", "supervisor", "owner") if minimum_role == "staff" else ("supervisor", "owner")
+    group_names = [division_group_name("customer-care", role) for role in roles]
+    User = get_user_model()
+    return User.objects.filter(is_staff=True, is_active=True).filter(
+        Q(is_superuser=True) | Q(groups__name=GLOBAL_ADMIN_GROUP) | Q(groups__name__in=group_names)
+    ).distinct()
+
 
 def _ticket_queryset(user):
     qs = SupportTicket.objects.select_related("requester", "assigned_to").prefetch_related("replies__author")
@@ -286,7 +298,7 @@ def staff_customer_care_dashboard(request):
     }
     User = get_user_model()
     team_performance = []
-    for member in User.objects.filter(is_staff=True).only("id", "username").order_by("username"):
+    for member in _customer_care_staff_queryset("staff").only("id", "username").order_by("username"):
         assigned_count = assignment_counts.get(member.pk, 0)
         reply_count = reply_counts.get(member.pk, 0)
         privacy_action_count = privacy_action_counts.get(member.pk, 0)
@@ -318,7 +330,7 @@ def staff_customer_care_dashboard(request):
         "kind": kind, "assignment": assignment, "age": age, "status": status,
         "status_choices": status_choices,
         "privacy_admin_url": "/admin/users/customerdatarightsrequest/",
-        "staff_supervisors": User.objects.filter(is_staff=True, is_active=True).only("id", "username").order_by("username"),
+        "staff_supervisors": _customer_care_staff_queryset("supervisor").only("id", "username").order_by("username"),
     })
 
 
@@ -470,7 +482,7 @@ def staff_supervisor_control_centre(request):
         CustomerDataRightsRequest.Status.APPROVED,
     )
     now = timezone.now()
-    staff = list(User.objects.filter(is_staff=True, is_active=True).order_by("username"))
+    staff = list(_customer_care_staff_queryset("staff").order_by("username"))
     ticket_counts = {
         row["assigned_to_id"]: row["total"]
         for row in SupportTicket.objects.filter(status__in=active_ticket_statuses, assigned_to__isnull=False)
