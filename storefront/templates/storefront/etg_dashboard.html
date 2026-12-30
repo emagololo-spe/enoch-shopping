@@ -84,11 +84,18 @@
       <a class="side-link" href="#modules"><i class="fa-solid fa-layer-group"></i> All divisions</a>
       <a class="side-link" href="/services/"><i class="fa-solid fa-compass"></i> Explore ETG Services</a>
       <a class="side-link" href="/advertising/campaigns/"><i class="fa-solid fa-bullhorn"></i> Advertise with ETG</a>
+      <a class="side-link" href="/learn/"><i class="fa-solid fa-graduation-cap"></i> Education & Learning</a>
+      <a class="side-link" href="/digital-services/"><i class="fa-solid fa-laptop-code"></i> Digital Services</a>
+      <a class="side-link" href="/integrations/trade/"><i class="fa-solid fa-earth-africa"></i> International Trade</a>
+      <a class="side-link" href="/integrations/partners/"><i class="fa-solid fa-handshake"></i> Partner Network</a>
+      <a class="side-link" href="#media"><i class="fa-solid fa-music"></i> Music & Video</a>
+      <span class="side-link quick-disabled" aria-disabled="true" title="Live streaming provider is not connected"><i class="fa-solid fa-video"></i> Live Streaming · Not connected</span>
       <a class="side-link" href="{% if can_view_logistics %}/business-os/fulfilment/{% else %}/tracking/{% endif %}"><i class="fa-solid fa-truck-fast"></i> Logistics & Transport</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/"><i class="fa-solid fa-qrcode"></i> QR & OTP Verification</a>{% endif %}
       <a class="side-link" href="/integrations/"><i class="fa-solid fa-diagram-project"></i> Global Connect</a>
       <a class="side-link" href="/ai/"><i class="fa-solid fa-wand-magic-sparkles"></i> ETG AI Assistant</a>
       <div class="side-label">YOUR ACCOUNT</div>
       <a class="side-link" href="/account/"><i class="fa-regular fa-user"></i> Account & Profile</a>
+      <a class="side-link" href="/etg/account/"><i class="fa-solid fa-gear"></i> ETG Workspace Settings</a>
       <a class="side-link" href="#notifications"><i class="fa-regular fa-bell"></i> Notifications</a>
       <a class="side-link" href="{% if request.user.is_authenticated %}/messages/{% else %}/login/{% endif %}"><i class="fa-regular fa-message"></i> Messages</a>
       <a class="side-link" href="{% if request.user.is_authenticated %}/support/{% else %}/login/{% endif %}"><i class="fa-regular fa-life-ring"></i> Help &amp; Support</a>
@@ -97,7 +104,7 @@
     <main>
       <details class="module-list" id="mobile-modules">
         <summary>Open ETG navigation and divisions</summary>
-        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Enock Shopping</a><a class="side-link" href="#finance">ETG Finance</a><a class="side-link" href="{% if can_view_logistics %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">ETG Logistics</a><a class="side-link" href="{% if request.user.is_authenticated %}/support/{% else %}/login/{% endif %}">Customer Care</a><a class="side-link" href="#tv-radio">Global TV &amp; Radio</a><a class="side-link" href="/integrations/">Global Connect</a><a class="side-link" href="/ai/">AI Assistant</a><a class="side-link" href="/advertising/campaigns/">Marketing</a>{% if request.user.is_staff %}
+        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Enock Shopping</a><a class="side-link" href="#finance">ETG Finance</a><a class="side-link" href="{% if can_view_logistics %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">ETG Logistics</a><a class="side-link" href="{% if request.user.is_authenticated %}/support/{% else %}/login/{% endif %}">Customer Care</a><a class="side-link" href="#tv-radio">Global TV &amp; Radio</a><a class="side-link" href="/integrations/">Global Connect</a><a class="side-link" href="/ai/">AI Assistant</a><a class="side-link" href="/advertising/campaigns/">Marketing</a><a class="side-link" href="/learn/">Education</a><a class="side-link" href="/digital-services/">Services</a><a class="side-link" href="/integrations/trade/">International Trade</a><a class="side-link" href="/integrations/partners/">Partner Network</a><a class="side-link" href="#media">Music &amp; Video</a>{% if request.user.is_staff %}
         <a class="side-link" href="/business-os/">Business OS</a><a class="side-link" href="/business-os/tasks/">Staff Tasks</a><a class="side-link" href="/business-os/objectives/">Strategic Objectives</a>
         {% if can_view_group_financials %}<a class="side-link" href="/business-os/financial-control/">ETG Financial Control</a>
         <a class="side-link" href="/business-os/finance-operations/">Refund &amp; Payout Queues</a>
