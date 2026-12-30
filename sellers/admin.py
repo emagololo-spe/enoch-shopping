@@ -5,7 +5,10 @@ from django.utils import timezone
 
 from users.access_control import has_division_access
 
-from .models import SellerProfile, SellerPayout, SellerPayoutEvent
+from .models import (
+    SellerAppeal, SellerAppealEvent, SellerProfile, SellerPayout,
+    SellerPayoutEvent, SellerVerificationEvent,
+)
 
 
 @admin.register(SellerProfile)
@@ -258,6 +261,75 @@ class SellerPayoutEventAdmin(admin.ModelAdmin):
         "payout", "event_type", "previous_status", "new_status",
         "actor", "note", "created_at",
     )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SellerVerificationEvent)
+class SellerVerificationEventAdmin(admin.ModelAdmin):
+    list_display = ("seller", "previous_status", "new_status", "actor", "created_at")
+    list_filter = ("new_status", "identity_checked", "business_checked", "contact_checked", "location_checked")
+    search_fields = ("seller__store_name", "actor__username", "reason", "evidence_reference")
+    readonly_fields = tuple(field.name for field in SellerVerificationEvent._meta.fields)
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_superuser or has_division_access(request.user, "shopping", "viewer"))
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SellerAppeal)
+class SellerAppealAdmin(admin.ModelAdmin):
+    list_display = ("seller", "status", "submitted_by", "reviewer", "created_at", "reviewed_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("seller__store_name", "submitted_by__username", "reason", "decision_note")
+    readonly_fields = tuple(field.name for field in SellerAppeal._meta.fields)
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_superuser or has_division_access(request.user, "shopping", "viewer"))
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SellerAppealEvent)
+class SellerAppealEventAdmin(admin.ModelAdmin):
+    list_display = ("appeal", "previous_status", "new_status", "actor", "created_at")
+    list_filter = ("new_status", "created_at")
+    search_fields = ("appeal__seller__store_name", "actor__username", "note")
+    readonly_fields = tuple(field.name for field in SellerAppealEvent._meta.fields)
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_superuser or has_division_access(request.user, "shopping", "viewer"))
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
 
     def has_add_permission(self, request):
         return False
