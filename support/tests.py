@@ -191,6 +191,21 @@ class StaffCustomerCareDashboardTests(TestCase):
         self.assertEqual(self.client.get(reverse("support:staff_customer_care")).status_code, 403)
         self.assertEqual(self.client.post(reverse("support:staff_assign_ticket_to_me", args=[self.ticket.pk])).status_code, 403)
 
+    def test_customer_care_viewer_can_read_but_cannot_reply(self):
+        viewer = get_user_model().objects.create_user(
+            username="care-viewer", email="care-viewer@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        grant_customer_care_access(viewer, "viewer")
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.get(reverse("support:ticket_detail", args=[self.ticket.pk])).status_code, 200)
+        response = self.client.post(
+            reverse("support:ticket_detail", args=[self.ticket.pk]),
+            {"body": "Unauthorized viewer response"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(self.ticket.replies.filter(body="Unauthorized viewer response").exists())
+
     def test_generic_etg_staff_without_customer_care_scope_cannot_open_staff_queue(self):
         self.client.force_login(self.ordinary_staff)
         self.assertEqual(self.client.get(reverse("support:staff_customer_care")).status_code, 403)
