@@ -364,6 +364,10 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         note = str(request.data.get("review_note", "")).strip()
         if decision not in {"approve", "reject"}:
             return Response({"detail": "decision must be approve or reject."}, status=400)
+        if len(note) < 5:
+            return Response({"detail": "A customer-visible review note of at least five characters is required."}, status=400)
+        if len(note) > 1000:
+            return Response({"detail": "Review note cannot exceed 1,000 characters."}, status=400)
         if refund.status != RefundRequest.Status.PENDING:
             return Response({"detail": "Only pending requests can be reviewed."}, status=409)
         previous_status = refund.status
@@ -375,8 +379,6 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
                 return Response({"detail": "The remaining refundable value has changed; review requires finance reconciliation."}, status=409)
             refund.status = RefundRequest.Status.APPROVED
         else:
-            if len(note) < 5:
-                return Response({"detail": "A rejection note of at least five characters is required."}, status=400)
             refund.status = RefundRequest.Status.REJECTED
         refund.review_note = note
         refund.reviewed_by = request.user
