@@ -93,3 +93,10 @@ Treat 30 December as the candidate-preparation target. A New Year pilot should e
 - Added Django admin curation controls, a visibility-boundary test and a link from the ETG dashboard Global TV & Radio panel.
 - Safety boundary: this is a directory, not a streaming service. It does not scrape, proxy, record or embed streams. A stream link is displayed only when an approved broadcaster has supplied a public URL. No stations or live feeds are fabricated.
 - Validation: source files were fetched back from GitHub. Django tests, migration execution, template rendering and Render staging have not been run. Apply the migration only after backup and migration-plan review; do not run it directly against production without owner approval.
+
+## Additional hardening pass — broadcaster publication regression coverage
+
+- Added regression tests for country/type filtering in the public broadcaster directory.
+- Added a regression test confirming that revoking a station's verification automatically clears its public-listing flag and verification timestamp, and removes it from the public directory.
+- Commit: `b8c4b288eaf0287d54e82484e65808bba62b5ac8`.
+- These tests are authored but have **not** been executed in a Django environment. The migration and full release gates remain outstanding.
