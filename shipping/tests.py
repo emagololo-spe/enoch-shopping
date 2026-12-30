@@ -84,6 +84,52 @@ class PublicTrackingPrivacyTests(APITestCase):
         self.assertNotIn("Private delivery gate", str(response.data))
 
 
+class ShipmentVerificationInputValidationTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order
+        from .models import Shipment
+
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username="verification-input-customer",
+            email="verification-input@example.test",
+        )
+        self.staff = User.objects.create_user(
+            username="verification-input-staff",
+            email="verification-staff@example.test",
+            is_staff=True,
+        )
+        grant_division_access(self.staff, "logistics", "supervisor")
+        self.order = Order.objects.create(
+            user=self.customer,
+            payment_method="cash_on_delivery",
+            status=Order.Status.PENDING,
+            shipping_address="Private customer address",
+        )
+        self.shipment = Shipment.objects.create(order=self.order)
+        self.client.force_authenticate(self.staff)
+
+    def test_verification_request_rejects_non_text_purpose_without_creating_challenge(self):
+        from .models import ShipmentVerificationChallenge
+
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/verification/request/",
+            {"purpose": ["delivery"]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(ShipmentVerificationChallenge.objects.filter(shipment=self.shipment).exists())
+
+    def test_verification_confirmation_rejects_non_text_credentials(self):
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/verification/confirm/",
+            {"challenge_id": 1, "code": ["123456"], "qr_token": {"token": "x"}},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
 class ShipmentFulfilmentStateMachineTests(APITestCase):
     def setUp(self):
         from django.contrib.auth import get_user_model
