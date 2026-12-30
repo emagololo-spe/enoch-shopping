@@ -5234,3 +5234,5 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Added a Business OS action link visible only to Shopping supervisors and regression tests for page access and link visibility.
 - Queue currently displays up to 100 pending requests and has no pagination or evidence attachment upload. Reviewer identity and notes are preserved by the underlying request record. Browser/device QA remains pending.
 - Latest branch-head CI must pass before this UI is considered validated. No production migration or deployment has been performed.
+
+- Added an integration regression test using a real pending seller request to confirm the supervisor page displays product, seller and reason details. This test is included in the inventory API test module and exercises the page through the configured route.
