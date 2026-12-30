@@ -343,9 +343,9 @@ class SellerVerificationEvent(models.Model):
             raise ValueError("A seller verification decision requires a reason.")
         if self.new_status == SellerProfile.Status.VERIFIED and not all((
             self.identity_checked, self.business_checked, self.contact_checked,
-            self.evidence_reference.strip(),
+            self.location_checked, self.evidence_reference.strip(),
         )):
-            raise ValueError("Verification requires identity, business and contact checks plus evidence.")
+            raise ValueError("Verification requires identity, business, contact and location checks plus evidence.")
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
