@@ -4553,3 +4553,12 @@ reconciliation and owner approval are complete.
 - Added tests for audit creation, correlation IDs, rejected action evidence, result counts and model-level append-only behaviour.
 - No production migration has been run. The new migration must be reviewed and applied only in an isolated development database until the established production backup/rehearsal and approval gates are satisfied.
 - Shared-cache rate limiting, concurrency-safe abuse controls, external protocol interoperability and provider integration remain future work.
+
+
+## Product interoperability contract — 2026-12-30
+
+- Added docs/ETG_PRODUCT_INTEGRATION_CONTRACT.md as the shared contract for future ETG product-to-product and external integrations.
+- Defines product ownership of data and state, server-side role/division/object authorization, least-data responses, versioning, correlation IDs, idempotency, transaction/concurrency controls, human confirmation, privacy/consent, safe retries and low-bandwidth support.
+- Explicitly states that the current Agent Gateway remains limited to read-only public catalogue search; the contract does not activate order, payment, payout, refund or staff capabilities.
+- This is an architecture and acceptance contract, not proof that all existing product APIs already conform. Existing endpoints require a separate route-to-service audit and compatibility tests before any claim of full interoperability.
+- No production deployment, migration execution, external provider activation or real-money operation was performed.
