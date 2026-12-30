@@ -158,6 +158,31 @@ def _incident_health_status():
     detail = f"{opened} open, {acknowledged} acknowledged and {critical} critical active incident(s). Incident descriptions are not shown in this summary."
     return {"label": "Operational incident register", "status": status, "detail": detail}
 
+def _cache_status():
+    """Verify that the configured cache can complete a harmless read operation."""
+    try:
+        from django.core.cache import cache
+        cache.get("etg:health:read-probe")
+    except Exception:
+        return {
+            "label": "Cache backend",
+            "status": "attention",
+            "detail": "The configured cache backend could not complete a read operation. Verify connectivity and credentials; no cache values were changed by this check.",
+        }
+    backend = settings.CACHES.get("default", {}).get("BACKEND", "")
+    if not backend:
+        return {
+            "label": "Cache backend",
+            "status": "attention",
+            "detail": "No default cache backend is configured.",
+        }
+    return {
+        "label": "Cache backend",
+        "status": "ok",
+        "detail": "A read-only cache operation succeeded. Shared cross-worker behaviour, persistence and rate-limit consistency still require separate verification.",
+    }
+
+
 def _configuration_status():
     email_backend = getattr(settings, "EMAIL_BACKEND", "")
     console_email = email_backend.endswith("console.EmailBackend")
@@ -224,7 +249,7 @@ def _configuration_status():
                 "Live money processing is disabled. Keep it disabled until provider onboarding, sandbox certification, reconciliation and explicit production approval are complete."
             ),
         },
-        {"label": "Cache backend", "status": "configured" if cache_backend else "attention", "detail": "A cache backend is declared; runtime connectivity has not been tested." if cache_backend else "No default cache backend is configured."},
+        _cache_status(),
         _worker_health_status(),
         _integration_health_status(),
         _incident_health_status(),
