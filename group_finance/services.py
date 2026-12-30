@@ -99,8 +99,10 @@ def review_income_record(record_id, actor, decision, note=""):
         raise ValidationError("Only recorded income can be reviewed.")
     if record.recorded_by_id == actor.pk:
         raise ValidationError("The person recording income cannot verify or reject it.")
-    if decision not in {"verify", "reject"}:
+    if not isinstance(decision, str) or decision not in {"verify", "reject"}:
         raise ValidationError("Decision must be verify or reject.")
+    if note is not None and not isinstance(note, str):
+        raise ValidationError("Verification note must be plain text.")
     note = (note or "").strip()
     if decision == "verify" and not record.evidence_reference.strip():
         raise ValidationError("Evidence reference is required before income can be verified.")
@@ -130,8 +132,10 @@ def review_asset_event(event_id, actor, decision, note=""):
         raise ValidationError("Only pending asset events can be reviewed.")
     if event.submitted_by_id == actor.pk:
         raise ValidationError("The person submitting an asset event cannot review it.")
-    if decision not in {"approve", "reject"}:
+    if not isinstance(decision, str) or decision not in {"approve", "reject"}:
         raise ValidationError("Decision must be approve or reject.")
+    if note is not None and not isinstance(note, str):
+        raise ValidationError("Review note must be plain text.")
     note = (note or "").strip()
     if decision == "reject" and not note:
         raise ValidationError("A reason is required when rejecting an asset event.")
