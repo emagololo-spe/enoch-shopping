@@ -5014,3 +5014,8 @@ This is a first buyer-trust control, not a complete moderation or reputation sys
 The catalogue API now includes aggregate rating and verified-review count for each product. Aggregates include only reviews marked verified by the server after a delivered order and confirmed payment. The product list queryset annotates both values in SQL to avoid a per-product aggregation query. Products without qualifying reviews return a null average and a zero count; the API does not invent ratings. Seller verification remains a separate status and is not inferred from product reviews.
 
 The marketplace frontend still needs to render these fields accessibly, and full abuse reporting/moderation and seller response workflows remain future work. CI and browser verification are required before release.
+
+
+## Buyer-facing verified ratings and review display
+
+Marketplace product cards and the product-detail modal now display the catalogue API's verified-review average and count, or an honest "No verified reviews yet" message. The server-rendered product detail page also shows the verified aggregate and the latest ten verified reviews only. Review authors, dates, rating, title and comment are escaped through Django template rendering. Customer review submission UI, reporting and moderation remain outstanding; no rating is shown when there is no verified feedback.
