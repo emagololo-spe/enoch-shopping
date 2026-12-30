@@ -4939,3 +4939,13 @@ reconciliation and owner approval are complete.
 - Workload and assignee lists are also scoped to Customer Care staff/supervisors (plus existing Group Owner/global administrator authority); unrelated ETG division staff are not exposed as support assignees or included in Customer Care workload views. A regression test covers this boundary.
 
 - Customer Care viewer access is read-only: viewers may inspect the scoped ticket queue and ticket details but cannot post replies or change ticket status. Regression coverage added.
+
+
+## Customer communication centre — refund/dispute integration (2026-12-30)
+
+- Customer Communication Centre now includes refund-request and formal refund-dispute counts and the customer's five most recent records.
+- Each displayed case links to the customer's own order detail page. The querysets are scoped by `customer=request.user`; the page does not expose refund reasons, dispute reasons, internal review notes, or other customers' records.
+- The page explicitly distinguishes an approved refund awaiting provider transfer from a provider-confirmed completed refund. This avoids implying that an approval itself moved money.
+- Added a regression test creating a customer's refund/dispute and another user's private refund, then checking only the signed-in customer's cases appear.
+- This is a read-only customer tracking surface; refund decisions, disputes, payment reconciliation and disbursements remain owned by their existing workflows.
+- CI has not yet completed for the latest changes. No production migration or deployment was performed.
