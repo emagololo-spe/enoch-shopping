@@ -708,6 +708,7 @@ class GroupFinanceGeneralLedgerTests(APITestCase):
         self.assertEqual(self.client.get("/api/admin/group-finance/ledger/journals/").status_code, 403)
 
     def test_balanced_journal_can_be_posted_and_becomes_immutable(self):
+        User = get_user_model()
         from .models import JournalEntry, JournalLine
         self.client.force_authenticate(self.staff)
         created = self.client.post(
