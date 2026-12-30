@@ -244,7 +244,8 @@ class SellerInventoryAdjustmentTests(APITestCase):
         from catalog.models import InventoryAdjustmentRequest
         self._adjust(50, reason="Large supplier delivery")
         request_row = InventoryAdjustmentRequest.objects.get()
-        self.client.force_authenticate(self._shopping_supervisor())
+        supervisor = self._shopping_supervisor()
+        self.client.force_authenticate(supervisor)
         response = self.client.post(
             f"/api/catalog/inventory/adjustment-requests/{request_row.pk}/review/",
             {"decision": "approve", "review_note": "Supplier delivery checked"},
@@ -259,7 +260,7 @@ class SellerInventoryAdjustmentTests(APITestCase):
         self.assertEqual(movement.quantity_delta, 50)
         self.assertEqual(movement.actor, self.user)
         from django.urls import reverse
-        self.client.force_login(self._shopping_supervisor())
+        self.client.force_login(supervisor)
         page = self.client.get(reverse("storefront:staff_inventory_approval_center"))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Recent approval history")
