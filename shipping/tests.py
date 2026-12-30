@@ -1521,7 +1521,8 @@ class ETGFleetDispatchAssignmentTests(APITestCase):
         self.client.force_authenticate(unscoped)
         response = self.client.get("/api/shipping/shipments/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["count"], 0)
+        shipment_rows = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
+        self.assertEqual(len(shipment_rows), 0)
         self.assertEqual(
             self.client.get("/api/shipping/shipments/operations-summary/").status_code,
             403,
