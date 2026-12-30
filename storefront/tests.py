@@ -21,6 +21,7 @@ class ETGDashboardRoutingTests(TestCase):
             password="Strong-test-password-123",
             is_staff=True,
         )
+        grant_division_access(staff, "finance", "viewer")
         self.client.force_login(staff)
 
     def test_root_displays_the_etg_group_dashboard(self):
@@ -74,6 +75,21 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertEqual(len(response.context["paid_sales_rows"]), 1)
         self.assertEqual(str(response.context["paid_sales_rows"][0]["total"]), "1200.00")
         self.assertNotContains(response, "UGX 2,000.00")
+
+    def test_staff_without_finance_access_cannot_view_group_revenue(self):
+        staff = User.objects.create_user(
+            username="dashboard-no-finance-role",
+            email="dashboard-no-finance-role@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["can_view_group_financials"])
+        self.assertNotContains(response, "Total paid sales")
+        self.assertNotContains(response, "Confirmed Sales Revenue")
+        self.assertContains(response, "ETG Group Overview")
 
     def test_public_dashboard_hides_internal_group_financial_kpis(self):
         self.client.logout()
