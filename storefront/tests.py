@@ -1337,6 +1337,42 @@ class SellerDashboardTests(TestCase):
         self.assertContains(response, "/api/catalog/products/")
         self.assertNotContains(response, "Other Dashboard Product")
 
+    def test_seller_inventory_csv_contains_only_own_products(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("storefront:seller_inventory_snapshot_csv"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        body = response.content.decode("utf-8")
+        self.assertIn("Dashboard Product", body)
+        self.assertIn("DASH-001", body)
+        self.assertNotIn("Other Dashboard Product", body)
+        self.assertNotIn("DASH-002", body)
+
+    def test_group_inventory_csv_requires_shopping_supervisor(self):
+        self.client.force_login(self.owner)
+        denied = self.client.get(reverse("storefront:shopping_inventory_snapshot_csv"))
+        self.assertEqual(denied.status_code, 403)
+
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        supervisor = get_user_model().objects.create_user(
+            username="inventory-csv-supervisor",
+            email="inventory-csv-supervisor@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name=division_group_name("shopping", "supervisor")
+        )
+        supervisor.groups.add(group)
+        self.client.force_login(supervisor)
+        response = self.client.get(reverse("storefront:shopping_inventory_snapshot_csv"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode("utf-8")
+        self.assertIn("Dashboard Product", body)
+        self.assertIn("Other Dashboard Product", body)
+        self.assertIn("Available stock (system)", body)
+
     def test_seller_fulfilment_workspace_has_paginated_queue_controls(self):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("storefront:seller_fulfilments"))
