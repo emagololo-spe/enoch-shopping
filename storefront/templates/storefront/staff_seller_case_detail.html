@@ -26,6 +26,21 @@
       </article>
     {% empty %}<p class="text-secondary mb-0">No appeals have been submitted.</p>{% endfor %}
   </div></section>
-  <p class="small text-secondary mt-3">This case file is read-only. Seller status and appeal decisions must use the existing audited Group Owner workflow. Evidence references are not uploaded documents.</p>
+  <section class="card border-0 shadow-sm mt-4"><div class="card-body">
+    <h2 class="h5 fw-bold">Assigned investigation</h2>
+    {% if case_review %}
+      <p><strong>Investigator:</strong> {{ case_review.reviewer.get_username }} · <strong>Status:</strong> {{ case_review.get_status_display }}</p>
+      {% if case_review.status == "submitted" %}<p>{{ case_review.findings }}</p><p><strong>Recommendation:</strong> {{ case_review.get_recommendation_display }}</p><p class="small text-secondary">Submitted {{ case_review.submitted_at|date:"Y-m-d H:i" }}</p>{% endif %}
+    {% else %}<p class="text-secondary">No investigator has been assigned.</p>{% endif %}
+    <h3 class="h6 mt-3">Assign or reassign Shopping supervisor</h3>
+    <form method="post" action="{% url 'storefront:staff_assign_seller_case_review' seller.pk %}" class="row g-2">
+      {% csrf_token %}
+      <div class="col-md-6"><select class="form-select" name="reviewer_id" required><option value="">Choose authorised investigator</option>{% for candidate in staff_candidates %}<option value="{{ candidate.pk }}" {% if case_review and case_review.reviewer_id == candidate.pk %}selected{% endif %}>{{ candidate.get_username }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><input class="form-control" name="note" maxlength="1000" placeholder="Assignment note (optional)"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Assign</button></div>
+    </form>
+    <div class="border-top mt-3 pt-2"><strong class="small">Assignment and submission history</strong>{% for event in review_events %}<p class="small text-secondary mb-1">{{ event.created_at|date:"Y-m-d H:i" }} · {{ event.actor.get_username }} · {{ event.get_event_type_display }} · Investigator: {{ event.reviewer.get_username }}{% if event.note %} · {{ event.note }}{% endif %}</p>{% empty %}<p class="small text-secondary mb-0">No investigation activity recorded.</p>{% endfor %}</div>
+  </div></section>
+  <p class="small text-secondary mt-3">Seller status and appeal decisions remain exclusively in the audited Group Owner workflow. Investigator recommendations are not final decisions. Evidence references are not uploaded documents.</p>
 </div>
 {% endblock %}
