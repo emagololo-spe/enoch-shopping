@@ -41,6 +41,17 @@ class SupportTicketWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(SupportTicket.objects.filter(subject="Forged order complaint").exists())
 
+    def test_customer_must_provide_a_meaningful_initial_description(self):
+        self.client.force_login(self.customer)
+        for description in ("", "too short"):
+            with self.subTest(description=description):
+                response = self.client.post(reverse("support:ticket_create"), {
+                    "subject": "Incomplete complaint", "category": "technical",
+                    "description": description,
+                })
+                self.assertEqual(response.status_code, 200)
+        self.assertFalse(SupportTicket.objects.filter(subject="Incomplete complaint").exists())
+
     def test_customer_can_create_ticket_and_reply(self):
         self.client.force_login(self.customer)
         response = self.client.post(reverse("support:ticket_create"), {"subject": "Login problem", "category": "account", "description": "I cannot sign in to my customer account."})
