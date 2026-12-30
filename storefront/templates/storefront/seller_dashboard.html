@@ -1,56 +1,5 @@
 {% extends 'storefront/base.html' %}
-{% block title %}Seller Centre — Enock Shopping<script>
-(function () {
-  const forms = document.querySelectorAll(".seller-inventory-adjust-form");
-  const status = document.getElementById("seller-inventory-result");
-  if (!forms.length || !status) return;
-  function newIdempotencyKey() {
-    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
-    const bytes = new Uint8Array(16);
-    if (!window.crypto || !window.crypto.getRandomValues) return null;
-    window.crypto.getRandomValues(bytes);
-    bytes[6] = (bytes[6] & 15) | 64;
-    bytes[8] = (bytes[8] & 63) | 128;
-    const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
-    return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
-  }
-  forms.forEach(form => form.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (!form.reportValidity()) return;
-    const button = form.querySelector('button[type="submit"]');
-    const data = new FormData(form);
-    const quantity = Number(data.get("quantity"));
-    const direction = Number(data.get("direction"));
-    const reason = String(data.get("reason") || "").trim();
-    const key = newIdempotencyKey();
-    if (!key) {
-      status.textContent = "This browser cannot create a secure request identifier. Update your browser and try again.";
-      return;
-    }
-    button.disabled = true;
-    status.textContent = "Saving inventory adjustment…";
-    try {
-      const response = await fetch("/api/catalog/products/" + encodeURIComponent(form.dataset.productId) + "/inventory/", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": String(data.get("csrfmiddlewaretoken") || ""),
-          "Idempotency-Key": key
-        },
-        body: JSON.stringify({quantity_delta: quantity * direction, reason})
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.detail || "Inventory adjustment failed.");
-      status.textContent = "Stock updated successfully. Previous: " + payload.quantity_before + "; new available stock: " + payload.quantity_after + ". Refreshing…";
-      window.setTimeout(() => window.location.reload(), 900);
-    } catch (error) {
-      status.textContent = error.message || "Unable to update stock.";
-      button.disabled = false;
-    }
-  }));
-})();
-</script>
+{% block title %}Seller Centre — Enock Shopping{% endblock %}
 {% endblock %}
 {% block content %}
 <section class="seller-dashboard-page">
@@ -153,6 +102,58 @@
       submit.disabled = false;
     }
   });
+})();
+</script>
+<script>
+(function () {
+  const forms = document.querySelectorAll(".seller-inventory-adjust-form");
+  const status = document.getElementById("seller-inventory-result");
+  if (!forms.length || !status) return;
+  function newIdempotencyKey() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    if (!window.crypto || !window.crypto.getRandomValues) return null;
+    window.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+    return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+  }
+  forms.forEach(form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const button = form.querySelector('button[type="submit"]');
+    const data = new FormData(form);
+    const quantity = Number(data.get("quantity"));
+    const direction = Number(data.get("direction"));
+    const reason = String(data.get("reason") || "").trim();
+    const key = newIdempotencyKey();
+    if (!key) {
+      status.textContent = "This browser cannot create a secure request identifier. Update your browser and try again.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Saving inventory adjustment…";
+    try {
+      const response = await fetch("/api/catalog/products/" + encodeURIComponent(form.dataset.productId) + "/inventory/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": String(data.get("csrfmiddlewaretoken") || ""),
+          "Idempotency-Key": key
+        },
+        body: JSON.stringify({quantity_delta: quantity * direction, reason})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Inventory adjustment failed.");
+      status.textContent = "Stock updated successfully. Previous: " + payload.quantity_before + "; new available stock: " + payload.quantity_after + ". Refreshing…";
+      window.setTimeout(() => window.location.reload(), 900);
+    } catch (error) {
+      status.textContent = error.message || "Unable to update stock.";
+      button.disabled = false;
+    }
+  }));
 })();
 </script>
 {% endblock %}
