@@ -217,6 +217,35 @@ class CourierFinanceSettlementTests(APITestCase):
                 "FINANCE-RECON-COURIER-001",
             )
 
+    def test_oversized_or_control_character_courier_evidence_is_rejected(self):
+        self.verify_destination()
+        review_courier_earning(self.earning.pk, self.finance_approver, "approve")
+        valid = {
+            "provider_reference": "COURIER-PROVIDER-VALID",
+            "evidence_reference": "COURIER-STATEMENT-VALID",
+            "reconciliation_reference": "COURIER-RECON-VALID",
+        }
+        invalid_payloads = (
+            {**valid, "provider_reference": "P" * 181},
+            {**valid, "evidence_reference": "COURIER\nSTATEMENT"},
+            {**valid, "reconciliation_reference": "RECON\x7fCHECK"},
+        )
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValidationError):
+                    settle_courier_earning_with_evidence(
+                        self.earning.pk, self.finance_payer,
+                        payload["provider_reference"],
+                        payload["evidence_reference"],
+                        payload["reconciliation_reference"],
+                    )
+                self.earning.refresh_from_db()
+                self.assertEqual(self.earning.status, CourierEarning.Status.APPROVED)
+                self.assertFalse(self.earning.events.filter(action="paid").exists())
+                self.assertFalse(JournalEntry.objects.filter(
+                    reference=f"AUTO-COURIER-PAYOUT-{self.earning.pk}"
+                ).exists())
+
     def test_destination_change_after_approval_blocks_settlement(self):
         destination = self.verify_destination()
         review_courier_earning(self.earning.pk, self.finance_approver, "approve")
