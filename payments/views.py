@@ -272,6 +272,18 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                     actor=request.user,
                     provider_result=result,
                 )
+            elif payment.provider == "card":
+                recovered_reference = str(result.get("reference") or "")
+                client_secret = str(result.get("client_secret") or "")
+                if recovered_reference.startswith("pi_"):
+                    payment.reference = recovered_reference
+                    safe_metadata = {
+                        "external_id": (payment.metadata or {}).get("external_id", ""),
+                    }
+                    if client_secret:
+                        safe_metadata["client_secret"] = client_secret
+                    payment.metadata = safe_metadata
+                    payment.save(update_fields=["reference", "metadata", "updated_at"])
             elif provider_status in {"FAILED", "REJECTED", "CANCELED", "CANCELLED"}:
                 payment.status = Payment.Status.FAILED
                 payment.metadata = {
