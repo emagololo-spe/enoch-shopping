@@ -511,6 +511,7 @@ class GeneralMediaAsset(models.Model):
         SPONSOR_LOGO = "sponsor_logo", "Sponsorship logo"
         PRODUCT_IMAGE = "product_image", "Product image"
         PROFILE_IMAGE = "profile_image", "Profile image"
+        SELLER_EVIDENCE = "seller_evidence", "Private seller case evidence"
         OTHER = "other", "Other approved media"
 
     class ProcessingStatus(models.TextChoices):
