@@ -2215,3 +2215,25 @@ class ManualDeliveryAssessmentPermissionTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class CustomerDeliveryLocationInputValidationTests(APITestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.user = get_user_model().objects.create_user(username="location-validation-customer")
+        self.client.force_authenticate(self.user)
+        self.url = "/api/shipping/delivery-locations/"
+
+    def test_saved_location_rejects_control_characters_in_label_and_address(self):
+        for field, value in (("label", "Home\\nAddress"), ("address", "Kampala\\x00 Central")):
+            with self.subTest(field=field):
+                response = self.client.post(self.url, {"label": "Home", "address": "Kampala Central", field: value}, format="json")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+
+    def test_saved_location_trims_text_and_rejects_blank_address(self):
+        response = self.client.post(self.url, {"label": "  Home  ", "address": "  Kampala Central  "}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        self.assertEqual(response.data["label"], "Home")
+        self.assertEqual(response.data["address"], "Kampala Central")
+        blank = self.client.post(self.url, {"address": "   "}, format="json")
+        self.assertEqual(blank.status_code, status.HTTP_400_BAD_REQUEST, blank.data)
