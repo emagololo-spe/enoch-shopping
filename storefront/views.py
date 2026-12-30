@@ -1183,7 +1183,7 @@ def etg_integration_requests(request):
     """Product-owner submission workspace and Group Owner review queue."""
     from django.core.exceptions import ValidationError
     from integrations.request_models import IntegrationRequest
-    from integrations.request_services import (submit_integration_request, transition_integration_request, assign_integration_request_review, submit_integration_review)
+    from integrations.request_services import (submit_integration_request, transition_integration_request, assign_integration_request_review, submit_integration_review, save_integration_release_assessment, RELEASE_CHECK_FIELDS)
     from users.models import ETGProductOwnerAppointment
     from .etg_products import ETG_PRODUCTS
 
@@ -1226,6 +1226,17 @@ def etg_integration_requests(request):
                     reviewer_id=request.POST.get("reviewer_id"),
                 )
                 messages.success(request, "Independent reviewer assigned.")
+            elif action == "save_release_assessment":
+                checks = {field: request.POST.get(field) == "on" for field in RELEASE_CHECK_FIELDS}
+                gate = save_integration_release_assessment(
+                    actor=request.user,
+                    request_id=request.POST.get("request_id"),
+                    checks=checks,
+                    evidence_summary=request.POST.get("evidence_summary", ""),
+                    evidence_url=request.POST.get("evidence_url", ""),
+                    ready_for_staging=request.POST.get("ready_for_staging") == "yes",
+                )
+                messages.success(request, f"Release assessment saved: {gate.get_status_display()}.")
             elif action == "submit_review":
                 review = submit_integration_review(
                     actor=request.user,
@@ -1267,6 +1278,7 @@ def etg_integration_requests(request):
         "is_group_owner": is_group_owner,
         "staff": staff,
         "statuses": IntegrationRequest.Status.choices,
+        "release_check_fields": RELEASE_CHECK_FIELDS,
         "risk_options": [
             ("money_movement", "Money movement"), ("payroll", "Payroll"),
             ("lending", "Lending"), ("identity", "Identity"),
