@@ -168,6 +168,39 @@ class CustomerCommunicationCentreTests(TestCase):
         self.assertNotContains(response, f"Refund #{other_refund.pk}")
         self.assertNotContains(response, "Private other customer case")
 
+    def test_customer_hub_shows_only_own_shipments_and_returns(self):
+        from orders.models import Order
+        from shipping.models import Shipment, ReturnRequest
+
+        own_order = Order.objects.create(user=self.customer, shipping_country="Uganda")
+        own_shipment = Shipment.objects.create(
+            order=own_order, carrier="ETG Delivery", status=Shipment.Status.IN_TRANSIT,
+        )
+        own_return = ReturnRequest.objects.create(
+            order=own_order, user=self.customer,
+            reason="The item arrived damaged and cannot be used.",
+            status=ReturnRequest.Status.REQUESTED,
+        )
+        other_order = Order.objects.create(user=self.agent, shipping_country="Uganda")
+        other_shipment = Shipment.objects.create(
+            order=other_order, carrier="Private Courier", status=Shipment.Status.OUT_FOR_DELIVERY,
+        )
+        other_return = ReturnRequest.objects.create(
+            order=other_order, user=self.agent,
+            reason="Private return reason belonging to another customer.",
+        )
+
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("support:communication_centre"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["shipment_count"], 1)
+        self.assertEqual(response.context["return_count"], 1)
+        self.assertContains(response, own_shipment.tracking_number)
+        self.assertContains(response, f"Return #{own_return.pk}")
+        self.assertNotContains(response, other_shipment.tracking_number)
+        self.assertNotContains(response, f"Return #{other_return.pk}")
+        self.assertNotContains(response, "Private return reason belonging to another customer")
+
     def test_ticket_creation_notifies_only_requester(self):
         from notifications.models import Notification
         self.client.force_login(self.customer)
