@@ -820,6 +820,11 @@ def etg_dashboard(request):
             ).count(),
         }
 
+    can_view_advertising = bool(
+        request.user.is_authenticated
+        and request.user.is_staff
+        and has_division_access(request.user, "advertising", "viewer")
+    )
     can_view_logistics = bool(
         request.user.is_authenticated
         and request.user.is_staff
@@ -874,6 +879,7 @@ def etg_dashboard(request):
             "can_view_group_financials": can_view_group_financials,
             "finance_metrics": finance_metrics,
             "can_view_logistics": can_view_logistics,
+            "can_view_advertising": can_view_advertising,
             "logistics_metrics": logistics_metrics,
             "can_view_customer_care": can_view_customer_care,
             "customer_care_metrics": customer_care_metrics,
