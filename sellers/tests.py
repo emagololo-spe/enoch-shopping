@@ -562,3 +562,47 @@ class SellerCommissionPrivacyTests(APITestCase):
             "PRIVATE-AGREEMENT-REF",
         )
         self.assertTrue(response.data["commission_agreement_approved"])
+
+
+    def test_finance_viewer_can_review_commission_terms(self):
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+
+        finance_viewer = User.objects.create_user(
+            username="commission-finance-viewer",
+            email="commission-finance-viewer@example.test",
+            is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name=division_group_name("finance", "viewer")
+        )
+        finance_viewer.groups.add(group)
+        self.client.force_authenticate(finance_viewer)
+
+        response = self.client.get(f"/api/sellers/{self.seller.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["commission_rate"], "7.50")
+        self.assertEqual(
+            response.data["commission_agreement_reference"],
+            "PRIVATE-AGREEMENT-REF",
+        )
+
+    def test_unrelated_shopping_viewer_cannot_see_private_commission_terms(self):
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+
+        shopping_viewer = User.objects.create_user(
+            username="commission-shopping-viewer",
+            email="commission-shopping-viewer@example.test",
+            is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name=division_group_name("shopping", "viewer")
+        )
+        shopping_viewer.groups.add(group)
+        self.client.force_authenticate(shopping_viewer)
+
+        response = self.client.get(f"/api/sellers/{self.seller.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data["commission_rate"])
+        self.assertIsNone(response.data["commission_agreement_reference"])
