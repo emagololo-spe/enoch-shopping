@@ -9,7 +9,7 @@
 <article class="seller-stat-card"><div><span class="stat-label">Commission entries</span><strong>{{ commission_pending_count|add:commission_approved_count }}</strong><small>{{ commission_pending_count }} pending · {{ commission_approved_count }} approved</small></div></article>
 </div>
 <section class="seller-panel" id="seller-inventory">
-<div class="panel-heading"><div><span class="panel-eyebrow">STOCK CONTROL</span><h2>Inventory overview</h2></div><span class="small text-muted">Showing up to 50 of {{ inventory_product_total }} products · {{ low_stock_count }} low stock</span></div>
+<div class="panel-heading"><div><span class="panel-eyebrow">STOCK CONTROL</span><h2>Inventory overview</h2></div><div class="text-end"><span class="small text-muted d-block">Showing up to 50 of {{ inventory_product_total }} products · {{ low_stock_count }} low stock</span><a class="btn btn-sm btn-outline-primary mt-2" href="{% url 'storefront:seller_inventory_snapshot_csv' %}">Download inventory CSV</a></div></div>
 <p>Stock shown here is the current sellable quantity after checkout reservations. Adjust only for verified physical stock counts or supplier changes. Every adjustment is recorded.</p>
 {% if inventory_products %}
 <div class="table-responsive"><table class="table align-middle">
