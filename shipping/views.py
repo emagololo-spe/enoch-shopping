@@ -1339,12 +1339,20 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
             return Response({"detail": "The receiving inspector cannot approve their own stock disposition."}, status=status.HTTP_403_FORBIDDEN)
         if return_request.reviewed_by_id == request.user.pk:
             return Response({"detail": "The original return-request reviewer cannot approve the stock disposition."}, status=status.HTTP_403_FORBIDDEN)
-        if quantity > return_request.order_item.quantity:
-            return Response({"detail": "Disposition quantity cannot exceed the returned order-item quantity."}, status=status.HTTP_400_BAD_REQUEST)
+        from orders.models import OrderItem
+        from django.db.models import Sum
+        order_item = OrderItem.objects.select_for_update().get(pk=return_request.order_item_id)
+        if order_item.order_id != return_request.order_id:
+            return Response({"detail": "The return item does not belong to the return order."}, status=status.HTTP_409_CONFLICT)
+        previously_disposed = ReturnStockDisposition.objects.filter(
+            return_request__order_item=order_item
+        ).exclude(return_request=return_request).aggregate(total=Sum("quantity"))["total"] or 0
+        if previously_disposed + quantity > order_item.quantity:
+            return Response({"detail": "Cumulative disposition quantity cannot exceed the ordered item quantity."}, status=status.HTTP_400_BAD_REQUEST)
         if ReturnStockDisposition.objects.filter(return_request=return_request).exists():
             return Response({"detail": "A stock disposition has already been recorded for this return."}, status=status.HTTP_409_CONFLICT)
 
-        product = Product.objects.select_for_update().get(pk=return_request.order_item.product_id)
+        product = Product.objects.select_for_update().get(pk=order_item.product_id)
         before = product.stock_quantity
         try:
             with transaction.atomic():
