@@ -1515,3 +1515,35 @@ class DeliveryCostDiscoveryReportTests(APITestCase):
         self.client.force_authenticate(self.owner)
         response = self.client.get("/api/admin/group-finance/delivery-cost-discovery/?limit=201")
         self.assertEqual(response.status_code, 400)
+
+
+class FinanceCurrencyCodeValidationTests(APITestCase):
+    def test_all_finance_currency_serializers_reject_non_ascii_letters(self):
+        from rest_framework.exceptions import ValidationError
+        from .serializers import (
+            ExpenseSerializer, IncomeRecordSerializer, AssetRecordSerializer,
+            AssetEventSerializer, JournalEntryWriteSerializer,
+        )
+
+        for serializer_class in (
+            ExpenseSerializer, IncomeRecordSerializer, AssetRecordSerializer,
+            AssetEventSerializer, JournalEntryWriteSerializer,
+        ):
+            with self.subTest(serializer=serializer_class.__name__):
+                serializer = serializer_class()
+                with self.assertRaises(ValidationError):
+                    serializer.validate_currency("UGÜ")
+
+    def test_all_finance_currency_serializers_normalize_valid_codes(self):
+        from .serializers import (
+            ExpenseSerializer, IncomeRecordSerializer, AssetRecordSerializer,
+            AssetEventSerializer, JournalEntryWriteSerializer,
+        )
+
+        for serializer_class in (
+            ExpenseSerializer, IncomeRecordSerializer, AssetRecordSerializer,
+            AssetEventSerializer, JournalEntryWriteSerializer,
+        ):
+            with self.subTest(serializer=serializer_class.__name__):
+                serializer = serializer_class()
+                self.assertEqual(serializer.validate_currency(" ugx "), "UGX")
