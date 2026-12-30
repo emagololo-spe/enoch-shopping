@@ -155,6 +155,19 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
                 return ReturnRequestEventSerializer(obj.events.all(), many=True).data
         return CustomerReturnRequestEventSerializer(obj.events.all(), many=True).data
 
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        staff_view = False
+        if user and user.is_authenticated and user.is_staff:
+            from users.access_control import has_division_access
+            staff_view = has_division_access(user, "shopping", "viewer")
+        if not staff_view:
+            for name in ("staff_note", "reviewed_by", "collected_by", "received_by"):
+                fields.pop(name, None)
+        return fields
+
     class Meta:
         model = ReturnRequest
         fields = [
