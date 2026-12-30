@@ -2747,3 +2747,34 @@ class ETGInventoryApprovalCentreTests(TestCase):
         response = self.client.get(reverse("storefront:business_os"))
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "Open inventory approval centre")
+
+
+class ETGCybersecurityDashboardNavigationTests(TestCase):
+    def test_cybersecurity_navigation_is_visible_only_to_authorised_staff(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+
+        User = get_user_model()
+        authorised = User.objects.create_user(
+            username="dashboard-cyber-authorised",
+            email="dashboard-cyber-authorised@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(name="ETG:DIVISION:cybersecurity:viewer")
+        authorised.groups.add(group)
+        self.client.force_login(authorised)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "/business-os/cybersecurity/")
+        self.assertTrue(response.context["can_view_cybersecurity"])
+
+        unscoped = User.objects.create_user(
+            username="dashboard-cyber-unscoped",
+            email="dashboard-cyber-unscoped@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(unscoped)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["can_view_cybersecurity"])
+        self.assertNotContains(response, "/business-os/cybersecurity/")
