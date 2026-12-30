@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .request_models import IntegrationRequest, IntegrationRequestEvent, IntegrationRequestReview
+from .request_models import IntegrationRequest, IntegrationRequestEvent, IntegrationRequestReview, IntegrationReleaseGate, IntegrationReleaseGateEvent
 
 
 @admin.register(IntegrationRequest)
@@ -41,6 +41,38 @@ class IntegrationRequestReviewAdmin(admin.ModelAdmin):
     list_filter = ("review_type", "status")
     search_fields = ("request__capability_name", "reviewer__username")
     readonly_fields = tuple(field.name for field in IntegrationRequestReview._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(IntegrationReleaseGate)
+class IntegrationReleaseGateAdmin(admin.ModelAdmin):
+    list_display = ("request", "status", "assessed_by", "assessed_at")
+    list_filter = ("status", "sandbox_tested", "contract_tests_passed")
+    search_fields = ("request__capability_name", "request__product_slug")
+    readonly_fields = tuple(field.name for field in IntegrationReleaseGate._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(IntegrationReleaseGateEvent)
+class IntegrationReleaseGateEventAdmin(admin.ModelAdmin):
+    list_display = ("gate", "action", "actor", "created_at")
+    readonly_fields = tuple(field.name for field in IntegrationReleaseGateEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
