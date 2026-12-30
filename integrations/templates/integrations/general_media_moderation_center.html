@@ -17,7 +17,7 @@
   </style>
 </head>
 <body>
-<header><div class="brand"><span class="mark">ETG</span><span>ENOCK TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">MEDIA GOVERNANCE</small></span></div><a href="/business-os/">← Business OS</a></header>
+<header><div class="brand"><span class="mark">ETG</span><span>ELEVATE TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">MEDIA GOVERNANCE</small></span></div><a href="/business-os/">← Business OS</a></header>
 <main>
   {% if messages %}<section class="panel" aria-live="polite">{% for message in messages %}<p class="notice">{{ message }}</p>{% endfor %}</section>{% endif %}
   <div class="eyebrow">Trust · Safety · Infrastructure</div>
@@ -39,7 +39,7 @@
     <div class="health-card"><small>Malware detected</small><strong>{{ status_counts.infected }}</strong><span>Remain quarantined</span></div>
     <div class="health-card"><small>Pending moderation</small><strong>{{ status_counts.pending_moderation }}</strong><span>Clean scan; review required</span></div>
     <div class="health-card"><small>Released assets</small><strong>{{ status_counts.released }}</strong><span>Passed workflow gates</span></div>
-    <div class="health-card"><small>Public deliveries · 24h</small><strong>{{ recent_public_deliveries }}</strong><span>Successful media streams recorded</span></div>
+    <div class="health-card"><small>Public delivery events · 24h</small><strong>{{ recent_public_deliveries }}</strong><span>Audit events only; public delivery is disabled</span></div>
   </section>
   <div class="notice"><strong>Privacy safeguard:</strong> this screen never displays private object keys, filenames, storage paths, signed URLs, media previews or customer contact details. Do not treat a released status as proof that a public delivery route exists.</div>
   <section class="panel">
@@ -83,7 +83,7 @@
   {% empty %}
     <div class="panel empty">No general media records match this filter. New assets will appear here after the private upload workflow creates them.</div>
   {% endfor %}
-  <p class="muted">ENOCK TECHNOLOGIES GROUP · Staff-only moderation workspace · Private media delivery remains disabled.</p>
+  <p class="muted">ELEVATE TECHNOLOGIES GROUP · Staff-only moderation workspace · Private media delivery remains disabled.</p>
 </main>
 </body>
 </html>
