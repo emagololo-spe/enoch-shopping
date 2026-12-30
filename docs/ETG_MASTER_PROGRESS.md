@@ -4840,3 +4840,11 @@ reconciliation and owner approval are complete.
 - Finance approval still means approved/awaiting external refund; it does not mean the customer has been paid. The separate provider-confirmed reconciliation workflow remains required.
 - Exact-head CI is pending; no production migration, deployment, or provider refund was performed.
 - Follow-up input hardening: customer-submitted refund reasons are now trimmed, require at least five characters, and are limited to 1,000 characters. Added a regression test confirming oversized reasons are rejected without creating a refund request.
+
+
+### Finance-scoped refund reconciliation access — 2026-12-30
+- The confirmed-refund evidence endpoint now requires explicit ETG Finance supervisor access; generic `is_staff` status alone no longer authorizes recording provider-confirmed refund reversals.
+- The refund reconciliation read API now requires explicit Finance viewer access or higher. Finance viewers can inspect the queue but cannot record settlement; Finance supervisors can record confirmed refund evidence.
+- Added regression coverage for unscoped staff denial, Finance viewer read-only access, and Finance supervisor settlement access.
+- Existing settlement controls remain: approved request linkage, provider reference uniqueness, idempotency key, immutable adjustment, balanced journal reversal, refund event and customer notification in one database transaction. This records evidence of an externally completed refund; it does not call a provider.
+- Exact-head CI is queued; this permission change is not yet confirmed by the full suite. No production migration, deployment or money movement was performed.
