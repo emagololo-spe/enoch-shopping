@@ -1,0 +1,62 @@
+# ETG Return Stock Disposition — Implementation Contract
+
+Date: 2026-12-30
+Status: design contract; not an enabled stock workflow.
+
+## Purpose
+
+A return being approved, collected, or received must never automatically increase sellable stock. The inventory balance changes only after an authorised inspection decision has been recorded against the exact returned order item.
+
+## Required lifecycle
+
+1. Customer submits a return for a delivered order and, where possible, identifies one order item.
+2. Shopping supervisor reviews the request. Approval authorises the return process only; it does not approve a refund or stock increase.
+3. An authorised logistics/returns operator records collection. This is custody evidence only.
+4. An authorised receiving operator records physical receipt and inspection evidence. Receipt is not a restock decision.
+5. A different authorised Shopping supervisor reviews the inspection evidence and records exactly one disposition:
+   - **resalable** — a stated quantity may return to available-to-sell stock;
+   - **damaged** — a stated quantity is quarantined/write-off evidence and must not increase available stock;
+   - **not restockable** — no available-stock change, with a reason.
+6. The system locks the return and product rows, validates that the quantity does not exceed the returned order-item quantity, applies the decision once, and writes the inventory movement in the same database transaction.
+7. The customer receives a status notification. Refund handling remains a separate Finance/provider workflow.
+
+## Required data and invariants
+
+The implementation must persist immutable inspection evidence including return request, order item, product, quantity inspected, disposition, condition notes, inspecting actor, reviewer, review note, and timestamps. The approved disposition must be unique per return item/inspection cycle and have an idempotency key.
+
+- No product stock change on customer request, return approval, courier collection, delivery OTP, or receipt.
+- A resalable disposition increases available stock only after a different supervisor approves it.
+- Damaged and not-restockable dispositions never increase available stock.
+- A return without a specific order item cannot be restocked automatically; it requires item-level reconciliation before disposition.
+- The quantity must be a positive integer and no greater than the order item quantity.
+- The product must match the order item; client-supplied product IDs are not trusted.
+- A disposition cannot be edited or deleted after approval. Corrections require a separately audited reversal.
+- Concurrent retries with the same idempotency key and identical payload return the original result; reuse with different evidence conflicts.
+- Product balance and StockMovement must commit or roll back together.
+- Seller ownership and Shopping division permissions are checked server-side. Self-review is prohibited.
+- QR/OTP delivery verification and Finance refunds remain independent from inventory disposition.
+- A failed/ambiguous transaction must not invite blind retry; the client must query the original disposition by idempotency key.
+
+## Ledger requirements
+
+Extend StockMovement with explicit movement types for return restock and damaged/write-off only when a dedicated workflow exists. A resalable movement must contain before/after quantities and a stable source reference to the approved disposition. A damaged disposition should create a separate non-sellable/quarantine ledger only if that ledger is implemented; it must not be represented as a negative available-stock movement unless the damaged units were already included in available stock.
+
+## Required automated tests
+
+- request/approval/collection/receipt do not change available stock;
+- resalable approval increases available stock exactly once;
+- damaged and not-restockable decisions do not increase available stock;
+- reviewer cannot be the inspector or original submitter where policy requires separation;
+- order item/product mismatch and over-quantity are rejected;
+- return without order item cannot be restocked;
+- duplicate idempotency retry returns the original result;
+- idempotency-key reuse with changed evidence conflicts;
+- concurrent approvals cannot double-restock;
+- transaction failure leaves both product balance and movement ledger unchanged;
+- customer and seller cannot access another party's return evidence;
+- non-supervisor and unscoped staff are denied;
+- audit events and notifications are recorded without leaking private data.
+
+## Release gates
+
+Do not enable this workflow until migrations are checked against the full shipping/catalog migration graph, the complete Django suite passes, PostgreSQL concurrency tests pass, browser flows are reviewed, and a restored disposable database rehearsal succeeds. No production stock changes or deployment are authorised by this specification.
