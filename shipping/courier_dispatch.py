@@ -141,7 +141,10 @@ class CourierJobAcceptView(APIView):
         job.accepted_by = application
         job.accepted_at = timezone.now()
         try:
-            job.save(update_fields=["status", "accepted_by", "accepted_at"])
+            # Use a savepoint so a uniqueness race does not poison the outer
+            # transaction and turn this intended 409 into a server error.
+            with transaction.atomic():
+                job.save(update_fields=["status", "accepted_by", "accepted_at"])
         except IntegrityError:
             return Response({"detail": "The job or courier availability changed. Refresh the job board."}, status=status.HTTP_409_CONFLICT)
         CourierDispatchEvent.objects.create(
