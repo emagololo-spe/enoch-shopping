@@ -124,3 +124,5 @@ The current callable registry still contains only the read-only public Enock Sho
 - Delegated reviewers can see requests assigned to them in the integration workspace. Unappointed staff without assigned reviews are denied access.
 
 - If a specialist requests changes, the Group Owner can reassign that review for a new cycle after the product owner responds. Prior findings remain in the append-only request event history while the review record tracks the current cycle.
+
+- Closed requests (approved, rejected or withdrawn) cannot receive new specialist assignments or review submissions.
