@@ -100,6 +100,13 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                     "integration_status": "configuration_required",
                     "detail": "Payment provider is not configured. No collection request was sent.",
                 }, status=503)
+            currency_check = getattr(provider, "supports_currency", None)
+            if callable(currency_check) and not currency_check(order.currency):
+                return Response({
+                    "payment": PaymentSerializer(payment).data,
+                    "integration_status": "currency_not_supported",
+                    "detail": "The selected payment environment does not support this order currency. No collection request was sent.",
+                }, status=400)
         except ProviderError:
             return Response({
                 "payment": PaymentSerializer(payment).data,
