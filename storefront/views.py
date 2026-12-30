@@ -13,6 +13,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Sum, Q, Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import FileResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
@@ -354,6 +355,31 @@ def seller_account_status(request):
         raise PermissionDenied("A seller profile is required to view seller application status.")
 
     if request.method == "POST":
+        if request.POST.get("action") == "upload_evidence":
+            from sellers.evidence_upload import store_seller_case_evidence
+            appeal = get_object_or_404(
+                seller.appeals.filter(status__in=[
+                    SellerAppeal.Status.SUBMITTED, SellerAppeal.Status.IN_REVIEW,
+                ]),
+                pk=request.POST.get("appeal_id"),
+            )
+            try:
+                store_seller_case_evidence(
+                    request.FILES.get("evidence_file"),
+                    seller=seller,
+                    appeal=appeal,
+                    actor=request.user,
+                    evidence_type=request.POST.get("evidence_type", ""),
+                    description=request.POST.get("description", ""),
+                )
+            except (ValidationError, PermissionDenied, ValueError) as exc:
+                messages.error(request, str(exc))
+            except Exception:
+                messages.error(request, "The evidence upload could not be accepted. Private storage may be disabled or unavailable.")
+            else:
+                messages.success(request, "Your evidence was placed in private quarantine. It will become available to authorised reviewers only after a clean malware scan.")
+            return redirect("storefront:seller_account_status")
+
         if seller.status != SellerProfile.Status.SUSPENDED:
             messages.error(request, "An appeal can only be submitted for a suspended seller account.")
             return redirect("storefront:seller_account_status")
@@ -383,7 +409,7 @@ def seller_account_status(request):
             messages.success(request, "Your appeal was submitted and recorded for review.")
         return redirect("storefront:seller_account_status")
 
-    appeals = seller.appeals.all().prefetch_related("events")
+    appeals = seller.appeals.all().prefetch_related("events", "evidence_files__asset")
     open_appeal = appeals.filter(status__in=[
         SellerAppeal.Status.SUBMITTED, SellerAppeal.Status.IN_REVIEW,
     ]).exists()
@@ -397,6 +423,31 @@ def seller_account_status(request):
             user=request.user, notification_type="account"
         ).order_by("-created_at")[:20],
     })
+
+
+@login_required
+@require_GET
+def seller_case_evidence_download(request, evidence_id):
+    """Authenticated, scan-gated evidence download for seller, assigned reviewer or Group Owner."""
+    from sellers.evidence import open_seller_case_evidence, SellerCaseEvidenceError
+
+    try:
+        evidence, body = open_seller_case_evidence(evidence_id, actor=request.user)
+    except PermissionDenied:
+        raise
+    except SellerCaseEvidenceError:
+        raise PermissionDenied("This evidence is unavailable or has not passed the malware scan.")
+    response = FileResponse(
+        body,
+        as_attachment=True,
+        filename=f"seller-evidence-{evidence.pk}.bin",
+        content_type="application/octet-stream",
+    )
+    response["Cache-Control"] = "private, no-store, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def seller_dashboard(request):
