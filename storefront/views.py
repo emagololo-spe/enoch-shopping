@@ -1173,7 +1173,7 @@ def staff_assigned_seller_cases(request):
 @staff_member_required
 def staff_assigned_seller_case_detail(request, seller_id):
     """Assigned Shopping supervisor submits findings, never final seller decisions."""
-    from sellers.models import SellerCaseReview
+    from sellers.models import SellerCaseEvidence, SellerCaseReview
     from sellers.case_reviews import (
         has_explicit_shopping_supervisor_scope, submit_seller_case_findings,
     )
@@ -1195,9 +1195,13 @@ def staff_assigned_seller_case_detail(request, seller_id):
         else:
             messages.success(request, "Investigation findings submitted to the Group Owner. The seller's status was not changed.")
         return redirect("storefront:staff_assigned_seller_case_detail", seller_id=seller_id)
+    evidence_files = SellerCaseEvidence.objects.filter(
+        seller=review.seller
+    ).select_related("asset", "appeal").order_by("-created_at", "-pk")
     return render(request, "storefront/staff_assigned_seller_case_detail.html", {
         "site_name": "Assigned seller investigation",
         "review": review,
+        "evidence_files": evidence_files,
     })
 
 
@@ -1229,7 +1233,7 @@ def staff_seller_case_detail(request, seller_id):
         raise PermissionDenied("Only the Group Owner can open a private seller case file.")
 
     from sellers.models import (
-        SellerAppeal, SellerCaseReview, SellerCaseReviewEvent,
+        SellerAppeal, SellerCaseEvidence, SellerCaseReview, SellerCaseReviewEvent,
         SellerProfile, SellerVerificationEvent,
     )
     from sellers.case_reviews import has_explicit_shopping_supervisor_scope
@@ -1251,6 +1255,9 @@ def staff_seller_case_detail(request, seller_id):
     review_events = SellerCaseReviewEvent.objects.filter(
         seller=seller
     ).select_related("actor", "reviewer")
+    evidence_files = SellerCaseEvidence.objects.filter(
+        seller=seller
+    ).select_related("asset", "appeal", "uploaded_by")
     staff_candidates = [
         candidate for candidate in get_user_model().objects.filter(
             is_active=True, is_staff=True, is_superuser=False
@@ -1265,6 +1272,7 @@ def staff_seller_case_detail(request, seller_id):
         "appeals": appeals,
         "case_review": case_review,
         "review_events": review_events,
+        "evidence_files": evidence_files,
         "staff_candidates": staff_candidates,
     })
 
