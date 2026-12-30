@@ -59,6 +59,7 @@
       <a class="side-link" href="{% if request.user.is_authenticated %}/support/{% else %}/login/{% endif %}"><i class="fa-solid fa-headset"></i> Customer Care</a>
       <a class="side-link" href="#tv-radio"><i class="fa-solid fa-tv"></i> Global TV &amp; Radio</a>
       <a class="side-link" href="/integrations/"><i class="fa-solid fa-globe"></i> Global Connect</a>
+      {% if can_view_cybersecurity %}<a class="side-link" href="/business-os/cybersecurity/"><i class="fa-solid fa-shield-halved"></i> Cybersecurity Operations</a>{% endif %}
       <a class="side-link" href="/ai/"><i class="fa-solid fa-robot"></i> AI Assistant</a>
       <a class="side-link" href="/advertising/campaigns/"><i class="fa-solid fa-bullhorn"></i> Marketing</a>
       {% if request.user.is_staff %}
@@ -105,6 +106,7 @@
         {% if can_view_advertising %}<a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a>{% endif %}
         {% if can_view_group_financials %}<a class="side-link" href="/business-os/advertising/billing/">Advertising Billing</a>{% endif %}
         <a class="side-link" href="/integrations/business-os/">Manage Integrations</a>
+        {% if can_view_cybersecurity %}<a class="side-link" href="/business-os/cybersecurity/">Cybersecurity Operations</a>{% endif %}
         {% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="/advertising/campaigns/">Advertise with ETG</a><a class="side-link" href="{% if can_view_logistics %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="/ai/">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a><a class="side-link" href="/account/security/">Security Centre & QR</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/">Shipment QR Scanner</a>{% endif %}
       </details>
       <section class="welcome">
@@ -170,6 +172,7 @@
         <a class="shortcut shortcut-orange" href="{% if can_view_logistics %}/business-os/fulfilment/{% else %}/tracking/{% endif %}"><span class="shortcut-icon"><i class="fa-solid fa-truck-fast"></i></span><strong>ETG Logistics</strong><small>Delivery and shipment operations</small><span>{% if request.user.is_staff %}Manage operations{% else %}Track delivery{% endif %} →</span></a>
         <a class="shortcut shortcut-purple" href="{% if request.user.is_authenticated %}/support/{% else %}/login/{% endif %}"><span class="shortcut-icon"><i class="fa-solid fa-headset"></i></span><strong>Customer Care</strong><small>Help, support and customer protection</small><span>Get support →</span></a>
         <a class="shortcut shortcut-cyan" href="/integrations/"><span class="shortcut-icon"><i class="fa-solid fa-globe"></i></span><strong>Global Connect</strong><small>Connect platforms and partners</small><span>Open hub →</span></a>
+        {% if can_view_cybersecurity %}<a class="shortcut shortcut-purple" href="/business-os/cybersecurity/"><span class="shortcut-icon"><i class="fa-solid fa-shield-halved"></i></span><strong>Cybersecurity</strong><small>Access governance and digital trust</small><span>Open security centre →</span></a>{% endif %}
       </section>
       {% if request.user.is_staff %}
       <section class="group-overview" aria-label="ETG group overview">
