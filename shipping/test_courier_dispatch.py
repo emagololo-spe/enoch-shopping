@@ -1,4 +1,6 @@
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
+from unittest.mock import patch
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -133,6 +135,22 @@ class IndependentCourierDispatchTests(TestCase):
         self.assertEqual(rejected.status_code, 409)
         board = self.client.get("/api/shipping/courier/jobs/")
         self.assertEqual(board.data["my_active_jobs"], [])
+
+    def test_acceptance_integrity_conflict_returns_409_without_breaking_request_transaction(self):
+        self.client.force_authenticate(self.owner)
+        published = self.client.post(
+            "/api/shipping/courier/jobs/publish/",
+            {"shipment_id": self.shipment.pk}, format="json",
+        )
+        job_id = published.data["job_id"]
+        with patch.object(CourierDispatchJob, "save", side_effect=IntegrityError("simulated uniqueness race")):
+            self.client.force_authenticate(self.courier)
+            response = self.client.post(f"/api/shipping/courier/jobs/{job_id}/accept/")
+        self.assertEqual(response.status_code, 409)
+        job = CourierDispatchJob.objects.get(pk=job_id)
+        self.assertEqual(job.status, CourierDispatchJob.Status.OPEN)
+        self.assertIsNone(job.accepted_by_id)
+        self.assertFalse(CourierDispatchEvent.objects.filter(job=job, action="accepted").exists())
 
     def test_courier_cannot_accept_a_second_active_job(self):
         self.client.force_authenticate(self.owner)
