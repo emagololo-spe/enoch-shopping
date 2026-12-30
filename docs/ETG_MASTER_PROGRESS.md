@@ -5069,3 +5069,12 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Address edits clear the in-memory accepted delivery state and require new quotes/assessments. The page separately tracks pending assessment request IDs and accepted assessment IDs so pending or rejected requests cannot be submitted by pressing Enter or bypassing the disabled button.
 - The manual path does not assert a road distance; Logistics must review and set the fee. No order or payment is created by requesting or accepting an assessment. COD remains the only enabled payment method.
 - This is source implementation only. JavaScript syntax/browser QA, tests for the complete customer-to-Logistics review-to-checkout journey, and full CI are still required. No production migration, deployment or real-money transfer was performed.
+
+
+## Customer order delivery event history — 2026-12-30
+
+- Extended the customer-owned order serializer's shipment summary with the latest ten delivery events, containing only event type, customer-safe display label and timestamp.
+- The order detail page now renders a delivery event history alongside tracking number, shipment status and estimated delivery. The UI escapes all event labels and timestamps before rendering.
+- Privacy boundary remains strict: no courier coordinates, customer address snapshots, event descriptions, free-text location notes or internal courier notes are exposed in the order summary. Public tracking remains separately coarse-grained.
+- Added regression assertions to CustomerOrderShipmentSummaryTests for event history and absence of private event fields. The order API already scopes orders to the authenticated customer.
+- Source changes are committed; CI and browser/device QA remain pending. No production deployment, migration or live courier-location feed was enabled.
