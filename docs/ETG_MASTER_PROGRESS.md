@@ -4830,3 +4830,5 @@ reconciliation and owner approval are complete.
 - Exact-head CI is pending for these follow-up commits. Earlier system checks and migration-file consistency checks passed, but the full suite has not yet been confirmed green.
 
 - Timestamp consistency correction: both Group Owner web decisions and the seller API now leave `reviewed_at` empty while an appeal is merely moved into `in_review`, and set it only for a final outcome. Added API regression coverage for the first transition, duplicate transition rejection, and final outcome timestamp. Exact-head CI is pending; do not treat the change as verified until the full suite completes.
+
+- Seller appeal API hardening follow-up: the API now mirrors the Group Owner web workflow by requiring the seller to still be suspended before reinstatement, and it only sets `reviewed_at` for final outcomes (not the intermediate `in_review` state). Added regression coverage for an invalid reinstatement attempt against a non-suspended seller. Exact-head CI remains required before treating this as verified.
