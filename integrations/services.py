@@ -68,6 +68,10 @@ def record_connection_health_result(
         if connection.consecutive_health_failures >= 3 and connection.status == IntegrationConnection.Status.CONNECTED:
             connection.status = IntegrationConnection.Status.ERROR
     connection.last_health_check_at = now
+    # Preserve an already-verified connected state while updating health metadata;
+    # this does not promote any other state to connected.
+    if connection.status == IntegrationConnection.Status.CONNECTED:
+        connection._verified_by_service = True
     connection.save(update_fields=(
         "health_status", "consecutive_health_failures", "last_health_error_code",
         "last_health_check_at", "status", "updated_at",
