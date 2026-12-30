@@ -5146,3 +5146,13 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Mark-one-read and mark-all-read update the in-memory list, unread total and global navigation badge without reloading the first page. Loading/error feedback is retained even when older entries are already visible.
 - Corrected the notification centre CSS newline formatting and added a template regression test for the history control and same-origin guard.
 - Full CI and mobile browser QA are still pending. This feature uses the existing API pagination and does not add polling, push, SMS or email. No migration, production deployment or money movement was performed.
+
+
+## Seller fulfilment queue usability — 2026-12-30
+
+- Seller item fulfilment workspace now follows the authenticated API's pagination `next` link and provides a Load older items control. New pages append without duplicate item IDs; pagination URLs are resolved against the current origin and cross-origin destinations are rejected.
+- Queue counts and filters reflect records currently loaded in the workspace. Refresh resets the queue and reloads the first page. A failed older-page request leaves already loaded records visible with an error message.
+- After a seller status transition, the UI replaces the item with the server-returned serializer representation and event history; it does not fabricate event timestamps or audit notes.
+- Corrected the obsolete ENOCK TECHNOLOGIES GROUP page title to Enock Shopping. Seller and customer authentication are unchanged.
+- Existing backend restrictions remain authoritative: verified seller only, seller-owned item only, legal sequential preparation transitions, online orders require successful amount/currency-matched payment, and sellers cannot advance shipment state or confirm delivery. Customer delivery QR/OTP and delivery proof remain separate Logistics controls.
+- Added a seller workspace template regression test for pagination controls, same-origin request guard and product identity. CI and browser/device QA remain outstanding. No migration, deployment or payment provider action was performed.
