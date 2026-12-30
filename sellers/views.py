@@ -183,6 +183,13 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
                 appeal=appeal, actor=request.user, previous_status=previous,
                 new_status=outcome, note=note.strip(),
             )
+            from notifications.services import create_notification
+            create_notification(
+                seller.user, "Seller appeal update",
+                f"Your appeal for {seller.store_name} is now {appeal.get_status_display()}. Review note: {note.strip()}",
+                notification_type="account", related_id=appeal.pk,
+                related_type="seller_appeal",
+            )
         return Response({"id": appeal.pk, "status": appeal.status})
 
 
@@ -210,6 +217,13 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
                 previous_status=SellerProfile.Status.VERIFIED,
                 new_status=SellerProfile.Status.SUSPENDED,
                 reason=reason.strip(), evidence_reference=evidence_reference.strip(),
+            )
+            from notifications.services import create_notification
+            create_notification(
+                seller.user, "Seller account suspended",
+                f"Your seller account {seller.store_name} has been suspended. Reason: {reason.strip()} You may review the decision and submit an appeal in Seller Centre.",
+                notification_type="account", related_id=seller.pk,
+                related_type="seller_profile",
             )
         return Response({
             "seller_id": seller.pk, "status": seller.status,
@@ -247,6 +261,13 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
                 seller=seller, actor=request.user, previous_status=SellerProfile.Status.PENDING,
                 new_status=SellerProfile.Status.VERIFIED, reason=reason.strip(),
                 evidence_reference=evidence_reference.strip(), **checks,
+            )
+            from notifications.services import create_notification
+            create_notification(
+                seller.user, "Seller account verified",
+                f"Your seller account {seller.store_name} has been verified. You can now access Seller Centre and submit product listings for review.",
+                notification_type="account", related_id=seller.pk,
+                related_type="seller_profile",
             )
         return Response({"seller_id": seller.pk, "status": seller.status, "detail": "Seller verification recorded."})
 
