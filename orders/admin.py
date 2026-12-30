@@ -3,7 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied
 
-from .models import Order, OrderItem, OrderTaxSnapshot, StockReservation, StockReservationEvent, RefundRequest, RefundRequestEvent
+from .models import Order, OrderItem, OrderTaxSnapshot, StockReservation, StockReservationEvent, RefundRequest, RefundRequestEvent, RefundDispute, RefundDisputeEvent
 
 
 @admin.register(Order)
@@ -141,6 +141,40 @@ class RefundRequestEventAdmin(admin.ModelAdmin):
     list_filter = ("action", "to_status", "created_at")
     search_fields = ("refund_request__order_item__order__id", "actor__username", "note")
     readonly_fields = tuple(field.name for field in RefundRequestEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RefundDispute)
+class RefundDisputeAdmin(admin.ModelAdmin):
+    list_display = ("id", "refund_request", "customer", "status", "resolved_by", "created_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("refund_request__order_item__order__id", "customer__username", "reason")
+    readonly_fields = tuple(field.name for field in RefundDispute._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(RefundDisputeEvent)
+class RefundDisputeEventAdmin(admin.ModelAdmin):
+    list_display = ("dispute", "action", "from_status", "to_status", "actor", "created_at")
+    list_filter = ("action", "to_status", "created_at")
+    search_fields = ("dispute__refund_request__order_item__order__id", "actor__username", "note")
+    readonly_fields = tuple(field.name for field in RefundDisputeEvent._meta.fields)
 
     def has_add_permission(self, request):
         return False
