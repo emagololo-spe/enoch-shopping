@@ -1025,6 +1025,7 @@ def product_detail(request, slug):
 @login_required
 @staff_member_required
 @ensure_csrf_cookie
+@require_GET
 def staff_seller_review_center(request):
     """Permission-scoped seller application and appeal review queue.
 
@@ -1088,8 +1089,6 @@ def staff_seller_review_center(request):
     })
 
 
-@login_required
-@staff_member_required
 @login_required
 @staff_member_required
 @require_GET
