@@ -70,6 +70,25 @@
       <div class="empty"><strong>No pending inventory requests.</strong><p class="muted">New exceptional seller stock changes will appear here for independent review.</p></div>
     {% endfor %}
   </section>
+  <section aria-label="Recent inventory decisions" class="empty">
+    <h2>Recent approval history</h2>
+    <p class="muted">Latest 50 reviewed requests. Decisions are retained for accountability.</p>
+    {% for item in reviewed_requests %}
+      <article style="border-top:1px solid #e2e8f0;padding:14px 0">
+        <strong>{{ item.product.name }}</strong>
+        <span class="pill" style="{% if item.status == 'approved' %}background:#dcfce7;color:#166534{% else %}background:#fee2e2;color:#991b1b{% endif %}">{{ item.get_status_display }}</span>
+        <div class="meta">
+          {% if item.quantity_delta > 0 %}+{% endif %}{{ item.quantity_delta }} units · {{ item.product.seller.store_name|default:"Enock Shopping" }}<br>
+          Requested by {{ item.actor.get_username }} · Reviewed by {{ item.reviewed_by.get_username|default:"Unavailable" }}<br>
+          Reviewed {{ item.reviewed_at|date:"Y-m-d H:i" }}<br>
+          <strong>Request reason:</strong> {{ item.reason }}<br>
+          <strong>Review note:</strong> {{ item.review_note }}
+        </div>
+      </article>
+    {% empty %}
+      <p class="muted">No decisions have been recorded yet.</p>
+    {% endfor %}
+  </section>
   <footer>ELEVATE TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
 </main>
 <script>
