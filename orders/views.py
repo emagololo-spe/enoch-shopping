@@ -439,8 +439,10 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         reason = str(request.data.get("reason", "")).strip()
         if len(reason) < 5 or len(reason) > 1000:
             return Response({"detail": "Dispute reason must contain 5–1,000 characters."}, status=400)
+        from datetime import timedelta
         dispute = RefundDispute.objects.create(
-            refund_request=refund, customer=request.user, reason=reason
+            refund_request=refund, customer=request.user, reason=reason,
+            response_due_at=timezone.now() + timedelta(hours=72),
         )
         RefundDisputeEvent.objects.create(
             dispute=dispute, from_status="", to_status=RefundDispute.Status.SUBMITTED,
