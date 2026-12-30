@@ -816,3 +816,7 @@ class ETGOperationalIncidentEvent(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValidationError("Operational incident events cannot be deleted.")
+
+
+# Keep governed integration request models in Django's model registry.
+from .request_models import IntegrationRequest, IntegrationRequestEvent  # noqa: E402,F401
