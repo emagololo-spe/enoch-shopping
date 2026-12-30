@@ -53,6 +53,14 @@
       <div class="side-label">WORKSPACE</div>
       <a class="side-link active" href="/"><i class="fa-solid fa-grid-2"></i> Global Overview</a>
       <a class="side-link" href="/marketplace/"><i class="fa-solid fa-store"></i> Enock Shopping</a>
+      {% if request.user.is_staff %}<a class="side-link" href="/business-os/"><i class="fa-solid fa-shield-halved"></i> ETG Command Centre</a>{% endif %}
+      <a class="side-link" href="#finance"><i class="fa-solid fa-wallet"></i> ETG Finance</a>
+      <a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}"><i class="fa-solid fa-truck-fast"></i> ETG Logistics</a>
+      <a class="side-link" href="{% if request.user.is_authenticated %}/support/{% else %}/login/{% endif %}"><i class="fa-solid fa-headset"></i> Customer Care</a>
+      <a class="side-link" href="#tv-radio"><i class="fa-solid fa-tv"></i> Global TV &amp; Radio</a>
+      <a class="side-link" href="/integrations/"><i class="fa-solid fa-globe"></i> Global Connect</a>
+      <a class="side-link" href="/ai/"><i class="fa-solid fa-robot"></i> AI Assistant</a>
+      <a class="side-link" href="/advertising/campaigns/"><i class="fa-solid fa-bullhorn"></i> Marketing</a>
       {% if request.user.is_staff %}
       {% if can_view_health_centre %}<a class="side-link" href="/business-os/health/"><i class="fa-solid fa-heart-pulse"></i> Application Health &amp; Quality</a>{% endif %}
       <a class="side-link" href="/business-os/"><i class="fa-solid fa-building"></i> Business OS</a>
