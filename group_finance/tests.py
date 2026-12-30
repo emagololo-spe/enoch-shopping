@@ -1619,3 +1619,32 @@ class FinanceReviewMalformedInputTests(APITestCase):
                 self.assertFalse(FinanceAuditEvent.objects.filter(
                     entity_type="asset_event", object_id=event.pk
                 ).exists())
+
+
+    def test_malformed_expense_settlement_references_do_not_change_approved_expense(self):
+        response = self.create_expense()
+        expense_id = response.data["id"]
+        self.client.force_authenticate(self.reviewer)
+        approved = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(approved.status_code, 200, approved.data)
+        self.client.force_authenticate(self.payer)
+        endpoint = f"/api/admin/group-finance/expenses/{expense_id}/settle/"
+        for payload in (
+            {"payment_reference": [], "evidence_reference": "RECEIPT-1"},
+            {"payment_reference": "BANK-1", "evidence_reference": ["RECEIPT-1"]},
+            {"payment_reference": None, "evidence_reference": "RECEIPT-1"},
+        ):
+            with self.subTest(payload=payload):
+                result = self.client.post(endpoint, payload, format="json")
+                self.assertEqual(result.status_code, 400, result.data)
+                expense = Expense.objects.get(pk=expense_id)
+                self.assertEqual(expense.status, Expense.Status.APPROVED)
+                self.assertIsNone(expense.paid_by_id)
+                self.assertEqual(expense.payment_reference, "")
+                self.assertEqual(expense.evidence_reference, "")
+                self.assertFalse(FinanceAuditEvent.objects.filter(
+                    entity_type="expense", object_id=expense_id, action="paid"
+                ).exists())
