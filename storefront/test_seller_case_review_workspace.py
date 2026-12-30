@@ -91,6 +91,15 @@ class SellerCaseReviewWorkspaceTests(TestCase):
         self.client.force_login(self.owner)
         self.assertEqual(self.client.get(self.assigned_queue_url).status_code, 403)
 
+    def test_dashboard_shows_investigation_link_only_to_eligible_supervisor(self):
+        self.client.force_login(self.reviewer)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "/business-os/my-seller-investigations/")
+        self.client.force_login(self.unassigned)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertNotContains(response, "/business-os/my-seller-investigations/")
+
     def test_dashboard_links_authorised_investigator_to_assigned_queue(self):
         self.client.force_login(self.reviewer)
         response = self.client.get(reverse("storefront:etg_dashboard"))
