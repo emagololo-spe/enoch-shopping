@@ -188,7 +188,11 @@ class CardProvider:
         self.api_version = os.getenv("STRIPE_API_VERSION", "")
 
     def configured(self):
-        return bool(self.secret_key)
+        if self.secret_key.startswith("sk_test_"):
+            return True
+        if self.secret_key.startswith("sk_live_"):
+            return os.getenv("ETG_LIVE_MONEY_ENABLED", "false").strip().lower() == "true"
+        return False
 
     def create_intent(self, *, amount: Decimal, currency: str, reference: str):
         if not self.configured():
@@ -198,13 +202,20 @@ class CardProvider:
         except ImportError as exc:
             raise ProviderError("The optional Stripe SDK is not installed.") from exc
         stripe.api_key = self.secret_key
-        intent = stripe.PaymentIntent.create(
-            amount=_stripe_minor_units(amount, currency),
-            currency=currency.lower(),
-            automatic_payment_methods={"enabled": True},
-            metadata={"enock_reference": reference},
-            idempotency_key=reference,
-        )
+        try:
+            intent = stripe.PaymentIntent.create(
+                amount=_stripe_minor_units(amount, currency),
+                currency=currency.lower(),
+                automatic_payment_methods={"enabled": True},
+                metadata={"enock_reference": reference},
+                idempotency_key=reference,
+            )
+        except ProviderError:
+            raise
+        except Exception as exc:
+            # A timeout may happen after Stripe accepted the request. The
+            # caller keeps the idempotency reference and blocks blind retries.
+            raise ProviderError("Card processor could not confirm intent creation; manual status review is required.") from exc
         return {
             "reference": intent.id,
             "client_secret": intent.client_secret,
