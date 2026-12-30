@@ -35,26 +35,53 @@ def _json_request(method, url, *, headers=None, payload=None, timeout=30):
 class MTNMoMoProvider:
     name = "mtn_momo"
 
+    SANDBOX_BASE_URL = "https://sandbox.momodeveloper.mtn.com"
+    PRODUCTION_BASE_URL = "https://momoapi.momo.africa"
+
     def __init__(self):
-        self.base_url = os.getenv("MTN_MOMO_BASE_URL", "https://sandbox.momodeveloper.mtn.com").rstrip("/")
+        self.base_url = os.getenv("MTN_MOMO_BASE_URL", self.SANDBOX_BASE_URL).rstrip("/")
         self.subscription_key = os.getenv("MTN_MOMO_SUBSCRIPTION_KEY", "")
+        self.user_id = os.getenv("MTN_MOMO_USER_ID", "")
+        self.credential_token = os.getenv("MTN_MOMO_CREDENTIAL_TOKEN", "")
+        # Legacy API User/API Key credentials are accepted only for sandbox.
         self.api_user = os.getenv("MTN_MOMO_API_USER", "")
         self.api_key = os.getenv("MTN_MOMO_API_KEY", "")
-        self.target_environment = os.getenv("MTN_MOMO_TARGET_ENVIRONMENT", "sandbox")
-        self.currency = os.getenv("MTN_MOMO_CURRENCY", "EUR")
+        self.target_environment = os.getenv("MTN_MOMO_TARGET_ENVIRONMENT", "sandbox").strip().lower()
         self.live_money_enabled = os.getenv("ETG_LIVE_MONEY_ENABLED", "false").strip().lower() == "true"
+        is_sandbox = self.base_url == self.SANDBOX_BASE_URL
+        self.currency = os.getenv(
+            "MTN_MOMO_CURRENCY", "EUR" if is_sandbox else "UGX"
+        ).strip().upper()
+        self.is_sandbox = is_sandbox
 
     def configured(self):
-        credentials_ready = all([self.subscription_key, self.api_user, self.api_key])
-        sandbox_host = "sandbox.momodeveloper.mtn.com"
-        request_host = self.base_url.split("://", 1)[-1].split("/", 1)[0].lower()
-        is_sandbox = request_host == sandbox_host
-        return credentials_ready and (is_sandbox or self.live_money_enabled)
+        if not self.subscription_key or not self.base_url.startswith("https://"):
+            return False
+        if self.is_sandbox:
+            return (
+                self.target_environment == "sandbox"
+                and self.currency == "EUR"
+                and bool(self.api_user and self.api_key)
+            )
+        # Production is restricted to MTN's currently documented One API
+        # endpoint and the new Partner Portal credential pair.
+        return (
+            self.base_url == self.PRODUCTION_BASE_URL
+            and self.live_money_enabled
+            and self.target_environment == "mtnuganda"
+            and self.currency == "UGX"
+            and bool(self.user_id and self.credential_token)
+        )
+
+    def _authorization_credentials(self):
+        if self.is_sandbox:
+            return self.api_user, self.api_key
+        return self.user_id, self.credential_token
 
     def _token(self):
         if not self.configured():
             raise ProviderError("MTN MoMo credentials are not configured.")
-        raw = f"{self.api_user}:{self.api_key}".encode()
+        username, password = self._authorization_credentials()\n        raw = f"{username}:{password}".encode()
         auth = base64.b64encode(raw).decode()
         status, data = _json_request(
             "POST",
@@ -71,6 +98,12 @@ class MTNMoMoProvider:
         return token
 
     def collect(self, *, amount: Decimal, currency: str, phone: str, reference: str):
+        if str(currency or "").upper() != self.currency:
+            raise ProviderError(
+                f"MTN MoMo {self.target_environment} expects {self.currency}; order currency does not match."
+            )
+        if not phone.isdigit() or not 9 <= len(phone) <= 15:
+            raise ProviderError("MTN MoMo requires an international-format phone number using digits only.")
         token = self._token()
         transaction_id = str(uuid.uuid5(uuid.NAMESPACE_URL, reference))
         status, data = _json_request(
@@ -84,7 +117,7 @@ class MTNMoMoProvider:
             },
             payload={
                 "amount": str(amount),
-                "currency": currency or self.currency,
+                "currency": self.currency,
                 "externalId": reference,
                 "payer": {"partyIdType": "MSISDN", "partyId": phone},
                 "payerMessage": f"Enock Shopping Center payment {reference}",
@@ -98,6 +131,8 @@ class MTNMoMoProvider:
         }
 
     def status(self, reference: str):
+        if not reference or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for ch in reference):
+            raise ProviderError("Invalid MTN transaction reference.")
         token = self._token()
         status, data = _json_request(
             "GET",
