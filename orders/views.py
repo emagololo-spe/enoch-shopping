@@ -387,6 +387,21 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         RefundRequestEvent.objects.create(
             refund_request=refund, from_status=previous_status,
             to_status=refund.status, action="staff_review",
-            actor=request.user, note=note or "Refund request approved.",
+            actor=request.user, note=note,
+        )
+        from notifications.services import create_notification
+        if refund.status == RefundRequest.Status.APPROVED:
+            notification_title = "Your refund request was approved"
+            notification_message = f"Your refund request for order item #{refund.order_item_id} was approved and is awaiting provider refund. Finance note: {note}"
+        else:
+            notification_title = "Your refund request was declined"
+            notification_message = f"Your refund request for order item #{refund.order_item_id} was declined. Finance note: {note}"
+        create_notification(
+            refund.customer,
+            notification_title,
+            notification_message[:2000],
+            notification_type="order",
+            related_id=refund.pk,
+            related_type="refund_request",
         )
         return Response(self.get_serializer(refund).data)
