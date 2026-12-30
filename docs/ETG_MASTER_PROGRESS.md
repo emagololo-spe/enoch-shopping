@@ -4771,3 +4771,4 @@ reconciliation and owner approval are complete.
 - Evidence references remain pointers only; no identity-document upload, malware scanning or secure evidence vault is implemented. Exact-head CI must pass before this change is treated as verified.
 
 - Follow-up hardening: private case detail is explicitly protected by login and staff decorators and accepts GET only; non-Group-Owner case links are hidden in the suspended queue. Added tests for anonymous login redirect and POST rejection without changing seller or appeal state.
+- Privacy follow-up: the Shopping viewer queue now displays only the latest verification status/date, not internal verification reasons. A regression test confirms internal notes stay out of the viewer queue; the Group Owner-only case file retains the full decision record.
