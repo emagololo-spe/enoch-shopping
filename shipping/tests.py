@@ -1503,6 +1503,30 @@ class ETGFleetDispatchAssignmentTests(APITestCase):
         self.assertEqual(self.client.get("/api/shipping/shipments/dispatch-board/").status_code, 403)
         self.assertEqual(self.assign().status_code, 403)
 
+    def test_unscoped_staff_cannot_read_group_shipments_or_logistics_summary(self):
+        from django.contrib.auth import get_user_model
+        from orders.models import Order
+        from shipping.models import Shipment
+        unscoped = get_user_model().objects.create_user(
+            username="unscoped-shipment-reader",
+            email="unscoped-shipment-reader@example.test",
+            is_staff=True,
+        )
+        other_customer = get_user_model().objects.create_user(
+            username="other-shipment-customer",
+            email="other-shipment-customer@example.test",
+        )
+        other_order = Order.objects.create(user=other_customer, payment_method="cash_on_delivery")
+        Shipment.objects.create(order=other_order, status=Shipment.Status.PROCESSING)
+        self.client.force_authenticate(unscoped)
+        response = self.client.get("/api/shipping/shipments/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)
+        self.assertEqual(
+            self.client.get("/api/shipping/shipments/operations-summary/").status_code,
+            403,
+        )
+
     def test_dispatch_board_requires_logistics_scope_and_assignment_requires_supervisor(self):
         from django.contrib.auth import get_user_model
         from django.contrib.auth.models import Group
