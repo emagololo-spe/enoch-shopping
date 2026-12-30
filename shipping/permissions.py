@@ -47,11 +47,15 @@ class ETGReturnOperationsPermission(BasePermission):
     message = "Explicit ETG Shopping or Logistics supervisor access is required."
 
     def has_permission(self, request, view):
+        from users.access_control import GLOBAL_ADMIN_GROUP, division_group_name
         user = request.user
-        return bool(
-            user and user.is_authenticated and user.is_active and user.is_staff
-            and (
-                has_division_access(user, "shopping", "supervisor")
-                or has_division_access(user, "logistics", "supervisor")
-            )
+        if not (user and user.is_authenticated and user.is_active and user.is_staff):
+            return False
+        # Superuser status alone is not an operational assignment. Return custody
+        # requires an explicit Shopping/Logistics supervisor or global-admin grant.
+        allowed_groups = (
+            division_group_name("shopping", "supervisor"),
+            division_group_name("logistics", "supervisor"),
+            GLOBAL_ADMIN_GROUP,
         )
+        return user.groups.filter(name__in=allowed_groups).exists()
