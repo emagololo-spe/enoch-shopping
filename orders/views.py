@@ -80,6 +80,9 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         currency = None
         subtotal = Decimal("0.00")
         prepared = []
+        # Combine duplicate cart lines before checking inventory. Otherwise two
+        # separate lines can each pass against the same unchanged stock balance.
+        quantities_by_product = {}
         for raw in items:
             if not isinstance(raw, dict):
                 return Response({"detail": "Each cart item must be an object."}, status=400)
@@ -87,21 +90,30 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                 product_id, quantity = int(raw.get("product_id")), int(raw.get("quantity", 1))
             except (TypeError, ValueError):
                 return Response({"detail": "Invalid cart item."}, status=400)
-            if quantity < 1:
-                return Response({"detail": "Quantity must be at least 1."}, status=400)
+            if product_id < 1 or quantity < 1:
+                return Response({"detail": "Product IDs and quantities must be positive integers."}, status=400)
+            quantities_by_product[product_id] = quantities_by_product.get(product_id, 0) + quantity
+
+        # Lock product rows in ascending primary-key order to reduce deadlock
+        # risk when concurrent carts contain overlapping products in different
+        # client-supplied orders.
+        locked_products = {}
+        for product_id in sorted(quantities_by_product):
             try:
                 product = Product.objects.select_for_update().select_related("seller").get(
                     pk=product_id, status=Product.Status.ACTIVE
                 )
             except Product.DoesNotExist:
                 return Response({"detail": f"Product {product_id} is unavailable."}, status=400)
+            quantity = quantities_by_product[product_id]
             if product.stock_quantity < quantity:
-                return Response({"detail": f"Not enough stock for {product.name}."}, status=400)
+                return Response({"detail": f"Not enough stock for {product.name}. Available: {product.stock_quantity}."}, status=400)
             if currency and product.currency != currency:
                 return Response({"detail": "All checkout items must use the same currency."}, status=400)
             currency = product.currency
             subtotal += product.price * quantity
             prepared.append((product, quantity))
+            locked_products[product_id] = product
 
         # Each marketplace seller needs exactly one accepted delivery price.
         # GPS road-route quotes and accepted manual assessments may be mixed
