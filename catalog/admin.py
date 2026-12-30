@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 
 from users.access_control import has_division_access
 
-from .models import Category, InventoryAdjustmentRequest, Product, StockMovement
+from .models import Category, InventoryAdjustmentRequest, InventoryCountSubmission, Product, StockMovement
 
 
 @admin.register(Category)
@@ -113,6 +113,40 @@ class InventoryAdjustmentRequestAdmin(admin.ModelAdmin):
     search_fields = ("product__name", "actor__username", "reason")
     readonly_fields = (
         "product", "actor", "quantity_delta", "reason", "idempotency_key",
+        "status", "reviewed_by", "review_note", "reviewed_at", "created_at",
+    )
+    ordering = ("-created_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return bool(request.method in ("GET", "HEAD", "OPTIONS") and (
+            request.user.is_superuser
+            or has_division_access(request.user, "shopping", "viewer")
+        ))
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user.is_superuser or has_division_access(
+            request.user, "shopping", "viewer"
+        ))
+
+
+@admin.register(InventoryCountSubmission)
+class InventoryCountSubmissionAdmin(admin.ModelAdmin):
+    list_display = (
+        "product", "actor", "system_available_quantity",
+        "counted_available_quantity", "variance", "status",
+        "reviewed_by", "created_at", "reviewed_at",
+    )
+    list_filter = ("status", "created_at")
+    search_fields = ("product__name", "product__sku", "actor__username", "reason")
+    readonly_fields = (
+        "product", "actor", "system_available_quantity",
+        "counted_available_quantity", "variance", "reason", "idempotency_key",
         "status", "reviewed_by", "review_note", "reviewed_at", "created_at",
     )
     ordering = ("-created_at",)
