@@ -73,7 +73,7 @@ def confirm_verified_order_payment(*, payment, order, actor, provider_result):
         if isinstance(provider_result, dict) else "verified"
     )
     payment.metadata = {
-        **(payment.metadata or {}),
+        "external_id": (payment.metadata or {}).get("external_id", ""),
         "verified_provider_status": {"status": safe_status},
     }
     payment.save(update_fields=["status", "metadata", "updated_at"])
