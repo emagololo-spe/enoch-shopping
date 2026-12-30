@@ -804,8 +804,11 @@ class PayrollLine(models.Model):
         ]
 
     def clean(self):
-        if self.employee_id and (not self.employee.is_staff or self.employee.is_superuser):
-            raise ValidationError("Payroll lines can only be created for ETG staff.")
+        if self.employee_id and (
+            not self.employee.is_staff or self.employee.is_superuser
+            or (self._state.adding and not self.employee.is_active)
+        ):
+            raise ValidationError("New payroll lines can only be created for active ETG staff.")
         if self.net_amount != self.gross_amount - self.deductions:
             raise ValidationError("Net salary must equal gross salary less deductions.")
         if self.run_id and self.currency != self.run.currency:
