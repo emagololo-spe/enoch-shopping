@@ -5208,3 +5208,18 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Current limitation: low-stock threshold is fixed at five; seller-configurable thresholds, scheduled stock checks, notification preferences and supervisor review queue are not yet implemented. The history endpoint currently returns only the latest 50 movements per product.
 - CI is running for the latest commits; do not consider this feature validated until the exact branch-head workflow passes. Browser QA and PostgreSQL concurrency tests remain outstanding.
 - No production deployment, production migration, payment activation or live-data changes were performed.
+
+
+## Supervisor approval for exceptional seller inventory adjustments — 2026-12-30
+
+- Added `InventoryAdjustmentRequest` and migration `catalog.0005_inventoryadjustmentrequest`.
+- Seller adjustments with an absolute quantity change of 50 units or more are registered as pending requests; the product stock balance is not changed at submission. Smaller adjustments continue through the immediate stock-movement transaction.
+- Added Shopping supervisor-only queue/review API:
+  - `GET /api/catalog/inventory/adjustment-requests/` lists up to 100 pending requests.
+  - `POST /api/catalog/inventory/adjustment-requests/<id>/review/` accepts approve/reject and a required 5–500 character note.
+- Generic `is_staff` does not grant access; reviewer must hold Shopping supervisor scope (or Group Owner authority through the central access policy). A requester cannot review their own request. Review is one-way; already reviewed requests cannot be reviewed again.
+- Approval re-locks the product, rechecks that stock will remain non-negative, updates the product and creates the immutable stock movement in one transaction. Rejection leaves stock unchanged. Seller receives an in-app notification of submission and final review.
+- Seller dashboard now distinguishes HTTP 202 pending-review responses from completed adjustments and explicitly tells the seller that stock has not changed yet.
+- The threshold of 50 units is a conservative first policy, not dynamically configured. It applies to both positive and negative adjustments. The current queue is API-only; a supervisor dashboard UI, request cancellation, richer evidence attachments, policy configuration and PostgreSQL concurrency tests remain outstanding.
+- Added regression tests for immediate changes below the threshold, pending large changes, idempotent pending retries, supervisor approval/rejection, generic-staff denial and maker/checker separation.
+- CI is not yet confirmed green for the latest branch head. No production migration or deployment has been performed.
