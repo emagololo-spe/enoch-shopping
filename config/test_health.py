@@ -146,7 +146,16 @@ class ETGHealthCentreTests(TestCase):
         from config.health import _configuration_status
         from unittest.mock import patch
         with patch.dict("os.environ", {"ETG_LIVE_MONEY_ENABLED": "false"}, clear=False):
-            checks = {item["label"]: item for item in _configuration_status()}
+            with patch.multiple(
+                "config.health.settings",
+                EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+                EMAIL_HOST="",
+                DEFAULT_FROM_EMAIL="",
+                ETG_SMS_BACKEND="",
+                ETG_MEDIA_STORAGE_ENABLED=False,
+                ETG_TRADE_STORAGE_ENABLED=False,
+            ):
+                checks = {item["label"]: item for item in _configuration_status()}
         self.assertEqual(checks["Live money safety switch"]["status"], "ok")
         self.assertEqual(checks["SMS verification delivery"]["status"], "attention")
         self.assertEqual(checks["Customer media storage and scanning"]["status"], "attention")
