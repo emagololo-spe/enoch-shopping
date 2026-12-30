@@ -1,5 +1,57 @@
 {% extends 'storefront/base.html' %}
-{% block title %}Seller Centre — Enock Shopping{% endblock %}
+{% block title %}Seller Centre — Enock Shopping<script>
+(function () {
+  const forms = document.querySelectorAll(".seller-inventory-adjust-form");
+  const status = document.getElementById("seller-inventory-result");
+  if (!forms.length || !status) return;
+  function newIdempotencyKey() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    if (!window.crypto || !window.crypto.getRandomValues) return null;
+    window.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+    return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+  }
+  forms.forEach(form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const button = form.querySelector('button[type="submit"]');
+    const data = new FormData(form);
+    const quantity = Number(data.get("quantity"));
+    const direction = Number(data.get("direction"));
+    const reason = String(data.get("reason") || "").trim();
+    const key = newIdempotencyKey();
+    if (!key) {
+      status.textContent = "This browser cannot create a secure request identifier. Update your browser and try again.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Saving inventory adjustment…";
+    try {
+      const response = await fetch("/api/catalog/products/" + encodeURIComponent(form.dataset.productId) + "/inventory/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": String(data.get("csrfmiddlewaretoken") || ""),
+          "Idempotency-Key": key
+        },
+        body: JSON.stringify({quantity_delta: quantity * direction, reason})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Inventory adjustment failed.");
+      status.textContent = "Stock updated successfully. Previous: " + payload.quantity_before + "; new available stock: " + payload.quantity_after + ". Refreshing…";
+      window.setTimeout(() => window.location.reload(), 900);
+    } catch (error) {
+      status.textContent = error.message || "Unable to update stock.";
+      button.disabled = false;
+    }
+  }));
+})();
+</script>
+{% endblock %}
 {% block content %}
 <section class="seller-dashboard-page">
 <header class="seller-dashboard-hero"><div><span class="eyebrow">ENOCK SHOPPING SELLER CENTRE</span><h1>{{ seller.store_name }}</h1><p>Private store overview. Financial figures come from commission snapshots and recorded payout entries.</p><div class="seller-hero-actions"><a class="btn-primary" href="{% url 'storefront:seller_products' %}">Manage products</a><a class="btn-secondary" href="{% url 'storefront:seller_orders' %}">View orders</a><a class="btn-secondary" href="{% url 'storefront:seller_account_status' %}">Account status &amp; appeals</a></div></div></header>
@@ -8,6 +60,34 @@
 <article class="seller-stat-card"><div><span class="stat-label">Orders</span><strong>{{ order_count }}</strong><small>{{ pending_order_count }} pending</small></div></article>
 <article class="seller-stat-card"><div><span class="stat-label">Commission entries</span><strong>{{ commission_pending_count|add:commission_approved_count }}</strong><small>{{ commission_pending_count }} pending · {{ commission_approved_count }} approved</small></div></article>
 </div>
+<section class="seller-panel" id="seller-inventory">
+<div class="panel-heading"><div><span class="panel-eyebrow">STOCK CONTROL</span><h2>Inventory overview</h2></div><span class="small text-muted">Showing up to 50 of {{ inventory_product_total }} products</span></div>
+<p>Stock shown here is the current sellable quantity after checkout reservations. Adjust only for verified physical stock counts or supplier changes. Every adjustment is recorded.</p>
+{% if inventory_products %}
+<div class="table-responsive"><table class="table align-middle">
+<thead><tr><th>Product</th><th>Available stock</th><th>Stock status</th><th>Adjust stock</th></tr></thead>
+<tbody>
+{% for product in inventory_products %}
+<tr>
+<td><strong>{{ product.name }}</strong><br><small class="text-muted">SKU: {{ product.sku }}</small></td>
+<td><strong>{{ product.stock_quantity }}</strong></td>
+<td>{% if product.stock_quantity <= 5 %}<span class="badge bg-warning text-dark">Low stock</span>{% else %}<span class="badge bg-success">In stock</span>{% endif %}</td>
+<td>
+<form class="seller-inventory-adjust-form d-flex flex-wrap gap-2" data-product-id="{{ product.id }}">
+{% csrf_token %}
+<input class="form-control form-control-sm" style="max-width:100px" type="number" name="quantity" min="1" max="100000" step="1" value="1" aria-label="Quantity adjustment for {{ product.name }}" required>
+<select class="form-select form-select-sm" style="max-width:120px" name="direction" aria-label="Adjustment direction for {{ product.name }}"><option value="1">Add stock</option><option value="-1">Remove stock</option></select>
+<input class="form-control form-control-sm" style="min-width:150px;max-width:220px" type="text" name="reason" minlength="5" maxlength="300" placeholder="Reason (required)" aria-label="Reason for {{ product.name }} adjustment" required>
+<button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
+</form>
+</td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+<p id="seller-inventory-result" class="small mb-0" role="status" aria-live="polite"></p>
+{% else %}<p>You have no products to manage yet. Add a product to start tracking inventory.</p>{% endif %}
+</section>
+
 <section class="seller-panel"><div class="panel-heading"><div><span class="panel-eyebrow">FINANCIAL PERFORMANCE</span><h2>Sales and commission ledger</h2></div></div><p>Amounts are grouped by currency. Adjusted seller net subtracts provider-confirmed refund reversals; it is not proof of cash received.</p>
 {% if performance_rows %}<div class="table-responsive"><table class="table"><thead><tr><th>Currency</th><th>Orders</th><th>Gross sales</th><th>Commission</th><th>Refunded gross</th><th>Adjusted seller net</th></tr></thead><tbody>{% for row in performance_rows %}<tr><td>{{ row.currency }}</td><td>{{ row.order_count }}</td><td>{{ row.gross|floatformat:2 }}</td><td>{{ row.commission|floatformat:2 }}</td><td>{{ row.refunded_gross|floatformat:2 }}</td><td>{{ row.seller_net|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No commission snapshots have been recorded for your store yet.</p>{% endif %}</section>
 
