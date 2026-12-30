@@ -54,6 +54,9 @@
     <a class="btn" href="{% url 'advertising_media_access_audit' %}">Open advertising media access audit</a>
     <a class="btn" href="{% url 'storefront:staff_ledger_reconciliation_center' %}">Open ledger reconciliation &amp; audit centre</a>
     <a class="btn" href="{% url 'storefront:staff_product_moderation' %}">Open product moderation queue</a>
+    {% if can_review_inventory %}
+      <a class="btn" href="{% url 'storefront:staff_inventory_approval_center' %}">Open inventory approval centre</a>
+    {% endif %}
     {% if perms.group_finance.add_businessdivision or perms.group_finance.change_businessdivision %}
       <a class="btn" href="/admin/group_finance/businessdivision/">Manage division records</a>
     {% endif %}
