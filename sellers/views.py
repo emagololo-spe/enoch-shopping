@@ -1,5 +1,6 @@
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from django.db.models import F, Q, Sum
 from django.utils import timezone
 from rest_framework import permissions, viewsets
@@ -10,7 +11,7 @@ from rest_framework.response import Response
 from catalog.models import Product
 from orders.models import Order, OrderItem
 
-from .models import SellerProfile
+from .models import SellerAppeal, SellerAppealEvent, SellerProfile, SellerVerificationEvent
 from .permissions import SellerOwnerOrReadOnly
 from .serializers import SellerProfileSerializer
 from users.access_control import has_division_access
@@ -99,6 +100,126 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
             "verified_at": seller.store_location_verified_at,
             "detail": "Seller collection point verified. A later location edit will require verification again.",
         })
+
+
+    @action(detail=True, methods=["post"], url_path="submit-appeal")
+    def submit_appeal(self, request, pk=None):
+        seller = self.get_object()
+        if seller.user_id != request.user.id:
+            return Response({"detail": "Only this seller can submit an appeal."}, status=403)
+        if seller.status != SellerProfile.Status.SUSPENDED:
+            return Response({"detail": "Appeals are available for suspended seller accounts."}, status=400)
+        reason = request.data.get("reason")
+        evidence_reference = request.data.get("evidence_reference", "")
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 1500:
+            return Response({"detail": "Provide an appeal reason of up to 1500 characters."}, status=400)
+        if not isinstance(evidence_reference, str) or len(evidence_reference) > 180:
+            return Response({"detail": "Evidence reference must be text up to 180 characters."}, status=400)
+        try:
+            appeal = SellerAppeal.objects.create(
+                seller=seller, submitted_by=request.user,
+                reason=reason.strip(), evidence_reference=evidence_reference.strip(),
+            )
+        except Exception as exc:
+            from django.db import IntegrityError
+            if isinstance(exc, IntegrityError):
+                return Response({"detail": "An appeal is already open for this seller."}, status=409)
+            raise
+        SellerAppealEvent.objects.create(
+            appeal=appeal, actor=request.user, previous_status="",
+            new_status=appeal.status, note="Seller submitted an appeal.",
+        )
+        return Response({
+            "id": appeal.pk, "status": appeal.status,
+            "created_at": appeal.created_at,
+            "detail": "Your appeal has been submitted for independent review.",
+        }, status=201)
+
+    @action(detail=True, methods=["get"], url_path="appeals")
+    def appeals(self, request, pk=None):
+        seller = self.get_object()
+        if seller.user_id != request.user.id and not request.user.is_superuser:
+            return Response({"detail": "Appeal details are private to the seller and Group Owner."}, status=403)
+        return Response([{
+            "id": appeal.pk, "status": appeal.status,
+            "reason": appeal.reason if appeal.submitted_by_id == request.user.id or request.user.is_superuser else "",
+            "decision_note": appeal.decision_note,
+            "created_at": appeal.created_at, "reviewed_at": appeal.reviewed_at,
+        } for appeal in seller.appeals.all()])
+
+    @action(detail=True, methods=["post"], url_path="review-appeal")
+    def review_appeal(self, request, pk=None):
+        if not request.user.is_superuser:
+            return Response({"detail": "Only the Group Owner can decide seller appeals."}, status=403)
+        seller = self.get_object()
+        appeal_id = request.data.get("appeal_id")
+        outcome = request.data.get("outcome")
+        note = request.data.get("note")
+        if outcome not in {
+            SellerAppeal.Status.IN_REVIEW, SellerAppeal.Status.UPHELD,
+            SellerAppeal.Status.REINSTATED, SellerAppeal.Status.CLOSED,
+        }:
+            return Response({"detail": "Unsupported appeal outcome."}, status=400)
+        if not isinstance(note, str) or not note.strip() or len(note) > 1500:
+            return Response({"detail": "A written review finding of up to 1500 characters is required."}, status=400)
+        with transaction.atomic():
+            appeal = SellerAppeal.objects.select_for_update().filter(
+                pk=appeal_id, seller=seller
+            ).first()
+            if appeal is None:
+                return Response({"detail": "Appeal not found."}, status=404)
+            if appeal.status not in {SellerAppeal.Status.SUBMITTED, SellerAppeal.Status.IN_REVIEW}:
+                return Response({"detail": "This appeal has already been decided."}, status=409)
+            previous = appeal.status
+            appeal.status = outcome
+            appeal.reviewer = request.user
+            appeal.decision_note = note.strip()
+            appeal.reviewed_at = timezone.now()
+            appeal.save(update_fields=[
+                "status", "reviewer", "decision_note", "reviewed_at",
+            ])
+            if outcome == SellerAppeal.Status.REINSTATED:
+                seller.status = SellerProfile.Status.VERIFIED
+                seller.save(update_fields=["status", "updated_at"])
+            SellerAppealEvent.objects.create(
+                appeal=appeal, actor=request.user, previous_status=previous,
+                new_status=outcome, note=note.strip(),
+            )
+        return Response({"id": appeal.pk, "status": appeal.status})
+
+    @action(detail=True, methods=["post"], url_path="verify-seller")
+    def verify_seller(self, request, pk=None):
+        if not request.user.is_superuser:
+            return Response({"detail": "Only the Group Owner can verify seller applications."}, status=403)
+        seller = self.get_object()
+        if seller.status != SellerProfile.Status.PENDING:
+            return Response({"detail": "Only pending seller applications can be verified."}, status=409)
+        reason = request.data.get("reason")
+        evidence_reference = request.data.get("evidence_reference")
+        checks = {
+            "identity_checked": request.data.get("identity_checked") is True,
+            "business_checked": request.data.get("business_checked") is True,
+            "contact_checked": request.data.get("contact_checked") is True,
+            "location_checked": request.data.get("location_checked") is True,
+        }
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 1000:
+            return Response({"detail": "A verification decision reason is required."}, status=400)
+        if not isinstance(evidence_reference, str) or not evidence_reference.strip() or len(evidence_reference) > 180:
+            return Response({"detail": "A non-sensitive evidence reference is required."}, status=400)
+        if not all(checks.values()):
+            return Response({"detail": "Identity, business, contact and location checks must all be confirmed before verification."}, status=400)
+        with transaction.atomic():
+            seller = SellerProfile.objects.select_for_update().get(pk=seller.pk)
+            if seller.status != SellerProfile.Status.PENDING:
+                return Response({"detail": "Seller status changed; refresh and review again."}, status=409)
+            seller.status = SellerProfile.Status.VERIFIED
+            seller.save(update_fields=["status", "updated_at"])
+            SellerVerificationEvent.objects.create(
+                seller=seller, actor=request.user, previous_status=SellerProfile.Status.PENDING,
+                new_status=SellerProfile.Status.VERIFIED, reason=reason.strip(),
+                evidence_reference=evidence_reference.strip(), **checks,
+            )
+        return Response({"seller_id": seller.pk, "status": seller.status, "detail": "Seller verification recorded."})
 
     @action(detail=False, methods=["get"], url_path="dashboard")
     def dashboard(self, request):
