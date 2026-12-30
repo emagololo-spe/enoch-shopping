@@ -325,6 +325,20 @@ def provider_webhook(request, provider):
     event_data = event.to_dict_recursive() if hasattr(event, "to_dict_recursive") else event
     if not isinstance(event_data, dict):
         return Response({"detail": "Stripe webhook event is malformed."}, status=status.HTTP_400_BAD_REQUEST)
+    stripe_secret_key = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    if not (stripe_secret_key.startswith("sk_test_") or stripe_secret_key.startswith("sk_live_")):
+        return Response(
+            {"detail": "Stripe API environment is not configured for webhook verification."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    expected_live_mode = stripe_secret_key.startswith("sk_live_")
+    event_live_mode = event_data.get("livemode")
+    if not isinstance(event_live_mode, bool) or event_live_mode != expected_live_mode:
+        return Response(
+            {"detail": "Stripe event mode does not match the configured API environment."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     event_id = str(event_data.get("id") or "")
     event_type = str(event_data.get("type") or "")
     intent = ((event_data.get("data") or {}).get("object") or {})
