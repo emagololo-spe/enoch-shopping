@@ -111,3 +111,5 @@ class NotificationServiceTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Notifications")
         self.assertContains(response, "Mark all as read")
+        self.assertContains(response, "unreadNotificationTotal")
+        self.assertContains(response, "ENOCK SHOPPING")
