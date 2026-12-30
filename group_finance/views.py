@@ -224,6 +224,16 @@ class FinanceOperationsQueueView(StaffAPIView):
                 "amount": format(item.requested_amount, ".2f"),
                 "currency": item.order_item.order.currency,
                 "status": item.status,
+                "provider_refund_confirmed": item.status == RefundRequest.Status.REFUNDED,
+                "settlement_stage": (
+                    "provider_confirmed"
+                    if item.status == RefundRequest.Status.REFUNDED
+                    else "awaiting_provider_refund"
+                    if item.status == RefundRequest.Status.APPROVED
+                    else "finance_review_required"
+                    if item.status == RefundRequest.Status.PENDING
+                    else "closed_without_refund"
+                ),
                 "reason": item.reason,
                 "review_note": item.review_note,
                 "reviewed_by": item.reviewed_by.username if item.reviewed_by_id else None,
@@ -299,6 +309,7 @@ class FinanceOperationsQueueView(StaffAPIView):
             "safety_notes": [
                 "This endpoint is read-only; review and settlement actions remain in their separately permissioned workflows.",
                 "Refund approval is not a provider-confirmed refund, and payout approval is not proof of payment.",
+                "provider_refund_confirmed is true only for a refund record explicitly moved to the provider-confirmed refunded state; this read-only queue cannot perform a refund or mark one paid.",
                 "Payout destination references and payment credentials are intentionally excluded.",
                 "Amounts are grouped by currency and are never added across currencies.",
             ],
