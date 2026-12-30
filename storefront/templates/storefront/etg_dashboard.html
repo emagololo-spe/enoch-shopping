@@ -59,6 +59,7 @@
       <a class="side-link" href="/business-os/tasks/"><i class="fa-solid fa-list-check"></i> Staff Tasks</a>
       <a class="side-link" href="/business-os/objectives/"><i class="fa-solid fa-bullseye"></i> Strategic Objectives</a>
       <a class="side-link" href="/business-os/integration-requests/"><i class="fa-solid fa-plug"></i> Integration Requests</a>
+      {% if can_review_seller_cases %}<a class="side-link" href="/business-os/my-seller-investigations/"><i class="fa-solid fa-clipboard-check"></i> My Seller Investigations</a>{% endif %}
       <a class="side-link" href="/business-os/people/"><i class="fa-solid fa-calendar-check"></i> Attendance &amp; Leave</a>
       {% if request.user.is_superuser %}<a class="side-link" href="/business-os/performance/"><i class="fa-solid fa-chart-column"></i> Staff Performance Reports</a>{% endif %}
       <a class="side-link" href="/business-os/financial-control/"><i class="fa-solid fa-chart-line"></i> ETG Financial Control</a>
