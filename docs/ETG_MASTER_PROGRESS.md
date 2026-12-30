@@ -5126,3 +5126,12 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Added a regression test that advances a shipment through preparation, pickup, transit and out-for-delivery and checks the four customer notifications and absence of internal address/notes.
 - Seller item preparation already sends separate customer order notifications for accepted, preparing, ready and handed-over states; this change connects the Logistics shipment milestones to the same customer notification experience without allowing seller updates to advance the shipment or mark the order delivered.
 - Tests and CI must still run on the final branch head. This creates in-app notifications only; email/SMS/push delivery channels require separately configured and tested providers. No production deployment, migration or real-money transfer was performed.
+
+
+## Customer notification centre improvements — 2026-12-30
+
+- Added authenticated `GET /api/notifications/unread-count/`, scoped to the signed-in user's notifications. The storefront header now displays a compact unread badge and accessible count label; if the endpoint fails, navigation remains usable and no count is fabricated.
+- Notification API serializer now returns a `target_url` only when the related order belongs to the notification recipient. Shipment notifications resolve through the shipment's order and verify `order__user`; unknown, deleted or non-owned records return no destination.
+- Notification centre now displays an unread total, disables Mark all as read when there is nothing unread, and provides a safe View order link for eligible order/shipment updates. Mark-as-read remains recipient-scoped and updates the existing legacy/current read flags.
+- Added API tests for unread count scoping and absent target links for unknown related records. Existing list and mutation APIs remain authenticated; clients still cannot create their own notifications.
+- UI uses same-origin requests, escaped dynamic text and server-generated internal destinations. No email/SMS/push integration or continuous polling was added; the badge refreshes on page load. Full CI and browser/device QA remain outstanding. No production migration, deployment or real-money action was performed.
