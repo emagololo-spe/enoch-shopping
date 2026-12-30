@@ -39,6 +39,13 @@
 <input class="form-control form-control-sm" id="low-threshold-{{ product.id }}" style="max-width:95px" type="number" name="low_stock_threshold" min="0" max="100000" step="1" value="{{ product.low_stock_threshold }}" required>
 <button class="btn btn-sm btn-outline-secondary" type="submit">Save alert level</button>
 </form>
+<form class="seller-inventory-count-form d-flex flex-wrap align-items-center gap-2 mt-2" data-product-id="{{ product.id }}">
+{% csrf_token %}
+<label class="small mb-0" for="count-{{ product.id }}">Physical count:</label>
+<input class="form-control form-control-sm" id="count-{{ product.id }}" style="max-width:110px" type="number" name="counted_available_quantity" min="0" max="100000" step="1" placeholder="Units" required>
+<input class="form-control form-control-sm" style="min-width:150px;max-width:220px" type="text" name="reason" minlength="5" maxlength="500" placeholder="Count evidence / reason" required>
+<button class="btn btn-sm btn-outline-primary" type="submit">Submit count for review</button>
+</form>
 </td>
 </tr>
 {% endfor %}
@@ -179,6 +186,33 @@
       window.setTimeout(() => window.location.reload(), 700);
     } catch (error) {
       status.textContent = error.message || "Could not save alert level.";
+      button.disabled = false;
+    }
+  }));
+  document.querySelectorAll(".seller-inventory-count-form").forEach(form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const button = form.querySelector('button[type="submit"]');
+    const data = new FormData(form);
+    const quantity = Number(data.get("counted_available_quantity"));
+    const reason = String(data.get("reason") || "").trim();
+    const key = newIdempotencyKey();
+    if (!key) { status.textContent = "Secure request identifier unavailable in this browser."; return; }
+    button.disabled = true;
+    status.textContent = "Submitting count evidence for independent review…";
+    try {
+      const response = await fetch("/api/catalog/products/" + encodeURIComponent(form.dataset.productId) + "/inventory/count/", {
+        method: "POST", credentials: "same-origin",
+        headers: {"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":String(data.get("csrfmiddlewaretoken") || ""),"Idempotency-Key":key},
+        body: JSON.stringify({counted_available_quantity:quantity,reason})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Count submission failed.");
+      status.textContent = "Count #" + payload.count_id + " submitted for supervisor review. Stock has not changed.";
+      button.disabled = false;
+      form.reset();
+    } catch (error) {
+      status.textContent = error.message || "Unable to submit count.";
       button.disabled = false;
     }
   }));
