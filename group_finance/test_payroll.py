@@ -244,6 +244,50 @@ class ETGPayrollWorkflowTests(APITestCase):
         run.refresh_from_db()
         self.assertEqual(run.status, PayrollRun.Status.APPROVED)
 
+    def test_inactive_staff_cannot_use_payroll_services(self):
+        from .payroll import (
+            approve_payroll_run, approve_staff_compensation,
+            create_payroll_run, deactivate_staff_compensation,
+            settle_payroll_line,
+        )
+
+        inactive_actor = User.objects.create_user(
+            username="inactive-finance-actor",
+            email="inactive-finance-actor@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+            is_active=False,
+        )
+        run_count_before = PayrollRun.objects.count()
+
+        calls = [
+            lambda: approve_staff_compensation(999999, inactive_actor),
+            lambda: create_payroll_run(
+                period_start=date(2026, 12, 1),
+                period_end=date(2026, 12, 31),
+                pay_date=date(2027, 1, 5),
+                currency="UGX",
+                actor=inactive_actor,
+            ),
+            lambda: approve_payroll_run(999999, inactive_actor),
+            lambda: settle_payroll_line(
+                line_id=999999,
+                actor=inactive_actor,
+                payment_reference="PAYMENT-001",
+                evidence_reference="EVIDENCE-001",
+            ),
+            lambda: deactivate_staff_compensation(999999, inactive_actor),
+        ]
+        for action in calls:
+            with self.subTest(action=action):
+                with self.assertRaisesMessage(
+                    ValidationError,
+                    "Only an active authenticated ETG staff member can perform payroll actions.",
+                ):
+                    action()
+
+        self.assertEqual(PayrollRun.objects.count(), run_count_before)
+
     def test_creator_cannot_approve_own_salary_terms(self):
         from .payroll import approve_staff_compensation
         item = self._create_compensation()
