@@ -7,7 +7,9 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from integrations.general_media_storage import GeneralMediaStorageError
 from integrations.models import GeneralMediaAsset
+from notifications.models import Notification
 from sellers.evidence import open_seller_case_evidence
 from sellers.evidence_upload import store_seller_case_evidence
 from sellers.models import (
@@ -64,6 +66,9 @@ class SellerCaseEvidenceTests(TestCase):
         self.assertEqual(evidence.asset.content_type, "application/pdf")
         self.client_s3.put_object.assert_called_once()
         self.assertEqual(evidence.events.count(), 1)
+        self.assertTrue(Notification.objects.filter(
+            user=self.owner, title="Seller appeal evidence uploaded"
+        ).exists())
 
     @override_settings(
         ETG_MEDIA_STORAGE_ENABLED=True,
@@ -73,7 +78,7 @@ class SellerCaseEvidenceTests(TestCase):
     @patch("integrations.general_media_storage.verify_general_media_storage", return_value={"ready": True})
     def test_oversized_evidence_is_rejected(self, verify):
         upload = SimpleUploadedFile("proof.pdf", self.pdf, content_type="application/pdf")
-        with self.assertRaises(Exception):
+        with self.assertRaises(GeneralMediaStorageError):
             store_seller_case_evidence(
                 upload, seller=self.seller, appeal=self.appeal,
                 actor=self.seller_user, evidence_type="business", client=self.client_s3,
