@@ -91,7 +91,11 @@ class MTNMoMoProvider:
                 "payeeNote": f"Order payment {reference}",
             },
         )
-        return {"reference": transaction_id, "provider_response": data, "http_status": status}
+        return {
+            "reference": transaction_id,
+            "provider_status": str(data.get("status") or "PENDING")[:40],
+            "http_status": status,
+        }
 
     def status(self, reference: str):
         token = self._token()
@@ -135,6 +139,42 @@ class AirtelMoneyProvider:
         )
 
 
+_STRIPE_ZERO_DECIMAL_CURRENCIES = {
+    "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA",
+    "PYG", "RWF", "VND", "VUV", "XAF", "XOF", "XPF",
+}
+
+
+def _stripe_currency_exponent(currency):
+    code = str(currency).upper()
+    # Stripe retains a two-decimal representation for UGX for backwards
+    # compatibility, and requires amounts to be whole shillings.
+    if code == "UGX":
+        return 2
+    return 0 if code in _STRIPE_ZERO_DECIMAL_CURRENCIES else 2
+
+
+def _stripe_minor_units(amount, currency):
+    value = Decimal(str(amount))
+    if not value.is_finite() or value <= 0:
+        raise ProviderError("Card payment amount must be a positive finite value.")
+    exponent = _stripe_currency_exponent(currency)
+    minor = value * (Decimal(10) ** exponent)
+    if minor != minor.to_integral_value():
+        raise ProviderError("Card payment amount has unsupported fractional currency precision.")
+    if currency.upper() == "UGX" and value != value.to_integral_value():
+        raise ProviderError("Stripe requires UGX card amounts to be whole shillings.")
+    minor_int = int(minor)
+    if minor_int > 99_999_999:
+        raise ProviderError("Card payment amount exceeds the supported processor limit.")
+    return minor_int
+
+
+def _stripe_major_units(amount, currency):
+    exponent = _stripe_currency_exponent(currency)
+    return str(Decimal(int(amount)) / (Decimal(10) ** exponent))
+
+
 class CardProvider:
     """Stripe-compatible card architecture.
 
@@ -159,7 +199,7 @@ class CardProvider:
             raise ProviderError("The optional Stripe SDK is not installed.") from exc
         stripe.api_key = self.secret_key
         intent = stripe.PaymentIntent.create(
-            amount=int(Decimal(amount) * 100),
+            amount=_stripe_minor_units(amount, currency),
             currency=currency.lower(),
             automatic_payment_methods={"enabled": True},
             metadata={"enock_reference": reference},
@@ -168,7 +208,36 @@ class CardProvider:
         return {
             "reference": intent.id,
             "client_secret": intent.client_secret,
-            "provider_response": intent.to_dict_recursive(),
+        }
+
+    def status(self, reference: str):
+        if not self.configured():
+            raise ProviderError("Card processor credentials are not configured.")
+        try:
+            import stripe
+        except ImportError as exc:
+            raise ProviderError("The optional Stripe SDK is not installed.") from exc
+        stripe.api_key = self.secret_key
+        try:
+            intent = stripe.PaymentIntent.retrieve(reference)
+        except Exception as exc:
+            raise ProviderError("Card processor status could not be retrieved.") from exc
+        metadata = getattr(intent, "metadata", {}) or {}
+        currency = str(getattr(intent, "currency", "") or "").upper()
+        amount = getattr(intent, "amount", None)
+        if not currency or amount is None:
+            raise ProviderError("Card processor returned incomplete payment details.")
+        try:
+            normalized_amount = _stripe_major_units(amount, currency)
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            raise ProviderError("Card processor returned an invalid payment amount.") from exc
+        return {
+            "provider_status": str(getattr(intent, "status", "") or "").upper(),
+            "provider_response": {
+                "amount": normalized_amount,
+                "currency": currency,
+                "externalId": str(metadata.get("enock_reference", "")),
+            },
         }
 
 
