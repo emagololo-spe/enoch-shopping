@@ -1172,7 +1172,11 @@ def staff_seller_case_detail(request, seller_id):
     if not request.user.is_superuser:
         raise PermissionDenied("Only the Group Owner can open a private seller case file.")
 
-    from sellers.models import SellerAppeal, SellerProfile, SellerVerificationEvent
+    from sellers.models import (
+        SellerAppeal, SellerCaseReview, SellerCaseReviewEvent,
+        SellerProfile, SellerVerificationEvent,
+    )
+    from users.access_control import has_division_access
 
     seller = get_object_or_404(
         SellerProfile.objects.select_related("user"), pk=seller_id
@@ -1185,11 +1189,27 @@ def staff_seller_case_detail(request, seller_id):
     ).select_related("submitted_by", "reviewer").prefetch_related(
         "events__actor"
     ).order_by("-created_at", "-pk")
+    case_review = SellerCaseReview.objects.filter(seller=seller).select_related(
+        "reviewer", "assigned_by"
+    ).first()
+    review_events = SellerCaseReviewEvent.objects.filter(
+        seller=seller
+    ).select_related("actor", "reviewer")
+    staff_candidates = [
+        candidate for candidate in get_user_model().objects.filter(
+            is_active=True, is_staff=True, is_superuser=False
+        ).order_by("username")
+        if candidate.pk != seller.user_id
+        and has_division_access(candidate, "shopping", "supervisor")
+    ]
     return render(request, "storefront/staff_seller_case_detail.html", {
         "site_name": "Private seller case file",
         "seller": seller,
         "verification_events": verification_events,
         "appeals": appeals,
+        "case_review": case_review,
+        "review_events": review_events,
+        "staff_candidates": staff_candidates,
     })
 
 
