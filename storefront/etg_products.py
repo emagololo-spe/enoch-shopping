@@ -37,9 +37,9 @@ ETG_PRODUCTS = (
         "status": "partial",
         "status_label": "Limited foundation",
         "audience": "Eligible users",
-        "href": None,
-        "access": "planned",
-        "availability": "An AI workspace and provider controls exist; broad public access and business actions are not enabled.",
+        "href": "/ai/",
+        "access": "public",
+        "availability": "The authenticated AI workspace and provider controls are available as a limited foundation; agent actions remain read-only and restricted.",
     },
     {
         "slug": "business-manager",
