@@ -22,13 +22,16 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"], url_path="mark-read")
     def mark_read(self, request, pk=None):
         notification = self.get_object()
-        if not notification.is_read or not notification.read:
-            notification.is_read = True
-            notification.read = True
-            notification.save(update_fields=["is_read", "read"])
+        # Update both legacy and current flags in one scoped database write.
+        self.get_queryset().filter(pk=notification.pk).update(is_read=True, read=True)
+        notification.refresh_from_db(fields=("is_read", "read"))
         return Response(self.get_serializer(notification).data)
 
     @action(detail=False, methods=["post"], url_path="mark-all-read")
     def mark_all_read(self, request):
-        updated = self.get_queryset().filter(is_read=False).update(is_read=True, read=True)
+        from django.db.models import Q
+
+        updated = self.get_queryset().filter(
+            Q(is_read=False) | Q(read=False)
+        ).update(is_read=True, read=True)
         return Response({"updated": updated})
