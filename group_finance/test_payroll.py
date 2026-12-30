@@ -53,14 +53,14 @@ class ETGPayrollWorkflowTests(APITestCase):
         self.assertEqual(response.status_code, 201, response.data)
         return StaffCompensation.objects.get(pk=response.data["id"])
 
-    def _verified_payment_profile(self):
+    def _verified_payment_profile(self, verifier=None):
         return EmployeePaymentProfile.objects.create(
             user=self.employee,
             method=EmployeePaymentProfile.Method.MTN_MOMO,
             masked_destination="+256 7XX XXX 123",
             provider_recipient_reference="recipient-test-001",
             is_verified=True,
-            verified_by=self.approver,
+            verified_by=verifier or self.approver,
             verified_at=timezone.now(),
         )
 
@@ -231,6 +231,46 @@ class ETGPayrollWorkflowTests(APITestCase):
             ).count(),
             audit_before,
         )
+
+    def test_payroll_approval_rejects_destination_verified_by_inactive_staff(self):
+        compensation = self._create_compensation()
+        self.client.force_authenticate(self.approver)
+        approved_comp = self.client.post(
+            f"/api/admin/group-finance/staff/compensation/{compensation.pk}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(approved_comp.status_code, 200, approved_comp.data)
+        self.client.force_authenticate(self.creator)
+        created = self.client.post(
+            "/api/admin/group-finance/payroll/runs/",
+            {
+                "period_start": "2026-12-01",
+                "period_end": "2026-12-31",
+                "pay_date": "2027-01-05",
+                "currency": "UGX",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        verifier = User.objects.create_user(
+            username="payroll-destination-verifier",
+            email="payroll-destination-verifier@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self._verified_payment_profile(verifier=verifier)
+        verifier.is_active = False
+        verifier.save(update_fields=["is_active"])
+        run = PayrollRun.objects.get(pk=created.data["id"])
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Every employee must have a Finance-verified payout destination before payroll approval.",
+        ):
+            from .payroll import approve_payroll_run
+            approve_payroll_run(run.pk, self.approver)
+        run.refresh_from_db()
+        self.assertEqual(run.status, PayrollRun.Status.DRAFT)
+        self.assertIsNone(run.approved_by_id)
 
     def test_inactive_staff_cannot_be_added_to_new_payroll_line(self):
         from .models import PayrollRun
