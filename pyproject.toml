@@ -5,11 +5,13 @@ description = "Enock Shopping Center Django marketplace"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "Django>=5.2,<5.3",
-    "djangorestframework>=3.16,<3.17",
+    "djangorestframework>=3.18.2,<3.19",
     "django-cors-headers>=4.7,<5",
     "dj-database-url>=2.3,<3",
     "psycopg[binary]>=3.2,<4",
-    "Pillow>=11,<12",
+    # Keep aligned with requirements.txt. The current Pillow advisory remains
+    # an explicit security release gate; do not pin an unreleased version.
+    "Pillow>=13,<14",
     "python-dotenv>=1.1,<2",
     "gunicorn>=23,<24",
     "whitenoise>=6.9,<7",
@@ -19,6 +21,9 @@ dependencies = [
     "stripe>=12,<13",
     "django-extensions>=3.2,<4",
     "paypalrestsdk>=1.13,<2",
+    "qrcode[pil]>=8.2,<9",
+    "boto3>=1.35,<2",
+    "django-storages[s3]>=1.14,<2",
 ]
 
 [build-system]
