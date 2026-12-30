@@ -2,7 +2,7 @@
 
 Enock Shopping Center is ETG's first commerce product and an integrated division of the wider group platform. This repository is evolving from the marketplace foundation into the shared ETG Business OS and product ecosystem. The goal is one connected platform for group administration, identity and access, finance, operations, monitoring, quality assurance and independently managed product divisions.
 
-Founded by Enock, Elevate Technologies Group (ETG) is built around the promise “Elevating the World Through Technology.” The marketplace remains a distinct customer-facing product, while reusing ETG's shared services. ETG's central platform should also help authorised developers detect application errors, explain them, propose corrections, add regression tests and verify fixes through GitHub Actions before approved releases. The live application must not execute arbitrary code or silently change production systems.
+Founded by Enock, Elevate Technologies Group (ETG) is built around the promise “Building Technology. Connecting Africa. Empowering the World.” The marketplace remains a distinct customer-facing product, while reusing ETG's shared services. ETG's central platform should also help authorised developers detect application errors, explain them, propose corrections, add regression tests and verify fixes through GitHub Actions before approved releases. The live application must not execute arbitrary code or silently change production systems.
 
 ## Included now
 
@@ -74,7 +74,7 @@ rehearsal and explicit approval.
 
 ## Render
 
-The included `render.yaml` creates the web service and PostgreSQL database. The build script creates migrations, migrates the database and collects static files.
+The included `render.yaml` defines the web service and PostgreSQL database. The build script installs dependencies, checks dependency consistency and migration drift, then collects static files. It does not create migration files. Database migrations run only when `ETG_RUN_MIGRATIONS=true`; the Render Blueprint keeps this disabled by default. Review the migration plan, verify a restorable backup and approve a controlled release before enabling any production migration.
 
 For production, configure a real payment provider, object storage for product images/media, email/SMS/WhatsApp providers, courier integrations, domain/DNS, monitoring, backups and marketplace legal/tax rules.
 
