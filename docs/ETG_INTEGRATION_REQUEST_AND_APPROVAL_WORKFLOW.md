@@ -135,3 +135,12 @@ The current callable registry still contains only the read-only public Enock Sho
 - Group Owner alone can mark the request **Ready for isolated staging**, and only when every checklist item is true and all policy-required specialist reviews remain approved. Evidence summary is required; evidence URL must be HTTPS if supplied.
 - This status is not production activation. It does not create provider credentials, call provider APIs, enable traffic, perform real-money transfers or deploy a service. Actual sandbox runs, evidence verification and staging environment integration remain to be performed.
 - Added workspace form, persisted checkbox state, read-only admin views and tests for incomplete checks, product-owner versus Group Owner authority, unapproved requests and HTTPS evidence references.
+
+
+## Provider health observations and access controls — 2026-12-30
+
+- Added provider connection health fields and append-only `IntegrationHealthEvent` records through migration `0023_integration_health_monitoring`.
+- A trusted provider adapter can record a bounded success/failure result. Raw provider payloads and arbitrary error text are not accepted; only a small allowlist of error codes is retained.
+- Three consecutive failures move a previously connected integration to **Needs attention**. A successful health observation resets the failure counter. Health observations do not themselves establish a connection or enable a provider.
+- Provider connection management is restricted to the Group Owner. The management workspace displays health status, failure count and last observation. Django admin history is read-only.
+- No automatic probes, provider adapters, notification delivery or scheduled checks are active yet. This is the recording/alert-state foundation only.
