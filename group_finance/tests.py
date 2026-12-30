@@ -126,6 +126,26 @@ class GroupFinanceAPITests(APITestCase):
             entity_type="expense", object_id=expense_id
         ).exists())
 
+    def test_malformed_expense_review_inputs_return_400_without_mutation(self):
+        response = self.create_expense()
+        expense_id = response.data["id"]
+        self.client.force_authenticate(self.reviewer)
+        endpoint = f"/api/admin/group-finance/expenses/{expense_id}/review/"
+        for payload in (
+            {"decision": [], "review_note": "Invalid decision type."},
+            {"decision": "reject", "review_note": ["not", "plain", "text"]},
+            {"decision": "reject", "review_note": None},
+        ):
+            with self.subTest(payload=payload):
+                result = self.client.post(endpoint, payload, format="json")
+                self.assertEqual(result.status_code, 400, result.data)
+                expense = Expense.objects.get(pk=expense_id)
+                self.assertEqual(expense.status, Expense.Status.SUBMITTED)
+                self.assertIsNone(expense.reviewed_by_id)
+                self.assertFalse(FinanceAuditEvent.objects.filter(
+                    entity_type="expense", object_id=expense_id
+                ).exists())
+
     def test_rejected_expense_cannot_be_settled(self):
         response = self.create_expense()
         expense_id = response.data["id"]
