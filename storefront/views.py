@@ -20,6 +20,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from group_finance.models import BusinessDivision, IncomeRecord, Expense, AssetEvent, Budget
 from orders.models import Order
+from reviews.models import Review
 from catalog.models import Category, Product, ProductImage
 from sellers.models import SellerProfile
 from commissions.models import CommissionEntry, RefundAdjustment
@@ -1101,29 +1102,35 @@ def messaging_workspace(request):
 
 @ensure_csrf_cookie
 def product_detail(request, slug):
-    """Public detail page for an active marketplace product."""
+    """Public detail page with verified-purchase review summary and feedback."""
+    from django.db.models import Avg, Count, Q
+
     product = get_object_or_404(
-        Product.objects.select_related("category", "seller", "seller__user"),
+        Product.objects.select_related("category", "seller", "seller__user")
+        .annotate(
+            verified_review_count=Count("reviews", filter=Q(reviews__verified_purchase=True), distinct=True),
+            verified_average_rating=Avg("reviews__rating", filter=Q(reviews__verified_purchase=True)),
+        )
+        .prefetch_related(
+            Prefetch(
+                "reviews",
+                queryset=Review.objects.filter(verified_purchase=True).select_related("user").order_by("-created_at")[:10],
+                to_attr="public_verified_reviews",
+            )
+        ),
         slug=slug,
         status=Product.Status.ACTIVE,
     )
-    primary_image = (
-        product.images.filter(is_primary=True).first()
-        or product.images.first()
-    )
-    image_url = (
-        f"/api/catalog/products/{product.pk}/images/{primary_image.pk}/"
-        if primary_image else ""
-    )
-    return render(
-        request,
-        "storefront/product_detail.html",
-        {
-            "site_name": "Enock Shopping Center",
-            "product": product,
-            "primary_product_image_url": image_url,
-        },
-    )
+    primary_image = product.images.filter(is_primary=True).first() or product.images.first()
+    image_url = f"/api/catalog/products/{product.pk}/images/{primary_image.pk}/" if primary_image else ""
+    return render(request, "storefront/product_detail.html", {
+        "site_name": "Enock Shopping Center",
+        "product": product,
+        "primary_product_image_url": image_url,
+        "verified_review_count": product.verified_review_count,
+        "verified_average_rating": product.verified_average_rating,
+        "verified_reviews": product.public_verified_reviews,
+    })
 
 
 @login_required
