@@ -426,6 +426,10 @@ class StaffSupervisorControlCentreTests(TestCase):
             password="Strong-test-password-123", is_staff=True,
         )
         grant_customer_care_access(self.agent, "staff")
+        self.unscoped_staff = User.objects.create_user(
+            username="unscoped-support-staff", email="unscoped-support-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
         self.ticket = SupportTicket.objects.create(
             requester=self.customer, subject="Public queue subject",
         )
@@ -463,6 +467,17 @@ class StaffSupervisorControlCentreTests(TestCase):
         self.assertContains(response, "Public queue subject")
         self.assertNotContains(response, "Highly confidential privacy description")
         self.assertContains(response, "division-level attribution is not yet available")
+
+    def test_supervisor_workload_and_assignee_choices_exclude_unscoped_staff(self):
+        self.client.force_login(self.supervisor)
+        response = self.client.get(reverse("support:staff_supervisor_control_centre"))
+        self.assertEqual(response.status_code, 200)
+        workload_ids = {row["staff"].pk for row in response.context["workload"]}
+        assignee_ids = {row.pk for row in response.context["staff_supervisors"]}
+        self.assertNotIn(self.unscoped_staff.pk, workload_ids)
+        self.assertNotIn(self.unscoped_staff.pk, assignee_ids)
+        self.assertIn(self.agent.pk, workload_ids)
+        self.assertIn(self.supervisor.pk, assignee_ids)
 
     def test_supervisor_can_reassign_ticket_with_audit_and_safe_notification(self):
         from django.contrib.admin.models import LogEntry
