@@ -922,6 +922,45 @@ class ReturnStockDispositionTests(APITestCase):
         )
         self.assertEqual(retry.status_code, 409)
 
+    def test_customer_return_api_exposes_safe_disposition_without_internal_notes(self):
+        import uuid
+        from shipping.models import ReturnRequest, ReturnStockDisposition
+
+        ReturnStockDisposition.objects.create(
+            return_request=self.return_request,
+            decision=ReturnStockDisposition.Decision.DAMAGED,
+            quantity=1,
+            condition_notes="Packaging was torn and the unit is visibly damaged.",
+            inspected_by=self.inspector,
+            reviewed_by=self.supervisor,
+            review_note="Confirmed damage; excluded from available stock.",
+            idempotency_key=uuid.uuid4(),
+        )
+        self.client.force_authenticate(self.customer)
+        response = self.client.get("/api/shipping/returns/")
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = response.data.get("results", response.data)
+        row = next(item for item in rows if item["id"] == self.return_request.pk)
+        self.assertEqual(row["stock_disposition"]["decision"], "damaged")
+        self.assertEqual(row["stock_disposition"]["quantity"], 1)
+        self.assertIn("decision_display", row["stock_disposition"])
+        self.assertNotIn("condition_notes", row["stock_disposition"])
+        self.assertNotIn("review_note", row["stock_disposition"])
+        self.assertNotIn("inspected_by", row["stock_disposition"])
+        self.assertNotIn("reviewed_by", row["stock_disposition"])
+
+    def test_other_customer_cannot_read_return_or_disposition(self):
+        from django.contrib.auth import get_user_model
+        other = get_user_model().objects.create_user(
+            username="disposition-other-customer",
+            email="disposition-other@example.test",
+        )
+        self.client.force_authenticate(other)
+        response = self.client.get("/api/shipping/returns/")
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = response.data.get("results", response.data)
+        self.assertFalse(any(item["id"] == self.return_request.pk for item in rows))
+
     def _new_return(self, suffix):
         from shipping.models import ReturnRequest
         return ReturnRequest.objects.create(
