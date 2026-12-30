@@ -116,16 +116,17 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
         if not isinstance(evidence_reference, str) or len(evidence_reference) > 180:
             return Response({"detail": "Evidence reference must be text up to 180 characters."}, status=400)
         try:
-            appeal = SellerAppeal.objects.create(
-                seller=seller, submitted_by=request.user,
-                reason=reason.strip(), evidence_reference=evidence_reference.strip(),
-            )
+            with transaction.atomic():
+                appeal = SellerAppeal.objects.create(
+                    seller=seller, submitted_by=request.user,
+                    reason=reason.strip(), evidence_reference=evidence_reference.strip(),
+                )
+                SellerAppealEvent.objects.create(
+                    appeal=appeal, actor=request.user, previous_status="",
+                    new_status=appeal.status, note="Seller submitted an appeal.",
+                )
         except IntegrityError:
             return Response({"detail": "An appeal is already open for this seller."}, status=409)
-        SellerAppealEvent.objects.create(
-            appeal=appeal, actor=request.user, previous_status="",
-            new_status=appeal.status, note="Seller submitted an appeal.",
-        )
         return Response({
             "id": appeal.pk, "status": appeal.status,
             "created_at": appeal.created_at,
