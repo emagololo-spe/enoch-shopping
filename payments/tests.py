@@ -1543,3 +1543,39 @@ class InactiveCustomerPaymentRefreshTests(APITestCase):
         get_provider.assert_not_called()
         payment.refresh_from_db()
         self.assertEqual(payment.status, Payment.Status.PENDING)
+
+
+class NonFiniteProviderAmountTests(APITestCase):
+    @patch("payments.views.get_payment_provider")
+    def test_nan_provider_amount_never_confirms_payment(self, get_provider):
+        user = User.objects.create_user(
+            username="nonfinite-provider-amount",
+            email="nonfinite-provider-amount@example.test",
+        )
+        order = Order.objects.create(
+            user=user, currency="UGX", subtotal=Decimal("7000.00"),
+            total=Decimal("7000.00"), payment_method="mtn_momo",
+        )
+        payment = Payment.objects.create(
+            order=order, user=user, provider="mtn_momo",
+            reference="NONFINITE-AMOUNT-REF", amount=order.total,
+            currency="UGX", status=Payment.Status.PENDING,
+            metadata={"external_id": "NONFINITE-AMOUNT-ID"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCESSFUL",
+            "provider_response": {
+                "amount": "NaN", "currency": "UGX",
+                "externalId": "NONFINITE-AMOUNT-ID",
+            },
+        }
+        get_provider.return_value = provider
+        self.client.force_authenticate(user)
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+        self.assertEqual(response.status_code, 409)
+        payment.refresh_from_db()
+        order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(order.status, Order.Status.PENDING)
