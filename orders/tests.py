@@ -720,6 +720,22 @@ class CustomerRefundRequestTests(APITestCase):
         )
         self.assertEqual(repeated.status_code, 409)
 
+    def test_dispute_resolution_rejects_non_text_fields_without_changing_dispute(self):
+        refund_id = self._create_rejected_refund_and_open_dispute()
+        self.client.force_authenticate(self.finance_independent)
+        url = reverse("refund-requests-resolve-dispute", kwargs={"pk": refund_id})
+        for payload in (
+            {"outcome": ["customer_upheld"], "resolution_note": "Valid explanation text"},
+            {"outcome": "customer_upheld", "resolution_note": ["not", "plain", "text"]},
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.post(url, payload, format="json")
+                self.assertEqual(response.status_code, 400)
+        refund = RefundRequest.objects.get(pk=refund_id)
+        self.assertEqual(refund.status, RefundRequest.Status.REJECTED)
+        self.assertEqual(refund.dispute.status, "submitted")
+        self.assertEqual(refund.dispute.events.count(), 1)
+
     def test_non_finance_staff_cannot_resolve_refund_dispute(self):
         refund_id = self._create_rejected_refund_and_open_dispute()
         self.client.force_authenticate(self.unscoped_staff)
