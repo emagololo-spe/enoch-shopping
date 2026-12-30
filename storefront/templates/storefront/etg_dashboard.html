@@ -74,8 +74,8 @@
       <a class="side-link" href="/business-os/finance-operations/"><i class="fa-solid fa-list-check"></i> Refund &amp; Payout Queues</a>
       <a class="side-link" href="/business-os/ledger-reconciliation/"><i class="fa-solid fa-scale-balanced"></i> Ledger Reconciliation</a>{% endif %}
       <a class="side-link" href="/business-os/finance-reconciliation/"><i class="fa-solid fa-receipt"></i> Refund Reconciliation</a>
-      <a class="side-link" href="/business-os/advertising/moderation/"><i class="fa-solid fa-bullhorn"></i> Advertising Review</a>
-      <a class="side-link" href="/business-os/advertising/billing/"><i class="fa-solid fa-file-invoice-dollar"></i> Advertising Billing</a>
+      {% if can_view_advertising %}<a class="side-link" href="/business-os/advertising/moderation/"><i class="fa-solid fa-bullhorn"></i> Advertising Review</a>{% endif %}
+      {% if can_view_group_financials %}<a class="side-link" href="/business-os/advertising/billing/"><i class="fa-solid fa-file-invoice-dollar"></i> Advertising Billing</a>{% endif %}
       <a class="side-link" href="/integrations/business-os/"><i class="fa-solid fa-plug"></i> Manage Integrations</a>
       {% endif %}
       <a class="side-link" href="#finance"><i class="fa-solid fa-wallet"></i> Finance & Commissions</a>
@@ -102,8 +102,8 @@
         <a class="side-link" href="/business-os/finance-operations/">Refund &amp; Payout Queues</a>
         <a class="side-link" href="/business-os/ledger-reconciliation/">Ledger Reconciliation</a>{% endif %}
         {% if can_view_group_financials %}<a class="side-link" href="/business-os/finance-reconciliation/">Refund Reconciliation</a>{% endif %}
-        <a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a>
-        <a class="side-link" href="/business-os/advertising/billing/">Advertising Billing</a>
+        {% if can_view_advertising %}<a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a>{% endif %}
+        {% if can_view_group_financials %}<a class="side-link" href="/business-os/advertising/billing/">Advertising Billing</a>{% endif %}
         <a class="side-link" href="/integrations/business-os/">Manage Integrations</a>
         {% endif %}<a class="side-link" href="#finance">Finance & Commissions</a><a class="side-link" href="#modules">All divisions</a><a class="side-link" href="/advertising/campaigns/">Advertise with ETG</a><a class="side-link" href="{% if can_view_logistics %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">Logistics & Transport</a><a class="side-link" href="#connect">Global Connect</a><a class="side-link" href="/ai/">ETG AI Assistant</a><a class="side-link" href="/account/">Account & Profile</a><a class="side-link" href="/account/security/">Security Centre & QR</a>{% if request.user.is_staff %}<a class="side-link" href="/business-os/shipment-verification/">Shipment QR Scanner</a>{% endif %}
       </details>
