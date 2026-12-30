@@ -88,11 +88,18 @@ class RefundDisputeEventSerializer(serializers.ModelSerializer):
 class RefundDisputeSerializer(serializers.ModelSerializer):
     events = RefundDisputeEventSerializer(many=True, read_only=True)
     resolved_by_username = serializers.CharField(source="resolved_by.username", read_only=True, allow_null=True)
+    is_overdue = serializers.SerializerMethodField()
 
     class Meta:
         model = RefundDispute
-        fields = ["id", "reason", "status", "resolution_note", "resolved_by_username", "resolved_at", "created_at", "events"]
+        fields = ["id", "reason", "status", "resolution_note", "resolved_by_username", "resolved_at", "response_due_at", "is_overdue", "created_at", "events"]
         read_only_fields = fields
+
+    def get_is_overdue(self, obj):
+        from django.utils import timezone
+        return obj.status == RefundDispute.Status.SUBMITTED and bool(
+            obj.response_due_at and obj.response_due_at < timezone.now()
+        )
 
 
 class RefundRequestSerializer(serializers.ModelSerializer):
