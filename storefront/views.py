@@ -1170,7 +1170,7 @@ def staff_seller_case_detail(request, seller_id):
         SellerAppeal, SellerCaseReview, SellerCaseReviewEvent,
         SellerProfile, SellerVerificationEvent,
     )
-    from users.access_control import has_division_access
+    from sellers.case_reviews import has_explicit_shopping_supervisor_scope
 
     seller = get_object_or_404(
         SellerProfile.objects.select_related("user"), pk=seller_id
@@ -1194,7 +1194,7 @@ def staff_seller_case_detail(request, seller_id):
             is_active=True, is_staff=True, is_superuser=False
         ).order_by("username")
         if candidate.pk != seller.user_id
-        and has_division_access(candidate, "shopping", "supervisor")
+        and has_explicit_shopping_supervisor_scope(candidate)
     ]
     return render(request, "storefront/staff_seller_case_detail.html", {
         "site_name": "Private seller case file",
