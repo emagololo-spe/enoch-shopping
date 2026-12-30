@@ -7,6 +7,7 @@ from integrations.general_media_storage import (
 )
 from integrations.models import GeneralMediaAsset
 
+from .case_reviews import has_explicit_shopping_supervisor_scope
 from .models import SellerCaseEvidence, SellerCaseEvidenceAccessEvent
 
 
@@ -32,6 +33,8 @@ def open_seller_case_evidence(evidence_id, *, actor, client=None):
         actor.is_staff
         and review
         and review.reviewer_id == actor.pk
+        and not actor.is_superuser
+        and has_explicit_shopping_supervisor_scope(actor)
         and evidence.appeal.status in {
             "submitted", "in_review",
         }
