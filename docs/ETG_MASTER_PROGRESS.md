@@ -4901,3 +4901,15 @@ reconciliation and owner approval are complete.
 - The refund API exposes the due timestamp and a computed overdue flag. The Finance Reconciliation Centre displays the target and highlights overdue unresolved disputes.
 - The deadline is an operational target, not an automatic approval or rejection. Expiry never moves money, changes refund status, or closes a dispute.
 - Migration is committed but has not been applied to any database. CI and migration consistency must pass on the latest branch before considering this change validated.
+
+
+## Customer complaint centre — order-linked support requests — 2026-12-30
+
+- Extended the existing ETG Support Ticket workflow rather than creating a duplicate complaint system.
+- Support tickets can optionally reference an Enock Shopping order. The customer-facing form only lists orders owned by the signed-in customer; forged references to another customer's order fail form validation.
+- Customer support list and ticket detail display the related order reference when present. Tickets without an order remain supported for account, technical and general complaints.
+- Added protected nullable `SupportTicket.related_order` relationship and migration `support.0002_supportticket_related_order`, dependent on `orders.0010_refund_dispute_response_deadline`.
+- Added tests for valid own-order association and rejection of another customer's order association.
+- Existing support ticket privacy, status and notification behaviour remains otherwise unchanged. No attachments or sensitive evidence uploads were added; secure evidence storage still requires verified private storage and malware scanning.
+- CI for the prior refund-deadline commit had passed Django system check and migration consistency; automated tests were still running at last check. The complaint association migration and tests require a new full CI run.
+- No migration has been applied to any database and no deployment or payment activity was performed.
