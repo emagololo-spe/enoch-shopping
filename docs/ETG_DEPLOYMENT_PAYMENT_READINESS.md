@@ -124,6 +124,7 @@ Official MTN migration notice: https://momodevelopercommunity.mtn.com/product-up
 - [x] Stripe webhook endpoint validates the provider signature using `STRIPE_WEBHOOK_SECRET` and a 300-second timestamp tolerance.
 - [x] Only `payment_intent.succeeded` can confirm a card order; other event types are acknowledged without changing payment state.
 - [x] The PaymentIntent ID, ETG external reference, exact amount and currency must match the stored payment and order before the shared confirmation service is called.
+- [x] A signed success event can recover an uncertain create-intent request by its unique ETG external reference, then match amount/currency before confirmation.
 - [x] Duplicate success deliveries are idempotent after the payment reaches its terminal succeeded state; unknown local intents are acknowledged without disclosing local order existence.
 - [x] Webhook body size is bounded; raw event payloads, card data and secrets are not persisted.
 - [ ] Stripe sandbox endpoint registration, test credentials, exact-head CI, failure/timeout/replay exercises and merchant onboarding remain pending.
