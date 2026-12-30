@@ -1,6 +1,6 @@
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import F, Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
@@ -20,6 +20,17 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
     queryset = SellerProfile.objects.select_related("user").all().order_by("-created_at")
     serializer_class = SellerProfileSerializer
     permission_classes = [SellerOwnerOrReadOnly]
+
+    def get_queryset(self):
+        queryset = SellerProfile.objects.select_related("user").all().order_by("-created_at")
+        actor = self.request.user
+        if actor.is_authenticated and (
+            actor.is_superuser or has_division_access(actor, "shopping", "viewer")
+        ):
+            return queryset
+        if actor.is_authenticated:
+            return queryset.filter(Q(status=SellerProfile.Status.VERIFIED) | Q(user=actor)).distinct()
+        return queryset.filter(status=SellerProfile.Status.VERIFIED)
 
     def perform_create(self, serializer):
         if not self.request.user.is_authenticated:
