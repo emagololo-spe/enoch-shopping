@@ -69,6 +69,7 @@ class ETGHealthCentreTests(TestCase):
             "MTN_MOMO_BASE_URL": "https://sandbox.momodeveloper.mtn.com",
             "MTN_MOMO_TARGET_ENVIRONMENT": "sandbox",
             "STRIPE_SECRET_KEY": "sk_test_private-value",
+            "STRIPE_WEBHOOK_SECRET": "whsec_private-value",
         }, clear=False):
             response = self.client.get("/business-os/health/")
         self.assertEqual(response.status_code, 200)
@@ -79,7 +80,9 @@ class ETGHealthCentreTests(TestCase):
         self.assertNotContains(response, "private-subscription-value")
         self.assertNotContains(response, "private-api-key")
         self.assertNotContains(response, "sk_test_private-value")
-        self.assertContains(response, "fail closed")
+        self.assertContains(response, "fail-closed")
+        self.assertContains(response, "Stripe signed-event verification")
+        self.assertNotContains(response, "whsec_private-value")
 
     def test_public_liveness_endpoint_discloses_no_diagnostic_details(self):
         response = self.client.get("/health/")
