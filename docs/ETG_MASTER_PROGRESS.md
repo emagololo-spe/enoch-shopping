@@ -5165,3 +5165,11 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - A successful checkout creates one order item and one stock reservation for the combined quantity; the existing inventory decrement, reservation lifecycle, expiry/cancellation release rules and payment-confirmation consumption flow remain in place.
 - Added regression tests: duplicate lines whose combined quantity exceeds stock are rejected without creating an order or changing inventory; duplicate lines within stock are merged into one order item/reservation and decrement stock once by the combined quantity.
 - This improves transaction-level protection on databases supporting row locks (notably PostgreSQL). SQLite development behavior is not a substitute for concurrent PostgreSQL staging tests. CI and database concurrency tests remain pending; no production migration, deployment or real payment action was performed.
+
+
+## Inventory control and stock movement design — 2026-12-30
+
+- Inspected the existing catalogue and checkout code. Product `stock_quantity` is decremented during checkout; checkout consolidates duplicate product IDs, locks product rows in ascending order and creates `StockReservation` records. Reservation consumption/release events already exist.
+- Added `docs/ETG_INVENTORY_CONTROL_AND_STOCK_MOVEMENT.md` as the implementation contract for the next inventory slice: append-only stock movements, on-hand/reserved/available separation, seller-owned adjustments, idempotency, transaction locking, low-stock warnings, supervisor review for higher-risk changes, and inspected-return restocking.
+- The document explicitly prevents seller adjustments from bypassing existing order reservations, QR/OTP verification, payment confirmation or Finance controls.
+- Important status distinction: this commit adds the design and acceptance contract only. The stock movement model, seller adjustment API, dashboard controls, low-stock alerts and approval workflow are not yet implemented. No database migration, production deployment or payment action was performed.
