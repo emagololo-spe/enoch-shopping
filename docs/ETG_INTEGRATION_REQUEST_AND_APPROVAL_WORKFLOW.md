@@ -112,3 +112,13 @@ The current callable registry still contains only the read-only public Enock Sho
 - The Group Owner can move requests through the permitted state transitions and assign an active staff reviewer. Creator cannot be assigned to review their own request. Approval is labelled as governance-only and does not activate the capability.
 - The integration registry now links to this workspace. Added view tests for login, customer denial, product-owner submission and Group Owner visibility.
 - **Current limitation:** assigned reviewers do not yet have a delegated review/decision screen or independent review authority. Technical/security/Finance review attestations are not yet captured as separate signed workflow stages. The Group Owner currently controls transitions and assignments.
+
+
+## Independent specialist reviews — 2026-12-30
+
+- Added persistent `IntegrationRequestReview` records for Security and Finance/compliance reviews, each unique per request and review type.
+- Group Owner assigns a reviewer only if the reviewer is active ETG staff with the corresponding division **supervisor** access: Cybersecurity supervisor for Security, Finance supervisor for Finance/compliance. Request creators cannot review their own request.
+- Only the assigned reviewer can submit a written outcome; the backend rechecks active staff status and division authority at submission time. Review outcomes are approved, changes requested or rejected.
+- Group Owner approval is blocked until every specialist review flagged by the policy has an approved independent review record. This does not activate the capability or bypass separate release controls.
+- Reviewer assignment and findings are added to the request event history. Review records are visible read-only in Django admin.
+- Delegated reviewers can see requests assigned to them in the integration workspace. Unappointed staff without assigned reviews are denied access.
