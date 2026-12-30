@@ -300,7 +300,24 @@ class CardProvider:
         if self.api_version:
             stripe.api_version = self.api_version
         try:
-            intent = stripe.PaymentIntent.retrieve(reference)
+            if str(reference).startswith("pi_"):
+                intent = stripe.PaymentIntent.retrieve(reference)
+            else:
+                # Recover an intent when create-intent timed out after Stripe
+                # accepted it. Search indexing is eventually consistent, so
+                # an empty result stays pending/manual-review and is never
+                # interpreted as proof that no charge exists.
+                escaped_reference = str(reference).replace("\\", "\\\\").replace("'", "\\'")
+                matches = stripe.PaymentIntent.search(
+                    query=f"metadata['enock_reference']:'{escaped_reference}'",
+                    limit=2,
+                )
+                intents = getattr(matches, "data", []) or []
+                if len(intents) != 1:
+                    raise ProviderError("Card payment intent recovery is not yet conclusive.")
+                intent = intents[0]
+        except ProviderError:
+            raise
         except Exception as exc:
             raise ProviderError("Card processor status could not be retrieved.") from exc
         metadata = getattr(intent, "metadata", {}) or {}
@@ -313,6 +330,8 @@ class CardProvider:
         except (TypeError, ValueError, ArithmeticError) as exc:
             raise ProviderError("Card processor returned an invalid payment amount.") from exc
         return {
+            "reference": str(getattr(intent, "id", "") or ""),
+            "client_secret": str(getattr(intent, "client_secret", "") or ""),
             "provider_status": str(getattr(intent, "status", "") or "").upper(),
             "provider_response": {
                 "amount": normalized_amount,
