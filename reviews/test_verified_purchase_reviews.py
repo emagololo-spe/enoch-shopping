@@ -10,8 +10,8 @@ from reviews.models import Review
 class VerifiedPurchaseReviewAPITests(APITestCase):
     def setUp(self):
         User = get_user_model()
-        self.customer = User.objects.create_user(username="review-customer", password="Strong-Test-Password-123!")
-        self.other_customer = User.objects.create_user(username="review-other", password="Strong-Test-Password-456!")
+        self.customer = User.objects.create_user(username="review-customer", email="review-customer@example.test", password="Strong-Test-Password-123!")
+        self.other_customer = User.objects.create_user(username="review-other", email="review-other@example.test", password="Strong-Test-Password-456!")
         self.category = Category.objects.create(name="Review Test Category", slug="review-test-category")
         self.product = Product.objects.create(
             name="Review Test Product", slug="review-test-product",

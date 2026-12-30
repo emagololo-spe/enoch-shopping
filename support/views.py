@@ -102,9 +102,11 @@ def ticket_detail(request, ticket_id):
 
 
 @login_required
-@user_passes_test(lambda user: _has_customer_care_access(user, "staff"))
 @require_POST
 def ticket_update_status(request, ticket_id):
+    from django.core.exceptions import PermissionDenied
+    if not _has_customer_care_access(request.user, "staff"):
+        raise PermissionDenied
     ticket = get_object_or_404(SupportTicket, pk=ticket_id)
     new_status = request.POST.get("status")
     valid = {value for value, _label in SupportTicket.Status.choices}

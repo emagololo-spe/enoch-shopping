@@ -105,6 +105,7 @@ class CustomerCommunicationCentreTests(TestCase):
             username="comms-agent", email="agent@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_customer_care_access(self.agent, "staff")
 
     def test_customer_hub_shows_only_their_own_support_and_privacy_data(self):
         from users.models import CustomerDataRightsRequest
@@ -206,6 +207,7 @@ class CustomerCommunicationCentreTests(TestCase):
         self.client.force_login(self.customer)
         response = self.client.post(reverse("support:ticket_create"), {
             "subject": "Notification test", "category": "account",
+            "description": "I need help accessing my customer account.",
         })
         self.assertEqual(response.status_code, 302)
         notice = Notification.objects.get(user=self.customer, related_type="support_ticket")

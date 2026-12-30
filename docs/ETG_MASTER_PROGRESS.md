@@ -5019,3 +5019,12 @@ The marketplace frontend still needs to render these fields accessibly, and full
 ## Buyer-facing verified ratings and review display
 
 Marketplace product cards and the product-detail modal now display the catalogue API's verified-review average and count, or an honest "No verified reviews yet" message. The server-rendered product detail page also shows the verified aggregate and the latest ten verified reviews only. Review authors, dates, rating, title and comment are escaped through Django template rendering. Customer review submission UI, reporting and moderation remain outstanding; no rating is shown when there is no verified feedback.
+
+
+## CI regression repair — 2026-12-30
+- Fixed missing `Paginator` import used by public seller storefront pagination.
+- Added unique email addresses to verified-purchase review test users, matching the user model's email uniqueness requirement.
+- Updated Customer Care tests to provide the required initial complaint description and grant the staff reply test agent explicit Customer Care staff scope.
+- Changed the Customer Care ticket status endpoint to return an explicit 403 for authenticated staff without Customer Care permission rather than redirecting them through a permission decorator.
+- Updated the order-detail regression assertion to match the actual static Buyer Protection panel heading and the refund form guidance injected by the page's existing JavaScript.
+- These are targeted regression fixes; the full CI suite must rerun before the branch can be considered green.
