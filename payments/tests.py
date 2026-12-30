@@ -309,6 +309,14 @@ class PaymentSecurityTests(APITestCase):
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("processor-secret", str(response.data))
         self.assertIn("Automatic retry is blocked", response.data["detail"])
+        import uuid
+        payment = Payment.objects.get(order=self.order)
+        self.assertEqual(uuid.UUID(payment.reference).version, 4)
+        self.assertEqual(provider.collect.call_args.kwargs["reference"], payment.reference)
+        self.assertEqual(
+            provider.collect.call_args.kwargs["external_id"],
+            payment.metadata["external_id"],
+        )
 
 
     def test_customer_cannot_enumerate_or_retrieve_another_customers_payment(self):
