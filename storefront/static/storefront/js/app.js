@@ -965,6 +965,7 @@ async function requestCheckoutQuotes() {
 function invalidateCheckoutDelivery() {
   window.checkoutDeliveryQuoteReferences = [];
   window.checkoutManualAssessmentIds = [];
+  window.checkoutManualAssessmentRequestIds = [];
   const submit = $("submitCheckoutButton");
   if (submit && checkoutSellerIds().length) submit.disabled = true;
   const statusNode = $("deliveryQuoteStatus");
@@ -1005,7 +1006,8 @@ async function requestManualCheckoutAssessments() {
       });
       requests.push(result.assessment_id);
     }
-    window.checkoutManualAssessmentIds = requests;
+    window.checkoutManualAssessmentRequestIds = requests;
+    window.checkoutManualAssessmentIds = [];
     window.checkoutDeliveryQuoteReferences = [];
     if (statusNode) statusNode.textContent = "Requests submitted. Logistics must review each seller's delivery fee. No distance or price is assumed.";
     await refreshManualCheckoutAssessments();
@@ -1023,7 +1025,7 @@ async function refreshManualCheckoutAssessments() {
   if (!statusNode) return;
   try {
     const records = await api("/api/shipping/manual-delivery-assessments/");
-    const selected = new Set(window.checkoutManualAssessmentIds || []);
+    const selected = new Set(window.checkoutManualAssessmentRequestIds || []);
     const mine = (Array.isArray(records) ? records : []).filter(item => selected.has(Number(item.assessment_id)));
     if (!mine.length) {
       statusNode.textContent = "No manual assessment requests have been submitted in this checkout session.";
@@ -1039,8 +1041,8 @@ async function refreshManualCheckoutAssessments() {
     const allAccepted = mine.length === checkoutSellerIds().length && mine.every(item => item.status === "approved" && item.accepted && item.expires_at && new Date(item.expires_at).getTime() > Date.now());
     const submit = $("submitCheckoutButton");
     if (submit) submit.disabled = !allAccepted;
+    window.checkoutManualAssessmentIds = allAccepted ? mine.map(item => Number(item.assessment_id)) : [];
     if (allAccepted) {
-      window.checkoutManualAssessmentIds = mine.map(item => Number(item.assessment_id));
       if ($("deliveryQuoteStatus")) $("deliveryQuoteStatus").textContent = "Every seller's manual delivery fee has been accepted. The server will revalidate the assessments at checkout.";
     }
   } catch (error) {
@@ -1097,6 +1099,8 @@ async function submitCheckout(event) {
     state.cart = [];
     save();
     window.checkoutDeliveryQuoteReferences = [];
+    window.checkoutManualAssessmentIds = [];
+    window.checkoutManualAssessmentRequestIds = [];
     hideModal();
     toast("COD order placed. Payment is still due on delivery.");
     window.location.href = "/orders/" + encodeURIComponent(order.id) + "/";
