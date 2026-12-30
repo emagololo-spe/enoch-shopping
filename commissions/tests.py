@@ -1,11 +1,13 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
 from .models import Commission, CommissionEntry
 from .services import create_commission
+from users.access_control import division_group_name
 
 
 class CommissionTests(TestCase):
@@ -330,6 +332,20 @@ class ConfirmedRefundAuditTests(TestCase):
         self.finance_user = User.objects.create_user(
             username="refund-audit-finance", email="refund-audit-finance@example.test", is_staff=True
         )
+        finance_supervisors, _ = Group.objects.get_or_create(
+            name=division_group_name("finance", "supervisor")
+        )
+        self.finance_user.groups.add(finance_supervisors)
+        self.finance_viewer = User.objects.create_user(
+            username="refund-audit-viewer", email="refund-audit-viewer@example.test", is_staff=True
+        )
+        finance_viewers, _ = Group.objects.get_or_create(
+            name=division_group_name("finance", "viewer")
+        )
+        self.finance_viewer.groups.add(finance_viewers)
+        self.unscoped_staff = User.objects.create_user(
+            username="refund-audit-unscoped", email="refund-audit-unscoped@example.test", is_staff=True
+        )
         seller = SellerProfile.objects.create(
             user=self.seller_user, store_name="Refund Audit Store",
             store_slug="refund-audit-store",
@@ -466,6 +482,49 @@ class ConfirmedRefundAuditTests(TestCase):
         self.assertEqual(row["commission_entry_id"], self.entry.pk)
         self.assertEqual(row["status"], "approved")
         self.assertEqual(row["requested_amount"], "40.00")
+
+    def test_finance_reconciliation_requires_explicit_finance_scope(self):
+        self.client.force_login(self.unscoped_staff)
+        response = self.client.get("/api/commissions/refund-reconciliation/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_finance_viewer_can_read_but_cannot_record_confirmed_refund(self):
+        self.client.force_login(self.finance_viewer)
+        read_response = self.client.get("/api/commissions/refund-reconciliation/")
+        self.assertEqual(read_response.status_code, 200)
+        write_response = self.client.post(
+            "/api/commissions/refund-adjustments/",
+            {
+                "commission_entry_id": self.entry.pk,
+                "refund_request_id": self.refund.pk,
+                "refunded_gross_amount": "40.00",
+                "refund_reference": "REFUND-VIEWER-001",
+                "provider_reference": "BANK-VIEWER-001",
+                "evidence_reference": "STATEMENT-VIEWER-001",
+                "reason": "Provider refund confirmed by statement.",
+            },
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="finance-viewer-idempotency-001",
+        )
+        self.assertEqual(write_response.status_code, 403)
+
+    def test_unscoped_staff_cannot_record_confirmed_refund(self):
+        self.client.force_login(self.unscoped_staff)
+        response = self.client.post(
+            "/api/commissions/refund-adjustments/",
+            {
+                "commission_entry_id": self.entry.pk,
+                "refund_request_id": self.refund.pk,
+                "refunded_gross_amount": "40.00",
+                "refund_reference": "REFUND-UNSCOPED-001",
+                "provider_reference": "BANK-UNSCOPED-001",
+                "evidence_reference": "STATEMENT-UNSCOPED-001",
+                "reason": "Provider refund confirmed by statement.",
+            },
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="finance-unscoped-idempotency-001",
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_non_staff_cannot_read_finance_reconciliation_api(self):
         self.client.force_login(self.customer)
