@@ -619,6 +619,11 @@ def etg_dashboard(request):
                 or has_division_access(request.user, "infrastructure", "supervisor")
                 or has_division_access(request.user, "business-os", "owner")
             ),
+            "can_review_seller_cases": request.user.is_authenticated and (
+                not request.user.is_superuser
+                and __import__("sellers.case_reviews", fromlist=["has_explicit_shopping_supervisor_scope"])
+                .has_explicit_shopping_supervisor_scope(request.user)
+            ),
             "currency": "UGX",
             "paid_sales_rows": paid_sales_rows,
             "paid_order_customers": paid_order_customers,
