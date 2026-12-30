@@ -81,6 +81,8 @@ Do not enable this workflow until migrations are checked against the full shippi
 
 ## Customer visibility and privacy
 
+The customer order-detail page now loads return history for the selected order, shows the lifecycle timeline and safe stock-disposition outcome, and clearly separates inspection from refund completion. The return API accepts an optional `order_id` query parameter so this page does not need to scan a customer's full paginated return history. Internal condition/reviewer notes and staff identities remain excluded from the customer response.
+
 The authenticated customer return API exposes the stock-disposition outcome (decision, display label, quantity and creation time) only through the customer's own return records. It does not expose inspection condition notes, supervisor review notes, or staff identity fields. Customer return timelines expose status/action/timestamp metadata only; internal event notes and actor usernames remain available only to authorised Shopping division viewers. The return queryset prefetches event and disposition data to avoid per-return lookup queries.
 
 Automated API coverage verifies customer visibility of the safe outcome, redaction of staff-only return fields and event notes, and isolation between different customers. CI on the latest branch commit is still required before treating these changes as verified.
