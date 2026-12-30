@@ -2150,6 +2150,53 @@ class ManualDeliveryAssessmentPermissionTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_inactive_logistics_supervisor_cannot_review_assessment(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        supervisor = get_user_model().objects.create_user(
+            username="manual-review-inactive", is_staff=True, is_active=False
+        )
+        supervisor.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:supervisor"))
+        self.client.force_authenticate(supervisor)
+        response = self.client.post(
+            "/api/shipping/manual-delivery-assessments/999/review/",
+            {"decision": "approve", "note": "Reviewing delivery request."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_manual_assessment_rejects_malformed_identifier_types(self):
+        from django.contrib.auth import get_user_model
+        customer = get_user_model().objects.create_user(
+            username="manual-assessment-customer", is_active=True
+        )
+        self.client.force_authenticate(customer)
+        for payload in (
+            {"seller_id": [], "delivery_location_id": 1},
+            {"seller_id": 1, "delivery_location_id": {}},
+            {"seller_id": True, "delivery_location_id": 1},
+            {"seller_id": "1.5", "delivery_location_id": 1},
+            {"seller_id": "١", "delivery_location_id": 1},
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.post(
+                    "/api/shipping/manual-delivery-assessments/", payload, format="json"
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+
+    def test_inactive_customer_cannot_list_or_accept_manual_assessment(self):
+        from django.contrib.auth import get_user_model
+        customer = get_user_model().objects.create_user(
+            username="manual-assessment-inactive", is_active=False
+        )
+        self.client.force_authenticate(customer)
+        listing = self.client.get("/api/shipping/manual-delivery-assessments/")
+        accepting = self.client.post(
+            "/api/shipping/manual-delivery-assessments/999/accept/", {}, format="json"
+        )
+        self.assertEqual(listing.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(accepting.status_code, status.HTTP_403_FORBIDDEN)
+
     def test_logistics_viewer_cannot_review_manual_assessment(self):
         from django.contrib.auth import get_user_model
         from django.contrib.auth.models import Group
