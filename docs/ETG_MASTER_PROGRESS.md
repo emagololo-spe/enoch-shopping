@@ -4589,3 +4589,12 @@ reconciliation and owner approval are complete.
 - The callable allowlist remains unchanged: only read-only public Enock Shopping catalogue search is registered.
 - This is a governance specification, not yet a persisted request/approval application workflow. A database-backed workflow, role-enforced screens/APIs, append-only transition events and automated tests remain implementation work.
 - No migration, production deployment, provider activation or real-money operation was performed.
+
+
+## Integration request validation foundation — 2026-12-30
+
+- Added `integrations/request_policy.py` to validate proposed integration metadata against the registered ETG product catalogue, bounded field sizes, capability naming, supported data classifications, scope identifiers and known risk flags.
+- The policy rejects unknown fields, duplicate scopes, invalid products and non-HTTPS documentation references. Documentation URLs are references only and are never fetched. It does not accept secret-bearing fields.
+- Sensitive risk flags derive required security and finance/compliance review indicators. Validation never authorises activation; `activation_allowed` remains false and the callable capability allowlist is unchanged.
+- Added `integrations/test_request_policy.py` with eight policy tests. These tests are committed but have not yet been run in the user's Codespace or confirmed by completed GitHub Actions.
+- This remains a validation foundation, not the database-backed request/approval workflow. Persistent requests, reviewer assignments, append-only transition events and Group Owner approval screens/APIs remain outstanding.
