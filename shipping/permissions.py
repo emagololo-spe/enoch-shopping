@@ -10,7 +10,7 @@ class ETGLogisticsDispatchPermission(BasePermission):
     message = "You do not have the required ETG Logistics division permission."
 
     def has_permission(self, request, view):
-        if not request.user or not request.user.is_authenticated or not request.user.is_staff:
+        if not request.user or not request.user.is_authenticated or not request.user.is_active or not request.user.is_staff:
             return False
         if getattr(view, "action", None) == "assign_dispatch":
             minimum_role = "supervisor"
@@ -25,7 +25,7 @@ class ETGLogisticsSupervisorPermission(BasePermission):
 
     def has_permission(self, request, view):
         return bool(
-            request.user and request.user.is_authenticated and request.user.is_staff
+            request.user and request.user.is_authenticated and request.user.is_active and request.user.is_staff
             and has_division_access(request.user, "logistics", "supervisor")
         )
 
@@ -49,7 +49,7 @@ class ETGReturnOperationsPermission(BasePermission):
     def has_permission(self, request, view):
         user = request.user
         return bool(
-            user and user.is_authenticated and user.is_staff
+            user and user.is_authenticated and user.is_active and user.is_staff
             and (
                 has_division_access(user, "shopping", "supervisor")
                 or has_division_access(user, "logistics", "supervisor")
