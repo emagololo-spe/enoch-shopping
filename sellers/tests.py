@@ -70,7 +70,7 @@ class SellerProfileSecurityTests(APITestCase):
             {"description": "Hijacked"},
             format="json",
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 404)
         seller.refresh_from_db()
         self.assertEqual(seller.description, "")
 
