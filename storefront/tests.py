@@ -96,6 +96,8 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertNotContains(response, "Refund &amp; Payout Queues")
         self.assertNotContains(response, "Refund Reconciliation")
         self.assertNotContains(response, "QR &amp; OTP Verification")
+        self.assertNotContains(response, "Advertising Review")
+        self.assertNotContains(response, "Advertising Billing")
         self.assertNotContains(response, "Logistics Operations")
         self.assertContains(response, "ETG Group Overview")
 
