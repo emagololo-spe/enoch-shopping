@@ -211,7 +211,7 @@ class StockMovement(models.Model):
             ),
         ]
         indexes = [
-            models.Index(fields=("product", "-created_at")),
+            models.Index(fields=("product", "-created_at"), name="catalog_sto_product_7c0a21_idx"),
         ]
 
     def save(self, *args, **kwargs):
