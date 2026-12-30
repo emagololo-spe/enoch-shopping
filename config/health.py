@@ -107,15 +107,16 @@ def _integration_health_status(now=None):
     recent = IntegrationConnection.objects.filter(last_health_check_at__gte=cutoff)
     healthy = recent.filter(health_status="healthy").count()
     degraded = IntegrationConnection.objects.filter(health_status="degraded").count()
+    recent_unknown = recent.exclude(health_status__in=("healthy", "degraded")).count()
     unchecked = total - recent.count()
-    if not total or unchecked == total:
+    if not total or (healthy + degraded) == 0:
         status, detail = "unknown", "No recent recorded provider health observations exist. Connected status alone is not treated as a live health check."
     elif degraded:
         status = "attention"
-        detail = f"{healthy} connection(s) have recent healthy observations; {degraded} are degraded and {unchecked} have no recent check."
-    elif unchecked:
+        detail = f"{healthy} connection(s) have recent healthy observations; {degraded} are degraded, {recent_unknown} recent result(s) are unknown and {unchecked} have no recent check."
+    elif unchecked or recent_unknown:
         status = "unknown"
-        detail = f"{healthy} connection(s) have recent healthy observations; {unchecked} have no recent check. No provider credentials or payloads are exposed."
+        detail = f"{healthy} connection(s) have recent healthy observations; {recent_unknown} recent result(s) are unknown and {unchecked} have no recent check. No provider credentials or payloads are exposed."
     else:
         status, detail = "ok", f"All {healthy} integration connection(s) have a recent healthy observation. This does not replace provider authentication or transaction testing."
     return {"label": "External integrations", "status": status, "detail": detail}
