@@ -36,10 +36,13 @@ def review_expense(expense_id, actor, decision, note=""):
         raise ValidationError("The expense submitter cannot review their own expense.")
     if decision not in {"approve", "reject"}:
         raise ValidationError("Decision must be approve or reject.")
+    note = (note or "").strip()
+    if decision == "reject" and not note:
+        raise ValidationError("A reason is required when rejecting an expense.")
     expense.status = Expense.Status.APPROVED if decision == "approve" else Expense.Status.REJECTED
     expense.reviewed_by = actor
     expense.reviewed_at = timezone.now()
-    expense.review_note = note.strip()
+    expense.review_note = note
     expense.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_note", "updated_at"])
     FinanceAuditEvent.objects.create(
         entity_type="expense", object_id=expense.pk, action=expense.status,
