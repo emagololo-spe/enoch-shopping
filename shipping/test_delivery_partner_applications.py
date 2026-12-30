@@ -53,6 +53,56 @@ class DeliveryPartnerApplicationTests(TestCase):
         self.assertEqual(application.status, DeliveryPartnerApplication.Status.APPROVED)
         self.assertEqual(application.reviewed_by, self.owner)
 
+    def test_inactive_applicant_cannot_read_or_submit_application(self):
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        response = self.client.post(self.url, self.payload, format="json")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(DeliveryPartnerApplication.objects.count(), 0)
+
+    def test_inactive_group_owner_cannot_review_application(self):
+        application = DeliveryPartnerApplication.objects.create(
+            user=self.user, full_name="Test Delivery Partner",
+            phone="+256700000001", transport_mode="bicycle",
+            service_area="Kampala", terms_accepted=True,
+        )
+        self.owner.is_active = False
+        self.owner.save(update_fields=["is_active"])
+        self.client.force_authenticate(self.owner)
+        response = self.client.post(
+            f"{self.url}{application.pk}/review/",
+            {"decision": "approve", "note": "Reviewed"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+        application.refresh_from_db()
+        self.assertEqual(application.status, DeliveryPartnerApplication.Status.PENDING)
+        self.assertIsNone(application.reviewed_by_id)
+
+    def test_review_rejects_non_text_and_control_character_input(self):
+        application = DeliveryPartnerApplication.objects.create(
+            user=self.user, full_name="Test Delivery Partner",
+            phone="+256700000001", transport_mode="bicycle",
+            service_area="Kampala", terms_accepted=True,
+        )
+        self.client.force_authenticate(self.owner)
+        for payload in (
+            {"decision": ["approve"], "note": "Reviewed"},
+            {"decision": "approve", "note": ["Reviewed"]},
+            {"decision": None, "note": "Reviewed"},
+            {"decision": "approve", "note": None},
+            {"decision": "approve", "note": "Reviewed\\nwith hidden control"},
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.post(
+                    f"{self.url}{application.pk}/review/", payload, format="json"
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+                application.refresh_from_db()
+                self.assertEqual(application.status, DeliveryPartnerApplication.Status.PENDING)
+                self.assertIsNone(application.reviewed_by_id)
+
     def test_rejected_application_requires_reason(self):
         application = DeliveryPartnerApplication.objects.create(user=self.user, full_name="Test Delivery Partner", phone="+256700000001", transport_mode="bicycle", service_area="Kampala", terms_accepted=True)
         self.client.force_authenticate(self.owner)
