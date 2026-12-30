@@ -103,3 +103,12 @@ The current callable registry still contains only the read-only public Enock Sho
 - Approval is explicitly governance-only. The request service does not modify the callable capability allowlist, provider connection status, credentials or external systems.
 - Added read-only Django admin visibility for requests and events, plus workflow tests covering owner eligibility, customer/staff denial, Group Owner decisions, separation of duties and append-only events.
 - **Not yet complete:** no end-user submission/review pages or API endpoints are connected yet; the review assignment is currently a Group Owner-controlled metadata field, not a delegated reviewer workflow. Exact-commit CI and migration checks must pass before this foundation is considered verified.
+
+
+## Staff workspace UI — 2026-12-30
+
+- Added `/business-os/integration-requests/` as a login-protected workspace. Active appointed product owners see their own product request form and their own requests; the Group Owner sees all 15 products and the full review queue.
+- The form captures product/capability, purpose, provider, data classification, requested scopes, risk flags, data fields, authentication, audit, failure/retry and test-evidence summaries.
+- The Group Owner can move requests through the permitted state transitions and assign an active staff reviewer. Creator cannot be assigned to review their own request. Approval is labelled as governance-only and does not activate the capability.
+- The integration registry now links to this workspace. Added view tests for login, customer denial, product-owner submission and Group Owner visibility.
+- **Current limitation:** assigned reviewers do not yet have a delegated review/decision screen or independent review authority. Technical/security/Finance review attestations are not yet captured as separate signed workflow stages. The Group Owner currently controls transitions and assignments.
