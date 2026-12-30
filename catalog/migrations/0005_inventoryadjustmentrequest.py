@@ -35,6 +35,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="inventoryadjustmentrequest",
-            index=models.Index(fields=["status", "created_at"], name="catalog_invreq_status_created_idx"),
+            index=models.Index(fields=["status", "created_at"], name="cat_invreq_status_created_idx"),
         ),
     ]
