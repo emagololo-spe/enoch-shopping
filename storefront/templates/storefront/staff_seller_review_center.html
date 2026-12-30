@@ -33,7 +33,7 @@
       <div class="table-responsive"><table class="table align-middle">
         <thead><tr><th>Store</th><th>Seller</th><th>Last updated</th><th>Status</th></tr></thead>
         <tbody>{% for seller in suspended_sellers %}
-          <tr><td>{{ seller.store_name }}<div class="small"><a href="{% url 'storefront:staff_seller_case_detail' seller.pk %}">Open private case file</a></div></td><td>{{ seller.user.get_username }}</td><td>{{ seller.updated_at|date:"Y-m-d H:i" }}</td><td><span class="badge text-bg-warning">Suspended</span></td></tr>
+          <tr><td>{{ seller.store_name }}{% if is_group_owner %}<div class="small"><a href="{% url 'storefront:staff_seller_case_detail' seller.pk %}">Open private case file</a></div>{% endif %}</td><td>{{ seller.user.get_username }}</td><td>{{ seller.updated_at|date:"Y-m-d H:i" }}</td><td><span class="badge text-bg-warning">Suspended</span></td></tr>
         {% empty %}<tr><td colspan="4" class="text-secondary text-center py-4">No suspended seller accounts.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% if suspended_sellers.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Suspended seller pages">{% if suspended_sellers.has_previous %}<a href="?q={{ search_query|urlencode }}&suspended_page={{ suspended_sellers.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ suspended_sellers.number }} of {{ suspended_sellers.paginator.num_pages }}</span>{% if suspended_sellers.has_next %}<a href="?q={{ search_query|urlencode }}&suspended_page={{ suspended_sellers.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
