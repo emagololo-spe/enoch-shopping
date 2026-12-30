@@ -142,6 +142,25 @@ class ETGHealthCentreTests(TestCase):
         self.assertEqual(integration_check["status"], "unknown")
         self.assertIn("recent result(s) are unknown", integration_check["detail"])
 
+    def test_cache_health_performs_read_only_runtime_check(self):
+        from unittest.mock import patch
+        from config.health import _cache_status
+
+        with patch("django.core.cache.cache.get", return_value=None) as cache_get:
+            result = _cache_status()
+        self.assertEqual(result["status"], "ok")
+        cache_get.assert_called_once_with("etg:health:read-probe")
+        self.assertIn("read-only cache operation succeeded", result["detail"])
+
+    def test_cache_health_reports_backend_connection_failure(self):
+        from unittest.mock import patch
+        from config.health import _cache_status
+
+        with patch("django.core.cache.cache.get", side_effect=OSError("private cache endpoint")):
+            result = _cache_status()
+        self.assertEqual(result["status"], "attention")
+        self.assertNotIn("private cache endpoint", result["detail"])
+
     def test_health_centre_reports_delivery_and_storage_gates_without_secrets(self):
         from config.health import _configuration_status
         from unittest.mock import patch
