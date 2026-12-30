@@ -66,8 +66,8 @@ class CourierPayoutDestinationPrivacyTests(APITestCase):
 
     def test_control_characters_in_provider_fields_are_rejected(self):
         for field, value in (
-            ("provider_name", "MTN\\nMoMo"),
-            ("masked_destination", "ending 1234\\x7f"),
+            ("provider_name", "MTN" + chr(10) + "MoMo"),
+            ("masked_destination", "ending 1234" + chr(127)),
         ):
             with self.subTest(field=field):
                 response = self.client.put(
