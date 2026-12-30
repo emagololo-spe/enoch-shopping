@@ -4849,3 +4849,11 @@ reconciliation and owner approval are complete.
 - Existing settlement controls remain: approved request linkage, provider reference uniqueness, idempotency key, immutable adjustment, balanced journal reversal, refund event and customer notification in one database transaction. This records evidence of an externally completed refund; it does not call a provider.
 - Exact-head CI is queued; this permission change is not yet confirmed by the full suite. No production migration, deployment or money movement was performed.
 - Customer update completion: Finance approval and rejection now each generate an in-app notification linked to the refund request and include the bounded written decision note. Approval is explicitly described as awaiting provider refund, not as money already received. Regression tests cover both outcomes. Email, SMS and push delivery are not configured by this change.
+
+
+### Refund amount integrity at database level — 2026-12-30
+- Added database CheckConstraint `orders_refund_amount_positive` so zero and negative refund request amounts are rejected even if a write bypasses the public API serializer.
+- Added model validation regression coverage for zero and negative amounts.
+- Migration: `orders.0008_refund_amount_positive`, depending on `orders.0007_refundrequest_return_request`.
+- Existing customer request validation still enforces positive amount, bounded reason and remaining refundable balance. Finance decision notifications and Finance-scoped reconciliation controls remain in place.
+- Migration has been authored but has not been applied to any database. Check exact-head CI and validate the migration on a disposable database before any production planning.
