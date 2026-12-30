@@ -86,3 +86,8 @@ The customer order-detail page now loads return history for the selected order, 
 The authenticated customer return API exposes the stock-disposition outcome (decision, display label, quantity and creation time) only through the customer's own return records. It does not expose inspection condition notes, supervisor review notes, or staff identity fields. Customer return timelines expose status/action/timestamp metadata only; internal event notes and actor usernames remain available only to authorised Shopping division viewers. The return queryset prefetches event and disposition data to avoid per-return lookup queries.
 
 Automated API coverage verifies customer visibility of the safe outcome, redaction of staff-only return fields and event notes, and isolation between different customers. CI on the latest branch commit is still required before treating these changes as verified.
+
+
+## Return custody permission boundary
+
+Return collection and receipt endpoints are restricted to authenticated staff with explicit ETG Shopping supervisor or ETG Logistics supervisor access. A generic Django staff or superuser flag is not sufficient. Return review and stock disposition remain restricted to ETG Shopping supervisors. Automated coverage includes an unscoped superuser denied collection and receipt while the scoped Shopping supervisor flow remains available.
