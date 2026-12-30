@@ -62,15 +62,24 @@ def _payment_provider_status():
         "label": "Card processing",
         "status": "attention",
         "detail": (
-            "Processor secret is configured, but card webhook verification and end-to-end payment confirmation are not enabled. Do not accept live orders on this basis."
+            "Stripe API credentials are present. The signed webhook handler is implemented, but the customer-side Stripe.js confirmation flow and end-to-end sandbox checkout remain unverified. Live collection must stay disabled."
             if card.configured() else
-            "Card processor credentials are not configured; webhook verification and payment confirmation remain disabled."
+            "Stripe API credentials are not configured. The signed webhook handler exists but cannot verify provider events until private credentials are configured; customer-side checkout and sandbox verification also remain outstanding."
         ),
     })
+    import os
+    stripe_key = os.getenv("STRIPE_SECRET_KEY", "").strip()
+    stripe_webhook_secret = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
+    stripe_environment_valid = stripe_key.startswith(("sk_test_", "sk_live_"))
+    stripe_webhook_configured = bool(stripe_environment_valid and stripe_webhook_secret)
     rows.append({
         "label": "Payment webhooks",
         "status": "attention",
-        "detail": "Provider webhook signature/authentication and replay protection are not enabled. Incoming webhook notifications fail closed and cannot confirm an order.",
+        "detail": (
+            "Stripe signed-event verification, event-mode checks and payment-reference/amount/currency matching are implemented; the private endpoint secret and API key are configured. End-to-end sandbox delivery is still unverified. MTN and Airtel callbacks remain fail-closed until their provider-specific authentication and replay controls are implemented."
+            if stripe_webhook_configured else
+            "Stripe signed-webhook verification is implemented, but its private endpoint secret and valid API key are not both configured. MTN and Airtel callbacks remain fail-closed until their provider-specific authentication and replay controls are implemented."
+        ),
     })
     return rows
 
