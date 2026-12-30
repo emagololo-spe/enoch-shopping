@@ -2340,3 +2340,15 @@ class CustomerDeliveryAssessmentWorkspaceTests(TestCase):
         response = self.client.get(reverse("storefront:account"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("storefront:customer_delivery_assessments"))
+
+
+class CustomerRefundOrderPageTests(TestCase):
+    def test_order_detail_includes_customer_refund_request_and_tracking_panel(self):
+        response = self.client.get("/orders/123/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "customerRefundTracking")
+        self.assertContains(response, "Request a refund")
+        self.assertContains(response, "/api/orders/refund-requests/")
+        self.assertContains(response, "X-CSRFToken")
+        self.assertContains(response, "5–1,000 characters")
+        self.assertContains(response, "awaiting provider-confirmed refund")
