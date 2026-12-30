@@ -4935,3 +4935,5 @@ reconciliation and owner approval are complete.
 - CI for the latest changes is running; no full-suite pass is claimed until it completes.
 
 - Additional assignment hardening: supervisor reassignment now accepts only active staff with Customer Care staff-level access; overdue privacy escalation requires a Customer Care supervisor as its destination. Unscoped ETG staff cannot be assigned customer cases. Tests cover this boundary.
+
+- Workload and assignee lists are also scoped to Customer Care staff/supervisors (plus existing Group Owner/global administrator authority); unrelated ETG division staff are not exposed as support assignees or included in Customer Care workload views. A regression test covers this boundary.
