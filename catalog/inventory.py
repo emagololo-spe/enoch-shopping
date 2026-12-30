@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -8,7 +9,9 @@ from rest_framework.views import APIView
 
 from sellers.models import SellerProfile
 
-from .models import Product, StockMovement
+from users.access_control import has_division_access
+
+from .models import InventoryAdjustmentRequest, Product, StockMovement
 
 
 class SellerInventoryView(APIView):
@@ -68,6 +71,17 @@ class SellerInventoryView(APIView):
         except (TypeError, ValueError, AttributeError):
             return Response({"detail": "A valid UUID Idempotency-Key header is required."}, status=400)
 
+        pending_request = InventoryAdjustmentRequest.objects.filter(idempotency_key=key).first()
+        if pending_request:
+            if (
+                pending_request.actor_id != request.user.pk
+                or pending_request.product_id != product_id
+                or pending_request.quantity_delta != delta
+                or pending_request.reason != reason.strip()
+            ):
+                return Response({"detail": "This idempotency key was already used for a different request."}, status=409)
+            return Response(self._request_payload(pending_request), status=202 if pending_request.status == InventoryAdjustmentRequest.Status.PENDING else 200)
+
         existing = StockMovement.objects.filter(idempotency_key=key).first()
         if existing:
             if (
@@ -78,6 +92,35 @@ class SellerInventoryView(APIView):
             ):
                 return Response({"detail": "This idempotency key was already used for a different request."}, status=409)
             return Response(self._movement_payload(existing), status=200)
+
+        if abs(delta) >= 50:
+            try:
+                product = Product.objects.get(pk=product_id, seller=seller)
+            except Product.DoesNotExist:
+                return Response({"detail": "Product not found."}, status=404)
+            try:
+                request_row = InventoryAdjustmentRequest.objects.create(
+                    product=product,
+                    actor=request.user,
+                    quantity_delta=delta,
+                    reason=reason.strip(),
+                    idempotency_key=key,
+                )
+            except IntegrityError:
+                request_row = InventoryAdjustmentRequest.objects.filter(idempotency_key=key).first()
+                if not request_row:
+                    return Response({"detail": "Could not register the adjustment request."}, status=409)
+            from notifications.models import Notification
+            Notification.objects.create(
+                user=seller.user,
+                title="Large stock adjustment awaiting review",
+                message=f"Your adjustment request for {product.name} ({delta:+d} units) is awaiting Enock Shopping supervisor review. Stock has not changed yet.",
+                kind="inventory",
+                notification_type="system",
+                related_id=product.pk,
+                related_type="product",
+            )
+            return Response(self._request_payload(request_row), status=202)
 
         try:
             with transaction.atomic():
@@ -151,6 +194,103 @@ class SellerInventoryView(APIView):
                 return Response(self._movement_payload(existing), status=200)
             return Response({"detail": "This idempotency key has already been used."}, status=409)
         return Response(self._movement_payload(movement), status=201)
+
+    @staticmethod
+    def _request_payload(row):
+        return {
+            "request_id": row.pk,
+            "product_id": row.product_id,
+            "quantity_delta": row.quantity_delta,
+            "reason": row.reason,
+            "status": row.status,
+            "created_at": row.created_at,
+            "detail": "Large adjustments require supervisor approval. Stock has not changed yet.",
+        }
+
+
+class InventoryAdjustmentReviewView(APIView):
+    """Shopping supervisor queue and maker/checker review endpoint."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if not has_division_access(request.user, "shopping", "supervisor"):
+            return Response({"detail": "Shopping supervisor access is required."}, status=403)
+        rows = InventoryAdjustmentRequest.objects.filter(
+            status=InventoryAdjustmentRequest.Status.PENDING
+        ).select_related("product", "actor", "product__seller")[:100]
+        return Response({
+            "results": [{
+                "request_id": row.pk,
+                "product_id": row.product_id,
+                "product_name": row.product.name,
+                "seller": row.product.seller.store_name if row.product.seller_id else "Enock Shopping",
+                "requested_by": row.actor.get_username(),
+                "quantity_delta": row.quantity_delta,
+                "reason": row.reason,
+                "created_at": row.created_at,
+            } for row in rows]
+        })
+
+    def post(self, request, request_id):
+        if not has_division_access(request.user, "shopping", "supervisor"):
+            return Response({"detail": "Shopping supervisor access is required."}, status=403)
+        decision = request.data.get("decision")
+        note = request.data.get("review_note")
+        if decision not in {"approve", "reject"}:
+            return Response({"detail": "Decision must be approve or reject."}, status=400)
+        if not isinstance(note, str) or not 5 <= len(note.strip()) <= 500:
+            return Response({"detail": "A review note between 5 and 500 characters is required."}, status=400)
+        try:
+            with transaction.atomic():
+                row = InventoryAdjustmentRequest.objects.select_for_update().select_related(
+                    "product", "actor", "product__seller"
+                ).get(pk=request_id)
+                if row.status != InventoryAdjustmentRequest.Status.PENDING:
+                    return Response({"detail": "This request has already been reviewed."}, status=409)
+                if row.actor_id == request.user.pk:
+                    return Response({"detail": "You cannot review your own stock adjustment request."}, status=403)
+                row.reviewed_by = request.user
+                row.review_note = note.strip()
+                row.reviewed_at = timezone.now()
+                if decision == "reject":
+                    row.status = InventoryAdjustmentRequest.Status.REJECTED
+                    row.save(update_fields=["status", "reviewed_by", "review_note", "reviewed_at"])
+                else:
+                    product = Product.objects.select_for_update().get(pk=row.product_id)
+                    before = product.stock_quantity
+                    after = before + row.quantity_delta
+                    if after < 0:
+                        return Response({"detail": "Current stock makes this adjustment invalid. Reject or ask the seller to submit a new request."}, status=409)
+                    product.stock_quantity = after
+                    product.save(update_fields=["stock_quantity", "updated_at"])
+                    StockMovement.objects.create(
+                        product=product,
+                        actor=row.actor,
+                        quantity_delta=row.quantity_delta,
+                        quantity_before=before,
+                        quantity_after=after,
+                        reason=f"Supervisor-approved: {row.reason}",
+                        idempotency_key=row.idempotency_key,
+                    )
+                    row.status = InventoryAdjustmentRequest.Status.APPROVED
+                    row.save(update_fields=["status", "reviewed_by", "review_note", "reviewed_at"])
+                from notifications.models import Notification
+                Notification.objects.create(
+                    user=row.actor,
+                    title="Stock adjustment request reviewed",
+                    message=f"Your request for {row.product.name} was {row.status}. Review note: {row.review_note}",
+                    kind="inventory",
+                    notification_type="system",
+                    related_id=row.product_id,
+                    related_type="product",
+                )
+        except InventoryAdjustmentRequest.DoesNotExist:
+            return Response({"detail": "Adjustment request not found."}, status=404)
+        return Response({
+            "request_id": row.pk,
+            "status": row.status,
+            "reviewed_at": row.reviewed_at,
+        })
 
     @staticmethod
     def _movement_payload(row):
