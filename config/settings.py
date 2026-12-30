@@ -21,6 +21,18 @@ DEBUG = os.getenv("DEBUG", "False").strip().lower() in {
     "true", "1", "yes"
 }
 
+def _etg_browser_security_defaults(debug_mode):
+    """Return explicit browser security settings for development or production."""
+    production = not bool(debug_mode)
+    return {
+        "secure_cookies": production,
+        "ssl_redirect": production,
+        "hsts_seconds": 31536000 if production else 0,
+    }
+
+
+_BROWSER_SECURITY_DEFAULTS = _etg_browser_security_defaults(DEBUG)
+
 SECRET_KEY = os.getenv("SECRET_KEY", "")
 
 if not SECRET_KEY:
@@ -454,8 +466,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # SESSION / CSRF COOKIES
 # ============================================================
 
-SESSION_COOKIE_SECURE = not DEBUG
-CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SECURE = _BROWSER_SECURITY_DEFAULTS["secure_cookies"]
+CSRF_COOKIE_SECURE = _BROWSER_SECURITY_DEFAULTS["secure_cookies"]
 
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False
@@ -475,8 +487,10 @@ SECURE_PROXY_SSL_HEADER = (
 
 # Browser-facing cookie and response protections. Secure flags follow the
 # deployment's HTTPS mode so local HTTP development remains usable.
-SESSION_COOKIE_SECURE = not DEBUG
-CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SECURE = _BROWSER_SECURITY_DEFAULTS["secure_cookies"]
+CSRF_COOKIE_SECURE = _BROWSER_SECURITY_DEFAULTS["secure_cookies"]
+SECURE_SSL_REDIRECT = _BROWSER_SECURITY_DEFAULTS["ssl_redirect"]
+SECURE_HSTS_SECONDS = _BROWSER_SECURITY_DEFAULTS["hsts_seconds"]
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
@@ -490,9 +504,6 @@ X_FRAME_OPTIONS = "DENY"
 # ============================================================
 
 if not DEBUG:
-    SECURE_SSL_REDIRECT = True
-
-    SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = False
     SECURE_HSTS_PRELOAD = False
 
