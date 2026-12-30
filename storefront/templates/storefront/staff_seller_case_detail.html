@@ -39,7 +39,7 @@
       <div class="col-md-4"><input class="form-control" name="note" maxlength="1000" placeholder="Assignment note (optional)"></div>
       <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Assign</button></div>
     </form>
-    <div class="border-top mt-3 pt-2"><strong class="small">Assignment and submission history</strong>{% for event in review_events %}<p class="small text-secondary mb-1">{{ event.created_at|date:"Y-m-d H:i" }} · {{ event.actor.get_username }} · {{ event.get_event_type_display }} · Investigator: {{ event.reviewer.get_username }}{% if event.note %} · {{ event.note }}{% endif %}</p>{% empty %}<p class="small text-secondary mb-0">No investigation activity recorded.</p>{% endfor %}</div>
+    <div class="border-top mt-3 pt-2"><strong class="small">Assignment and submission history</strong>{% for event in review_events %}<p class="small text-secondary mb-1">{{ event.created_at|date:"Y-m-d H:i" }} · {{ event.actor.get_username }} · {{ event.get_event_type_display }} · Investigator: {{ event.reviewer.get_username }}{% if event.note %} · {{ event.note }}{% endif %}{% if event.findings_snapshot %}<br>Findings: {{ event.findings_snapshot }} · Recommendation: {{ event.recommendation_snapshot }}{% endif %}</p>{% empty %}<p class="small text-secondary mb-0">No investigation activity recorded.</p>{% endfor %}</div>
   </div></section>
   <p class="small text-secondary mt-3">Seller status and appeal decisions remain exclusively in the audited Group Owner workflow. Investigator recommendations are not final decisions. Evidence references are not uploaded documents.</p>
 </div>
