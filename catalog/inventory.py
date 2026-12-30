@@ -38,6 +38,8 @@ class SellerInventoryView(APIView):
         return Response({
             "product_id": product.pk,
             "available_stock": product.stock_quantity,
+            "low_stock_threshold": product.low_stock_threshold,
+            "is_low_stock": product.stock_quantity <= product.low_stock_threshold,
             "movements": [
                 {
                     "id": row.pk,
@@ -56,6 +58,24 @@ class SellerInventoryView(APIView):
         seller = self._seller(request)
         if seller is None:
             return Response({"detail": "A verified seller account is required."}, status=403)
+
+        if "low_stock_threshold" in request.data:
+            if set(request.data.keys()) != {"low_stock_threshold"}:
+                return Response({"detail": "Threshold updates must be sent separately from stock adjustments."}, status=400)
+            threshold = request.data.get("low_stock_threshold")
+            if isinstance(threshold, bool) or not isinstance(threshold, int) or not 0 <= threshold <= 100000:
+                return Response({"detail": "low_stock_threshold must be a whole number from 0 to 100000."}, status=400)
+            try:
+                product = Product.objects.get(pk=product_id, seller=seller)
+            except Product.DoesNotExist:
+                return Response({"detail": "Product not found."}, status=404)
+            Product.objects.filter(pk=product.pk, seller=seller).update(low_stock_threshold=threshold)
+            return Response({
+                "product_id": product.pk,
+                "low_stock_threshold": threshold,
+                "available_stock": product.stock_quantity,
+                "is_low_stock": product.stock_quantity <= threshold,
+            })
 
         delta = request.data.get("quantity_delta")
         reason = request.data.get("reason")
@@ -163,7 +183,7 @@ class SellerInventoryView(APIView):
                         reason=reason.strip(),
                         idempotency_key=key,
                     )
-                    if before > 5 and after <= 5:
+                    if before > product.low_stock_threshold and after <= product.low_stock_threshold:
                         from notifications.models import Notification
                         Notification.objects.create(
                             user=seller.user,
