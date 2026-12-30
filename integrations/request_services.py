@@ -145,6 +145,8 @@ def assign_integration_request_review(*, actor, request_id, review_type, reviewe
         request = IntegrationRequest.objects.select_for_update().get(pk=request_id)
     except (IntegrationRequest.DoesNotExist, TypeError, ValueError):
         raise ValidationError("Integration request was not found.")
+    if request.status in {IntegrationRequest.Status.APPROVED, IntegrationRequest.Status.REJECTED, IntegrationRequest.Status.WITHDRAWN}:
+        raise ValidationError("Closed integration requests cannot receive new reviews.")
     division = _review_division(review_type)
     try:
         from users.models import User
@@ -192,6 +194,8 @@ def submit_integration_review(*, actor, review_id, outcome, note):
         raise PermissionDenied("Active ETG staff access is required.")
     if review.reviewer_id != actor.pk:
         raise PermissionDenied("Only the assigned reviewer may submit this review.")
+    if review.request.status in {IntegrationRequest.Status.APPROVED, IntegrationRequest.Status.REJECTED, IntegrationRequest.Status.WITHDRAWN}:
+        raise ValidationError("Closed integration requests cannot receive review submissions.")
     division = _review_division(review.review_type)
     if not has_division_access(actor, division, "supervisor"):
         raise PermissionDenied("Your required division supervisor access is no longer active.")
