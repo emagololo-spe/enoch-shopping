@@ -270,3 +270,68 @@ class InventoryAdjustmentRequest(models.Model):
 
     def __str__(self):
         return f"Inventory adjustment request #{self.pk} ({self.status})"
+
+
+class InventoryCountSubmission(models.Model):
+    """Immutable seller count snapshot awaiting independent supervisor review.
+
+    Quantities represent sellable/available stock only, not reserved orders or
+    total physical stock. Review logic must compare the live balance with the
+    captured system balance before applying any variance.
+    """
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        STALE = "stale", "Stale — recount required"
+
+    product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, related_name="inventory_count_submissions"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="inventory_count_submissions",
+    )
+    system_available_quantity = models.PositiveIntegerField()
+    counted_available_quantity = models.PositiveIntegerField()
+    variance = models.IntegerField()
+    reason = models.CharField(max_length=500)
+    idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="reviewed_inventory_counts",
+    )
+    review_note = models.CharField(max_length=500, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(variance=models.F("counted_available_quantity") - models.F("system_available_quantity")),
+                name="catalog_count_variance_matches",
+            ),
+            models.UniqueConstraint(
+                fields=("product",),
+                condition=models.Q(status="pending"),
+                name="catalog_one_pending_stock_count",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("status", "created_at"), name="cat_count_status_created_idx"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError("Submitted inventory count snapshots are immutable.")
+        if self.variance != self.counted_available_quantity - self.system_available_quantity:
+            raise ValidationError("Variance must equal counted available stock minus captured system stock.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Inventory count submissions cannot be deleted.")
+
+    def __str__(self):
+        return f"Inventory count #{self.pk} for product #{self.product_id} ({self.status})"
