@@ -495,7 +495,6 @@ def seller_case_evidence_download(request, evidence_id):
     return response
 
 
-@login_required
 def _inventory_snapshot_response(products, filename):
     """Export system-recorded available stock, not a physical stock count."""
     response = HttpResponse(content_type="text/csv; charset=utf-8")
@@ -558,6 +557,7 @@ def shopping_inventory_snapshot_csv(request):
     )
 
 
+@login_required
 def seller_dashboard(request):
     """Seller-only overview backed by this seller's verified commerce ledgers."""
     from django.db.models import Count, F, Sum
@@ -726,6 +726,9 @@ def etg_dashboard(request):
         ).order_by("currency")
     )
     for row in paid_sales_rows:
+        # Keep the established context key for the dashboard and downstream
+        # consumers while using a distinct ORM annotation name internally.
+        row["total"] = row.pop("paid_total")
         current_total = row.pop("current_month_total") or 0
         previous_total = row.pop("previous_month_total") or 0
         row["month_growth_percent"] = (
