@@ -95,8 +95,16 @@ class SellerVerificationAndAppealApiTests(APITestCase):
         self.client.force_authenticate(self.owner)
         reviewed = self.client.post(
             f"/api/sellers/{self.seller.pk}/review-appeal/",
-            {"appeal_id": appeal.pk, "outcome": SellerAppeal.Status.REINSTATED,
-             "note": "Evidence reviewed; reinstatement approved."},
+            {
+                "appeal_id": appeal.pk,
+                "outcome": SellerAppeal.Status.REINSTATED,
+                "note": "Evidence reviewed; reinstatement approved.",
+                "verification_evidence_reference": "REVERIFY-CASE-001",
+                "identity_checked": True,
+                "business_checked": True,
+                "contact_checked": True,
+                "location_checked": True,
+            },
             format="json",
         )
         self.assertEqual(reviewed.status_code, 200, reviewed.data)
@@ -105,6 +113,14 @@ class SellerVerificationAndAppealApiTests(APITestCase):
         self.assertEqual(self.seller.status, SellerProfile.Status.VERIFIED)
         self.assertEqual(appeal.status, SellerAppeal.Status.REINSTATED)
         self.assertEqual(SellerAppealEvent.objects.filter(appeal=appeal).count(), 2)
+        verification = SellerVerificationEvent.objects.filter(
+            seller=self.seller, new_status=SellerProfile.Status.VERIFIED
+        ).latest("created_at")
+        self.assertEqual(verification.evidence_reference, "REVERIFY-CASE-001")
+        self.assertTrue(
+            verification.identity_checked and verification.business_checked
+            and verification.contact_checked and verification.location_checked
+        )
         notice = Notification.objects.get(user=self.seller_user, related_type="seller_appeal")
         self.assertIn("reinstated", notice.message.lower())
 
