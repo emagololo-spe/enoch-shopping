@@ -97,7 +97,7 @@ class SupportTicketWorkflowTests(TestCase):
     def test_non_staff_cannot_change_ticket_status(self):
         self.client.force_login(self.customer)
         response = self.client.post(reverse("support:ticket_update_status", args=[self.ticket.pk]), {"status": "closed"})
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.status, SupportTicket.Status.OPEN)
 
