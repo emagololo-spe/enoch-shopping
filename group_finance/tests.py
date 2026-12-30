@@ -579,7 +579,7 @@ class GroupFinanceAssetLifecycleTests(APITestCase):
             username="asset-event-reviewer", email="asset-event-reviewer@example.test",
             password="strong-test-password", is_staff=True,
         )
-        self.reviewer.groups.add(Group.objects.create(name="ETG:DIVISION:finance:supervisor"))
+        self.reviewer.groups.add(Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")[0])
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
         from .models import AssetRecord
         self.asset = AssetRecord.objects.create(
