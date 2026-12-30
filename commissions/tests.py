@@ -407,6 +407,21 @@ class ConfirmedRefundAuditTests(TestCase):
             refund_request_id=self.refund.pk,
         )
 
+    def test_refund_approver_cannot_record_provider_confirmation(self):
+        from .services import record_confirmed_refund
+        with self.assertRaisesMessage(ValueError, "cannot record its provider confirmation"):
+            record_confirmed_refund(
+                commission_entry_id=self.entry.pk,
+                refunded_gross_amount="40.00",
+                refund_reference="REFUND-SELF-APPROVED",
+                provider_reference="PROVIDER-SELF-APPROVED",
+                evidence_reference="STATEMENT-SELF-APPROVED",
+                reason="Attempted self-confirmation.",
+                idempotency_key="refund-self-approval-test",
+                processed_by=self.refund_reviewer,
+                refund_request_id=self.refund.pk,
+            )
+
     def test_provider_confirmed_refund_records_event_and_customer_notification(self):
         from orders.models import RefundRequest, RefundRequestEvent
         from notifications.models import Notification
