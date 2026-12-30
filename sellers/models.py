@@ -391,11 +391,36 @@ class SellerAppeal(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        if self.pk:
-            raise ValueError("Seller appeal records are immutable; create a new review event instead.")
         if not self.reason.strip():
             raise ValueError("An appeal reason is required.")
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         raise ValueError("Seller appeal records cannot be deleted.")
+
+
+class SellerAppealEvent(models.Model):
+    appeal = models.ForeignKey(
+        SellerAppeal, on_delete=models.PROTECT, related_name="events"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="seller_appeal_events",
+    )
+    previous_status = models.CharField(max_length=12, blank=True)
+    new_status = models.CharField(max_length=12, choices=SellerAppeal.Status.choices)
+    note = models.CharField(max_length=1500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller appeal events are immutable.")
+        if self.previous_status == self.new_status:
+            raise ValueError("An appeal event must record a status change.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller appeal events cannot be deleted.")
