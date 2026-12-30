@@ -494,10 +494,9 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
                 return Response({"detail": "The remaining refundable amount has changed; Finance reconciliation is required."}, status=409)
             previous_refund_status = refund.status
             refund.status = RefundRequest.Status.APPROVED
-            refund.review_note = (refund.review_note + "\nIndependent dispute upheld: " + note).strip()
-            refund.reviewed_by = request.user
-            refund.reviewed_at = timezone.now()
-            refund.save(update_fields=["status", "review_note", "reviewed_by", "reviewed_at", "updated_at"])
+            # Preserve the original Finance decision-maker and original note.
+            # The independent outcome is recorded on the dispute and its event.
+            refund.save(update_fields=["status", "updated_at"])
             RefundRequestEvent.objects.create(
                 refund_request=refund, from_status=previous_refund_status,
                 to_status=RefundRequest.Status.APPROVED, action="independent_dispute_resolution",
