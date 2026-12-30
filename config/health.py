@@ -130,7 +130,7 @@ def _integration_health_status(now=None):
         unchecked = total - recent.count()
     except DatabaseError:
         return {"label": "External integrations", "status": "unknown", "detail": "Integration health records are not readable yet; database schema or connectivity needs attention."}
-    if not total or (healthy + degraded) == 0:
+    if not total or not recent.exists():
         status, detail = "unknown", "No recent recorded provider health observations exist. Connected status alone is not treated as a live health check."
     elif degraded:
         status = "attention"
@@ -138,8 +138,10 @@ def _integration_health_status(now=None):
     elif unchecked or recent_unknown:
         status = "unknown"
         detail = f"{healthy} connection(s) have recent healthy observations; {recent_unknown} recent result(s) are unknown and {unchecked} have no recent check. No provider credentials or payloads are exposed."
-    else:
+    elif healthy:
         status, detail = "ok", f"All {healthy} integration connection(s) have a recent healthy observation. This does not replace provider authentication or transaction testing."
+    else:
+        status, detail = "unknown", "Recent provider observations do not contain a verified healthy or degraded result."
     return {"label": "External integrations", "status": status, "detail": detail}
 
 
