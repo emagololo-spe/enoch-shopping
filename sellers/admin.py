@@ -21,8 +21,33 @@ class SellerProfileAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at", "store_location_verified", "store_location_verified_at", "store_location_verified_by")
     actions = ("approve_commission_agreement", "revoke_commission_agreement")
 
+    def has_module_permission(self, request):
+        return bool(request.user.is_superuser or has_division_access(request.user, "shopping", "viewer"))
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user.is_superuser or has_division_access(request.user, "shopping", "viewer"))
+
+    def has_add_permission(self, request):
+        return bool(request.user.is_superuser or has_division_access(request.user, "shopping", "supervisor"))
+
+    def has_change_permission(self, request, obj=None):
+        return bool(request.user.is_superuser or has_division_access(request.user, "shopping", "supervisor"))
+
+    def has_delete_permission(self, request, obj=None):
+        return bool(request.user.is_superuser)
+
+    def get_actions(self, request):
+        actions = super().get_actions(request)
+        if not request.user.is_superuser:
+            actions.pop("approve_commission_agreement", None)
+            actions.pop("revoke_commission_agreement", None)
+        return actions
+
     @admin.action(description="Approve commission agreement when an agreement reference is recorded")
     def approve_commission_agreement(self, request, queryset):
+        if not request.user.is_superuser:
+            self.message_user(request, "Only the Group Owner can approve or revoke seller commission agreements.", level=messages.ERROR)
+            return
         eligible = queryset.exclude(commission_agreement_reference="")
         skipped = queryset.filter(commission_agreement_reference="").exists()
         eligible.update(commission_agreement_approved=True, updated_at=timezone.now())
@@ -35,6 +60,9 @@ class SellerProfileAdmin(admin.ModelAdmin):
 
     @admin.action(description="Revoke commission agreement approval for selected sellers")
     def revoke_commission_agreement(self, request, queryset):
+        if not request.user.is_superuser:
+            self.message_user(request, "Only the Group Owner can approve or revoke seller commission agreements.", level=messages.ERROR)
+            return
         queryset.update(commission_agreement_approved=False, updated_at=timezone.now())
 
 
@@ -47,7 +75,6 @@ class SellerPayoutAdmin(admin.ModelAdmin):
         return has_division_access(request.user, "finance", "viewer")
 
     def has_add_permission(self, request):
-        # Payout records originate from authenticated seller requests, not staff.
         return False
 
     def has_change_permission(self, request, obj=None):
