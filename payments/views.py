@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+import uuid
 
 from django.db import transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -56,6 +57,8 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"detail": "Selected provider does not match the order payment method."}, status=400)
         if order.status != Order.Status.PENDING:
             return Response({"detail": "Only pending orders can start payment."}, status=400)
+        if provider_name in {"mtn_momo", "airtel_money"} and not phone:
+            return Response({"detail": "A valid mobile money phone number is required."}, status=400)
 
         payment, created = Payment.objects.get_or_create(
             order=order,
@@ -114,16 +117,33 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 "detail": "Payment provider is unavailable or not configured.",
             }, status=503)
 
-        if not payment.reference:
-            payment.reference = f"ENOCK-{order.pk}-{get_random_string(10).upper()}"
+        existing_metadata = payment.metadata or {}
+        if provider_name == "mtn_momo":
+            external_id = existing_metadata.get("external_id") or f"ENOCK-{order.pk}-{get_random_string(10).upper()}"
+            provider_reference = existing_metadata.get("provider_request_reference") or str(uuid.uuid4())
+            payment.reference = provider_reference
+            payment.metadata = {
+                "external_id": external_id,
+                "provider_request_reference": provider_reference,
+            }
+        else:
+            if not payment.reference:
+                payment.reference = f"ENOCK-{order.pk}-{get_random_string(10).upper()}"
+            external_id = existing_metadata.get("external_id") or payment.reference
+            payment.metadata = {"external_id": external_id}
         payment.customer_phone = phone
-        payment.metadata = {**(payment.metadata or {}), "external_id": payment.reference}
         payment.save(update_fields=["reference", "customer_phone", "metadata", "updated_at"])
 
         try:
-            if provider_name in {"mtn_momo", "airtel_money"}:
-                if not phone:
-                    return Response({"detail": "A valid mobile money phone number is required."}, status=400)
+            if provider_name == "mtn_momo":
+                result = provider.collect(
+                    amount=order.total,
+                    currency=order.currency,
+                    phone=phone,
+                    reference=payment.reference,
+                    external_id=external_id,
+                )
+            elif provider_name == "airtel_money":
                 result = provider.collect(
                     amount=order.total,
                     currency=order.currency,
