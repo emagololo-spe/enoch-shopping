@@ -858,6 +858,10 @@ function checkoutItems() {
 }
 
 function openCheckout() {
+  // Every checkout session starts with fresh delivery evidence.
+  window.checkoutDeliveryQuoteReferences = [];
+  window.checkoutManualAssessmentIds = [];
+  window.checkoutManualAssessmentRequestIds = [];
   if (!state.cart.length) {
     toast("Your cart is empty.");
     return;
@@ -998,6 +1002,7 @@ async function requestManualCheckoutAssessments() {
     });
     const ids = checkoutSellerIds();
     const requests = [];
+    window.checkoutManualAssessmentRequestIds = [];
     for (const sellerId of ids) {
       const result = await api("/api/shipping/manual-delivery-assessments/", {
         method: "POST",
@@ -1005,6 +1010,7 @@ async function requestManualCheckoutAssessments() {
         body: JSON.stringify({ seller_id: sellerId, delivery_location_id: location.id })
       });
       requests.push(result.assessment_id);
+      window.checkoutManualAssessmentRequestIds = [...requests];
     }
     window.checkoutManualAssessmentRequestIds = requests;
     window.checkoutManualAssessmentIds = [];
