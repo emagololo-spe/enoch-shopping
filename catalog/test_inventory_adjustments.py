@@ -332,3 +332,69 @@ class SellerInventoryAdjustmentTests(APITestCase):
         self.assertEqual(response.data["available_stock"], 10)
         self.assertEqual(len(response.data["movements"]), 1)
         self.assertNotIn("other_product", response.data)
+
+
+class SellerInventoryCountTests(SellerInventoryAdjustmentTests):
+    def _count(self, quantity, key=None, reason="Physical shelf count verified"):
+        return self.client.post(
+            f"{self.url}count/",
+            {"counted_available_quantity": quantity, "reason": reason},
+            format="json", HTTP_IDEMPOTENCY_KEY=str(key or uuid4()),
+        )
+
+    def test_seller_submits_count_snapshot_without_changing_stock(self):
+        from catalog.models import InventoryCountSubmission
+        response = self._count(6)
+        self.assertEqual(response.status_code, 202, response.data)
+        self.product.refresh_from_db()
+        row = InventoryCountSubmission.objects.get()
+        self.assertEqual(self.product.stock_quantity, 8)
+        self.assertEqual((row.system_available_quantity, row.counted_available_quantity, row.variance), (8, 6, -2))
+
+    def test_seller_cannot_count_another_sellers_product(self):
+        response = self.client.post(
+            f"/api/catalog/products/{self.other_product.pk}/inventory/count/",
+            {"counted_available_quantity": 4, "reason": "Physical shelf count verified"},
+            format="json", HTTP_IDEMPOTENCY_KEY=str(uuid4()),
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_duplicate_pending_count_is_blocked(self):
+        self.assertEqual(self._count(7).status_code, 202)
+        response = self._count(6)
+        self.assertEqual(response.status_code, 409)
+
+    def test_supervisor_approval_posts_variance_to_stock_ledger(self):
+        from catalog.models import InventoryCountSubmission
+        self._count(6)
+        row = InventoryCountSubmission.objects.get()
+        self.client.force_authenticate(self._shopping_supervisor())
+        response = self.client.post(
+            f"/api/catalog/inventory/count-submissions/{row.pk}/review/",
+            {"decision": "approve", "review_note": "Evidence checked and count confirmed"}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.product.refresh_from_db()
+        row.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 6)
+        self.assertEqual(row.status, InventoryCountSubmission.Status.APPROVED)
+        movement = StockMovement.objects.get(product=self.product)
+        self.assertEqual((movement.quantity_delta, movement.quantity_before, movement.quantity_after), (-2, 8, 6))
+
+    def test_stale_count_cannot_overwrite_stock_changed_after_submission(self):
+        from catalog.models import InventoryCountSubmission
+        self._count(6)
+        row = InventoryCountSubmission.objects.get()
+        self.product.stock_quantity = 10
+        self.product.save(update_fields=["stock_quantity", "updated_at"])
+        self.client.force_authenticate(self._shopping_supervisor())
+        response = self.client.post(
+            f"/api/catalog/inventory/count-submissions/{row.pk}/review/",
+            {"decision": "approve", "review_note": "Count evidence checked"}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.product.refresh_from_db()
+        row.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 10)
+        self.assertEqual(row.status, InventoryCountSubmission.Status.STALE)
+        self.assertFalse(StockMovement.objects.filter(product=self.product).exists())
