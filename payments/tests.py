@@ -1579,3 +1579,113 @@ class NonFiniteProviderAmountTests(APITestCase):
         order.refresh_from_db()
         self.assertEqual(payment.status, Payment.Status.PENDING)
         self.assertEqual(order.status, Order.Status.PENDING)
+
+
+class StripePaymentCurrencyAndStatusTests(TestCase):
+    def test_stripe_minor_units_handle_ugx_legacy_and_zero_decimal_currencies(self):
+        from payments.providers import _stripe_minor_units
+
+        self.assertEqual(_stripe_minor_units(Decimal("5000.00"), "UGX"), 500000)
+        self.assertEqual(_stripe_minor_units(Decimal("5000"), "JPY"), 5000)
+        self.assertEqual(_stripe_minor_units(Decimal("12.34"), "USD"), 1234)
+
+    def test_stripe_minor_units_reject_fractional_ugx_and_non_finite_values(self):
+        from payments.providers import ProviderError, _stripe_minor_units
+
+        for amount in (Decimal("5.50"), Decimal("NaN"), Decimal("Infinity"), Decimal("0")):
+            with self.subTest(amount=amount):
+                with self.assertRaises(ProviderError):
+                    _stripe_minor_units(amount, "UGX")
+
+    @patch.dict("os.environ", {"STRIPE_SECRET_KEY": "sk_test_placeholder"})
+    def test_card_provider_returns_only_checkout_secret_and_reference(self):
+        import sys
+        from payments.providers import CardProvider
+
+        stripe = Mock()
+        stripe.PaymentIntent.create.return_value = Mock(
+            id="pi_safe_test", client_secret="pi_safe_test_secret"
+        )
+        with patch.dict(sys.modules, {"stripe": stripe}):
+            result = CardProvider().create_intent(
+                amount=Decimal("5000.00"), currency="UGX", reference="ETG-ORDER-1"
+            )
+        self.assertEqual(result, {
+            "reference": "pi_safe_test",
+            "client_secret": "pi_safe_test_secret",
+        })
+        self.assertEqual(stripe.PaymentIntent.create.call_args.kwargs["amount"], 500000)
+
+    @patch.dict("os.environ", {"STRIPE_SECRET_KEY": "sk_test_placeholder"})
+    def test_card_provider_status_returns_normalized_verified_fields_only(self):
+        import sys
+        from payments.providers import CardProvider
+
+        stripe = Mock()
+        stripe.PaymentIntent.retrieve.return_value = Mock(
+            status="succeeded", amount=500000, currency="ugx",
+            metadata={"enock_reference": "ETG-ORDER-2"},
+        )
+        with patch.dict(sys.modules, {"stripe": stripe}):
+            result = CardProvider().status("pi_safe_status")
+        self.assertEqual(result["provider_status"], "SUCCEEDED")
+        self.assertEqual(result["provider_response"], {
+            "amount": "5000", "currency": "UGX", "externalId": "ETG-ORDER-2",
+        })
+
+
+class CardPaymentStatusRefreshTests(APITestCase):
+    @patch("payments.views.get_payment_provider")
+    def test_verified_card_status_confirms_matching_order_without_persisting_raw_payload(self, get_provider):
+        from group_finance.models import LedgerAccount, MarketplaceCommissionPostingMap
+
+        user = User.objects.create_user(
+            username="card-status-buyer", email="card-status-buyer@example.test"
+        )
+        clearing = LedgerAccount.objects.create(
+            code="CARD-STATUS-CLEAR", name="Card clearing",
+            account_type="asset", normal_balance="debit",
+        )
+        revenue = LedgerAccount.objects.create(
+            code="CARD-STATUS-REV", name="Card commission revenue",
+            account_type="income", normal_balance="credit",
+        )
+        payable = LedgerAccount.objects.create(
+            code="CARD-STATUS-PAY", name="Card seller payable",
+            account_type="liability", normal_balance="credit",
+        )
+        MarketplaceCommissionPostingMap.objects.create(
+            clearing_asset_account=clearing,
+            commission_income_account=revenue,
+            seller_payable_account=payable,
+        )
+        order = Order.objects.create(
+            user=user, currency="UGX", subtotal=Decimal("5000.00"),
+            total=Decimal("5000.00"), shipping_address="Butaleja",
+            shipping_country="Uganda", payment_method="card",
+        )
+        payment = Payment.objects.create(
+            order=order, user=user, provider="card", reference="pi_status_test",
+            amount=order.total, currency="UGX", status=Payment.Status.PENDING,
+            metadata={"external_id": "ETG-CARD-ORDER-2", "client_secret": "pi_secret"},
+        )
+        provider = Mock()
+        provider.status.return_value = {
+            "provider_status": "SUCCEEDED",
+            "provider_response": {
+                "amount": "5000", "currency": "UGX",
+                "externalId": "ETG-CARD-ORDER-2",
+                "raw_secret": "must-not-be-saved",
+            },
+        }
+        get_provider.return_value = provider
+        self.client.force_authenticate(user)
+
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+        self.assertEqual(response.status_code, 200, response.data)
+        payment.refresh_from_db()
+        order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(order.status, Order.Status.PAID)
+        self.assertNotIn("raw_secret", str(payment.metadata))
+        self.assertEqual(payment.metadata["verified_provider_status"], {"status": "SUCCEEDED"})
