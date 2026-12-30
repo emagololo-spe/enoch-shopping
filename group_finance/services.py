@@ -111,9 +111,13 @@ def review_income_record(record_id, actor, decision, note=""):
     if decision == "reject" and not note:
         raise ValidationError("A reason is required when rejecting an income record.")
     new_status = IncomeRecord.Status.VERIFIED if decision == "verify" else IncomeRecord.Status.REJECTED
-    IncomeRecord.objects.filter(pk=record.pk, status=IncomeRecord.Status.RECORDED).update(
+    updated = IncomeRecord.objects.filter(
+        pk=record.pk, status=IncomeRecord.Status.RECORDED
+    ).update(
         status=new_status, verified_by=actor, verified_at=timezone.now(), verification_note=note
     )
+    if updated != 1:
+        raise ValidationError("This income record has already been reviewed; refresh the register.")
     record.refresh_from_db()
     if record.status == IncomeRecord.Status.VERIFIED:
         post_finance_source("verified_income", record, actor)
@@ -125,7 +129,6 @@ def review_income_record(record_id, actor, decision, note=""):
     )
     return record
 
-@transaction.atomic
 @transaction.atomic
 def review_asset_event(event_id, actor, decision, note=""):
     """Review one asset event and append its audit record in one transaction."""
