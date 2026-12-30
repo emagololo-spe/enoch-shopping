@@ -22,6 +22,7 @@ This review is based on the current branch files inspected for the Render Bluepr
 
 These are repository/code observations, not evidence that the live hosting environment has been configured or tested.
 
+- Courier earning rejection, approval, payout settlement and hold resolution now check that their conditional state transition updated exactly one row before writing event/audit records. A failed transition raises a validation error inside the transaction, rolling back any journal/event changes from that attempt.
 - Finance income verification now checks that its conditional status transition updated exactly one recorded row before ledger posting and audit creation. A regression test checks that repeat verification is rejected and only one automatic journal/audit record exists. CI must still execute this test.
 - The Finance asset-lifecycle review service now runs inside a database transaction, locks the pending event, checks the conditional status update succeeded, and writes its audit event in the same transaction. A regression test covers repeat-review rejection and duplicate-audit prevention; CI is still required to execute it.
 - The protected Health Centre now distinguishes configured email backend from an actually configured SMTP host/sender, reports SMS-provider readiness, requires both durable bucket settings and malware-scanner endpoints for media/trade-evidence readiness, and reports the live-money safety switch. These are configuration indicators only; they do not send test messages, scan files, probe storage or certify a payment provider.
