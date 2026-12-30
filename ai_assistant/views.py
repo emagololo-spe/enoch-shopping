@@ -1,4 +1,5 @@
 from django.contrib import messages as flash_messages
+import json
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.contenttypes.models import ContentType
@@ -12,6 +13,7 @@ from urllib.parse import urlsplit
 
 from .models import AI_DATA_CONSENT_VERSION, AIDataConsent, AIProviderConfig, Conversation, Message
 from .services import AIProviderUnavailable, generate_reply, has_current_ai_data_consent, provider_readiness
+from .agent_gateway import discover_capabilities, search_public_catalogue
 
 
 @login_required
@@ -143,3 +145,51 @@ def provider_status_api(request):
     config = AIProviderConfig.objects.order_by("-updated_at").first()
     ready, reason = provider_readiness(config)
     return JsonResponse({"configured": bool(config and config.credential_reference), "adapter_available": ready, "status": reason})
+
+
+
+@login_required
+def agent_capabilities_api(request):
+    """Expose the currently enabled, read-only agent capability catalogue."""
+    if request.method != "GET":
+        return JsonResponse({"error": "Use GET to discover capabilities."}, status=405)
+    return JsonResponse({
+        "gateway_version": "2026-12-30-v1",
+        "mode": "read_only",
+        "capabilities": discover_capabilities(),
+        "safety": {
+            "can_create_orders": False,
+            "can_charge_or_transfer_money": False,
+            "can_change_accounts_or_payout_destinations": False,
+            "can_approve_refunds_or_staff_decisions": False,
+        },
+    })
+
+
+@login_required
+@require_POST
+def agent_invoke_api(request):
+    """Invoke one explicitly allowlisted, read-only public catalogue capability."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return JsonResponse({"error": "Request body must be valid JSON."}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"error": "Request body must be a JSON object."}, status=400)
+
+    action = payload.get("action")
+    if action != "marketplace.catalogue.search":
+        return JsonResponse({"error": "This capability is not enabled."}, status=403)
+
+    try:
+        results = search_public_catalogue(payload.get("query", ""))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "Search query must contain 2–120 characters."}, status=400)
+
+    return JsonResponse({
+        "action": action,
+        "read_only": True,
+        "results": results,
+        "count": len(results),
+        "notice": "Results are public catalogue information, not a stock reservation or delivery guarantee.",
+    })
