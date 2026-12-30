@@ -175,6 +175,8 @@
         }
 
         .header-action:hover { color: var(--primary); }
+        .notification-bell-wrap { position: relative; display: inline-flex; }
+        .notification-count { position: absolute; top: -9px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 800; line-height: 1; border: 2px solid #fff; }
 
         .action-icon {
             font-size: 20px;
@@ -520,8 +522,8 @@
                     </a>
 
                     {% if request.user.is_authenticated %}
-                        <a class="header-action" href="{% url 'storefront:notifications' %}" aria-label="Notifications">
-                        <i class="fa-regular fa-bell action-icon"></i>
+                        <a class="header-action" href="{% url 'storefront:notifications' %}" aria-label="Notifications" data-notification-link>
+                        <span class="notification-bell-wrap"><i class="fa-regular fa-bell action-icon" aria-hidden="true"></i><span class="notification-count" data-unread-count hidden></span></span>
                         <span><span class="action-label">Notifications</span><span class="action-caption">Order updates</span></span>
                     </a>
                     <a class="header-action" href="{% url 'storefront:account' %}" aria-label="My account">
@@ -709,6 +711,29 @@
     </nav>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    {% if request.user.is_authenticated %}
+    <script>
+      document.addEventListener("DOMContentLoaded", async () => {
+        const badge = document.querySelector("[data-unread-count]");
+        if (!badge) return;
+        try {
+          const response = await fetch("/api/notifications/unread-count/", {
+            credentials: "same-origin",
+            headers: { "Accept": "application/json" }
+          });
+          if (!response.ok) return;
+          const data = await response.json();
+          const count = Math.max(0, Number(data.unread_count) || 0);
+          badge.hidden = count === 0;
+          badge.textContent = count > 99 ? "99+" : String(count);
+          const link = document.querySelector("[data-notification-link]");
+          if (link) link.setAttribute("aria-label", count ? "Notifications, " + count + " unread" : "Notifications");
+        } catch (_) {
+          // Keep the navigation usable when the count service is temporarily unavailable.
+        }
+      });
+    </script>
+    {% endif %}
     <script>
       if ("serviceWorker" in navigator && window.isSecureContext) {
         window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js", {scope: "/" }).catch(() => {}));
