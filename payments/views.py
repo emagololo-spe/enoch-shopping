@@ -84,9 +84,9 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
         if payment.status == Payment.Status.PENDING:
             # Never create a second provider transaction for the same order.
             return Response(PaymentSerializer(payment).data, status=200)
-        if payment.status in {Payment.Status.FAILED, Payment.Status.REFUNDED}:
+        if payment.status == Payment.Status.REFUNDED:
             return Response({
-                "detail": "This payment attempt is terminal. Create a separately reviewed payment attempt before collecting again."
+                "detail": "A refunded payment cannot be retried. Contact Finance if another collection is required."
             }, status=409)
         if payment.provider != provider_name:
             return Response({"detail": "A payment attempt already exists with another provider."}, status=409)
@@ -116,6 +116,22 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 "integration_status": "configuration_required",
                 "detail": "Payment provider is unavailable or not configured.",
             }, status=503)
+
+        if payment.status == Payment.Status.FAILED:
+            previous_reference = payment.reference
+            payment.status = Payment.Status.CREATED
+            payment.reference = ""
+            payment.metadata = {}
+            payment.save(update_fields=["status", "reference", "metadata", "updated_at"])
+            PaymentEvent.objects.create(
+                payment=payment,
+                event_type=PaymentEvent.EventType.INITIALIZED,
+                previous_status=Payment.Status.FAILED,
+                current_status=Payment.Status.CREATED,
+                provider_reference=previous_reference,
+                note="A new collection attempt was opened after the previous provider attempt was confirmed failed.",
+                safe_metadata={"verification_result": "retry_after_verified_failure"},
+            )
 
         existing_metadata = payment.metadata or {}
         if provider_name == "mtn_momo":
