@@ -405,9 +405,32 @@ def provider_webhook(request, provider):
     if not intent_id or str(intent.get("status") or "").lower() != "succeeded":
         return Response({"detail": "Stripe success event does not contain a succeeded PaymentIntent."}, status=status.HTTP_400_BAD_REQUEST)
 
+    metadata = intent.get("metadata") or {}
+    actual_external_id = metadata.get("enock_reference") if isinstance(metadata, dict) else None
     payment = Payment.objects.select_for_update().select_related("order", "user").filter(
         provider="card", reference=intent_id
     ).first()
+    if payment is None and actual_external_id:
+        candidates = Payment.objects.select_for_update().select_related("order", "user").filter(
+            provider="card", metadata__external_id=str(actual_external_id)
+        )
+        if candidates.count() == 1:
+            payment = candidates.first()
+            if payment.status in {Payment.Status.CREATED, Payment.Status.PENDING}:
+                previous_status = payment.status
+                payment.reference = intent_id
+                payment.status = Payment.Status.PENDING
+                payment.metadata = {"external_id": str(actual_external_id)}
+                payment.save(update_fields=["reference", "status", "metadata", "updated_at"])
+                PaymentEvent.objects.create(
+                    payment=payment,
+                    event_type=PaymentEvent.EventType.INITIALIZED,
+                    previous_status=previous_status,
+                    current_status=Payment.Status.PENDING,
+                    provider_reference=intent_id,
+                    note="Signed Stripe event recovered the provider reference after an uncertain intent-creation response.",
+                    safe_metadata={"verification_result": "provider_reference_recovered"},
+                )
     if payment is None:
         # A valid event for another Stripe account/application is acknowledged
         # without disclosing whether a local order exists.
@@ -417,9 +440,7 @@ def provider_webhook(request, provider):
     if payment.status != Payment.Status.PENDING:
         return Response({"received": True, "processed": False, "reason": "payment_not_pending"})
 
-    metadata = intent.get("metadata") or {}
     expected_external_id = (payment.metadata or {}).get("external_id")
-    actual_external_id = metadata.get("enock_reference") if isinstance(metadata, dict) else None
     currency = str(intent.get("currency") or "").upper()
     try:
         from .providers import _stripe_major_units
