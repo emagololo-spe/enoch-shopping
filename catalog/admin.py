@@ -49,7 +49,7 @@ class ProductAdmin(admin.ModelAdmin):
         return bool(request.user.is_superuser or has_division_access(request.user, "shopping", "supervisor"))
 
     def save_model(self, request, obj, form, change):
-        if obj.seller_id:
+        if obj.seller_id and obj.status == Product.Status.ACTIVE:
             seller = obj.seller
             if seller.status != seller.Status.VERIFIED:
                 self.message_user(
@@ -58,7 +58,7 @@ class ProductAdmin(admin.ModelAdmin):
                     level=messages.ERROR,
                 )
                 return
-            if obj.status == Product.Status.ACTIVE and (
+            if (
                 not seller.commission_agreement_approved
                 or not seller.commission_agreement_reference.strip()
             ):
