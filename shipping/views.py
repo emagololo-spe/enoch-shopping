@@ -1138,8 +1138,17 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = ReturnRequest.objects.select_related("order", "user", "reviewed_by", "collected_by", "received_by").prefetch_related("events", "stock_disposition")
         if self.request.user.is_staff and has_division_access(self.request.user, "shopping", "viewer"):
-            return queryset.order_by("-created_at")
-        return queryset.filter(user=self.request.user).order_by("-created_at")
+            queryset = queryset.order_by("-created_at")
+        else:
+            queryset = queryset.filter(user=self.request.user).order_by("-created_at")
+        # Optional order scoping keeps customer order-detail requests small and
+        # avoids relying on a paginated client-side scan of every return.
+        order_id = str(self.request.query_params.get("order_id", "")).strip()
+        if order_id:
+            if not order_id.isdigit() or int(order_id) < 1:
+                return queryset.none()
+            queryset = queryset.filter(order_id=int(order_id))
+        return queryset
 
     @transaction.atomic
     def perform_create(self, serializer):
