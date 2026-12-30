@@ -125,6 +125,33 @@
               <time class="text-muted small">{{ appeal.created_at|date:"j M Y, H:i" }}</time>
             </div>
             <p class="mt-2 mb-2">{{ appeal.reason }}</p>
+            <div class="mt-3">
+              <strong class="small">Private supporting evidence</strong>
+              {% for evidence in appeal.evidence_files.all %}
+                <div class="d-flex flex-wrap justify-content-between gap-2 border rounded p-2 mt-2">
+                  <div><span class="fw-semibold">{{ evidence.get_evidence_type_display }}</span><div class="small text-muted">{{ evidence.description|default:"Supporting evidence" }} · {{ evidence.asset.get_processing_status_display }}</div></div>
+                  {% if evidence.asset.processing_status == "clean" %}<a class="btn btn-sm btn-outline-primary" href="{% url 'storefront:seller_case_evidence_download' evidence.pk %}">Download securely</a>{% else %}<span class="small text-muted">Available after a clean malware scan</span>{% endif %}
+                </div>
+              {% empty %}
+                <p class="small text-muted mt-2">No files attached to this appeal.</p>
+              {% endfor %}
+              {% if appeal.status == "submitted" or appeal.status == "in_review" %}
+                <form method="post" enctype="multipart/form-data" class="border rounded p-3 mt-3">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="upload_evidence">
+                  <input type="hidden" name="appeal_id" value="{{ appeal.pk }}">
+                  <label class="form-label" for="evidence-type-{{ appeal.pk }}">Evidence category</label>
+                  <select class="form-select mb-2" id="evidence-type-{{ appeal.pk }}" name="evidence_type" required>
+                    <option value="identity">Identity evidence</option><option value="business">Business evidence</option><option value="contact">Contact evidence</option><option value="location">Location evidence</option><option value="other">Other supporting evidence</option>
+                  </select>
+                  <label class="form-label" for="evidence-description-{{ appeal.pk }}">Short description (optional)</label>
+                  <input class="form-control mb-2" id="evidence-description-{{ appeal.pk }}" name="description" maxlength="500">
+                  <label class="form-label" for="evidence-file-{{ appeal.pk }}">Choose PDF, JPEG, PNG or WebP (up to 10 MB)</label>
+                  <input class="form-control mb-2" id="evidence-file-{{ appeal.pk }}" type="file" name="evidence_file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required>
+                  <button class="btn btn-outline-primary" type="submit">Upload privately for review</button>
+                </form>
+              {% endif %}
+            </div>
             {% if appeal.decision_note %}
               <p class="mb-2"><strong>Review response:</strong> {{ appeal.decision_note }}</p>
             {% endif %}
