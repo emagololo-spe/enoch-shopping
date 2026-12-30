@@ -59,6 +59,21 @@ class SupportTicketWorkflowTests(TestCase):
                 self.assertEqual(response.status_code, 200)
         self.assertFalse(SupportTicket.objects.filter(subject="Incomplete complaint").exists())
 
+    def test_support_ticket_form_rejects_control_characters_in_subject_and_description(self):
+        from .forms import SupportTicketForm
+        for payload in (
+            {"subject": "Login" + chr(0) + " problem", "category": "account", "description": "I cannot sign in to my account."},
+            {"subject": "Login problem", "category": "account", "description": "I cannot sign in" + chr(127) + " to my account."},
+        ):
+            with self.subTest(payload=payload):
+                form = SupportTicketForm(data=payload, user=self.customer)
+                self.assertFalse(form.is_valid())
+
+    def test_support_reply_form_rejects_control_characters(self):
+        from .forms import TicketReplyForm
+        form = TicketReplyForm(data={"body": "Please check my order" + chr(0) + " today."})
+        self.assertFalse(form.is_valid())
+
     def test_customer_can_create_ticket_and_reply(self):
         self.client.force_login(self.customer)
         response = self.client.post(reverse("support:ticket_create"), {"subject": "Login problem", "category": "account", "description": "I cannot sign in to my customer account."})
