@@ -424,3 +424,84 @@ class SellerAppealEvent(models.Model):
 
     def delete(self, *args, **kwargs):
         raise ValueError("Seller appeal events cannot be deleted.")
+
+
+class SellerCaseReview(models.Model):
+    """One current assigned investigation per seller; Group Owner retains final authority."""
+
+    class Status(models.TextChoices):
+        ASSIGNED = "assigned", "Assigned"
+        SUBMITTED = "submitted", "Findings submitted"
+
+    seller = models.OneToOneField(
+        SellerProfile, on_delete=models.PROTECT, related_name="case_review"
+    )
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="assigned_seller_case_reviews",
+    )
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="seller_case_reviews_assigned",
+    )
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.ASSIGNED)
+    findings = models.CharField(max_length=3000, blank=True)
+    recommendation = models.CharField(
+        max_length=20,
+        choices=[
+            ("verify", "Recommend verification"),
+            ("maintain", "Recommend maintaining current status"),
+            ("suspend", "Recommend suspension"),
+            ("reassess", "Recommend further assessment"),
+        ],
+        blank=True,
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if self.status == self.Status.SUBMITTED and (
+            not self.findings.strip() or not self.recommendation or not self.submitted_at
+        ):
+            raise ValueError("Submitted seller case findings require a recommendation, findings and timestamp.")
+        if self.status == self.Status.ASSIGNED and (self.findings or self.recommendation or self.submitted_at):
+            raise ValueError("An assigned seller case cannot contain submitted findings.")
+        super().save(*args, **kwargs)
+
+
+class SellerCaseReviewEvent(models.Model):
+    """Append-only record of case assignment, reassignment and investigation submission."""
+
+    class EventType(models.TextChoices):
+        ASSIGNED = "assigned", "Assigned"
+        REASSIGNED = "reassigned", "Reassigned"
+        SUBMITTED = "submitted", "Findings submitted"
+
+    seller = models.ForeignKey(
+        SellerProfile, on_delete=models.PROTECT, related_name="case_review_events"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="seller_case_review_events",
+    )
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="seller_case_review_event_targets",
+    )
+    event_type = models.CharField(max_length=12, choices=EventType.choices)
+    note = models.CharField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller case review events are immutable.")
+        if self.event_type not in self.EventType.values:
+            raise ValueError("Unsupported seller case review event.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller case review events cannot be deleted.")
