@@ -31,7 +31,7 @@ No current vendor price is embedded here because prices, availability and plan l
 Set secrets only in the hosting provider's encrypted environment settings, never in source control or screenshots. Required categories include:
 
 - SECRET_KEY, DATABASE_URL, DEBUG=False, ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS.
-- MTN MoMo subscription key, API user/key, target environment, base URL, UGX currency and ETG_LIVE_MONEY_ENABLED=false until the live release gate is signed off.
+- MTN MoMo sandbox: `MTN_MOMO_BASE_URL=https://sandbox.momodeveloper.mtn.com`, legacy sandbox `MTN_MOMO_API_USER` / `MTN_MOMO_API_KEY`, `MTN_MOMO_TARGET_ENVIRONMENT=sandbox`, EUR-only sandbox currency.\n- MTN MoMo Uganda production migration: `MTN_MOMO_BASE_URL=https://momoapi.momo.africa`, `MTN_MOMO_USER_ID`, `MTN_MOMO_CREDENTIAL_TOKEN`, `MTN_MOMO_SUBSCRIPTION_KEY`, `MTN_MOMO_TARGET_ENVIRONMENT=mtnuganda`, `MTN_MOMO_CURRENCY=UGX`; `ETG_LIVE_MONEY_ENABLED=false` until the live release gate is signed off.
 - Airtel client credentials only after the Uganda adapter and callback/status verification are implemented; current adapter intentionally remains disabled.
 - Stripe secret only if card processing is selected and signed webhooks plus full confirmation tests are complete.
 - SMTP credentials and DEFAULT_FROM_EMAIL after domain authentication.
@@ -62,3 +62,9 @@ Do not put actual account numbers, mobile-money PINs, OTPs, personal payment cre
 ## 6. What the owner will need to fund when code readiness is confirmed
 
 The owner will be given a short, itemised list with the vendor, purpose, required plan/account, exact setup step and current official price source for each necessary item. No purchase, subscription, transfer or deployment is made by this checklist. Start with hosting/database, domain and payment merchant onboarding; add email/storage/monitoring according to the pilot's actual needs.
+
+## MTN MoMo One API — mandatory Uganda production migration
+
+MTN's official developer community announced the One API migration on 12 October 2026. For Uganda production, use `https://momoapi.momo.africa`, the Partner Portal User ID and Credential Token, the subscription key, and `X-Target-Environment: mtnuganda` on token and payment requests. Production currency is UGX. The previous API User/API Key pair is retained in this code only for EUR sandbox testing; the legacy production proxy endpoint is rejected. Do not enable live collection until MTN confirms merchant approval and credentials, callback authentication, reconciliation and sandbox-to-production certification are complete.
+
+Official migration notice: https://momodevelopercommunity.mtn.com/product-updates.
