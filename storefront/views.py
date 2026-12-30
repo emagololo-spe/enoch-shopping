@@ -1154,12 +1154,6 @@ def staff_assign_seller_case_review(request, seller_id):
         )
     except (ValidationError, PermissionDenied, ValueError) as exc:
         messages.error(request, str(exc))
-    except Exception as exc:
-        from django.contrib.auth import get_user_model
-        if isinstance(exc, get_user_model().DoesNotExist):
-            messages.error(request, "The selected investigator account was not found.")
-        else:
-            raise
     else:
         messages.success(request, "Seller investigation assigned. The investigator can submit findings but cannot change seller status.")
     return redirect("storefront:staff_seller_case_detail", seller_id=seller_id)
