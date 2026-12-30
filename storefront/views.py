@@ -651,12 +651,55 @@ def etg_service_hub(request):
 
 @login_required
 def etg_product_governance(request):
-    """Read-only product accountability register; Group Owner only."""
+    """Group Owner control for product accountability and appointments."""
     if not request.user.is_superuser:
         raise PermissionDenied("Only the Group Owner can access product governance.")
     from .etg_products import governance_register
+    from users.models import User, ETGProductOwnerAppointment
+    from users.etg_access_services import appoint_product_owner, revoke_product_owner
+    from django.core.exceptions import ValidationError
+
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        slug = request.POST.get("product_slug", "")
+        try:
+            if action == "appoint":
+                appointment, changed = appoint_product_owner(
+                    actor=request.user,
+                    product_slug=slug,
+                    target_user_id=request.POST.get("target_user_id"),
+                    note=request.POST.get("note", ""),
+                )
+                if changed:
+                    messages.success(request, f"{slug} product owner appointed.")
+                else:
+                    messages.info(request, "That staff member is already the active product owner.")
+            elif action == "revoke":
+                revoke_product_owner(
+                    actor=request.user, product_slug=slug, note=request.POST.get("note", "")
+                )
+                messages.success(request, f"{slug} product owner appointment revoked.")
+            else:
+                raise ValidationError("Choose a valid appointment action.")
+        except (ValidationError, PermissionDenied) as exc:
+            messages.error(request, str(exc))
+        return redirect("storefront:etg_product_governance")
+
+    active = {
+        item.product_slug: item
+        for item in ETGProductOwnerAppointment.objects.filter(is_active=True).select_related("owner")
+    }
+    products = governance_register()
+    for product in products:
+        appointment = active.get(product["slug"])
+        product["appointment"] = appointment
+        product["owner"] = (
+            appointment.owner.get_full_name() or appointment.owner.username
+            if appointment else "Not yet appointed"
+        )
     return render(request, "storefront/etg_product_governance.html", {
-        "products": governance_register(),
+        "products": products,
+        "eligible_staff": User.objects.filter(is_staff=True, is_active=True, is_superuser=False).order_by("username"),
     })
 
 
