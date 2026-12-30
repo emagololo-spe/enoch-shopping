@@ -79,3 +79,21 @@ This branch contains development changes only. No production database has been m
 
 - Stripe's official currency rules: https://docs.stripe.com/currencies (amounts are in minor units; UGX has a documented two-decimal backwards-compatibility exception and cannot include fractional shillings).
 - Current implementation checkpoint is on `solid-invention`; verify all CI and security checks against the final commit before release.
+
+
+## MTN MoMo One API migration — 2026-12-30
+
+MTN's official MoMo Developer Community announced a mandatory API platform migration on 12 October 2026. The current Uganda production configuration must use:
+
+- Base URL: `https://momoapi.momo.africa`
+- Partner Portal User ID: `MTN_MOMO_USER_ID`
+- Partner Portal Credential Token: `MTN_MOMO_CREDENTIAL_TOKEN`
+- Subscription key: `MTN_MOMO_SUBSCRIPTION_KEY`
+- `X-Target-Environment: mtnuganda` on token and collection/status requests
+- Currency: `UGX`
+
+The old API User/API Key variables are retained only for sandbox compatibility. Legacy production hosts and credentials are rejected by the updated adapter. Sandbox remains on `https://sandbox.momodeveloper.mtn.com`, with the legacy sandbox credential pair and EUR-only sandbox currency. The application will not silently convert UGX order amounts to EUR; use a separate sandbox fixture/order in EUR for provider testing.
+
+Live processing remains disabled unless the production configuration is complete and `ETG_LIVE_MONEY_ENABLED=true` is separately approved. This code update does not enable live payments or replace merchant onboarding, callback authentication, replay protection, reconciliation or production certification.
+
+Official MTN migration notice: https://momodevelopercommunity.mtn.com/product-updates (MoMo API Upgrade — One API, 12 October 2026).
