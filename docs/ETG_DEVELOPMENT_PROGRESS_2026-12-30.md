@@ -70,3 +70,15 @@ A GitHub Actions lookup for the dashboard blueprint commit returned no workflow 
 ## 7. Release recommendation
 
 Treat 30 December as the candidate-preparation target. A New Year pilot should expose only workflows that pass their evidence-based gates. Do not claim the entire ETG group platform is complete or production-ready based on roadmap and blueprint documents. Delay any critical workflow that has not passed access-control, financial-integrity, backup/restore and staging checks.
+
+
+## Additional implementation pass — ETG Global Connect dashboard
+
+- Added a responsive provider-card grid to the ETG dashboard, showing up to 18 listed integration providers and their category.
+- Status labels are conservative: **Verified** requires both a connected status and healthy provider health check; degraded/error states show **Attention**; connected without a healthy health check shows **Health unknown**; all other states show **Not connected**.
+- The dashboard query selects only provider name, category, connection status and health status. It does not select credential references, configuration notes, tokens or secrets.
+- Updated the image-to-product parity checklist to record this addition.
+- Commits on `solid-invention`:
+  - Dashboard template: `92b2d2f5977f4211a87268c351899a0893e03830`
+  - Dashboard view context: `c5df901365a6109e8b816b288c5cd4120c442238`
+- Validation: source files were fetched back from GitHub and the new view/template snippets were checked. GitHub Actions returned no workflow run for this commit at the time of inspection, so Django checks and automated tests are **not yet verified**. Do not treat this as production-ready until CI passes and a staging smoke test is completed.
