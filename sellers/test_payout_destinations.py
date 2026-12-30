@@ -61,7 +61,7 @@ class SellerPayoutDestinationTests(APITestCase):
             username="destination-finance", email="destination-finance@example.test",
             is_staff=True,
         )
-        finance.groups.add(Group.objects.create(name=division_group_name("finance", "supervisor")))
+        finance.groups.add(Group.objects.get_or_create(name=division_group_name("finance", "supervisor"))[0])
         self.client.force_authenticate(finance)
         response = self.client.post(
             f"/api/admin/group-finance/payout-destinations/sellers/{self.seller.pk}/verify/",
@@ -95,7 +95,7 @@ class SellerPayoutDestinationTests(APITestCase):
         finance = User.objects.create_user(
             username="invalid-seller-finance", email="invalid-seller-finance@example.test", is_staff=True,
         )
-        finance.groups.add(Group.objects.create(name=division_group_name("finance", "supervisor")))
+        finance.groups.add(Group.objects.get_or_create(name=division_group_name("finance", "supervisor"))[0])
         self.client.force_authenticate(finance)
         audit_before = FinanceAuditEvent.objects.count()
         invalid_values = [None, ["not", "text"], "", "R" * 181, "REF\\n001", "REF\\x7f001"]
