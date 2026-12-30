@@ -26,9 +26,9 @@ def _ticket_queryset(user):
 @login_required
 def ticket_list(request):
     tickets = _ticket_queryset(request.user)
-    if request.user.is_staff and request.GET.get("queue") == "all":
+    if _has_customer_care_access(request.user, "viewer") and request.GET.get("queue") == "all":
         pass
-    context = {"tickets": tickets, "is_support_staff": request.user.is_staff}
+    context = {"tickets": tickets, "is_support_staff": _has_customer_care_access(request.user, "staff")}
     return render(request, "support/ticket_list.html", context)
 
 
@@ -58,7 +58,7 @@ def ticket_detail(request, ticket_id):
     ticket = get_object_or_404(_ticket_queryset(request.user), pk=ticket_id)
     if request.method == "POST":
         form = TicketReplyForm(request.POST)
-        if ticket.status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED) and not request.user.is_staff:
+        if ticket.status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED) and not _has_customer_care_access(request.user, "staff"):
             messages.error(request, "This ticket is closed. Reopen it by creating a new support request.")
             return redirect("support:ticket_detail", ticket_id=ticket.pk)
         if form.is_valid():
@@ -67,7 +67,7 @@ def ticket_detail(request, ticket_id):
             reply.author = request.user
             with transaction.atomic():
                 reply.save()
-                if request.user.is_staff:
+                if _has_customer_care_access(request.user, "staff"):
                     notify_ticket_customer(ticket, event="staff_reply")
                 else:
                     notify_ticket_assignee(ticket)
