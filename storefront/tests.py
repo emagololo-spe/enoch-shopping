@@ -1558,6 +1558,21 @@ class SellerDashboardPayoutRequestUiTests(TestCase):
 
 
 class CustomerOrdersPageIntegrationTests(TestCase):
+    def test_order_detail_exposes_customer_shipment_refresh_and_event_history(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user(
+            username="shipment-refresh-customer",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(user)
+        response = self.client.get("/orders/123/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="refreshShipmentButton"')
+        self.assertContains(response, 'id="shipmentEventHistory"')
+        self.assertContains(response, 'id="shipmentRefreshStatus"')
+        self.assertContains(response, "Refresh delivery updates")
+        self.assertContains(response, "window.loadOrderDetail(orderId)")
+
     def test_orders_page_bootstraps_customer_order_list(self):
         from django.contrib.auth import get_user_model
         user = get_user_model().objects.create_user(
