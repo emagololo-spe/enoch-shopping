@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -114,7 +116,7 @@ class AgentGatewayAuditEvent(models.Model):
         on_delete=models.SET_NULL,
         related_name="etg_agent_gateway_events",
     )
-    request_id = models.UUIDField(unique=True, editable=False)
+    request_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     action = models.CharField(max_length=80)
     outcome = models.CharField(max_length=12, choices=Outcome.choices)
     response_status = models.PositiveSmallIntegerField()
