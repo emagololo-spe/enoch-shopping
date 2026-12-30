@@ -162,3 +162,56 @@ The following targeted fixes were committed to `solid-invention` after analysing
 - Latest branch head after this pass: `6bd5f7e5e2c72169392bfe396bb80819dea0f726`.
 - The existing draft/review path is pull request #1; it remains open and has not been merged. No production deployment or production migration was performed.
 - Still outstanding after these targeted fixes: full test rerun; remaining Finance/refund, provider verification, shipment response, seller/role authorization, test fixture isolation, input-validation and security-settings failures; Pillow dependency advisory; and all staging/backup/restore/owner-approval gates.
+
+
+## Consolidated stabilisation pass — 30 December 2026
+
+This pass groups the outstanding CI, access-control, checkout, customer tracking and operations defects into one stabilisation batch. All changes are on `solid-invention`; none were merged into `main`.
+
+### Implemented in this pass
+
+- **Dashboard and finance reporting**
+  - Preserved the ORM-safe `paid_total` aggregation internally while restoring the established `total` context key for existing templates/tests.
+  - Kept the ETG finance reconciliation link hidden unless the signed-in staff member has finance scope.
+  - Updated the dashboard shortcut regression expectation to match current campaign creation actions.
+- **Seller inventory and exports**
+  - Added the missing seller stock-movement response helper.
+  - Removed an authentication decorator accidentally applied to the shared CSV response helper and placed login protection on the seller dashboard view itself.
+  - Kept the seller and group inventory export endpoints protected by their own seller/supervisor checks.
+- **Checkout and order detail**
+  - Corrected both page templates to extend the shared `extra_js` block. The checkout API submission script and customer order/shipment/refund page scripts now render through the shared base template.
+  - Updated the checkout quality test to match the existing guarded Cash on Delivery flow; online provider payments remain gated.
+  - Kept free-text internal shipment event titles out of customer shipment summaries.
+- **Payments, refunds and Finance**
+  - Corrected payment test mock decorators.
+  - Updated the refund ledger test fixture to require a distinct recorded Finance approver before provider-confirmed refund recording.
+  - Updated the manual journal test to use a different Finance poster, preserving maker-checker separation.
+  - Corrected Finance reviewer group fixtures to reuse seeded groups and avoid duplicate unique group creation.
+  - Narrowed the asset-event audit assertion to the approval event rather than counting both the original submission and review events.
+- **Logistics, returns and payout safety**
+  - Added raw-input control-character validation before whitespace normalization for seller and courier payout destinations, Finance verification references, return reviews, inspection notes and stock-disposition decisions.
+  - Reordered delivery-partner application validation so malformed submissions are rejected before checking whether an application already exists.
+  - Tightened return collection/receipt permission so superuser status alone does not grant custody operations; an explicit Shopping/Logistics supervisor or global-admin group is required.
+  - Corrected shipment preparation notification wording.
+  - Replaced escaped-text test fixtures with actual control characters so the input-hardening tests exercise the intended threat cases.
+- **Global Connect health**
+  - Updated the health summary so recent unknown observations are described as unknown rather than being hidden behind a generic “no observations” message.
+  - Isolated health tests from seeded provider connections so healthy and unknown scenarios are deterministic.
+  - Reordered the verification test to persist health evidence before the guarded successful-connection verification service.
+- **Support and browser security**
+  - Corrected the multi-value support-status test to send a real repeated form field and assert rejection.
+  - Updated the customer status-change test to expect the explicit forbidden response.
+  - Added an explicit, unit-testable browser-security defaults helper. Production defaults enable secure cookies, HTTPS redirect and one-year HSTS; development defaults keep local HTTP usable.
+- **Dependencies**
+  - Aligned `pyproject.toml` dependency declarations with `requirements.txt`. This does not clear the outstanding Pillow advisory.
+
+### Validation and release gates
+
+- A preceding full CI run at commit `6bd5f7e5e2c72169392bfe396bb80819dea0f726` completed 1,436 tests with 36 failures and 13 errors. The grouped changes above target those root causes; that earlier result is not evidence that this newer batch passes.
+- Latest code head before this report update: `0034284e9864ed58a8005610634d8a342899a6ec`.
+- Django CI run `52837491912` and security run `52837491821` were queued for that head when this report was written. No new test pass is claimed.
+- CodeQL was previously passing; the dependency audit remains a release gate due to the reported Pillow vulnerability. Do not pin an unreleased Pillow version or suppress the advisory without a reviewed mitigation.
+- The production database, customer records, live payment configuration, real-money movement, and Render deployment were not changed.
+- Still gated: complete CI rerun; any remaining test fixes; stable patched Pillow release and dependency audit; PostgreSQL concurrency tests; separate ETG/Shopping identity acceptance; MFA/recovery; storage/malware scanning; backup/restore rehearsal; provider sandbox callbacks and reconciliation; Render staging smoke/rollback; and explicit owner approval before production migration or release.
+
+**Release status: NO-GO for public production launch until the current CI and security gates are green and staging checks are completed.**
