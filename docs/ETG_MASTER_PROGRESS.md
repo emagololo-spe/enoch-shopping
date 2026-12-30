@@ -5135,3 +5135,5 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Notification centre now displays an unread total, disables Mark all as read when there is nothing unread, and provides a safe View order link for eligible order/shipment updates. Mark-as-read remains recipient-scoped and updates the existing legacy/current read flags.
 - Added API tests for unread count scoping and absent target links for unknown related records. Existing list and mutation APIs remain authenticated; clients still cannot create their own notifications.
 - UI uses same-origin requests, escaped dynamic text and server-generated internal destinations. No email/SMS/push integration or continuous polling was added; the badge refreshes on page load. Full CI and browser/device QA remain outstanding. No production migration, deployment or real-money action was performed.
+
+- Follow-up: notification centre now synchronizes the global navigation unread badge immediately after mark-one-read or mark-all-read actions, without waiting for another page load. Template regression coverage includes the unread summary and Enock Shopping identity.
