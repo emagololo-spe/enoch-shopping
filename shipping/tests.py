@@ -710,6 +710,17 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.assertEqual(response.data["user"], self.customer.pk)
         self.assertEqual(self.submit(self.other_order.pk).status_code, 403)
 
+    def test_return_reason_rejects_control_characters_without_creating_request(self):
+        for reason in ("The item arrived damaged\\x00 and cannot be used.", "The item arrived damaged\\x7f and cannot be used."):
+            with self.subTest(reason=repr(reason)):
+                response = self.client.post(
+                    "/api/shipping/returns/",
+                    {"order": self.order.pk, "reason": reason},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(self.ReturnRequest.objects.count(), 0)
+
     def test_return_request_requires_delivered_order_and_prevents_duplicate_active_request(self):
         from orders.models import Order
         not_delivered = Order.objects.create(
