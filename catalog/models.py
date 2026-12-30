@@ -80,6 +80,11 @@ class Product(models.Model):
     )
 
     stock_quantity = models.PositiveIntegerField(default=0)
+    low_stock_threshold = models.PositiveIntegerField(
+        default=5,
+        validators=[MinValueValidator(0), MaxValueValidator(100000)],
+        help_text="Notify the seller when available stock reaches this quantity or lower.",
+    )
     status = models.CharField(
         max_length=12,
         choices=Status.choices,
