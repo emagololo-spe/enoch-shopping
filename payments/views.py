@@ -131,9 +131,9 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 )
 
             payment.reference = result.get("reference", payment.reference)
+            existing_metadata = payment.metadata or {}
             safe_metadata = {
-                **(payment.metadata or {}),
-                "external_id": (payment.metadata or {}).get("external_id", payment.reference),
+                "external_id": existing_metadata.get("external_id") or payment.reference,
             }
             if provider_name == "card" and result.get("client_secret"):
                 safe_metadata["client_secret"] = result["client_secret"]
@@ -231,7 +231,10 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 )
             elif provider_status in {"FAILED", "REJECTED", "CANCELED", "CANCELLED"}:
                 payment.status = Payment.Status.FAILED
-                payment.metadata = {**(payment.metadata or {}), "verified_provider_status": {"status": provider_status}}
+                payment.metadata = {
+                    "external_id": (payment.metadata or {}).get("external_id", ""),
+                    "verified_provider_status": {"status": provider_status},
+                }
                 payment.save(update_fields=["status", "metadata", "updated_at"])
                 PaymentEvent.objects.create(
                     payment=payment,
