@@ -17,7 +17,7 @@
   <section class="list" aria-label="System checks">
     {% for item in checks %}<article class="item"><span class="status {{ item.status }}">{{ item.status }}</span><h2>{{ item.label }}</h2><p>{{ item.detail }}</p></article>{% endfor %}
   </section>
-  <div class="notice"><strong>Safety boundary:</strong> This page performs read-only checks. It does not run database migrations, change settings, expose credentials, trigger deployments, or claim that an external provider is live. Worker and integration health remain unverified until authenticated heartbeat and provider checks are implemented.</div>
+  <div class="notice"><strong>Safety boundary:</strong> This page performs read-only checks. It does not run database migrations, change settings, expose credentials, trigger deployments, or claim that an external provider is live. Worker and integration summaries reflect recorded heartbeat and health-check observations only; this page does not actively probe external services.</div>
   <footer class="foot">ELEVATE TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
 </main>
 </body>
