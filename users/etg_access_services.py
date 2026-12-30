@@ -69,3 +69,72 @@ def set_division_access(*, actor, target_user_id, division, role, enabled):
         actor=actor, target=target, action=action, division=division, role=role
     )
     return target, True
+
+
+@transaction.atomic
+def appoint_product_owner(*, actor, product_slug, target_user_id, note=""):
+    """Appoint an active ETG staff member; only the Group Owner may decide."""
+    _require_group_owner(actor)
+    from .models import ETGProductOwnerAppointment
+    from storefront.etg_products import ETG_PRODUCTS
+
+    allowed_slugs = {item["slug"] for item in ETG_PRODUCTS}
+    slug = str(product_slug or "").strip()
+    if slug not in allowed_slugs:
+        raise ValidationError("Choose a product in the ETG product register.")
+    target = _active_staff_target(target_user_id)
+    note = str(note or "").strip()[:500]
+
+    current = ETGProductOwnerAppointment.objects.select_for_update().filter(
+        product_slug=slug, is_active=True
+    ).first()
+    if current and current.owner_id == target.pk:
+        return current, False
+
+    if current:
+        from django.utils import timezone
+        current.is_active = False
+        current.revoked_at = timezone.now()
+        current.revoked_by = actor
+        current.save(update_fields=("is_active", "revoked_at", "revoked_by"))
+        ETGAccessControlEvent.objects.create(
+            actor=actor, target=current.owner,
+            action=ETGAccessControlEvent.Action.PRODUCT_OWNER_REVOKED,
+            role="product_owner", note=f"Replaced on {slug}"[:500],
+        )
+
+    appointment = ETGProductOwnerAppointment.objects.create(
+        product_slug=slug, owner=target, appointed_by=actor, note=note
+    )
+    ETGAccessControlEvent.objects.create(
+        actor=actor, target=target,
+        action=ETGAccessControlEvent.Action.PRODUCT_OWNER_GRANTED,
+        role="product_owner", note=f"Appointed to {slug}" + (f": {note}" if note else ""),
+    )
+    return appointment, True
+
+
+@transaction.atomic
+def revoke_product_owner(*, actor, product_slug, note=""):
+    """Revoke the current appointment without deleting its historical record."""
+    _require_group_owner(actor)
+    from django.utils import timezone
+    from .models import ETGProductOwnerAppointment
+
+    slug = str(product_slug or "").strip()
+    current = ETGProductOwnerAppointment.objects.select_for_update().filter(
+        product_slug=slug, is_active=True
+    ).first()
+    if not current:
+        raise ValidationError("There is no active product owner appointment to revoke.")
+    current.is_active = False
+    current.revoked_at = timezone.now()
+    current.revoked_by = actor
+    current.save(update_fields=("is_active", "revoked_at", "revoked_by"))
+    ETGAccessControlEvent.objects.create(
+        actor=actor, target=current.owner,
+        action=ETGAccessControlEvent.Action.PRODUCT_OWNER_REVOKED,
+        role="product_owner",
+        note=(f"Removed from {slug}: {str(note or '').strip()}"[:500]),
+    )
+    return current
