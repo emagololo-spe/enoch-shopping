@@ -612,6 +612,40 @@ class CustomerRefundRequestTests(APITestCase):
         self.assertEqual(review.status_code, 403)
 
 
+    def test_unrelated_customer_cannot_list_retrieve_or_filter_another_customers_refund(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        refund_id = created.data["id"]
+
+        self.client.force_authenticate(self.other)
+        listing = self.client.get(reverse("refund-requests-list"))
+        filtered = self.client.get(
+            reverse("refund-requests-list"), {"order_id": self.order.pk}
+        )
+        detail = self.client.get(
+            reverse("refund-requests-detail", kwargs={"pk": refund_id})
+        )
+
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(len(listing.data["results"]), 0)
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(len(filtered.data["results"]), 0)
+        self.assertEqual(detail.status_code, 404)
+
+    def test_invalid_order_filter_does_not_expand_refund_visibility(self):
+        self.client.force_authenticate(self.other)
+        for value in ("not-an-order-id", "0", "-1"):
+            with self.subTest(order_id=value):
+                response = self.client.get(
+                    reverse("refund-requests-list"), {"order_id": value}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(response.data["results"]), 0)
+
     def _create_rejected_refund_and_open_dispute(self):
         created = self.client.post(
             reverse("refund-requests-list"),
