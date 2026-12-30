@@ -1245,4 +1245,12 @@ def etg_integration_requests(request):
         "is_group_owner": is_group_owner,
         "staff": staff,
         "statuses": IntegrationRequest.Status.choices,
+        "risk_options": [
+            ("money_movement", "Money movement"), ("payroll", "Payroll"),
+            ("lending", "Lending"), ("identity", "Identity"),
+            ("staff_access", "Staff access"),
+            ("sensitive_personal_data", "Sensitive personal data"),
+            ("external_webhook", "External webhook"),
+            ("write_scope", "Write scope"), ("ai_tool", "AI tool"),
+        ],
     })
