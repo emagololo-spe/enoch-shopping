@@ -93,3 +93,13 @@ The current callable registry still contains only the read-only public Enock Sho
 - The policy derives mandatory security and finance/compliance review flags for sensitive risk categories. It always returns `activation_allowed=False`; it cannot add a capability to the callable allowlist.
 - Added `integrations/test_request_policy.py` for public read-only requests, money-movement review gates, invalid products, unexpected fields, non-HTTPS references, duplicate scopes, unknown risk flags and oversized text.
 - **Scope limitation:** this is a validation foundation only. It is not yet a database-backed request workflow and does not create requests, assign reviewers, record approval transitions or provide user-facing screens/APIs. Those remain the next implementation stage.
+
+
+## Database-backed workflow foundation — 2026-12-30
+
+- Added `IntegrationRequest` and `IntegrationRequestEvent` database models, including request status, product/capability identity, bounded risk metadata, reviewer assignment, Group Owner decision fields and append-only transition events.
+- Added migration `integrations.0002_integration_request_workflow`, dependent on the current ETG product-owner appointment migration.
+- Added `integrations/request_services.py`: active appointed product owners (or Group Owner) can submit validated requests; only the active Group Owner can transition review states and make final governance decisions. Creator cannot be assigned as their own reviewer. Written reasons are required for changes requested, rejection and approval.
+- Approval is explicitly governance-only. The request service does not modify the callable capability allowlist, provider connection status, credentials or external systems.
+- Added read-only Django admin visibility for requests and events, plus workflow tests covering owner eligibility, customer/staff denial, Group Owner decisions, separation of duties and append-only events.
+- **Not yet complete:** no end-user submission/review pages or API endpoints are connected yet; the review assignment is currently a Group Owner-controlled metadata field, not a delegated reviewer workflow. Exact-commit CI and migration checks must pass before this foundation is considered verified.
