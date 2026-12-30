@@ -4713,3 +4713,17 @@ reconciliation and owner approval are complete.
 - Added migration `sellers.0010_seller_verification_and_appeals` and API tests for verification checklist enforcement, suspension, appeal privacy, single-open-appeal constraint and reinstatement.
 - Important limitation: evidence references point to externally managed evidence; this change does not upload, scan or retain identity documents. Seller notifications are not yet connected. The model-level append-only protections are not cryptographic tamper-proofing.
 - No production migration, deployment or payment activation was performed. Run migration checks and the full automated suite in isolated development/CI before any release.
+
+
+## Seller application status and appeal history page (2026-12-30)
+
+- Added authenticated seller-only page at `/seller-center/status/`.
+- A seller can review their own current verification state, recorded seller verification/suspension decisions, the four verification checklist results and appeal history.
+- Suspended sellers can submit an appeal from the page; appeal and initial appeal event are created atomically, and the one-open-appeal database constraint remains enforced.
+- Sellers with an open appeal see its current status and event history instead of a second submission form.
+- Verified sellers receive a link back to Seller Centre; the existing verified-only Seller Centre and listing/order permissions are unchanged.
+- Added a link from the Seller Centre dashboard to account status and appeals.
+- Added page tests for login protection, own-account status/history, appeal submission and audit event, and verified seller access.
+- This page does not upload evidence files or send email/SMS notifications. Evidence is a reference string only; notification delivery still requires configured and tested providers.
+- GitHub Actions for the latest branch changes is queued/in progress; no passing result has yet been verified. No production migration, deployment or real-money activation was performed.
+
