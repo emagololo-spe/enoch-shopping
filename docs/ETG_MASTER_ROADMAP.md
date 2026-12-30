@@ -1,8 +1,8 @@
-# ENOCK TECHNOLOGIES GROUP (ETG)
+# ELEVATE TECHNOLOGIES GROUP (ETG)
 ## Master Technology Vision and Development Roadmap
 
-**Parent project:** Enock Technologies Group  
-**Existing product:** Enock Shopping Center  
+**Parent organisation:** ELEVATE TECHNOLOGIES GROUP  
+**Existing product:** Enock Shopping Center (a distinct ETG product with its own customer/seller experience)  
 **Repository:** https://github.com/emagololo-spe/enoch-shopping  
 **Development branch:** solid-invention  
 **Deployment target:** Render  
@@ -113,8 +113,17 @@ Track active customers and merchants; product publication and conversion; succes
 9. Never commit secrets, customer data, production database files or generated environment files.
 10. Update the roadmap or progress log when project status materially changes.
 
-## 10. Immediate next task
-Perform a read-only technical audit of the current solid-invention branch: inspect Django apps, migration graph, settings, dependencies, tests and Render configuration. Return a prioritised report of confirmed defects and risks before broad code changes. Then fix the highest-priority blocker in a small tested change and proceed through the marketplace acceptance gates.
+## 10. Current delivery focus
+The repository has progressed beyond the initial read-only audit. Development continues in bundled, reviewable passes on `solid-invention`, with automated checks and explicit release gates.
+
+Current focus areas:
+- Close privacy and ownership regression coverage across orders, payments, notifications, messaging, sellers and finance.
+- Complete dashboard parity while preserving all requested ETG sections and the separate Enock Shopping product experience.
+- Connect existing business workspaces through documented, permission-checked routes rather than placeholder integrations.
+- Finish marketplace pilot acceptance: checkout, stock, delivery, returns, refund evidence, reconciliation and customer support.
+- Validate settings, migrations, deployment configuration and restore procedures in an isolated environment.
+
+For each pass, record exact commits, test evidence, external dependencies and remaining blockers. Do not mark a feature live until provider connectivity and end-to-end behaviour are verified. Production migration, live payments, deployment, external publication and irreversible changes require explicit approval.
 
 ---
 **Project status discipline:** This document describes the intended group vision and roadmap. It does not certify that planned divisions, integrations, products or services are implemented, operational, legally approved or revenue-generating.
