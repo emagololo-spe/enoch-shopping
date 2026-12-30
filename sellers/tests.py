@@ -304,7 +304,7 @@ class ShoppingDivisionSellerProfileGovernanceTests(APITestCase):
             f"/api/sellers/{self.seller.pk}/", {"description": "Changed by unscoped staff"},
             format="json",
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 404)
 
     def test_shopping_viewer_is_read_only_for_seller_profiles(self):
         self.grant("viewer")
@@ -502,6 +502,7 @@ class SellerStoreLocationPrivacyTests(APITestCase):
             user=self.seller_user, store_name="Private GPS Store", store_slug="private-gps-store",
             store_address="Private collection point",
             store_latitude="0.932100", store_longitude="33.950200",
+            status=SellerProfile.Status.VERIFIED,
         )
 
     def test_public_seller_profile_does_not_expose_store_coordinates(self):
@@ -514,7 +515,7 @@ class SellerStoreLocationPrivacyTests(APITestCase):
     def test_only_seller_owner_can_read_private_store_location(self):
         self.client.force_authenticate(self.other_user)
         response = self.client.get(f"/api/sellers/{self.seller.pk}/store-location/")
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 404)
         self.client.force_authenticate(self.seller_user)
         response = self.client.get(f"/api/sellers/{self.seller.pk}/store-location/")
         self.assertEqual(response.status_code, 200)
