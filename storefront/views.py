@@ -1023,6 +1023,48 @@ def product_detail(request, slug):
 
 @login_required
 @staff_member_required
+@ensure_csrf_cookie
+def staff_seller_review_center(request):
+    """Permission-scoped seller application and appeal review queue.
+
+    Shopping viewers can inspect pending applications and verification history.
+    Only the Group Owner can inspect private appeal narratives and decisions.
+    Status changes remain on the audited Group Owner-only seller API actions.
+    """
+    from sellers.models import SellerAppeal, SellerProfile
+    from users.access_control import has_division_access
+
+    is_group_owner = bool(request.user.is_superuser)
+    if not is_group_owner and not has_division_access(request.user, "shopping", "viewer"):
+        raise PermissionDenied("Shopping division viewer access is required.")
+
+    pending_sellers = SellerProfile.objects.filter(
+        status=SellerProfile.Status.PENDING
+    ).select_related("user").prefetch_related("verification_events").order_by("created_at", "pk")
+    suspended_sellers = SellerProfile.objects.filter(
+        status=SellerProfile.Status.SUSPENDED
+    ).select_related("user").order_by("updated_at", "pk")
+
+    open_appeals = []
+    if is_group_owner:
+        open_appeals = SellerAppeal.objects.filter(
+            status__in=[SellerAppeal.Status.SUBMITTED, SellerAppeal.Status.IN_REVIEW]
+        ).select_related("seller", "seller__user", "submitted_by").order_by("created_at", "pk")
+
+    return render(request, "storefront/staff_seller_review_center.html", {
+        "site_name": "Seller review centre",
+        "pending_sellers": pending_sellers,
+        "suspended_sellers": suspended_sellers,
+        "open_appeals": open_appeals,
+        "is_group_owner": is_group_owner,
+        "pending_count": pending_sellers.count(),
+        "suspended_count": suspended_sellers.count(),
+        "open_appeal_count": len(open_appeals),
+    })
+
+
+@login_required
+@staff_member_required
 def staff_product_moderation(request):
     """Review pending listings; Shopping viewers read and supervisors decide."""
     from users.access_control import has_division_access
