@@ -1183,7 +1183,7 @@ def etg_integration_requests(request):
     """Product-owner submission workspace and Group Owner review queue."""
     from django.core.exceptions import ValidationError
     from integrations.request_models import IntegrationRequest
-    from integrations.request_services import submit_integration_request, transition_integration_request
+    from integrations.request_services import (submit_integration_request, transition_integration_request, assign_integration_request_review, submit_integration_review)
     from users.models import ETGProductOwnerAppointment
     from .etg_products import ETG_PRODUCTS
 
@@ -1218,6 +1218,22 @@ def etg_integration_requests(request):
                 }
                 created = submit_integration_request(actor=request.user, payload=payload)
                 messages.success(request, f"Integration request #{created.pk} submitted for governance review.")
+            elif action == "assign_review" and is_group_owner:
+                assign_integration_request_review(
+                    actor=request.user,
+                    request_id=request.POST.get("request_id"),
+                    review_type=request.POST.get("review_type", ""),
+                    reviewer_id=request.POST.get("reviewer_id"),
+                )
+                messages.success(request, "Independent reviewer assigned.")
+            elif action == "submit_review":
+                review = submit_integration_review(
+                    actor=request.user,
+                    review_id=request.POST.get("review_id"),
+                    outcome=request.POST.get("outcome", ""),
+                    note=request.POST.get("review_note", ""),
+                )
+                messages.success(request, f"{review.get_review_type_display()} recorded.")
             elif action == "transition" and is_group_owner:
                 updated = transition_integration_request(
                     actor=request.user,
@@ -1234,11 +1250,17 @@ def etg_integration_requests(request):
         return redirect("storefront:etg_integration_requests")
 
     if is_group_owner:
-        requests = IntegrationRequest.objects.select_related("created_by", "assigned_reviewer", "decision_by").prefetch_related("events")
-        staff = get_user_model().objects.filter(is_active=True, is_staff=True).order_by("username")
+        requests = IntegrationRequest.objects.all()
+        staff = get_user_model().objects.filter(is_active=True, is_staff=True, is_superuser=False).order_by("username")
     else:
-        requests = IntegrationRequest.objects.filter(created_by=request.user).select_related("created_by", "assigned_reviewer", "decision_by").prefetch_related("events")
+        from integrations.request_models import IntegrationRequestReview
+        own = IntegrationRequest.objects.filter(created_by=request.user)
+        assigned_ids = IntegrationRequestReview.objects.filter(reviewer=request.user).values_list("request_id", flat=True)
+        requests = IntegrationRequest.objects.filter(Q(pk__in=own.values_list("pk", flat=True)) | Q(pk__in=assigned_ids)).distinct()
         staff = []
+    requests = requests.select_related("created_by", "assigned_reviewer", "decision_by").prefetch_related("events", "reviews", "reviews__reviewer")
+    if not is_group_owner and not requests.exists():
+        raise PermissionDenied("An active product-owner appointment or assigned integration review is required.")
     return render(request, "storefront/etg_integration_requests.html", {
         "requests": requests,
         "products": products,
