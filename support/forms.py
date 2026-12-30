@@ -1,3 +1,5 @@
+from unicodedata import category
+
 from django import forms
 from django.core.exceptions import ValidationError
 from .models import SupportTicket, TicketReply
@@ -18,6 +20,16 @@ class SupportTicketForm(forms.ModelForm):
         value = self.cleaned_data["description"].strip()
         if len(value) < 10:
             raise ValidationError("Please provide at least 10 characters describing the issue.")
+        if any(category(char) == "Cc" and char not in {"\\t", "\\n"} for char in value):
+            raise ValidationError("The description contains unsupported control characters.")
+        return value
+
+    def clean_subject(self):
+        value = self.cleaned_data["subject"].strip()
+        if not value:
+            raise ValidationError("Enter a short subject for your support request.")
+        if any(category(char) == "Cc" for char in value):
+            raise ValidationError("The subject contains unsupported control characters.")
         return value
 
     def __init__(self, *args, user=None, **kwargs):
@@ -42,6 +54,14 @@ class SupportTicketForm(forms.ModelForm):
 
 
 class TicketReplyForm(forms.ModelForm):
+    def clean_body(self):
+        value = self.cleaned_data["body"].strip()
+        if not value:
+            raise ValidationError("A reply cannot be empty.")
+        if any(category(char) == "Cc" and char not in {"\\t", "\\n"} for char in value):
+            raise ValidationError("The reply contains unsupported control characters.")
+        return value
+
     class Meta:
         model = TicketReply
         fields = ("body",)
