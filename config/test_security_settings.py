@@ -22,3 +22,11 @@ class BrowserSecurityDefaultsTests(SimpleTestCase):
             self.skipTest("Production-only HTTPS controls are disabled for local DEBUG mode.")
         self.assertTrue(settings.SECURE_SSL_REDIRECT)
         self.assertGreaterEqual(settings.SECURE_HSTS_SECONDS, 31536000)
+
+    def test_shared_hosting_suffixes_are_not_trusted_wildcards(self):
+        self.assertNotIn(".onrender.com", settings.ALLOWED_HOSTS)
+        self.assertNotIn(".vercel.app", settings.ALLOWED_HOSTS)
+        self.assertFalse(any(
+            origin.startswith("https://*.")
+            for origin in settings.CSRF_TRUSTED_ORIGINS
+        ))
