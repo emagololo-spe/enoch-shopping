@@ -924,6 +924,11 @@ async function requestCheckoutQuotes() {
     toast("This browser does not provide GPS location. Seller delivery needs a verified manual assessment.");
     return;
   }
+  window.checkoutDeliveryQuoteReferences = [];
+  window.checkoutManualAssessmentIds = [];
+  window.checkoutManualAssessmentRequestIds = [];
+  const submitButton = $("submitCheckoutButton");
+  if (submitButton) submitButton.disabled = true;
   if (button) button.disabled = true;
   if (statusNode) statusNode.textContent = "Requesting your GPS permission…";
   try {
@@ -953,12 +958,14 @@ async function requestCheckoutQuotes() {
     }
     window.checkoutDeliveryQuoteReferences = references;
     window.checkoutManualAssessmentIds = [];
+    window.checkoutManualAssessmentRequestIds = [];
     if (statusNode) statusNode.textContent = "Delivery price(s) calculated for all " + sellerIds.length + " seller(s). Total delivery fees will be recalculated and validated by the server at order placement.";
     const submit = $("submitCheckoutButton");
     if (submit) submit.disabled = false;
   } catch (error) {
     window.checkoutDeliveryQuoteReferences = [];
     window.checkoutManualAssessmentIds = [];
+    window.checkoutManualAssessmentRequestIds = [];
     if (statusNode) statusNode.textContent = error.message || "Delivery quote could not be calculated. No order was placed.";
     toast(error.message || "Unable to calculate delivery.");
   } finally {
@@ -988,6 +995,11 @@ async function requestManualCheckoutAssessments() {
     toast("Enter your full delivery address, town and district first.");
     return;
   }
+  window.checkoutDeliveryQuoteReferences = [];
+  window.checkoutManualAssessmentIds = [];
+  window.checkoutManualAssessmentRequestIds = [];
+  const submitButton = $("submitCheckoutButton");
+  if (submitButton) submitButton.disabled = true;
   if (button) button.disabled = true;
   if (statusNode) statusNode.textContent = "Submitting a manual delivery assessment request for each seller…";
   try {
@@ -1019,6 +1031,7 @@ async function requestManualCheckoutAssessments() {
     await refreshManualCheckoutAssessments();
   } catch (error) {
     window.checkoutManualAssessmentIds = [];
+    window.checkoutManualAssessmentRequestIds = [];
     if (statusNode) statusNode.textContent = error.message || "Manual assessment request failed.";
     toast(error.message || "Unable to request manual delivery assessment.");
   } finally {
