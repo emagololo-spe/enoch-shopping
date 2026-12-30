@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import (
+from .models import (BroadcastStation,
     IntegrationConnection, IntegrationProvider, IntegrationHealthEvent, PartnerOrganisation,
     PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord, TradeEvidenceScanEvent, TradeEvidenceAccessEvent, TradeEvidenceDeletionEvent, TradeEvidenceDeletionApproval,
 )
@@ -207,3 +207,17 @@ class IntegrationHealthEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(BroadcastStation)
+class BroadcastStationAdmin(admin.ModelAdmin):
+    list_display = ("name", "country", "media_type", "is_verified", "is_listed", "last_checked_at")
+    list_filter = ("media_type", "country", "is_verified", "is_listed")
+    search_fields = ("name", "country", "language")
+    readonly_fields = ("verified_at", "created_at", "updated_at")
+    fieldsets = (
+        ("Station details", {"fields": ("name", "country", "language", "media_type")}),
+        ("Publisher links", {"fields": ("website_url", "public_stream_url")}),
+        ("Publication controls", {"fields": ("is_verified", "is_listed", "verified_at", "last_checked_at")}),
+        ("Internal note", {"fields": ("editorial_note",)}),
+    )
