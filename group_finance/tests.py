@@ -110,6 +110,22 @@ class GroupFinanceAPITests(APITestCase):
         self.assertTrue(JournalEntry.objects.filter(reference=f"AUTO-PAID_EXPENSE-{expense_id}", status="posted").exists())
         self.assertEqual(JournalLine.objects.filter(journal__reference=f"AUTO-PAID_EXPENSE-{expense_id}").count(), 2)
 
+    def test_expense_rejection_requires_a_reason_and_keeps_item_pending(self):
+        response = self.create_expense()
+        expense_id = response.data["id"]
+        self.client.force_authenticate(self.reviewer)
+        rejected = self.client.post(
+            f"/api/admin/group-finance/expenses/{expense_id}/review/",
+            {"decision": "reject", "review_note": "   "}, format="json",
+        )
+        self.assertEqual(rejected.status_code, 400)
+        expense = Expense.objects.get(pk=expense_id)
+        self.assertEqual(expense.status, Expense.Status.SUBMITTED)
+        self.assertIsNone(expense.reviewed_by_id)
+        self.assertFalse(FinanceAuditEvent.objects.filter(
+            entity_type="expense", object_id=expense_id
+        ).exists())
+
     def test_rejected_expense_cannot_be_settled(self):
         response = self.create_expense()
         expense_id = response.data["id"]
