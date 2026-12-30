@@ -471,6 +471,8 @@ class ETGAccessControlEvent(models.Model):
         HR_REVOKED = "hr_admin_revoked", "HR administrator removed"
         DIVISION_GRANTED = "division_granted", "Division access granted"
         DIVISION_REVOKED = "division_revoked", "Division access revoked"
+        PRODUCT_OWNER_GRANTED = "product_owner_granted", "Product owner appointed"
+        PRODUCT_OWNER_REVOKED = "product_owner_revoked", "Product owner appointment revoked"
 
     actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="etg_access_changes_made")
     target = models.ForeignKey(User, on_delete=models.PROTECT, related_name="etg_access_changes_received")
