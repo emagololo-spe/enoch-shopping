@@ -68,3 +68,9 @@ Remaining work:
 ## 8. Safety boundaries
 
 No production migration, production stock adjustment, payment action, seller payout, supplier order, or deployment is authorised by this implementation. The new migration must be rehearsed on a disposable/restored database and reviewed before any production use.
+
+## Return inspection and stock disposition
+
+The return backend now has a separate supervisor decision endpoint and immutable evidence record. A received return can be classified as resalable, damaged, or not restockable. Only an approved resalable disposition increases available stock and creates a linked `return_restock` movement. Damaged and non-restockable dispositions do not increase available stock. The API enforces inspector/reviewer separation, item-level linkage, cumulative return quantity limits, and idempotent retries. See `docs/ETG_RETURN_STOCK_DISPOSITION_SPEC.md`.
+
+This backend slice still requires CI completion, PostgreSQL concurrency verification, and a supervisor browser interface before release. No production stock has been changed.
