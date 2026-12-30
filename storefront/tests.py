@@ -73,7 +73,7 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertEqual(response.context["total_order_count"], 2)
         self.assertEqual(response.context["paid_order_count"], 1)
         self.assertEqual(len(response.context["paid_sales_rows"]), 1)
-        self.assertEqual(str(response.context["paid_sales_rows"][0]["total"]), "1200.00")
+        self.assertEqual(Decimal(str(response.context["paid_sales_rows"][0]["total"])), Decimal("1200.00"))
         self.assertNotContains(response, "UGX 2,000.00")
 
     def test_staff_without_finance_access_cannot_view_group_revenue(self):
@@ -501,6 +501,7 @@ class ETGBusinessOSTests(TestCase):
             is_staff=True,
         )
         self.client.force_login(customer)
+        grant_division_access(customer, "finance", "viewer")
         Order.objects.create(
             user=customer,
             status=Order.Status.PAID,
