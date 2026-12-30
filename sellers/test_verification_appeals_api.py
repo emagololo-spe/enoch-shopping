@@ -55,6 +55,23 @@ class SellerVerificationAndAppealApiTests(APITestCase):
         event = SellerVerificationEvent.objects.get(seller=self.seller)
         self.assertTrue(event.identity_checked and event.business_checked and event.contact_checked)
 
+    def test_group_owner_can_suspend_verified_seller_with_reason_and_evidence(self):
+        self.seller.status = SellerProfile.Status.VERIFIED
+        self.seller.save(update_fields=["status"])
+        self.client.force_authenticate(self.owner)
+        response = self.client.post(
+            f"/api/sellers/{self.seller.pk}/suspend-seller/",
+            {"reason": "Repeated policy breach confirmed.",
+             "evidence_reference": "SELLER-CASE-009"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.seller.refresh_from_db()
+        self.assertEqual(self.seller.status, SellerProfile.Status.SUSPENDED)
+        event = SellerVerificationEvent.objects.get(seller=self.seller)
+        self.assertEqual(event.new_status, SellerProfile.Status.SUSPENDED)
+        self.assertEqual(event.evidence_reference, "SELLER-CASE-009")
+
     def test_suspended_seller_can_submit_appeal_and_owner_can_reinstate(self):
         self.seller.status = SellerProfile.Status.SUSPENDED
         self.seller.save(update_fields=["status"])
