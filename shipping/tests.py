@@ -1047,6 +1047,27 @@ class ReturnStockDispositionTests(APITestCase):
             HTTP_IDEMPOTENCY_KEY=str(key or uuid.uuid4()),
         )
 
+    def test_disposition_rejects_malformed_evidence_without_changing_stock(self):
+        from shipping.models import ReturnStockDisposition
+        from catalog.models import StockMovement
+        cases = [
+            {"decision": ["resalable"]},
+            {"condition_notes": "Damaged" + chr(0) + " item condition."},
+            {"review_note": "Approved" + chr(127) + " for resale."},
+            {"condition_notes": ["sealed and inspected"]},
+            {"review_note": None},
+        ]
+        for change in cases:
+            with self.subTest(change=change):
+                payload = dict(self.payload)
+                payload.update(change)
+                response = self.submit_disposition(payload=payload)
+                self.assertEqual(response.status_code, 400, response.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+        self.assertEqual(ReturnStockDisposition.objects.count(), 0)
+        self.assertFalse(StockMovement.objects.filter(movement_type=StockMovement.MovementType.RETURN_RESTOCK).exists())
+
     def test_resalable_disposition_restock_is_atomic_and_idempotent(self):
         from catalog.models import StockMovement
         from shipping.models import ReturnStockDisposition
