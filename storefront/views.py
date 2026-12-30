@@ -1,6 +1,7 @@
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.contrib import messages
 from django.utils.text import slugify
@@ -1174,4 +1175,74 @@ def delivery_partner_portal(request):
         "form_errors": {},
         "form_data": {},
         "transport_choices": DeliveryPartnerApplication.TransportMode.choices,
+    })
+
+
+@login_required
+def etg_integration_requests(request):
+    """Product-owner submission workspace and Group Owner review queue."""
+    from django.core.exceptions import ValidationError
+    from integrations.request_models import IntegrationRequest
+    from integrations.request_services import submit_integration_request, transition_integration_request
+    from users.models import ETGProductOwnerAppointment
+    from .etg_products import ETG_PRODUCTS
+
+    if not request.user.is_staff or not request.user.is_active:
+        raise PermissionDenied("Active ETG staff access is required.")
+
+    is_group_owner = request.user.is_superuser
+    appointments = ETGProductOwnerAppointment.objects.filter(
+        owner=request.user, is_active=True
+    ).values_list("product_slug", flat=True)
+    owned_slugs = set(appointments)
+    products = [item for item in ETG_PRODUCTS if item["slug"] in owned_slugs]
+
+    if request.method == "POST":
+        action = request.POST.get("action", "submit")
+        try:
+            if action == "submit":
+                payload = {
+                    "product_slug": request.POST.get("product_slug", ""),
+                    "capability_name": request.POST.get("capability_name", ""),
+                    "purpose": request.POST.get("purpose", ""),
+                    "provider_name": request.POST.get("provider_name", ""),
+                    "documentation_url": request.POST.get("documentation_url", ""),
+                    "data_classification": request.POST.get("data_classification", ""),
+                    "requested_scopes": [v.strip() for v in request.POST.get("requested_scopes", "").split(",") if v.strip()],
+                    "risk_flags": request.POST.getlist("risk_flags"),
+                    "data_fields": request.POST.get("data_fields", ""),
+                    "auth_summary": request.POST.get("auth_summary", ""),
+                    "audit_summary": request.POST.get("audit_summary", ""),
+                    "failure_summary": request.POST.get("failure_summary", ""),
+                    "test_evidence_summary": request.POST.get("test_evidence_summary", ""),
+                }
+                created = submit_integration_request(actor=request.user, payload=payload)
+                messages.success(request, f"Integration request #{created.pk} submitted for governance review.")
+            elif action == "transition" and is_group_owner:
+                updated = transition_integration_request(
+                    actor=request.user,
+                    request_id=request.POST.get("request_id"),
+                    new_status=request.POST.get("new_status", ""),
+                    note=request.POST.get("note", ""),
+                    reviewer_id=request.POST.get("reviewer_id") or None,
+                )
+                messages.success(request, f"Request #{updated.pk} moved to {updated.get_status_display()}.")
+            else:
+                raise PermissionDenied("You are not authorised to perform this action.")
+        except (ValidationError, ValueError) as exc:
+            messages.error(request, str(exc))
+        return redirect("storefront:etg_integration_requests")
+
+    if is_group_owner:
+        requests = IntegrationRequest.objects.select_related("created_by", "assigned_reviewer", "decision_by").prefetch_related("events")
+        staff = get_user_model().objects.filter(is_active=True, is_staff=True).order_by("username")
+    else:
+        requests = IntegrationRequest.objects.filter(created_by=request.user).select_related("created_by", "assigned_reviewer", "decision_by").prefetch_related("events")
+        staff = []
+    return render(request, "storefront/etg_integration_requests.html", {
+        "requests": requests,
+        "products": products,
+        "is_group_owner": is_group_owner,
+        "staff": staff,
+        "statuses": IntegrationRequest.Status.choices,
     })
