@@ -176,6 +176,34 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertContains(response, "Customer Care &amp; Privacy")
         self.assertContains(response, "/support/business-os/customer-care/")
 
+
+
+    def test_customer_care_overdue_response_metric_excludes_tickets_already_answered_by_staff(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from support.models import SupportTicket, TicketReply
+        staff = User.objects.create_user(
+            username="dashboard-customer-care-agent",
+            email="dashboard-customer-care-agent@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        grant_division_access(staff, "customer-care", "staff")
+        customer = User.objects.create_user(
+            username="dashboard-response-requester",
+            email="dashboard-response-requester@example.test",
+            password="Strong-test-password-123",
+        )
+        answered = SupportTicket.objects.create(requester=customer, subject="Already answered")
+        unanswered = SupportTicket.objects.create(requester=customer, subject="Still waiting")
+        SupportTicket.objects.filter(pk__in=[answered.pk, unanswered.pk]).update(
+            created_at=timezone.now() - timedelta(days=5),
+        )
+        TicketReply.objects.create(ticket=answered, author=staff, body="We are investigating this for you.")
+        self.client.force_login(staff)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["customer_care_metrics"]["overdue_response_tickets"], 1)
+
     def test_staff_without_customer_care_scope_cannot_see_support_queue_metrics(self):
         staff = User.objects.create_user(
             username="dashboard-no-customer-care",
