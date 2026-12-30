@@ -4769,3 +4769,5 @@ reconciliation and owner approval are complete.
 - The case file is read-only. Existing audited seller verification, suspension and appeal APIs remain the only decision path. No new permission to approve, suspend or reinstate was introduced.
 - Added access and timeline tests in `storefront/test_staff_seller_case_detail.py`.
 - Evidence references remain pointers only; no identity-document upload, malware scanning or secure evidence vault is implemented. Exact-head CI must pass before this change is treated as verified.
+
+- Follow-up hardening: private case detail is explicitly protected by login and staff decorators and accepts GET only; non-Group-Owner case links are hidden in the suspended queue. Added tests for anonymous login redirect and POST rejection without changing seller or appeal state.
