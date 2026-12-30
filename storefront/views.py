@@ -483,6 +483,7 @@ def page(request, template):
 @ensure_csrf_cookie
 def etg_dashboard(request):
     from users.access_control import has_division_access
+    from sellers.case_reviews import has_explicit_shopping_supervisor_scope
 
     """
     ETG group landing dashboard with real, permission-scoped marketplace metrics.
@@ -621,8 +622,7 @@ def etg_dashboard(request):
             ),
             "can_review_seller_cases": request.user.is_authenticated and (
                 not request.user.is_superuser
-                and __import__("sellers.case_reviews", fromlist=["has_explicit_shopping_supervisor_scope"])
-                .has_explicit_shopping_supervisor_scope(request.user)
+                and has_explicit_shopping_supervisor_scope(request.user)
             ),
             "currency": "UGX",
             "paid_sales_rows": paid_sales_rows,
