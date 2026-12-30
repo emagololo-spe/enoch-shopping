@@ -792,27 +792,40 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        container.innerHTML = returns.map(function (item) {
+        const escapeHTML = function (value) {
+            const element = document.createElement("span");
+            element.textContent = String(value == null ? "" : value);
+            return element.innerHTML;
+        };
 
-            const status = item.status || "Pending";
-            const orderId = item.order_id || item.order || "—";
-            const reason = item.reason || "Return request";
+        container.innerHTML = returns.map(function (item) {
+            const status = escapeHTML(item.status || "Pending");
+            const orderId = escapeHTML(item.order_id || item.order || "—");
+            const reason = escapeHTML(item.reason || "Return request");
+            const disposition = item.stock_disposition || null;
+            const dispositionLabel = disposition
+                ? escapeHTML(disposition.decision_display || disposition.decision || "Inspection recorded")
+                : "";
+            const dispositionQuantity = disposition
+                ? escapeHTML(disposition.quantity)
+                : "";
 
             return `
                 <div class="return-request-card">
-
                     <div>
                         <strong>Order #${orderId}</strong>
                         <p>${reason}</p>
+                        ${disposition ? `
+                            <p class="return-disposition-status">
+                                <strong>Item inspection:</strong>
+                                ${dispositionLabel} — quantity ${dispositionQuantity}.
+                                Refund processing is separate.
+                            </p>
+                        ` : ""}
                     </div>
-
-                    <span class="return-status">
-                        ${status}
-                    </span>
-
+                    <span class="return-status">${status}</span>
                 </div>
             `;
-
         }).join("");
     };
 
