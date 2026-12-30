@@ -1,10 +1,36 @@
 from rest_framework import serializers
 
 from .models import SellerProfile
+from users.access_control import has_division_access
 
 
 class SellerProfileSerializer(serializers.ModelSerializer):
     user_name = serializers.CharField(source="user.username", read_only=True)
+    # Commercial commission terms are private to the seller and authorised ETG reviewers.
+    commission_rate = serializers.SerializerMethodField()
+    commission_agreement_reference = serializers.SerializerMethodField()
+    commission_agreement_approved = serializers.SerializerMethodField()
+
+    def _can_view_commission_terms(self, obj):
+        request = self.context.get("request")
+        actor = getattr(request, "user", None)
+        if not actor or not actor.is_authenticated:
+            return False
+        return (
+            actor.is_superuser
+            or obj.user_id == actor.pk
+            or has_division_access(actor, "shopping", "supervisor")
+            or has_division_access(actor, "finance", "viewer")
+        )
+
+    def get_commission_rate(self, obj):
+        return str(obj.commission_rate) if self._can_view_commission_terms(obj) else None
+
+    def get_commission_agreement_reference(self, obj):
+        return obj.commission_agreement_reference if self._can_view_commission_terms(obj) else None
+
+    def get_commission_agreement_approved(self, obj):
+        return obj.commission_agreement_approved if self._can_view_commission_terms(obj) else None
     # Exact collection-point details must never appear in public seller listings.
     store_address = serializers.CharField(write_only=True, required=False, allow_blank=True)
     store_latitude = serializers.DecimalField(
