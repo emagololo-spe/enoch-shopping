@@ -5098,3 +5098,11 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Removed the free-text shipment event title from the customer order serializer response. Customer tracking exposes event type/display label and timestamp only; event descriptions, staff-entered location text, and GPS coordinates remain private.
 - Existing QR + shipment-bound OTP verification is unchanged. A tracking status, QR scan, or customer-facing tracking page does not independently prove payment or trigger a seller/courier payout.
 - Validation/browser QA still required. Confirm exact workflow status for this commit before claiming CI success. No production migration, deployment, provider call, or real-money transfer was performed.
+
+
+## Customer communication centre shipment updates — 2026-12-30
+
+- Customer Communication Centre shipment cards now show the latest shipment event category and timestamp alongside carrier, tracking number, estimated delivery and shipment status.
+- Shipment events are prefetched with a narrow field selection to avoid an event-query-per-shipment pattern. The template deliberately displays the event category label, not free-text event titles, descriptions, location strings or coordinates.
+- Added regression coverage that verifies the customer's own shipment appears while another customer's tracking number and return remain hidden, and private courier note/location text is not rendered.
+- This is event-based tracking, not a live courier map or real-time polling. All customer shipment and return querysets remain scoped to the authenticated customer.
