@@ -91,3 +91,8 @@ Automated API coverage verifies customer visibility of the safe outcome, redacti
 ## Return custody permission boundary
 
 Return collection and receipt endpoints are restricted to authenticated staff with explicit ETG Shopping supervisor or ETG Logistics supervisor access. A generic Django staff or superuser flag is not sufficient. Return review and stock disposition remain restricted to ETG Shopping supervisors. Automated coverage includes an unscoped superuser denied collection and receipt while the scoped Shopping supervisor flow remains available.
+
+
+## Finance refund visibility boundary
+
+The Finance operations queue now exposes an explicit `settlement_stage` and `provider_refund_confirmed` flag for each refund request. A Finance-approved refund is labelled `awaiting_provider_refund`; it is not represented as paid or provider-confirmed. Only the explicit `refunded` state is reported as provider-confirmed. The queue is read-only and cannot initiate a refund or change a refund to completed. Provider refund adapters, authenticated callback/statement verification, evidence-backed refund completion, and the corresponding accounting settlement remain separate outstanding work; no live refund transfer is enabled by this change.
