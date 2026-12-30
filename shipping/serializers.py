@@ -206,7 +206,11 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
         return attrs
 
     def validate_reason(self, value):
-        value = str(value or "").strip()
+        if not isinstance(value, str):
+            raise serializers.ValidationError("Return reason must be plain text.")
+        if any(ord(char) < 32 or ord(char) == 127 for char in value):
+            raise serializers.ValidationError("Return reason cannot contain control characters.")
+        value = value.strip()
         if len(value) < 10:
             raise serializers.ValidationError("Please describe the return reason in at least 10 characters.")
         if len(value) > 3000:
