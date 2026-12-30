@@ -241,7 +241,7 @@ class InventoryAdjustmentRequest(models.Model):
     )
     quantity_delta = models.IntegerField()
     reason = models.CharField(max_length=300)
-    idempotency_key = models.UUIDField(unique=True)
+    idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True)
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
@@ -260,7 +260,7 @@ class InventoryAdjustmentRequest(models.Model):
             ),
         ]
         indexes = [
-            models.Index(fields=("status", "created_at"), name="catalog_invreq_status_created_idx"),
+            models.Index(fields=("status", "created_at"), name="cat_invreq_status_created_idx"),
         ]
 
     def __str__(self):
