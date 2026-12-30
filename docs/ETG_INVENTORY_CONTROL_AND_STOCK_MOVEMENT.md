@@ -42,7 +42,7 @@ Seller adjustments and approved inventory count corrections also write ledger mo
 
 ## 5. Returns and damaged goods
 
-A return request, collection or delivery OTP does not increase available stock. The current return workflow tracks customer request, approval, collection and received/inspection states. A complete, explicit resalable-restock decision workflow tied to inventory movement is still outstanding. Until that exists, returned goods must not be added back to sellable stock through an automatic return or delivery event.
+A return request, collection or delivery OTP does not increase available stock. The current return workflow tracks customer request, approval, collection and received/inspection states. A complete, explicit resalable-restock decision workflow tied to inventory movement is still outstanding. Its safety and implementation contract is recorded in `docs/ETG_RETURN_STOCK_DISPOSITION_SPEC.md`; that document is a specification, not an enabled feature. Until that exists, returned goods must not be added back to sellable stock through an automatic return or delivery event.
 
 Damaged/write-off and supplier-receipt movement types are also future work; use the governed adjustment workflow until dedicated workflows are implemented.
 
