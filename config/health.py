@@ -75,6 +75,63 @@ def _payment_provider_status():
     return rows
 
 
+def _worker_health_status(now=None):
+    """Summarise worker heartbeat records without exposing instance identifiers."""
+    from datetime import timedelta
+    from integrations.models import ETGWorkerHeartbeat
+    now = now or timezone.now()
+    stale_after = max(30, int(getattr(settings, "ETG_WORKER_HEARTBEAT_STALE_SECONDS", 180)))
+    cutoff = now - timedelta(seconds=stale_after)
+    total = ETGWorkerHeartbeat.objects.count()
+    fresh = ETGWorkerHeartbeat.objects.filter(status=ETGWorkerHeartbeat.Status.RUNNING, last_seen_at__gte=cutoff).count()
+    stale = ETGWorkerHeartbeat.objects.filter(status=ETGWorkerHeartbeat.Status.RUNNING, last_seen_at__lt=cutoff).count()
+    errors = ETGWorkerHeartbeat.objects.filter(status=ETGWorkerHeartbeat.Status.ERROR).count()
+    if not total:
+        status, detail = "unknown", "No worker heartbeat has been registered. Background processing is not verified."
+    elif stale or errors:
+        status = "attention"
+        detail = f"{fresh} running worker heartbeat(s) are fresh; {stale} running heartbeat(s) are stale and {errors} worker(s) report errors. Worker identity and host details are withheld."
+    else:
+        status, detail = "ok", f"{fresh} running worker heartbeat(s) are fresh; stopped workers are not counted as available."
+    return {"label": "Background workers", "status": status, "detail": detail}
+
+
+def _integration_health_status(now=None):
+    """Use recent recorded observations; never infer health from a connected badge."""
+    from datetime import timedelta
+    from integrations.models import IntegrationConnection
+    now = now or timezone.now()
+    stale_after = max(60, int(getattr(settings, "ETG_INTEGRATION_HEALTH_STALE_SECONDS", 86400)))
+    cutoff = now - timedelta(seconds=stale_after)
+    total = IntegrationConnection.objects.count()
+    recent = IntegrationConnection.objects.filter(last_health_check_at__gte=cutoff)
+    healthy = recent.filter(health_status="healthy").count()
+    degraded = IntegrationConnection.objects.filter(health_status="degraded").count()
+    unchecked = total - recent.count()
+    if not total or unchecked == total:
+        status, detail = "unknown", "No recent recorded provider health observations exist. Connected status alone is not treated as a live health check."
+    elif degraded:
+        status = "attention"
+        detail = f"{healthy} connection(s) have recent healthy observations; {degraded} are degraded and {unchecked} have no recent check."
+    elif unchecked:
+        status = "unknown"
+        detail = f"{healthy} connection(s) have recent healthy observations; {unchecked} have no recent check. No provider credentials or payloads are exposed."
+    else:
+        status, detail = "ok", f"All {healthy} integration connection(s) have a recent healthy observation. This does not replace provider authentication or transaction testing."
+    return {"label": "External integrations", "status": status, "detail": detail}
+
+
+def _incident_health_status():
+    """Expose aggregate incident counts only to the protected operations centre."""
+    from integrations.models import ETGOperationalIncident
+    active = ETGOperationalIncident.objects.exclude(status=ETGOperationalIncident.Status.RESOLVED)
+    opened = active.filter(status=ETGOperationalIncident.Status.OPEN).count()
+    acknowledged = active.filter(status=ETGOperationalIncident.Status.ACKNOWLEDGED).count()
+    critical = active.filter(severity=ETGOperationalIncident.Severity.CRITICAL).count()
+    status = "attention" if critical or opened else ("unknown" if not ETGOperationalIncident.objects.exists() else "ok")
+    detail = f"{opened} open, {acknowledged} acknowledged and {critical} critical active incident(s). Incident descriptions are not shown in this summary."
+    return {"label": "Operational incident register", "status": status, "detail": detail}
+
 def _configuration_status():
     email_backend = getattr(settings, "EMAIL_BACKEND", "")
     console_email = email_backend.endswith("console.EmailBackend")
@@ -85,8 +142,9 @@ def _configuration_status():
         {"label": "Email delivery", "status": "attention" if not email_backend or console_email else "configured", "detail": "Console-only email is not external delivery." if console_email else ("An email backend is configured; delivery has not been tested." if email_backend else "No email backend is configured.")},
         {"label": "Private media storage", "status": "configured" if media_enabled else "attention", "detail": "Storage is enabled; bucket access and malware scanning still require independent verification." if media_enabled else "Private object storage is disabled; local storage is not production-persistent."},
         {"label": "Cache backend", "status": "configured" if cache_backend else "attention", "detail": "A cache backend is declared; runtime connectivity has not been tested." if cache_backend else "No default cache backend is configured."},
-        {"label": "Background workers", "status": "unknown", "detail": "No verified worker heartbeat is registered with this health centre yet."},
-        {"label": "External integrations", "status": "unknown", "detail": "Provider connectivity is not probed here; each integration requires its own verified health check."},
+        _worker_health_status(),
+        _integration_health_status(),
+        _incident_health_status(),
     ]
 
 
