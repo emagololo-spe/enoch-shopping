@@ -871,8 +871,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if driver.partner_id != partner.pk or vehicle.partner_id != partner.pk:
             return Response({"detail": "The selected driver and vehicle must belong to the selected delivery partner."}, status=status.HTTP_400_BAD_REQUEST)
         note = request.data.get("note", "")
-        if not isinstance(note, str) or len(note) > 500:
-            return Response({"detail": "note must be text no longer than 500 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(note, str) or len(note) > 500 or any(ord(char) < 32 and ord(char) != 9 for char in note) or any(ord(char) == 127 for char in note):
+            return Response({"detail": "note must be plain text, no longer than 500 characters, and contain no control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if ShipmentAssignment.objects.filter(driver=driver, active=True).exclude(shipment=shipment).exists():
             return Response({"detail": "The selected driver is already assigned to another active shipment."}, status=status.HTTP_409_CONFLICT)
         if ShipmentAssignment.objects.filter(vehicle=vehicle, active=True).exclude(shipment=shipment).exists():
@@ -910,8 +910,10 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         new_status = request.data.get("status")
         note = request.data.get("note", "")
         delivery_proof = request.data.get("delivery_proof")
-        if not isinstance(note, str) or len(note) > 2000:
-            return Response({"detail": "note must be text no longer than 2000 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(new_status, str):
+            return Response({"detail": "status must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(note, str) or len(note) > 2000 or any(ord(char) < 32 and ord(char) != 9 for char in note) or any(ord(char) == 127 for char in note):
+            return Response({"detail": "note must be plain text, no longer than 2000 characters, and contain no control characters."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             shipment = transition_shipment(
                 shipment_id=pk,
@@ -1564,8 +1566,10 @@ class SellerItemFulfilmentViewSet(viewsets.ReadOnlyModelViewSet):
         self.get_object()
         new_status = request.data.get("status")
         note = request.data.get("note", "")
-        if not isinstance(note, str) or len(note) > 500:
-            return Response({"detail": "note must be text no longer than 500 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(new_status, str):
+            return Response({"detail": "status must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(note, str) or len(note) > 500 or any(ord(char) < 32 and ord(char) != 9 for char in note) or any(ord(char) == 127 for char in note):
+            return Response({"detail": "note must be plain text, no longer than 500 characters, and contain no control characters."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             fulfilment = transition_seller_item_fulfilment(
                 fulfilment_id=pk, seller=seller, new_status=new_status,
