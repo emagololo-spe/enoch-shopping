@@ -33,6 +33,8 @@ def approve_staff_compensation(compensation_id, actor):
     ).get(pk=compensation_id)
     if not compensation.is_active:
         raise ValidationError("Inactive compensation terms cannot be approved.")
+    if not compensation.employee.is_active:
+        raise ValidationError("Salary terms for inactive staff cannot be approved.")
     if compensation.approved_by_id:
         raise ValidationError("These salary terms have already been approved.")
     if compensation.created_by_id == actor.pk:
