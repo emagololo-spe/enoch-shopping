@@ -43,6 +43,7 @@ class SellerProfileAdmin(admin.ModelAdmin):
 
     def get_readonly_fields(self, request, obj=None):
         fields = list(super().get_readonly_fields(request, obj))
+        fields.append("status")
         if not request.user.is_superuser:
             fields.extend((
                 "status",
@@ -56,10 +57,10 @@ class SellerProfileAdmin(admin.ModelAdmin):
         previous_status = None
         if change:
             previous_status = SellerProfile.objects.only("status").get(pk=obj.pk).status
-            if previous_status != obj.status and not request.user.is_superuser:
+            if previous_status != obj.status:
                 self.message_user(
                     request,
-                    "Only the Group Owner can verify, suspend or reinstate a seller.",
+                    "Seller status must be changed through the audited seller verification workflow.",
                     level=messages.ERROR,
                 )
                 obj.status = previous_status
