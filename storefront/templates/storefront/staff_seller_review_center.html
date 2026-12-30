@@ -7,6 +7,7 @@
     <h1 class="h2 fw-bold mb-1">Seller review centre</h1>
     <p class="text-secondary mb-0">Review seller applications, verification history and outstanding appeals within your authority.</p>
   </div>
+  <form method="get" class="card border-0 shadow-sm mb-4"><div class="card-body d-flex flex-wrap gap-2"><label class="visually-hidden" for="seller-review-search">Search seller or store</label><input id="seller-review-search" class="form-control flex-grow-1" style="min-width:220px" type="search" name="q" value="{{ search_query }}" maxlength="100" placeholder="Search by store name or seller username"><button class="btn btn-primary" type="submit">Search</button>{% if search_query %}<a class="btn btn-outline-secondary" href="{% url 'storefront:staff_seller_review_center' %}">Clear</a>{% endif %}</div></form>
   <div class="row g-3 mb-4">
     <div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-secondary small">Pending applications</div><div class="display-6 fw-bold">{{ pending_count }}</div></div></div></div>
     <div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-secondary small">Suspended sellers</div><div class="display-6 fw-bold">{{ suspended_count }}</div></div></div></div>
@@ -22,6 +23,7 @@
           <tr><td><strong>{{ seller.store_name }}</strong><div class="small text-secondary">{{ seller.store_slug }}</div></td><td>{{ seller.user.get_username }}</td><td>{{ seller.country_code }}</td><td>{{ seller.created_at|date:"Y-m-d H:i" }}</td><td>{% with event=seller.verification_events.all|first %}{% if event %}{{ event.get_new_status_display }} · {{ event.reason|truncatechars:90 }}{% else %}Awaiting first review{% endif %}{% endwith %}</td></tr>
         {% empty %}<tr><td colspan="5" class="text-secondary text-center py-4">No pending seller applications.</td></tr>{% endfor %}</tbody>
       </table></div>
+      {% if pending_sellers.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Pending seller pages">{% if pending_sellers.has_previous %}<a href="?q={{ search_query|urlencode }}&pending_page={{ pending_sellers.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ pending_sellers.number }} of {{ pending_sellers.paginator.num_pages }}</span>{% if pending_sellers.has_next %}<a href="?q={{ search_query|urlencode }}&pending_page={{ pending_sellers.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
     </div>
   </section>
 
@@ -34,6 +36,7 @@
           <tr><td>{{ seller.store_name }}</td><td>{{ seller.user.get_username }}</td><td>{{ seller.updated_at|date:"Y-m-d H:i" }}</td><td><span class="badge text-bg-warning">Suspended</span></td></tr>
         {% empty %}<tr><td colspan="4" class="text-secondary text-center py-4">No suspended seller accounts.</td></tr>{% endfor %}</tbody>
       </table></div>
+      {% if suspended_sellers.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Suspended seller pages">{% if suspended_sellers.has_previous %}<a href="?q={{ search_query|urlencode }}&suspended_page={{ suspended_sellers.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ suspended_sellers.number }} of {{ suspended_sellers.paginator.num_pages }}</span>{% if suspended_sellers.has_next %}<a href="?q={{ search_query|urlencode }}&suspended_page={{ suspended_sellers.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
     </div>
   </section>
 
@@ -48,6 +51,7 @@
           <tr><td>{{ appeal.seller.store_name }}</td><td>{{ appeal.submitted_by.get_username }}</td><td>{{ appeal.reason|truncatechars:180 }}</td><td>{{ appeal.evidence_reference|default:"Not supplied" }}</td><td>{{ appeal.get_status_display }}</td><td>{{ appeal.created_at|date:"Y-m-d H:i" }}</td></tr>
         {% empty %}<tr><td colspan="6" class="text-secondary text-center py-4">No open seller appeals.</td></tr>{% endfor %}</tbody>
       </table></div>
+      {% if open_appeals.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Seller appeal pages">{% if open_appeals.has_previous %}<a href="?q={{ search_query|urlencode }}&appeal_page={{ open_appeals.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ open_appeals.number }} of {{ open_appeals.paginator.num_pages }}</span>{% if open_appeals.has_next %}<a href="?q={{ search_query|urlencode }}&appeal_page={{ open_appeals.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
     </div>
   </section>
   {% else %}
