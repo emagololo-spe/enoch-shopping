@@ -225,12 +225,14 @@ def approve_cod_reconciliation(*, reconciliation_id, actor, note=""):
     # Link the pending payment to the approved reconciliation inside this same
     # transaction before calling the shared service. If confirmation fails,
     # the entire approval and payment creation roll back together.
-    CODReconciliation.objects.filter(
+    updated = CODReconciliation.objects.filter(
         pk=item.pk, status=CODReconciliation.Status.PENDING
     ).update(
         status=CODReconciliation.Status.APPROVED, approved_by=actor,
         approved_at=now, decision_note=str(note or "").strip()[:500], payment=payment,
     )
+    if updated != 1:
+        raise ValidationError("This COD reconciliation has already been reviewed; refresh the register.")
     from .services import confirm_verified_order_payment
     payment = confirm_verified_order_payment(
         payment=payment, order=order, actor=actor,
@@ -279,17 +281,26 @@ def reject_cod_reconciliation(*, reconciliation_id, actor, note):
     now = timezone.now()
     pending_allocations = list(item.allocations.filter(status=CODDepositAllocation.Status.PENDING))
     for allocation in pending_allocations:
-        CODDepositAllocation.objects.filter(pk=allocation.pk, status=CODDepositAllocation.Status.PENDING).update(
+        updated = CODDepositAllocation.objects.filter(
+            pk=allocation.pk, status=CODDepositAllocation.Status.PENDING
+        ).update(
             status=CODDepositAllocation.Status.REJECTED, approved_by=actor,
             approved_at=now, decision_note=("Released because reconciliation was rejected: " + note)[:500],
         )
+        if updated != 1:
+            raise ValidationError("A deposit allocation changed during rejection; refresh and review again.")
         CODDepositAllocationEvent.objects.create(
             allocation=allocation, action="rejected", actor=actor,
             note=("Released because reconciliation was rejected: " + note)[:500],
         )
-    CODReconciliation.objects.filter(pk=item.pk, status=CODReconciliation.Status.PENDING).update(
-        status=CODReconciliation.Status.REJECTED, approved_by=actor, approved_at=now, decision_note=note[:500],
+    updated = CODReconciliation.objects.filter(
+        pk=item.pk, status=CODReconciliation.Status.PENDING
+    ).update(
+        status=CODReconciliation.Status.REJECTED, approved_by=actor,
+        approved_at=now, decision_note=note[:500],
     )
+    if updated != 1:
+        raise ValidationError("This COD reconciliation has already been reviewed; refresh the register.")
     CODReconciliationEvent.objects.create(reconciliation=item, action="rejected", actor=actor, note=note[:500])
     from group_finance.models import FinanceAuditEvent
     FinanceAuditEvent.objects.create(entity_type="cod_reconciliation", object_id=item.pk,
@@ -325,9 +336,11 @@ def reverse_cod_deposit(*, deposit_id, actor, note):
             "This deposit has pending or approved allocations. Reject pending allocations first; "
             "approved allocations require the formal payment reversal/refund workflow."
         )
-    CODDeposit.objects.filter(pk=deposit.pk, status=CODDeposit.Status.RECORDED).update(
-        status=CODDeposit.Status.REVERSED
-    )
+    updated = CODDeposit.objects.filter(
+        pk=deposit.pk, status=CODDeposit.Status.RECORDED
+    ).update(status=CODDeposit.Status.REVERSED)
+    if updated != 1:
+        raise ValidationError("This COD deposit is no longer available to reverse.")
     from .models import CODDepositEvent
     CODDepositEvent.objects.create(
         deposit=deposit, action="reversed", actor=actor, note=note[:500]
@@ -472,9 +485,11 @@ def decide_cod_deposit_allocation(*, allocation_id, actor, decision, note=""):
     else:
         status = CODDepositAllocation.Status.REJECTED
     now = timezone.now()
-    CODDepositAllocation.objects.filter(pk=allocation.pk, status=CODDepositAllocation.Status.PENDING).update(
-        status=status, approved_by=actor, approved_at=now, decision_note=note[:500]
-    )
+    updated = CODDepositAllocation.objects.filter(
+        pk=allocation.pk, status=CODDepositAllocation.Status.PENDING
+    ).update(status=status, approved_by=actor, approved_at=now, decision_note=note[:500])
+    if updated != 1:
+        raise ValidationError("This deposit allocation has already been reviewed; refresh the register.")
     CODDepositAllocationEvent.objects.create(
         allocation=allocation, action=status, actor=actor,
         note=note[:500] or "Allocation independently approved.",
