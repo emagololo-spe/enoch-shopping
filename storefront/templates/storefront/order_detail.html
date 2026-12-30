@@ -1583,7 +1583,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const button = form.querySelector("button[type=submit]");
             button.disabled = true;
             button.textContent = "Submitting…";
-            const csrfMatch = document.cookie.match(/(?:^|;\\s*)csrftoken=([^;]+)/);
+            const csrfMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
             const csrfToken = csrfMatch ? decodeURIComponent(csrfMatch[1]) : "";
             try {
                 const response = await fetch("/api/orders/refund-requests/", {
