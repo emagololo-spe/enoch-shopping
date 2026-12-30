@@ -134,22 +134,29 @@ def customer_communication_centre(request):
     from notifications.models import Notification
     from users.models import CustomerDataRightsRequest
     from orders.models import RefundRequest, RefundDispute
+    from shipping.models import Shipment, ReturnRequest
 
     user = request.user
     tickets = SupportTicket.objects.filter(requester=user)
     privacy_requests = CustomerDataRightsRequest.objects.filter(requester=user)
     refunds = RefundRequest.objects.filter(customer=user).select_related("order_item__order")
     disputes = RefundDispute.objects.filter(customer=user).select_related("refund_request__order_item__order")
+    shipments = Shipment.objects.filter(order__user=user).select_related("order")
+    returns = ReturnRequest.objects.filter(user=user, order__user=user).select_related("order")
     context = {
         "ticket_count": tickets.count(),
         "privacy_count": privacy_requests.count(),
         "refund_count": refunds.count(),
         "dispute_count": disputes.count(),
+        "shipment_count": shipments.count(),
+        "return_count": returns.count(),
         "unread_count": Notification.objects.filter(user=user, is_read=False).count(),
         "recent_tickets": tickets.order_by("-updated_at")[:5],
         "recent_privacy_requests": privacy_requests.order_by("-received_at")[:5],
         "recent_refunds": refunds.order_by("-created_at")[:5],
         "recent_disputes": disputes.order_by("-created_at")[:5],
+        "recent_shipments": shipments.order_by("-updated_at")[:5],
+        "recent_returns": returns.order_by("-updated_at")[:5],
     }
     return render(request, "support/customer_communication_centre.html", context)
 
