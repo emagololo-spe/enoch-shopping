@@ -104,11 +104,10 @@ class ETGDashboardRoutingTests(TestCase):
     def test_public_dashboard_hides_internal_group_financial_kpis(self):
         self.client.logout()
         response = self.client.get(reverse("storefront:etg_dashboard"))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "ETG Group Overview")
-        self.assertNotContains(response, "Confirmed Sales Revenue")
-        self.assertNotContains(response, "Total paid sales")
-        self.assertContains(response, "Enock Shopping")
+        # The ETG Business OS is a staff workspace; public marketplace pages
+        # remain separate from internal company metrics.
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/etg/login/", response.url)
 
     def test_finance_and_logistics_command_cards_are_scoped_to_division_roles(self):
         from decimal import Decimal
