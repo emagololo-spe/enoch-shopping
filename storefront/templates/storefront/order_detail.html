@@ -1094,6 +1094,20 @@
                         </div>
                     </article>
 
+                    <!-- Customer refund tracking -->
+                    <article class="order-card" id="customerRefundCard">
+                        <div class="order-card-title">
+                            <div>
+                                <div class="order-eyebrow">BUYER PROTECTION</div>
+                                <h2>Refund requests</h2>
+                            </div>
+                        </div>
+                        <p class="modal-note">Track refund requests, Finance decisions and provider-confirmed refund records for this order. Approval does not mean money has already been returned.</p>
+                        <div id="customerRefundTracking" aria-live="polite">
+                            <p class="loading">Loading refund history…</p>
+                        </div>
+                    </article>
+
                     <!-- Delivery information -->
                     <article class="order-card">
                         <div class="order-card-title">
@@ -1482,6 +1496,69 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    async function loadCustomerRefundTracking(orderNumber) {
+        const container = document.getElementById("customerRefundTracking");
+        if (!container) return;
+        container.innerHTML = '<p class="loading">Loading refund history…</p>';
+        try {
+            const response = await fetch("/api/orders/refund-requests/", {
+                method: "GET",
+                credentials: "same-origin",
+                headers: { "Accept": "application/json" }
+            });
+            if (!response.ok) {
+                if (response.status === 401 || response.status === 403) {
+                    throw new Error("Sign in with the purchasing account to view refund history.");
+                }
+                throw new Error("Refund history is temporarily unavailable.");
+            }
+            const payload = await response.json();
+            const records = Array.isArray(payload) ? payload : (payload.results || []);
+            const matching = records.filter(function (refund) {
+                return String(refund.order_id) === String(orderNumber);
+            });
+            if (!matching.length) {
+                container.innerHTML = '<p class="modal-note">No refund requests have been recorded for this order.</p>';
+                return;
+            }
+            function safe(value) {
+                return String(value ?? "").replace(/[&<>"']/g, function (char) {
+                    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[char];
+                });
+            }
+            container.innerHTML = matching.map(function (refund) {
+                const status = safe(refund.status || "pending").replace(/_/g, " ");
+                const events = Array.isArray(refund.events) ? refund.events : [];
+                const eventMarkup = events.map(function (event) {
+                    return '<li><strong>' + safe(event.action || event.to_status || "Update") +
+                        '</strong><span> · ' + safe(event.note || "Status updated") +
+                        '</span><small> ' + safe(event.created_at || "") + '</small></li>';
+                }).join("");
+                const decision = refund.review_note
+                    ? '<p class="modal-note"><strong>Decision note:</strong> ' + safe(refund.review_note) + '</p>'
+                    : "";
+                const providerMessage = refund.status === "approved"
+                    ? '<p class="modal-note">Approved by Finance; awaiting provider-confirmed refund.</p>'
+                    : refund.status === "refunded"
+                        ? '<p class="modal-note">Provider-confirmed refund has been recorded.</p>'
+                        : "";
+                return '<section class="order-list-card" style="padding:14px;margin:12px 0;border:1px solid #e7eaf2;border-radius:12px;">' +
+                    '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><strong>Refund #' +
+                    safe(refund.id) + '</strong><span>' + status + '</span></div>' +
+                    '<p class="modal-note">' + safe(refund.currency || orderCurrency) + ' ' +
+                    safe(refund.requested_amount) + ' · ' + safe(refund.product_name || "Order item") + '</p>' +
+                    '<p class="modal-note">Reason: ' + safe(refund.reason) + '</p>' + decision + providerMessage +
+                    (eventMarkup ? '<details><summary>Refund history</summary><ul>' + eventMarkup + '</ul></details>' : "") +
+                    '</section>';
+            }).join("");
+        } catch (error) {
+            container.innerHTML = '<p class="modal-note" role="alert">' +
+                String(error.message || "Refund history could not be loaded.").replace(/[&<>"]/g, function (char) {
+                    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[char];
+                }) + '</p>';
+        }
+    }
+
     /*
      * Called by your API integration after the backend
      * returns the authenticated customer's order data.
@@ -1542,6 +1619,7 @@ document.addEventListener("DOMContentLoaded", function () {
         renderItems(items);
         renderDeliveryLegs(order.delivery_legs);
         updateTimeline(status);
+        loadCustomerRefundTracking(order.id ?? orderNumber);
 
         const trackingNumber = shipment?.tracking_number || "";
         setText("shipmentTrackingNumber", trackingNumber
