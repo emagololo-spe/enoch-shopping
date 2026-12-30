@@ -157,6 +157,55 @@ class ETGPayrollWorkflowTests(APITestCase):
         self.assertEqual(run.status, PayrollRun.Status.PAID)
         self.assertEqual(run.lines.get().status, PayrollLine.Status.PAID)
 
+    def test_payroll_approval_rechecks_employee_is_active(self):
+        from .payroll import approve_payroll_run
+
+        compensation = self._create_compensation()
+        self.client.force_authenticate(self.approver)
+        approved_comp = self.client.post(
+            f"/api/admin/group-finance/staff/compensation/{compensation.pk}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(approved_comp.status_code, 200, approved_comp.data)
+
+        self.client.force_authenticate(self.creator)
+        created = self.client.post(
+            "/api/admin/group-finance/payroll/runs/",
+            {
+                "period_start": "2026-12-01",
+                "period_end": "2026-12-31",
+                "pay_date": "2027-01-05",
+                "currency": "UGX",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        run = PayrollRun.objects.get(pk=created.data["id"])
+        self.employee.is_active = False
+        self.employee.save(update_fields=["is_active"])
+        self._verified_payment_profile()
+        payroll_events_before = PayrollEvent.objects.filter(run=run).count()
+        audit_before = FinanceAuditEvent.objects.filter(
+            entity_type="payroll_run", object_id=run.pk
+        ).count()
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Payroll approval is blocked because one or more employees are no longer active ETG staff.",
+        ):
+            approve_payroll_run(run.pk, self.approver)
+
+        run.refresh_from_db()
+        self.assertEqual(run.status, PayrollRun.Status.DRAFT)
+        self.assertIsNone(run.approved_by_id)
+        self.assertEqual(PayrollEvent.objects.filter(run=run).count(), payroll_events_before)
+        self.assertEqual(
+            FinanceAuditEvent.objects.filter(
+                entity_type="payroll_run", object_id=run.pk
+            ).count(),
+            audit_before,
+        )
+
     def test_inactive_staff_cannot_be_added_to_new_payroll_line(self):
         from .models import PayrollRun
         inactive = User.objects.create_user(
