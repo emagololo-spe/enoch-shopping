@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from users.models import ETGProductOwnerAppointment
-from .request_models import IntegrationRequest, IntegrationRequestEvent
+from .request_models import IntegrationRequest, IntegrationRequestEvent, IntegrationRequestReview
 from .request_policy import validate_integration_request
 
 
@@ -85,6 +85,16 @@ def transition_integration_request(*, actor, request_id, new_status, note="", re
     if new_status not in allowed.get(request.status, set()):
         raise ValidationError("This integration request status transition is not allowed.")
 
+    if new_status == IntegrationRequest.Status.APPROVED:
+        required_reviews = []
+        if request.requires_security_review:
+            required_reviews.append(IntegrationRequestReview.ReviewType.SECURITY)
+        if request.requires_finance_compliance_review:
+            required_reviews.append(IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE)
+        approved_types = set(request.reviews.filter(status=IntegrationRequestReview.Status.APPROVED).values_list("review_type", flat=True))
+        if any(review_type not in approved_types for review_type in required_reviews):
+            raise ValidationError("Required independent security and Finance/compliance reviews must be approved before Group Owner approval.")
+
     note = str(note or "").strip()
     if len(note) > 1000:
         raise ValidationError("Decision notes must be 1,000 characters or fewer.")
@@ -124,3 +134,96 @@ def transition_integration_request(*, actor, request_id, new_status, note="", re
         from_status=old_status, to_status=new_status, note=note,
     )
     return request
+
+
+
+def _review_division(review_type):
+    if review_type == IntegrationRequestReview.ReviewType.SECURITY:
+        return "cybersecurity"
+    if review_type == IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE:
+        return "finance"
+    raise ValidationError("Choose a supported review type.")
+
+
+@transaction.atomic
+def assign_integration_request_review(*, actor, request_id, review_type, reviewer_id):
+    """Group Owner assigns a scoped independent reviewer to a request."""
+    _require_group_owner(actor)
+    from users.access_control import has_division_access
+    try:
+        request = IntegrationRequest.objects.select_for_update().get(pk=request_id)
+    except (IntegrationRequest.DoesNotExist, TypeError, ValueError):
+        raise ValidationError("Integration request was not found.")
+    division = _review_division(review_type)
+    try:
+        from users.models import User
+        reviewer = User.objects.select_for_update().get(pk=reviewer_id, is_active=True, is_staff=True, is_superuser=False)
+    except (User.DoesNotExist, TypeError, ValueError):
+        raise ValidationError("Choose an active non-owner ETG staff reviewer.")
+    if reviewer.pk == request.created_by_id:
+        raise ValidationError("The request creator cannot independently review their own request.")
+    if not has_division_access(reviewer, division, "supervisor"):
+        raise ValidationError(f"The reviewer must hold {division} supervisor access.")
+    if review_type == IntegrationRequestReview.ReviewType.SECURITY and not request.requires_security_review:
+        raise ValidationError("This request has no flagged security review requirement.")
+    if review_type == IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE and not request.requires_finance_compliance_review:
+        raise ValidationError("This request has no flagged Finance/compliance review requirement.")
+    review, created = IntegrationRequestReview.objects.get_or_create(
+        request=request, review_type=review_type,
+        defaults={"reviewer": reviewer, "assigned_by": actor},
+    )
+    if not created:
+        if review.status != IntegrationRequestReview.Status.PENDING:
+            raise ValidationError("A completed review cannot be reassigned; request a new review cycle.")
+        review.reviewer = reviewer
+        review.assigned_by = actor
+        review.note = ""
+        review.save(update_fields=("reviewer", "assigned_by", "note", "updated_at"))
+    request.assigned_reviewer = reviewer
+    request.save(update_fields=("assigned_reviewer", "updated_at"))
+    IntegrationRequestEvent.objects.create(
+        request=request, actor=actor, action=f"{review_type}_assigned",
+        from_status=request.status, to_status=request.status,
+        note=f"Assigned independent {review_type} review to staff account #{reviewer.pk}.",
+    )
+    return review
+
+
+@transaction.atomic
+def submit_integration_review(*, actor, review_id, outcome, note):
+    """Allow only the assigned reviewer with current scoped authority to record a review."""
+    from users.access_control import has_division_access
+    try:
+        review = IntegrationRequestReview.objects.select_for_update().select_related("request").get(pk=review_id)
+    except (IntegrationRequestReview.DoesNotExist, TypeError, ValueError):
+        raise ValidationError("Integration review was not found.")
+    if not getattr(actor, "is_authenticated", False) or not getattr(actor, "is_active", False) or not getattr(actor, "is_staff", False):
+        raise PermissionDenied("Active ETG staff access is required.")
+    if review.reviewer_id != actor.pk:
+        raise PermissionDenied("Only the assigned reviewer may submit this review.")
+    division = _review_division(review.review_type)
+    if not has_division_access(actor, division, "supervisor"):
+        raise PermissionDenied("Your required division supervisor access is no longer active.")
+    if review.status != IntegrationRequestReview.Status.PENDING:
+        raise ValidationError("This review has already been completed.")
+    if outcome not in {
+        IntegrationRequestReview.Status.APPROVED,
+        IntegrationRequestReview.Status.CHANGES_REQUESTED,
+        IntegrationRequestReview.Status.REJECTED,
+    }:
+        raise ValidationError("Choose a valid review outcome.")
+    note = str(note or "").strip()
+    if not note:
+        raise ValidationError("A written review finding is required.")
+    if len(note) > 1500:
+        raise ValidationError("Review findings must be 1,500 characters or fewer.")
+    review.status = outcome
+    review.note = note
+    review.reviewed_at = timezone.now()
+    review.save(update_fields=("status", "note", "reviewed_at", "updated_at"))
+    IntegrationRequestEvent.objects.create(
+        request=review.request, actor=actor, action=f"{review.review_type}_{outcome}",
+        from_status=review.request.status, to_status=review.request.status,
+        note=note,
+    )
+    return review
