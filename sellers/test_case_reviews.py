@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 
 from sellers.case_reviews import assign_seller_case_review, submit_seller_case_findings
@@ -58,7 +58,7 @@ class SellerCaseReviewServiceTests(TestCase):
             assign_seller_case_review(self.owner, self.seller.pk, self.unscoped.pk)
 
     def test_seller_cannot_be_assigned_to_investigate_own_case(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValidationError):
             assign_seller_case_review(self.owner, self.seller.pk, self.seller_user.pk)
 
     def test_assigned_reviewer_can_submit_recommendation_without_changing_seller_status(self):
