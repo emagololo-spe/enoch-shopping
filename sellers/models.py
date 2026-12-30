@@ -311,3 +311,91 @@ class SellerPayoutDestination(models.Model):
 
     def __str__(self):
         return f"{self.seller.store_name} — {self.method} ({self.status})"
+
+
+class SellerVerificationEvent(models.Model):
+    """Append-only seller verification decision and evidence checklist history."""
+
+    seller = models.ForeignKey(
+        SellerProfile, on_delete=models.PROTECT, related_name="verification_events"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="seller_verification_events",
+    )
+    previous_status = models.CharField(max_length=12, blank=True)
+    new_status = models.CharField(max_length=12, choices=SellerProfile.Status.choices)
+    reason = models.CharField(max_length=1000)
+    identity_checked = models.BooleanField(default=False)
+    business_checked = models.BooleanField(default=False)
+    contact_checked = models.BooleanField(default=False)
+    location_checked = models.BooleanField(default=False)
+    evidence_reference = models.CharField(max_length=180, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller verification events are immutable.")
+        if not self.reason.strip():
+            raise ValueError("A seller verification decision requires a reason.")
+        if self.new_status == SellerProfile.Status.VERIFIED and not all((
+            self.identity_checked, self.business_checked, self.contact_checked,
+            self.evidence_reference.strip(),
+        )):
+            raise ValueError("Verification requires identity, business and contact checks plus evidence.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller verification events cannot be deleted.")
+
+
+class SellerAppeal(models.Model):
+    """Seller-facing appeal against suspension or a verification decision."""
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        IN_REVIEW = "in_review", "In review"
+        UPHELD = "upheld", "Decision upheld"
+        REINSTATED = "reinstated", "Seller reinstated"
+        CLOSED = "closed", "Closed"
+
+    seller = models.ForeignKey(
+        SellerProfile, on_delete=models.PROTECT, related_name="appeals"
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="submitted_seller_appeals",
+    )
+    reason = models.CharField(max_length=1500)
+    evidence_reference = models.CharField(max_length=180, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.SUBMITTED)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="reviewed_seller_appeals",
+    )
+    decision_note = models.CharField(max_length=1500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["seller"],
+                condition=models.Q(status__in=["submitted", "in_review"]),
+                name="one_open_seller_appeal",
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller appeal records are immutable; create a new review event instead.")
+        if not self.reason.strip():
+            raise ValueError("An appeal reason is required.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller appeal records cannot be deleted.")
