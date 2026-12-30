@@ -4893,3 +4893,11 @@ reconciliation and owner approval are complete.
 - Corrected the stale company wordmark in the Returns & Refunds workspace to **ELEVATE TECHNOLOGIES GROUP**. This is a branding correction only; no login, account, payment or production configuration changed.
 - Latest code commit before this note: `0aaa0601bb4c44f6d3af2531ebcab5ef057e1aca`. CI for the prior dispute implementation commit had passed Django system checks and migration-file consistency; automated tests were still running when checked. The new branding-only commit requires its own CI run.
 - No migration has been applied to any database; no deployment, provider refund, or money movement was performed.
+
+
+## Refund dispute response deadlines — 2026-12-30
+
+- New refund disputes receive a 72-hour Finance response target recorded as `response_due_at`. Existing disputes are backfilled to 72 hours after their original creation time by migration `orders.0010_refund_dispute_response_deadline`.
+- The refund API exposes the due timestamp and a computed overdue flag. The Finance Reconciliation Centre displays the target and highlights overdue unresolved disputes.
+- The deadline is an operational target, not an automatic approval or rejection. Expiry never moves money, changes refund status, or closes a dispute.
+- Migration is committed but has not been applied to any database. CI and migration consistency must pass on the latest branch before considering this change validated.
