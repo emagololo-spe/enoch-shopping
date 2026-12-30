@@ -8,7 +8,7 @@ from integrations.general_media_storage import (
 )
 from integrations.models import GeneralMediaAsset
 
-from .models import SellerAppeal, SellerCaseEvidence, SellerCaseEvidenceEvent
+from .models import SellerAppeal, SellerCaseEvidence, SellerCaseEvidenceEvent, SellerCaseReview
 
 
 def store_seller_case_evidence(
@@ -61,7 +61,7 @@ def store_seller_case_evidence(
             recipients = set(
                 User.objects.filter(is_active=True, is_superuser=True).values_list("pk", flat=True)
             )
-            review = getattr(seller, "case_review", None)
+            review = SellerCaseReview.objects.filter(seller_id=seller.pk).only("reviewer_id").first()
             if review and review.reviewer_id:
                 recipients.add(review.reviewer_id)
             for recipient in User.objects.filter(pk__in=recipients):
