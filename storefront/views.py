@@ -20,7 +20,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from group_finance.models import BusinessDivision, IncomeRecord, Expense, AssetEvent, Budget
 from orders.models import Order
-from catalog.models import Category, Product
+from catalog.models import Category, Product, ProductImage
 from sellers.models import SellerProfile
 from commissions.models import CommissionEntry, RefundAdjustment
 from notifications.models import NewsAnnouncement, Notification
@@ -184,11 +184,49 @@ def seller_storefront(request, store_slug):
     )
     products = Product.objects.filter(
         seller=seller, status=Product.Status.ACTIVE
-    ).select_related("category").order_by("-is_featured", "-created_at", "-pk")
+    ).select_related("category").prefetch_related(
+        Prefetch(
+            "images",
+            queryset=ProductImage.objects.filter(is_primary=True).only("id", "product_id"),
+            to_attr="released_primary_images",
+        )
+    )
+
+    query = request.GET.get("q", "").strip()[:100]
+    category_slug = request.GET.get("category", "").strip()[:140]
+    sort = request.GET.get("sort", "newest")
+    if query:
+        products = products.filter(Q(name__icontains=query) | Q(description__icontains=query))
+    if category_slug:
+        products = products.filter(category__slug=category_slug, category__is_active=True)
+
+    sort_options = {
+        "newest": ("-created_at", "-pk"),
+        "price_asc": ("price", "pk"),
+        "price_desc": ("-price", "-pk"),
+        "name": ("name", "pk"),
+    }
+    products = products.order_by(*sort_options.get(sort, sort_options["newest"]))
+    categories = Category.objects.filter(
+        is_active=True, products__seller=seller,
+        products__status=Product.Status.ACTIVE,
+    ).distinct().order_by("name")
+    paginator = Paginator(products, 12)
+    try:
+        product_page = paginator.page(request.GET.get("page", 1))
+    except (PageNotAnInteger, EmptyPage):
+        product_page = paginator.page(1)
+
     return render(request, "storefront/seller_storefront.html", {
         "site_name": seller.store_name,
         "seller": seller,
-        "products": products,
+        "products": product_page.object_list,
+        "product_page": product_page,
+        "categories": categories,
+        "search_query": query,
+        "selected_category": category_slug,
+        "selected_sort": sort if sort in sort_options else "newest",
+        "total_products": paginator.count,
     })
 
 
