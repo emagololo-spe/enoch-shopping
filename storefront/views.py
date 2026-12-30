@@ -970,7 +970,7 @@ def etg_product_governance(request):
 def staff_inventory_approval_center(request):
     """Shopping-supervisor-only review UI for exceptional seller stock changes."""
     from users.access_control import has_division_access
-    from catalog.models import InventoryAdjustmentRequest
+    from catalog.models import InventoryAdjustmentRequest, InventoryCountSubmission
 
     if not has_division_access(request.user, "shopping", "supervisor"):
         raise PermissionDenied("Shopping supervisor access is required.")
@@ -983,12 +983,23 @@ def staff_inventory_approval_center(request):
     ).select_related("product", "actor", "reviewed_by", "product__seller").order_by(
         "-reviewed_at", "-pk"
     )[:50]
+    pending_counts = InventoryCountSubmission.objects.filter(
+        status=InventoryCountSubmission.Status.PENDING
+    ).select_related("product", "actor", "product__seller").order_by("created_at", "pk")[:100]
+    reviewed_counts = InventoryCountSubmission.objects.exclude(
+        status=InventoryCountSubmission.Status.PENDING
+    ).select_related("product", "actor", "reviewed_by", "product__seller").order_by(
+        "-reviewed_at", "-pk"
+    )[:50]
 
     return render(request, "storefront/inventory_approval_center.html", {
         "site_name": "Inventory Approval Centre",
         "pending_requests": pending_requests,
         "pending_request_count": len(pending_requests),
         "reviewed_requests": reviewed_requests,
+        "pending_counts": pending_counts,
+        "pending_count_total": len(pending_counts),
+        "reviewed_counts": reviewed_counts,
     })
 
 
