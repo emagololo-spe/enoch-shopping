@@ -1554,6 +1554,8 @@ class DeliveryPartnerApplicationView(APIView):
     def get(self, request):
         from .models import DeliveryPartnerApplication
         from .serializers import DeliveryPartnerApplicationSerializer
+        if not request.user.is_active:
+            return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
         application = DeliveryPartnerApplication.objects.filter(user=request.user).first()
         if not application:
             return Response({"detail": "No delivery partner application has been submitted."}, status=status.HTTP_404_NOT_FOUND)
@@ -1562,6 +1564,8 @@ class DeliveryPartnerApplicationView(APIView):
     def post(self, request):
         from .models import DeliveryPartnerApplication
         from .serializers import DeliveryPartnerApplicationSerializer
+        if not request.user.is_active:
+            return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
         if DeliveryPartnerApplication.objects.filter(user=request.user).exists():
             return Response({"detail": "An application already exists for this account. Contact ETG Logistics for assistance."}, status=status.HTTP_409_CONFLICT)
         serializer = DeliveryPartnerApplicationSerializer(data=request.data)
@@ -1577,15 +1581,23 @@ class DeliveryPartnerApplicationReviewView(APIView):
     @transaction.atomic
     def post(self, request, application_id):
         from .models import DeliveryPartnerApplication
-        if not request.user.is_superuser:
-            return Response({"detail": "Only the Group Owner can approve delivery partner applications in this release."}, status=status.HTTP_403_FORBIDDEN)
+        if not request.user.is_active or not request.user.is_superuser:
+            return Response({"detail": "Only the active Group Owner can approve delivery partner applications in this release."}, status=status.HTTP_403_FORBIDDEN)
         application = DeliveryPartnerApplication.objects.select_for_update().filter(pk=application_id).first()
         if application is None:
             return Response({"detail": "Application not found."}, status=status.HTTP_404_NOT_FOUND)
         if application.status != DeliveryPartnerApplication.Status.PENDING:
             return Response({"detail": "Only pending applications can be reviewed."}, status=status.HTTP_409_CONFLICT)
-        decision = str(request.data.get("decision", "")).strip().lower()
-        note = str(request.data.get("note", "")).strip()
+        raw_decision = request.data.get("decision", "")
+        raw_note = request.data.get("note", "")
+        if not isinstance(raw_decision, str) or not isinstance(raw_note, str):
+            return Response({"detail": "decision and note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        decision = raw_decision.strip().lower()
+        note = raw_note.strip()
+        if any(ord(char) < 32 and char not in "\\t" for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
+            return Response({"detail": "decision and note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
+        if len(note) > 1000:
+            return Response({"detail": "note cannot exceed 1000 characters."}, status=status.HTTP_400_BAD_REQUEST)
         if decision not in {"approve", "reject"}:
             return Response({"detail": "decision must be approve or reject."}, status=status.HTTP_400_BAD_REQUEST)
         if decision == "reject" and len(note) < 5:
