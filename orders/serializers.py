@@ -87,10 +87,11 @@ class RefundDisputeEventSerializer(serializers.ModelSerializer):
 
 class RefundDisputeSerializer(serializers.ModelSerializer):
     events = RefundDisputeEventSerializer(many=True, read_only=True)
+    resolved_by_username = serializers.CharField(source="resolved_by.username", read_only=True, allow_null=True)
 
     class Meta:
         model = RefundDispute
-        fields = ["id", "reason", "status", "resolution_note", "resolved_at", "created_at", "events"]
+        fields = ["id", "reason", "status", "resolution_note", "resolved_by_username", "resolved_at", "created_at", "events"]
         read_only_fields = fields
 
 
