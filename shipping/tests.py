@@ -769,6 +769,41 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(len(response.data["results"]), 0)
 
+    def test_collection_and_inspection_reject_non_text_and_control_characters(self):
+        from shipping.models import ReturnRequest, ReturnRequestEvent
+        self.assertEqual(self.submit().status_code, 201)
+        return_request = ReturnRequest.objects.get(order=self.order)
+        self.client.force_authenticate(self.staff)
+        self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/review/",
+            {"decision": "approve", "staff_note": "Approved for collection."},
+            format="json",
+        )
+        for note in (["forged"], "Contains\\x00control", "Contains\\x7fcontrol"):
+            with self.subTest(stage="collection", note=repr(note)):
+                response = self.client.post(
+                    f"/api/shipping/returns/{return_request.pk}/mark-collected/",
+                    {"staff_note": note}, format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+        return_request.refresh_from_db()
+        self.assertEqual(return_request.status, ReturnRequest.Status.APPROVED)
+        self.assertFalse(ReturnRequestEvent.objects.filter(return_request=return_request, action="collection_recorded").exists())
+        self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/mark-collected/",
+            {"staff_note": "Collected from customer."}, format="json",
+        )
+        for note in ({"unexpected": "object"}, "Contains\\x00control", "Contains\\x7fcontrol"):
+            with self.subTest(stage="inspection", note=repr(note)):
+                response = self.client.post(
+                    f"/api/shipping/returns/{return_request.pk}/mark-received/",
+                    {"inspection_note": note}, format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+        return_request.refresh_from_db()
+        self.assertEqual(return_request.status, ReturnRequest.Status.COLLECTED)
+        self.assertFalse(ReturnRequestEvent.objects.filter(return_request=return_request, action="inspection_recorded").exists())
+
     def test_staff_review_collection_and_inspection_are_separate_steps(self):
         from notifications.models import Notification
         self.assertEqual(self.submit().status_code, 201)
