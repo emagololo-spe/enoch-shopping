@@ -429,11 +429,7 @@ function renderProducts() {
   if (!grid) return;
 
   if (!state.products.length) {
-    grid.innerHTML = `
-      <div class="loading">
-        No products found. Try another search.
-      </div>
-    `;
+    grid.innerHTML = '<div class="loading" role="status">No products found. Try another search or clear the category filter.</div>';
     return;
   }
 
@@ -441,64 +437,32 @@ function renderProducts() {
     const id = Number(product.id);
     const liked = state.wishlist.includes(id);
     const stock = Number(product.stock_quantity || 0);
-
+    const imageUrl = product.primary_image_url || product.image || "";
+    const sellerLabel = product.seller_name || "Enock Shopping";
+    const categoryLabel = product.category_name || "Marketplace";
     return `
-      <article class="product">
-        <button
-          type="button"
-          class="heart"
-          aria-label="${liked ? "Remove from wishlist" : "Add to wishlist"}"
-          aria-pressed="${liked}"
-          onclick="toggleWish(${id})"
-        >${liked ? "♥" : "♡"}</button>
-
-        <div class="product-img" onclick="openProduct(${id})">
-          ${product.image
-            ? `<img src="${esc(product.image)}"
-                    alt="${esc(product.name)}"
-                    loading="lazy">`
-            : '<span aria-hidden="true">🛍️</span>'}
+      <article class="product-card">
+        <div class="product-image">
+          <button type="button" class="product-image-trigger" aria-label="View ${esc(product.name)} details" onclick="openProduct(${id})" style="width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;">
+            ${imageUrl ? `<img src="${esc(imageUrl)}" alt="${esc(product.name)}" loading="lazy" decoding="async">` : '<span class="product-image-placeholder" aria-hidden="true">🛍️</span>'}
+          </button>
         </div>
-
-        <div class="product-body">
-          <h3 title="${esc(product.name)}">
-            ${esc(product.name)}
-          </h3>
-
-          <div class="seller-line">
-            ${esc(product.seller_name || "Enock Shopping")}
-            ${product.seller_verified
-              ? '<span class="verified">✓ Verified</span>'
-              : ""}
-          </div>
-
-          <div class="price">
-            ${money(product.price, product.currency || "UGX")}
-          </div>
-
-          <div class="stock">
-            ${stock > 0 ? `${stock} available` : "Out of stock"}
-          </div>
-
+        <div class="product-info">
+          <span class="product-category">${esc(categoryLabel)}</span>
+          <h3 class="product-name">${esc(product.name)}</h3>
+          <div class="seller-line">${esc(sellerLabel)}${product.seller_verified ? '<span class="verified">✓ Verified seller</span>' : ""}</div>
+          <div class="product-price">${money(product.price, product.currency || "UGX")}</div>
+          <p class="modal-note">${stock > 0 ? stock + " available" : "Currently out of stock"}</p>
           <div class="product-actions">
-            <button type="button" onclick="openProduct(${id})">
-              Details
-            </button>
-
-            <button
-              type="button"
-              onclick="addCart(${id})"
-              ${stock < 1 ? "disabled" : ""}
-            >
-              Add to cart
-            </button>
+            <button type="button" onclick="openProduct(${id})">View details</button>
+            <button type="button" onclick="addCart(${id})" ${stock < 1 ? "disabled" : ""}>Add to cart</button>
           </div>
+          <button type="button" class="heart" aria-label="${liked ? "Remove from wishlist" : "Add to wishlist"}" aria-pressed="${liked}" onclick="toggleWish(${id})">${liked ? "♥" : "♡"}</button>
         </div>
       </article>
     `;
   }).join("");
 }
-
 async function filterCategory(id) {
   state.selectedCategory = Number(id);
   go("market");
