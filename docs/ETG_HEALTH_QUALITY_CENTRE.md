@@ -50,3 +50,13 @@ python manage.py test config.test_health
 ```
 
 Then verify staff and customer access in a development environment. Do not run production migrations or trigger deployment as part of this validation.
+
+
+## Operational readiness summaries — 2026-12-30
+
+- [x] Health Centre reads worker heartbeat records and flags stale running instances without exposing instance IDs or host details.
+- [x] Integration readiness uses recent recorded health observations, not a provider connected/configured badge; no network probes are initiated.
+- [x] Active incident counts and critical severity are summarised without exposing incident descriptions.
+- [x] Health Centre remains read-only and protected by Infrastructure supervisor / Business OS owner access.
+- [ ] A deployed worker must still be configured to emit heartbeats; provider adapters and scheduled probes are not installed by this dashboard change.
+- [ ] Automated tests added; full CI on the resulting branch head remains required before release.
