@@ -1352,6 +1352,34 @@ class FinanceSellerPayoutWorkflowTests(APITestCase):
                     action="provider_payment_confirmed",
                 ).exists())
 
+    def test_oversized_or_control_character_seller_evidence_is_rejected(self):
+        self.client.force_authenticate(self.reviewer)
+        reviewed = self.client.post(
+            f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(reviewed.status_code, 200, reviewed.data)
+        self.client.force_authenticate(self.settler)
+        endpoint = f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/settle/"
+        valid = {
+            "provider_reference": "BANK-REFERENCE-VALID",
+            "evidence_reference": "STATEMENT-ROW-VALID",
+            "refund_reconciliation_reference": "REFUND-CHECK-VALID",
+        }
+        invalid_payloads = (
+            {**valid, "provider_reference": "P" * 181},
+            {**valid, "evidence_reference": "STATEMENT\nROW"},
+            {**valid, "refund_reconciliation_reference": "REFUND\x7fCHECK"},
+        )
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                response = self.client.post(endpoint, payload, format="json")
+                self.assertEqual(response.status_code, 400, response.data)
+                self.payout.refresh_from_db()
+                self.assertEqual(self.payout.status, "processing")
+                self.assertEqual(self.payout.provider_reference, "")
+                self.assertIsNone(self.payout.settled_by)
+
     def test_failed_ledger_reconciliation_rolls_back_paid_status_and_evidence(self):
         self.client.force_authenticate(self.reviewer)
         reviewed = self.client.post(
