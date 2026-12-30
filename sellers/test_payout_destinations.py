@@ -2,6 +2,7 @@ from django.contrib.auth.models import Group
 from rest_framework.test import APITestCase
 
 from users.models import User
+from group_finance.models import FinanceAuditEvent
 from users.access_control import division_group_name
 from .models import SellerProfile, SellerPayoutDestination
 
@@ -96,7 +97,7 @@ class SellerPayoutDestinationTests(APITestCase):
         )
         finance.groups.add(Group.objects.create(name=division_group_name("finance", "supervisor")))
         self.client.force_authenticate(finance)
-        audit_before = __import__("group_finance.models", fromlist=["FinanceAuditEvent"]).FinanceAuditEvent.objects.count()
+        audit_before = FinanceAuditEvent.objects.count()
         invalid_values = [None, ["not", "text"], "", "R" * 181, "REF\\n001", "REF\\x7f001"]
         for reference in invalid_values:
             with self.subTest(reference=repr(reference)):
@@ -112,6 +113,6 @@ class SellerPayoutDestinationTests(APITestCase):
                 self.assertEqual(destination.status, destination.Status.PENDING)
                 self.assertFalse(destination.provider_recipient_reference)
         self.assertEqual(
-            __import__("group_finance.models", fromlist=["FinanceAuditEvent"]).FinanceAuditEvent.objects.count(),
+            FinanceAuditEvent.objects.count(),
             audit_before,
         )
