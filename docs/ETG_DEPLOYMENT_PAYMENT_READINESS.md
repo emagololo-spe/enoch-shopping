@@ -36,7 +36,7 @@ Never commit credentials or paste them into source code, chat, screenshots or lo
 
 - `STRIPE_SECRET_KEY`: test-mode key only during sandbox validation.
 - Stripe test mode must be used to verify create-intent, buyer confirmation, server-side status lookup, exact amount/currency matching, duplicate requests, cancelled/failed payments and delayed status.
-- A signed Stripe webhook is not yet implemented; do not treat a browser redirect as payment confirmation.
+- Signed Stripe webhook handling now verifies `Stripe-Signature` with a 300-second tolerance, requires a succeeded PaymentIntent, and matches the exact stored intent reference, ETG external reference, amount and currency before confirmation. Automated tests are added; exact-head CI and Stripe sandbox verification are still pending. Do not treat a browser redirect as payment confirmation.
 - Live Stripe keys must remain disabled unless the formal production release gate is passed and the live-money switch is explicitly approved.
 
 ### MTN MoMo Uganda
@@ -65,7 +65,7 @@ Do not add guessed endpoints, payloads or callback signatures. Obtain the approv
 - No MTN MoMo sandbox API credentials have been provided to the development environment.
 - Airtel Uganda's approved sandbox API contract and credentials are still required.
 - Stripe test credentials and a verified Stripe merchant setup are required for end-to-end card testing.
-- Provider-specific signed webhook handling and replay protection remain unfinished.
+- Stripe signed webhook handling is implemented with terminal-state duplicate protection; exact-head CI and live Stripe sandbox verification remain pending. MTN and Airtel callbacks remain fail-closed until their provider-specific authentication and replay controls are implemented.
 - Automated seller, courier and payroll disbursement adapters are not enabled.
 - The exact target Render service, production domain, database backup state and current production environment variables must be verified before deployment.
 - Latest CI and security results must be checked on the final commit, not an earlier commit.
@@ -113,3 +113,13 @@ Official MTN migration notice: https://momodevelopercommunity.mtn.com/product-up
 - The protected Health Centre now reports recent worker heartbeats, recent recorded integration health observations and aggregate active incident counts. It does not probe external providers or expose instance IDs, credentials or incident descriptions.
 - Database migrations remain disabled by default in the Render Blueprint. No production migration or deployment was performed in this pass.
 - Latest Django CI and security workflows for the exact final branch commit must complete successfully before any release decision.
+
+## Stripe webhook implementation checkpoint — 2026-12-30
+
+- [x] Stripe webhook endpoint validates the provider signature using `STRIPE_WEBHOOK_SECRET` and a 300-second timestamp tolerance.
+- [x] Only `payment_intent.succeeded` can confirm a card order; other event types are acknowledged without changing payment state.
+- [x] The PaymentIntent ID, ETG external reference, exact amount and currency must match the stored payment and order before the shared confirmation service is called.
+- [x] Duplicate success deliveries are idempotent after the payment reaches its terminal succeeded state; unknown local intents are acknowledged without disclosing local order existence.
+- [x] Webhook body size is bounded; raw event payloads, card data and secrets are not persisted.
+- [ ] Stripe sandbox endpoint registration, test credentials, exact-head CI, failure/timeout/replay exercises and merchant onboarding remain pending.
+- [ ] Live money remains disabled; webhook code alone does not authorise production collection.
