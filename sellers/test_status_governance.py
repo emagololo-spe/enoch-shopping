@@ -56,15 +56,17 @@ class SellerStatusGovernanceTests(TestCase):
         )
         self.assertIn("status", fields)
 
-    def test_group_owner_can_verify_seller_and_status_change_is_logged(self):
+    def test_group_owner_must_use_audited_verification_workflow_not_admin_form(self):
         request = self.request(self.owner)
+        fields = self.model_admin.get_readonly_fields(request, self.seller)
+        self.assertIn("status", fields)
         self.seller.status = SellerProfile.Status.VERIFIED
         self.model_admin.save_model(
             request, self.seller, SimpleNamespace(), change=True,
         )
         self.seller.refresh_from_db()
-        self.assertEqual(self.seller.status, SellerProfile.Status.VERIFIED)
-        self.assertTrue(LogEntry.objects.filter(
+        self.assertEqual(self.seller.status, SellerProfile.Status.PENDING)
+        self.assertFalse(LogEntry.objects.filter(
             user=self.owner,
             object_id=str(self.seller.pk),
             change_message__contains="changed seller status",
