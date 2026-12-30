@@ -75,8 +75,8 @@ class ExpenseSerializer(serializers.ModelSerializer):
 
     def validate_currency(self, value):
         value = value.strip().upper()
-        if len(value) != 3 or not value.isalpha():
-            raise serializers.ValidationError("Use a three-letter currency code.")
+        if len(value) != 3 or not value.isascii() or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter ASCII currency code.")
         return value
 
     def validate(self, attrs):
@@ -117,8 +117,8 @@ class IncomeRecordSerializer(serializers.ModelSerializer):
 
     def validate_currency(self, value):
         value = value.strip().upper()
-        if len(value) != 3 or not value.isalpha():
-            raise serializers.ValidationError("Use a three-letter currency code.")
+        if len(value) != 3 or not value.isascii() or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter ASCII currency code.")
         return value
 
     def validate_division(self, value):
@@ -153,8 +153,8 @@ class AssetRecordSerializer(serializers.ModelSerializer):
 
     def validate_currency(self, value):
         value = value.strip().upper()
-        if len(value) != 3 or not value.isalpha():
-            raise serializers.ValidationError("Use a three-letter currency code.")
+        if len(value) != 3 or not value.isascii() or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter ASCII currency code.")
         return value
 
     def validate_division(self, value):
@@ -193,8 +193,8 @@ class AssetEventSerializer(serializers.ModelSerializer):
 
     def validate_currency(self, value):
         value = value.strip().upper()
-        if len(value) != 3 or not value.isalpha():
-            raise serializers.ValidationError("Use a three-letter currency code.")
+        if len(value) != 3 or not value.isascii() or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter ASCII currency code.")
         return value
 
     def validate(self, attrs):
@@ -259,8 +259,8 @@ class JournalEntryWriteSerializer(serializers.ModelSerializer):
 
     def validate_currency(self, value):
         value = value.strip().upper()
-        if len(value) != 3 or not value.isalpha():
-            raise serializers.ValidationError("Use a three-letter currency code.")
+        if len(value) != 3 or not value.isascii() or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter ASCII currency code.")
         return value
 
     def validate_lines(self, value):
