@@ -160,6 +160,34 @@ class SellerVerificationAndAppealApiTests(APITestCase):
         self.assertIsNotNone(appeal.reviewed_at)
         self.assertEqual(appeal.events.count(), 2)
 
+    def test_api_reinstatement_requires_seller_to_still_be_suspended(self):
+        appeal = SellerAppeal.objects.create(
+            seller=self.seller, submitted_by=self.seller_user,
+            reason="Please reconsider the suspension.",
+        )
+        self.client.force_authenticate(self.owner)
+        response = self.client.post(
+            f"/api/sellers/{self.seller.pk}/review-appeal/",
+            {
+                "appeal_id": appeal.pk,
+                "outcome": SellerAppeal.Status.REINSTATED,
+                "note": "Attempted reinstatement after seller was already active.",
+                "verification_evidence_reference": "REVERIFY-CASE-002",
+                "identity_checked": True,
+                "business_checked": True,
+                "contact_checked": True,
+                "location_checked": True,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 409, response.data)
+        appeal.refresh_from_db()
+        self.seller.refresh_from_db()
+        self.assertEqual(appeal.status, SellerAppeal.Status.SUBMITTED)
+        self.assertIsNone(appeal.reviewed_at)
+        self.assertEqual(appeal.events.count(), 0)
+        self.assertEqual(self.seller.status, SellerProfile.Status.PENDING)
+
     def test_seller_cannot_read_another_sellers_appeal(self):
         self.seller.status = SellerProfile.Status.SUSPENDED
         self.seller.save(update_fields=["status"])
