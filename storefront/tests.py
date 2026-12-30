@@ -2129,6 +2129,8 @@ class ETGServiceHubTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "ETG Services")
         self.assertContains(response, "Enock Shopping")
+        self.assertContains(response, "ETG AI Assistant")
+        self.assertContains(response, 'href="/ai/"')
         self.assertContains(response, "ETG Business Manager")
         self.assertContains(response, "Planned")
         self.assertContains(response, "not yet complete")
