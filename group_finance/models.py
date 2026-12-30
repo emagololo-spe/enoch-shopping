@@ -379,9 +379,15 @@ class JournalEntry(models.Model):
         indexes = [models.Index(fields=["status", "entry_date"], name="etg_journal_status_date_idx")]
 
     def clean(self):
+        self.reference = (self.reference or "").strip().upper()
+        self.description = (self.description or "").strip()
         self.currency = (self.currency or "").strip().upper()
-        if len(self.currency) != 3 or not self.currency.isalpha():
-            raise ValidationError("Use a three-letter currency code.")
+        if not self.reference or any(ord(character) < 32 or ord(character) == 127 for character in self.reference):
+            raise ValidationError({"reference": "Journal reference must be non-empty and contain no control characters."})
+        if not self.description or any(ord(character) < 32 or ord(character) == 127 for character in self.description):
+            raise ValidationError({"description": "Journal description must be non-empty and contain no control characters."})
+        if len(self.currency) != 3 or not self.currency.isascii() or not self.currency.isalpha():
+            raise ValidationError({"currency": "Use a three-letter ASCII currency code."})
         period = AccountingPeriod.objects.filter(
             start_date__lte=self.entry_date, end_date__gte=self.entry_date,
         ).first()
