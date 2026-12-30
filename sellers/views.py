@@ -1,6 +1,6 @@
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F, Q, Sum
 from django.utils import timezone
 from rest_framework import permissions, viewsets
@@ -120,11 +120,8 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
                 seller=seller, submitted_by=request.user,
                 reason=reason.strip(), evidence_reference=evidence_reference.strip(),
             )
-        except Exception as exc:
-            from django.db import IntegrityError
-            if isinstance(exc, IntegrityError):
-                return Response({"detail": "An appeal is already open for this seller."}, status=409)
-            raise
+        except IntegrityError:
+            return Response({"detail": "An appeal is already open for this seller."}, status=409)
         SellerAppealEvent.objects.create(
             appeal=appeal, actor=request.user, previous_status="",
             new_status=appeal.status, note="Seller submitted an appeal.",
