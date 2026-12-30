@@ -142,6 +142,25 @@ class SellerInventoryAdjustmentTests(APITestCase):
         self.assertEqual(second.status_code, 201)
         self.assertEqual(notice.count(), 1)
 
+    def test_adjustment_below_exceptional_threshold_applies_immediately(self):
+        response = self._adjust(49, reason="Verified stock count")
+        self.assertEqual(response.status_code, 201, response.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 57)
+        self.assertTrue(StockMovement.objects.filter(product=self.product, quantity_delta=49).exists())
+
+    def test_large_adjustment_retry_returns_same_pending_request(self):
+        key = uuid4()
+        first = self._adjust(50, key=key, reason="Large supplier delivery")
+        second = self._adjust(50, key=key, reason="Large supplier delivery")
+        self.assertEqual(first.status_code, 202)
+        self.assertEqual(second.status_code, 202)
+        self.assertEqual(first.data["request_id"], second.data["request_id"])
+        from catalog.models import InventoryAdjustmentRequest
+        self.assertEqual(InventoryAdjustmentRequest.objects.count(), 1)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 8)
+
     def test_large_adjustment_waits_for_supervisor_approval(self):
         from catalog.models import InventoryAdjustmentRequest
         response = self._adjust(50, reason="Large supplier delivery")
