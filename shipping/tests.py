@@ -228,6 +228,30 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
             ).count(), 1
         )
 
+    def test_transition_rejects_non_text_status_without_changing_shipment(self):
+        from .models import Shipment
+
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/transition/",
+            {"status": ["processing"], "note": "Operational handoff"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
+
+    def test_transition_rejects_control_characters_in_staff_note(self):
+        from .models import Shipment
+
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/transition/",
+            {"status": Shipment.Status.PROCESSING, "note": "handoff" + chr(0) + "record"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.shipment.refresh_from_db()
+        self.assertEqual(self.shipment.status, Shipment.Status.PENDING)
+
     def test_customer_receives_safe_notification_for_each_shipping_milestone(self):
         from .models import Shipment
         from notifications.models import Notification
