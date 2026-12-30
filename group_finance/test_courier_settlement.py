@@ -173,6 +173,28 @@ class CourierFinanceSettlementTests(APITestCase):
                     reference=f"AUTO-COURIER-EARNING-{self.earning.pk}-SETTLEMENT"
                 ).exists())
 
+    def test_courier_review_rejects_malformed_decision_and_note(self):
+        for decision, note in (([], ""), ("approve", []), (None, "review note")):
+            with self.subTest(decision=decision, note=note):
+                with self.assertRaises(ValidationError):
+                    review_courier_earning(self.earning.pk, self.finance_approver, decision, note)
+                self.earning.refresh_from_db()
+                self.assertEqual(self.earning.status, CourierEarning.Status.PENDING_REVIEW)
+                self.assertFalse(self.earning.events.filter(action__in=("approved", "rejected")).exists())
+
+    def test_held_earning_rejects_non_text_reconciliation_note(self):
+        CourierEarning.objects.filter(pk=self.earning.pk).update(
+            status=CourierEarning.Status.ON_HOLD,
+            hold_reason="Payment reconciliation was pending.",
+        )
+        for note in ([], None, {"reason": "not plain text"}):
+            with self.subTest(note=note):
+                with self.assertRaises(ValidationError):
+                    resolve_courier_earning_hold(self.earning.pk, self.finance_approver, note)
+                self.earning.refresh_from_db()
+                self.assertEqual(self.earning.status, CourierEarning.Status.ON_HOLD)
+                self.assertFalse(self.earning.events.filter(action="hold_resolved").exists())
+
     def test_settlement_clears_payable_only_with_evidence_and_distinct_actor(self):
         self.verify_destination()
         review_courier_earning(self.earning.pk, self.finance_approver, "approve")
