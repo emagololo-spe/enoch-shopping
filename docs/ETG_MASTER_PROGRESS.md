@@ -5187,3 +5187,13 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - No production migration, deployment, payment activation or live-data change was performed. CI and migration consistency must pass before treating this feature as validated.
 
 - Follow-up hardening: the adjustment endpoint rechecks an idempotency key after acquiring the product row lock and handles database uniqueness collisions, preventing concurrent retries from applying a stock change twice. PostgreSQL concurrency tests are still required.
+
+
+## Seller inventory dashboard — 2026-12-30
+
+- Extended the verified seller dashboard with an inventory overview of up to 50 products owned by the signed-in seller. Product list is filtered server-side by the authenticated seller profile; other sellers' products are not included.
+- Added stock status labels, including a low-stock warning at five or fewer available units. This is a simple display threshold, not yet a configurable alert rule or notification.
+- Added per-product quantity increase/decrease forms with mandatory reason, integer bounds and a secure UUID idempotency key. The UI submits to the seller-scoped inventory API and refreshes after confirmed success; errors remain visible without clearing the form.
+- Added a dashboard regression test for seller-only inventory visibility, low-stock display and adjustment controls.
+- Inventory dashboard is currently a first operational slice: it shows available stock (after checkout reservations), not a separate physical-on-hand/reserved ledger. It does not yet include paginated movement history UI, supervisor review queues or automated low-stock notifications. Browser QA, full CI and PostgreSQL concurrency testing remain required.
+- No production deployment, migration execution, real-money operation or live customer data change was performed.
