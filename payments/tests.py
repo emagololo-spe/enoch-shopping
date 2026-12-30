@@ -1472,3 +1472,48 @@ class PaymentEndpointOwnershipTests(APITestCase):
         self.order.refresh_from_db()
         self.assertEqual(self.payment.status, Payment.Status.PENDING)
         self.assertEqual(self.order.status, Order.Status.PENDING)
+
+
+class PaymentInitializationInputHardeningTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="payment-input-hardening",
+            email="payment-input-hardening@example.test",
+        )
+        self.order = Order.objects.create(
+            user=self.user,
+            currency="UGX",
+            subtotal=Decimal("15000.00"),
+            total=Decimal("15000.00"),
+            shipping_address="Butaleja",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+        self.client.force_authenticate(self.user)
+
+    @patch("payments.views.get_payment_provider")
+    def test_inactive_customer_cannot_initialize_payment(self, get_provider):
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+        response = self.client.post(
+            "/api/payments/initialize/",
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "256700000000"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        get_provider.assert_not_called()
+        self.assertFalse(Payment.objects.filter(order=self.order).exists())
+
+    @patch("payments.views.get_payment_provider")
+    def test_provider_and_phone_must_be_plain_strings(self, get_provider):
+        for payload in (
+            {"order_id": self.order.pk, "provider": ["mtn_momo"], "phone": "256700000000"},
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": {"number": "256700000000"}},
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "256700000000\\n"},
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "１２３４５６７８９"},
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.post("/api/payments/initialize/", payload, format="json")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
+        get_provider.assert_not_called()
+        self.assertFalse(Payment.objects.filter(order=self.order).exists())
