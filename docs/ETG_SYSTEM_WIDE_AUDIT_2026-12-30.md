@@ -93,3 +93,10 @@ After reviewing the failed CI output, the test suite was updated to reflect the 
 - The stale delivery-verification test previously could not reach its intended stale-proof assertion because its staff actor lacked Logistics supervisor scope; the test actor now has that scope.
 
 These are test-fixture and expectation corrections, not permission relaxations in production code. GitHub Actions runs for the follow-up commits were still in progress when this note was written. The full suite must be rerun on the final branch head before any release claim.
+
+
+## Additional integration safety tests — 30 December 2026
+
+- Added a regression test proving even the Group Owner cannot manually set a provider connection to `connected`; only the successful provider verification service can do so.
+- Added a recovery test proving a successful health observation does not automatically reconnect a provider after three consecutive failures have moved its connection state to `error`. A separate authenticated provider verification is required.
+- These tests reinforce the distinction between an operational health observation and a verified provider connection. They do not create provider adapters or activate integrations.
