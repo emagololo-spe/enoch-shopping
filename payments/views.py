@@ -223,6 +223,29 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             result = get_payment_provider(payment.provider).status(payment.reference)
             provider_data = result.get("provider_response") or {}
             provider_status = str(result.get("provider_status") or "").upper()
+            if payment.status == Payment.Status.CREATED and provider_status:
+                previous_status = payment.status
+                payment.status = Payment.Status.PENDING
+                recovered_reference = str(result.get("reference") or "")
+                if payment.provider == "card" and recovered_reference.startswith("pi_"):
+                    payment.reference = recovered_reference
+                safe_metadata = {
+                    "external_id": (payment.metadata or {}).get("external_id", ""),
+                }
+                recovered_client_secret = str(result.get("client_secret") or "")
+                if payment.provider == "card" and recovered_client_secret:
+                    safe_metadata["client_secret"] = recovered_client_secret
+                payment.metadata = safe_metadata
+                payment.save(update_fields=["status", "reference", "metadata", "updated_at"])
+                PaymentEvent.objects.create(
+                    payment=payment,
+                    event_type=PaymentEvent.EventType.INITIALIZED,
+                    previous_status=previous_status,
+                    current_status=Payment.Status.PENDING,
+                    provider_reference=payment.reference,
+                    note="An uncertain provider request was recovered through a server-side status lookup.",
+                    safe_metadata={"verification_result": "provider_reference_recovered"},
+                )
             if provider_status in {"SUCCESSFUL", "SUCCEEDED"}:
                 expected_external_id = (payment.metadata or {}).get("external_id")
                 try:
