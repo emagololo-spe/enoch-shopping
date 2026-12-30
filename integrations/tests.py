@@ -25,6 +25,7 @@ class GlobalConnectTests(TestCase):
         User = get_user_model()
         self.customer = User.objects.create_user(username="connect-customer", email="connect-customer@example.test", password="Strong-test-password-123")
         self.staff = User.objects.create_user(username="connect-staff", email="connect-staff@example.test", password="Strong-test-password-123", is_staff=True)
+        self.owner = User.objects.create_user(username="connect-owner", email="connect-owner@example.test", password="Strong-test-password-123", is_staff=True, is_superuser=True)
 
     def test_directory_requires_login_and_lists_provider_state(self):
         self.assertEqual(self.client.get(reverse("integrations:directory")).status_code, 302)
@@ -38,6 +39,8 @@ class GlobalConnectTests(TestCase):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(reverse("integrations:management")).status_code, 302)
         self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse("integrations:management")).status_code, 403)
+        self.client.force_login(self.owner)
         self.assertEqual(self.client.get(reverse("integrations:management")).status_code, 200)
 
     def test_staff_cannot_manually_mark_provider_connected(self):
@@ -45,13 +48,13 @@ class GlobalConnectTests(TestCase):
         response = self.client.post(reverse("integrations:update_connection", args=[self.connection.pk]), {
             "status": "connected", "credential_reference": "TEST_SECRET", "configuration_note": "test"
         })
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)
         self.connection.refresh_from_db()
         self.assertEqual(self.connection.status, IntegrationConnection.Status.AVAILABLE)
         self.assertEqual(self.connection.credential_reference, "")
 
     def test_staff_can_record_non_secret_configuration_reference(self):
-        self.client.force_login(self.staff)
+        self.client.force_login(self.owner)
         response = self.client.post(reverse("integrations:update_connection", args=[self.connection.pk]), {
             "status": "credentials_pending", "credential_reference": "ETG_GOOGLE_CLIENT_ID", "configuration_note": "Awaiting OAuth adapter"
         })
