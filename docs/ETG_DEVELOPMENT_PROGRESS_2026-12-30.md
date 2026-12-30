@@ -110,3 +110,13 @@ Treat 30 December as the candidate-preparation target. A New Year pilot should e
   - UI wording and branding: `df59000c61689c877d247689395d0a08a62e62dc`
   - Regression assertions: `01bb9e6e5d6bdb030ad5f6f37c88092a3ffa4e8c`
 - Tests have been authored but not executed. This change does not enable media delivery, streaming, storage providers or malware scanning.
+
+
+## CI remediation pass — migration graph and dependency security finding
+
+- GitHub Actions exposed a migration graph conflict: the historical `0014_seller_evidence_media_type` migration and new `0024_broadcaststation` migration both descend from `0023_integration_health_monitoring`.
+- Added no-op merge migration `0025_merge_seller_evidence_and_broadcaststation` depending on both branches. This reconciles the graph without changing existing table data or rewriting historical migrations.
+- Django CI had stopped at `makemigrations --check --dry-run`; automated tests and static asset checks were skipped. The merge migration is intended to let those checks proceed on the next CI run; it has not yet been executed locally or against a database.
+- The dependency audit also flagged Pillow 13.0.0 (CVE-2026-137940). The reviewed GitHub advisory currently lists no patched PyPI version, while Pillow's own release notes identify 13.1.0 as unreleased. I have not falsely pinned an unreleased version or suppressed the finding. Keep this as an open dependency-security release gate; avoid invoking Pillow ImageMath integer division/modulo on untrusted images, and continue normal image validation and size limits.
+- CodeQL source analysis passed. Python dependency audit failed on the Pillow advisory. Django CI's migration check failed before tests ran.
+- Sources: GitHub Advisory Database [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9); Pillow release notes [13.1.0 status](https://pillow.readthedocs.io/en/latest/releasenotes/).
