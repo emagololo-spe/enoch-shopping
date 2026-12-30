@@ -74,3 +74,4 @@ document.addEventListener("DOMContentLoaded", () => {
   loadOlder.addEventListener("click",()=>load(true));
   document.getElementById("refreshFulfilments").addEventListener("click",()=>{records=[];nextPage=null;load(false);});filter.addEventListener("change",render);load();
 });
+{% endblock %}
