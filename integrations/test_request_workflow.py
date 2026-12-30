@@ -141,6 +141,17 @@ class IntegrationRequestWorkflowTests(TestCase):
             reviewer_id=finance_reviewer.pk,
         )
         self.assertEqual(review.status, IntegrationRequestReview.Status.PENDING)
+        security_reviewer = User.objects.create_user(
+            username="security-reviewer", email="security-reviewer@example.test",
+            password="Safe-pass-123!", is_staff=True,
+        )
+        security_group, _ = Group.objects.get_or_create(name="ETG:DIVISION:cybersecurity:supervisor")
+        security_reviewer.groups.add(security_group)
+        security_review = assign_integration_request_review(
+            actor=self.owner, request_id=request.pk,
+            review_type=IntegrationRequestReview.ReviewType.SECURITY,
+            reviewer_id=security_reviewer.pk,
+        )
         transition_integration_request(
             actor=self.owner, request_id=request.pk,
             new_status=IntegrationRequest.Status.IN_REVIEW,
@@ -162,6 +173,11 @@ class IntegrationRequestWorkflowTests(TestCase):
             note="Provider settlement and compliance controls reviewed.",
         )
         self.assertEqual(submitted.status, IntegrationRequestReview.Status.APPROVED)
+        submit_integration_review(
+            actor=security_reviewer, review_id=security_review.pk,
+            outcome=IntegrationRequestReview.Status.APPROVED,
+            note="Webhook and access boundary review completed.",
+        )
         approved = transition_integration_request(
             actor=self.owner, request_id=request.pk,
             new_status=IntegrationRequest.Status.APPROVED,
