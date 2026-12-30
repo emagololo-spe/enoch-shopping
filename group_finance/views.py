@@ -623,7 +623,7 @@ class JournalEntryPostView(StaffAPIView):
     etg_sensitive_action = True
     def post(self, request, pk):
         try:
-            journal = JournalEntry.objects.select_for_update().get(pk=pk)
+            journal = JournalEntry.objects.get(pk=pk)
             if journal.created_by_id == request.user.pk:
                 return Response(
                     {"detail": "A different Finance staff member must post this manually created journal."},
