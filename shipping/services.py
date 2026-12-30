@@ -75,15 +75,24 @@ def transition_shipment(shipment_id, new_status, actor, note="", delivery_proof=
             raise ValueError(
                 "Customer delivery QR and shipment-specific OTP must be verified before delivery can be completed."
             )
-        recipient_name = str(delivery_proof.get("recipient_name") or "").strip()
-        method = str(delivery_proof.get("method") or "").strip()
-        delivery_note = str(delivery_proof.get("delivery_note") or "").strip()
+        recipient_name = delivery_proof.get("recipient_name", "")
+        method = delivery_proof.get("method", "")
+        delivery_note = delivery_proof.get("delivery_note", "")
+        if not isinstance(recipient_name, str) or not isinstance(method, str) or not isinstance(delivery_note, str):
+            raise ValueError("Delivery proof fields must be plain text.")
+        recipient_name = recipient_name.strip()
+        method = method.strip()
+        delivery_note = delivery_note.strip()
         if not recipient_name or len(recipient_name) > 120:
             raise ValueError("recipient_name must contain 1 to 120 characters.")
+        if any(ord(char) < 32 or ord(char) == 127 for char in recipient_name):
+            raise ValueError("recipient_name contains invalid control characters.")
         if method not in DeliveryProof.Method.values:
             raise ValueError("A valid delivery method is required.")
         if len(delivery_note) > 1000:
             raise ValueError("delivery_note cannot exceed 1000 characters.")
+        if any(ord(char) < 32 and char not in "\\t\\n" or ord(char) == 127 for char in delivery_note):
+            raise ValueError("delivery_note contains invalid control characters.")
         if DeliveryProof.objects.filter(shipment=shipment).exists():
             raise ValueError("Delivery proof has already been recorded.")
     if new_status == Shipment.Status.DELIVERED and order.status not in {
