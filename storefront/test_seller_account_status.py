@@ -66,6 +66,19 @@ class SellerAccountStatusPageTests(TestCase):
         self.assertContains(page, "I have supplied clarification and request a review.")
         self.assertContains(page, "Your appeal is now in review.")
 
+    def test_private_evidence_upload_is_not_offered_until_storage_and_scanning_are_enabled(self):
+        self.seller.status = SellerProfile.Status.SUSPENDED
+        self.seller.save(update_fields=["status"])
+        SellerAppeal.objects.create(
+            seller=self.seller, submitted_by=self.user,
+            reason="Please review my seller suspension.",
+        )
+        self.client.login(username="seller-status-owner", password="safe-test-password-123")
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Private evidence uploads are not enabled yet")
+        self.assertNotContains(response, "Upload privately for review")
+
     def test_verified_seller_can_open_seller_centre_from_status_page(self):
         self.seller.status = SellerProfile.Status.VERIFIED
         self.seller.save(update_fields=["status"])
