@@ -1259,7 +1259,12 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         from notifications.services import create_notification
         return_request = self.get_object()
         return_request = ReturnRequest.objects.select_for_update().get(pk=return_request.pk)
-        note = str(request.data.get("staff_note", "")).strip()
+        raw_note = request.data.get("staff_note", "")
+        if not isinstance(raw_note, str):
+            return Response({"detail": "staff_note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        note = raw_note.strip()
+        if any(ord(char) < 32 and char not in "\\t" for char in note) or any(ord(char) == 127 for char in note):
+            return Response({"detail": "staff_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if return_request.status != ReturnRequest.Status.APPROVED:
             return Response({"detail": "Only approved returns can be marked collected."}, status=status.HTTP_409_CONFLICT)
         if len(note) < 5 or len(note) > 3000:
@@ -1289,7 +1294,12 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         from notifications.services import create_notification
         return_request = self.get_object()
         return_request = ReturnRequest.objects.select_for_update().get(pk=return_request.pk)
-        note = str(request.data.get("inspection_note", "")).strip()
+        raw_note = request.data.get("inspection_note", "")
+        if not isinstance(raw_note, str):
+            return Response({"detail": "inspection_note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        note = raw_note.strip()
+        if any(ord(char) < 32 and char not in "\\t" for char in note) or any(ord(char) == 127 for char in note):
+            return Response({"detail": "inspection_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if return_request.status != ReturnRequest.Status.COLLECTED:
             return Response({"detail": "Only collected returns can be received and inspected."}, status=status.HTTP_409_CONFLICT)
         if len(note) < 5 or len(note) > 3000:
@@ -1329,7 +1339,10 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         if return_request is None:
             return Response({"detail": "Return request not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        decision = str(request.data.get("decision", "")).strip().lower()
+        raw_decision = request.data.get("decision", "")
+        if not isinstance(raw_decision, str):
+            return Response({"detail": "decision must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        decision = raw_decision.strip().lower()
         quantity = request.data.get("quantity")
         condition_notes = request.data.get("condition_notes")
         review_note = request.data.get("review_note")
