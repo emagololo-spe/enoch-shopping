@@ -61,9 +61,10 @@
         {% csrf_token %}<input type="hidden" name="action" value="verify">
         <h3 class="h6">Verify seller application</h3>
         <div class="row g-2 mb-2">
-          {% for key,label in "identity_checked:Identity|business_checked:Business|contact_checked:Contact|location_checked:Location".split:"|" %}
-            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="{{ key }}" required> {{ label }}</label></div>
-          {% endfor %}
+          <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="identity_checked" required> Identity</label></div>
+          <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="business_checked" required> Business</label></div>
+          <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="contact_checked" required> Contact</label></div>
+          <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="location_checked" required> Location</label></div>
         </div>
         <label class="form-label">Decision reason</label><textarea class="form-control mb-2" name="reason" maxlength="1000" required></textarea>
         <label class="form-label">Evidence reference (not a secret)</label><input class="form-control mb-2" name="evidence_reference" maxlength="180" required>
