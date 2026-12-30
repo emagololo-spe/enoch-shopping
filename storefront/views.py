@@ -804,6 +804,49 @@ def etg_dashboard(request):
             ),
         }
 
+    finance_metrics = None
+    if can_view_group_financials:
+        from orders.models import RefundRequest
+        from group_finance.models import DisbursementInstruction
+        finance_metrics = {
+            "pending_refunds": RefundRequest.objects.filter(
+                status=RefundRequest.Status.PENDING
+            ).count(),
+            "awaiting_disbursement_approval": DisbursementInstruction.objects.filter(
+                status=DisbursementInstruction.Status.AWAITING_APPROVAL
+            ).count(),
+            "unknown_disbursements": DisbursementInstruction.objects.filter(
+                status=DisbursementInstruction.Status.UNKNOWN
+            ).count(),
+        }
+
+    can_view_logistics = bool(
+        request.user.is_authenticated
+        and request.user.is_staff
+        and has_division_access(request.user, "logistics", "viewer")
+    )
+    logistics_metrics = None
+    if can_view_logistics:
+        from shipping.models import Shipment, ShipmentEvent
+        active_shipment_statuses = (
+            Shipment.Status.PENDING,
+            Shipment.Status.PROCESSING,
+            Shipment.Status.PICKED_UP,
+            Shipment.Status.IN_TRANSIT,
+            Shipment.Status.OUT_FOR_DELIVERY,
+        )
+        logistics_metrics = {
+            "active_shipments": Shipment.objects.filter(
+                status__in=active_shipment_statuses
+            ).count(),
+            "delivery_exceptions": ShipmentEvent.objects.filter(
+                event_type__in=(
+                    ShipmentEvent.EventType.EXCEPTION,
+                    ShipmentEvent.EventType.LOST,
+                )
+            ).values("shipment_id").distinct().count(),
+        }
+
     can_view_group_financials = bool(
         request.user.is_authenticated
         and request.user.is_staff
@@ -829,6 +872,9 @@ def etg_dashboard(request):
             ),
             "currency": "UGX",
             "can_view_group_financials": can_view_group_financials,
+            "finance_metrics": finance_metrics,
+            "can_view_logistics": can_view_logistics,
+            "logistics_metrics": logistics_metrics,
             "can_view_customer_care": can_view_customer_care,
             "customer_care_metrics": customer_care_metrics,
             "paid_sales_rows": paid_sales_rows,
