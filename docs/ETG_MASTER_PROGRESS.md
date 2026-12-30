@@ -4643,3 +4643,12 @@ reconciliation and owner approval are complete.
 - Added append-only health event history, adapter/manual source distinction, safe error-code allowlist and three-failure escalation to Needs attention. Success resets the counter.
 - Restricted provider connection management to Group Owner and displayed health observations in the management workspace.
 - Added tests for escalation, reset, manual-check access, error-code safety, event immutability and owner-only connection management. Provider adapters, scheduled probes and notification delivery remain future work.
+
+
+## System-wide readiness audit — 2026-12-30
+
+- Added `docs/ETG_SYSTEM_WIDE_AUDIT_2026-12-30.md` with a release-readiness assessment, exact CI baseline, grouped failures, external dependencies and ordered next steps.
+- The audit baseline `04e807b65748e0ee4c8e4b3deb5c1710abba1f71` passed Django system checks and migration-file consistency, but its automated suite ran 1,056 tests with 28 failures and 3 errors. This is a failed release gate.
+- Identified and corrected escaped quote syntax in the integration health management template in commit `e6fa3ccde4dde5d7e8d46e4bc47027ee4861f574`. The correction requires a fresh exact-head CI run.
+- Many other failures arise because older tests still assume generic staff access while the current system correctly requires explicit division scopes or Group Owner authority. Update fixtures to use least-privilege roles; do not weaken production authorization. Recheck shipment scoping, QR/OTP, fulfilment state transitions, scanner access and delivery exception response tests after role fixtures are corrected.
+- Production database recovery, provider sandbox access, live disbursement, GPS routing configuration, complete browser/mobile QA and deployment approval remain release blockers. No production operation was performed.
