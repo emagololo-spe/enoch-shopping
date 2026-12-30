@@ -55,3 +55,9 @@ Keep all switches off until a dedicated private bucket has block-public-access e
 - Evidence upload is currently available for existing submitted/in-review appeals. It does not replace the seller onboarding application workflow.
 - CI, migration consistency, browser/device testing, storage integration testing against a real isolated bucket, malware-positive sample testing, restore testing and independent security review must pass before enabling the feature.
 - Never upload passwords, PINs, OTPs or full payment credentials as evidence.
+
+## Follow-up safeguards
+
+- Investigator evidence retrieval rechecks the investigator's current explicit Shopping supervisor division group on every download; removing that role immediately removes access.
+- Investigators can access evidence only for currently submitted or in-review appeals. Group Owner and the seller retain access to their own case evidence history.
+- Seller Centre hides the upload form unless both general-media private storage and malware scanning feature switches are enabled. This UI gate is not a substitute for verifying the bucket and confirming the worker is healthy.
