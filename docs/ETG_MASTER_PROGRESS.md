@@ -5259,3 +5259,17 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Added tests for seller product isolation and supervisor-only group export. Browser download and cross-browser QA remain pending.
 - Latest CI must be checked against the final branch head; earlier workflows were failing the migration consistency check due to a catalog index-name state mismatch. The model and migration index names have been aligned, but a successful exact-head run is required before validation.
 - No production migration, deployment, stock write or payment action was performed by the report export.
+
+## Inventory audit protection — 2026-12-30
+
+- Product stock quantity is now read-only in Django admin. Staff can no longer
+  silently overwrite the available-stock balance through the ordinary product
+  edit form and bypass the stock-movement workflow.
+- StockMovement and InventoryAdjustmentRequest are exposed as read-only audit
+  records in admin. Add, edit, and delete operations are disabled; the
+  supervisor review API remains the intended approval path.
+- This is an application-admin safeguard, not tamper-proof database storage:
+  privileged database operators and direct bulk/database writes remain outside
+  the guarantee. Continue to protect database credentials and audit access.
+- No migration or database change was required. Automated tests and exact-head
+  CI have not yet been run for this commit.
