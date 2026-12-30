@@ -636,6 +636,27 @@ class DeliveryProofWorkflowTests(APITestCase):
                 delivery_proof={"recipient_name": "Someone", "method": "unknown"},
             )
 
+    def test_delivery_proof_rejects_non_text_and_control_characters(self):
+        from shipping.models import Shipment
+        from shipping.services import transition_shipment
+        self.advance_to_out_for_delivery()
+        self.record_verified_delivery_checkpoint()
+        invalid_proofs = [
+            {"recipient_name": {"name": "Someone"}, "method": "recipient"},
+            {"recipient_name": "Someone", "method": "recipient", "delivery_note": ["not", "text"]},
+            {"recipient_name": "Someone\\x00Else", "method": "recipient"},
+            {"recipient_name": "Someone", "method": "recipient", "delivery_note": "bad\\x00note"},
+        ]
+        for proof in invalid_proofs:
+            with self.subTest(proof=proof):
+                with self.assertRaisesMessage(ValueError, "plain text") if not isinstance(proof.get("recipient_name", ""), str) or not isinstance(proof.get("delivery_note", ""), str) else self.assertRaises(ValueError):
+                    transition_shipment(
+                        self.shipment.pk, Shipment.Status.DELIVERED, self.staff,
+                        delivery_proof=proof,
+                    )
+                self.shipment.refresh_from_db()
+                self.assertEqual(self.shipment.status, Shipment.Status.OUT_FOR_DELIVERY)
+
     def test_shipment_transition_events_are_append_only(self):
         from shipping.models import ShipmentEvent
         self.advance_to_out_for_delivery()
