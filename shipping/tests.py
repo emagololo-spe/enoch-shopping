@@ -187,7 +187,7 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
         ).order_by("created_at")
         self.assertEqual(updates.count(), 4)
         self.assertIn("being prepared", updates[0].message)
-        self.assertIn("on the way", updates[2].message)
+        self.assertIn("on the way", updates[2].title)
         self.assertNotIn("Private customer address", " ".join(item.message for item in updates))
         self.assertNotIn("Operational handoff", " ".join(item.message for item in updates))
 
