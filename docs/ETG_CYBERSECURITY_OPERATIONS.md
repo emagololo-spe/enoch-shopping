@@ -88,3 +88,12 @@ An advisory is not proof that ETG is affected. Match each alert to the actual pa
 - [ ] Confirm secrets are stored outside Git and rotate any exposed credentials.
 - [ ] Complete backup restore rehearsal and record evidence.
 - [ ] Complete an authorized security assessment before public production launch.
+
+
+## Browser security defaults — 2026-12-30
+
+- Session cookies are HttpOnly, SameSite=Lax and Secure whenever DEBUG is off.
+- CSRF cookies are SameSite=Lax and Secure whenever DEBUG is off; they remain readable by same-origin application JavaScript where the checkout requires the CSRF header.
+- Referrer policy is strict-origin-when-cross-origin; content-type sniffing is disabled and framing is denied.
+- HTTPS redirect and HSTS remain production-only. Local HTTP development remains usable.
+- These response headers reduce common browser-side exposure but do not replace CSP design, dependency review, object-level authorization, MFA or penetration testing.
