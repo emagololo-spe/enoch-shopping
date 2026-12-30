@@ -1618,6 +1618,8 @@ class ManualDeliveryAssessmentCreateView(APIView):
 
     def get(self, request):
         from .models import ManualDeliveryAssessment
+        if not request.user.is_active:
+            return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
         assessments = ManualDeliveryAssessment.objects.filter(
             customer=request.user
         ).select_related("seller", "delivery_location").prefetch_related("events")
@@ -1646,10 +1648,18 @@ class ManualDeliveryAssessmentCreateView(APIView):
     def post(self, request):
         from sellers.models import SellerProfile
         from .models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        if not request.user.is_active:
+            return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
         seller_id = request.data.get("seller_id")
         location_id = request.data.get("delivery_location_id")
-        if not seller_id or not location_id:
-            return Response({"detail": "seller_id and delivery_location_id are required."}, status=400)
+        def valid_identifier(value):
+            if isinstance(value, bool):
+                return False
+            if isinstance(value, int):
+                return value > 0
+            return isinstance(value, str) and value.isascii() and value.isdigit() and int(value) > 0
+        if not valid_identifier(seller_id) or not valid_identifier(location_id):
+            return Response({"detail": "seller_id and delivery_location_id must be positive integer identifiers."}, status=400)
         seller = SellerProfile.objects.filter(pk=seller_id, status=SellerProfile.Status.VERIFIED).first()
         location = CustomerDeliveryLocation.objects.filter(pk=location_id, user=request.user).first()
         if not seller or not location:
@@ -1704,8 +1714,16 @@ class ManualDeliveryAssessmentReviewView(APIView):
             return Response({"detail": "Assessment not found."}, status=404)
         if assessment.status != ManualDeliveryAssessment.Status.PENDING:
             return Response({"detail": "Only pending assessments can be reviewed."}, status=409)
-        decision = str(request.data.get("decision", "")).lower()
-        note = str(request.data.get("note", "")).strip()[:1000]
+        raw_decision = request.data.get("decision", "")
+        raw_note = request.data.get("note", "")
+        if not isinstance(raw_decision, str) or not isinstance(raw_note, str):
+            return Response({"detail": "decision and note must be plain text."}, status=400)
+        decision = raw_decision.strip().lower()
+        note = raw_note.strip()
+        if len(note) > 1000:
+            return Response({"detail": "note cannot exceed 1000 characters."}, status=400)
+        if any(ord(char) < 32 and char not in "\\t" for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
+            return Response({"detail": "decision and note cannot contain control characters."}, status=400)
         if decision not in {"approve", "reject"}:
             return Response({"detail": "decision must be approve or reject."}, status=400)
         if len(note) < 5:
@@ -1749,6 +1767,8 @@ class ManualDeliveryAssessmentAcceptView(APIView):
     @transaction.atomic
     def post(self, request, assessment_id):
         from .models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        if not request.user.is_active:
+            return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
         assessment = ManualDeliveryAssessment.objects.select_for_update().filter(
             pk=assessment_id, customer=request.user
         ).first()
