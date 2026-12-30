@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import (User, CustomerVerificationCredential, OneTimeCode, CustomerDataRightsRequest, CustomerDataRightsEvent, ETGStaffTask, ETGStaffTaskEvent, ETGStaffAttendance, ETGStaffLeaveRequest, ETGStaffLeaveEvent, ETGAccessControlEvent)
+from .models import (User, CustomerVerificationCredential, OneTimeCode, CustomerDataRightsRequest, CustomerDataRightsEvent, ETGStaffTask, ETGStaffTaskEvent, ETGStaffAttendance, ETGStaffLeaveRequest, ETGStaffLeaveEvent, ETGAccessControlEvent, ETGProductOwnerAppointment)
 admin.site.register(User, UserAdmin)
 
 
@@ -160,6 +160,23 @@ class ETGAccessControlEventAdmin(admin.ModelAdmin):
     list_filter = ("action", "division", "occurred_at")
     search_fields = ("actor__username", "target__username", "target__email", "note")
     readonly_fields = tuple(field.name for field in ETGAccessControlEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ETGProductOwnerAppointment)
+class ETGProductOwnerAppointmentAdmin(admin.ModelAdmin):
+    list_display = ("product_slug", "owner", "appointed_by", "appointed_at", "is_active", "revoked_at", "revoked_by")
+    list_filter = ("is_active", "product_slug", "appointed_at")
+    search_fields = ("product_slug", "owner__username", "owner__email", "appointed_by__username")
+    readonly_fields = tuple(field.name for field in ETGProductOwnerAppointment._meta.fields)
 
     def has_add_permission(self, request):
         return False
