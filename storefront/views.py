@@ -902,7 +902,7 @@ def etg_product_governance(request):
 
 
 
-@login_required
+@staff_member_required(login_url="/etg/login/")
 @ensure_csrf_cookie
 def staff_inventory_approval_center(request):
     """Shopping-supervisor-only review UI for exceptional seller stock changes."""
