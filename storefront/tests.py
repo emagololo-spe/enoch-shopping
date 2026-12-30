@@ -2637,6 +2637,12 @@ class CustomerDeliveryAssessmentWorkspaceTests(TestCase):
 
 class CustomerRefundOrderPageTests(TestCase):
     def test_order_detail_includes_customer_refund_request_and_tracking_panel(self):
+        customer = get_user_model().objects.create_user(
+            username="refund-panel-customer",
+            email="refund-panel-customer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(customer)
         response = self.client.get("/orders/123/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "customerRefundTracking")
