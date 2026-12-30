@@ -1,0 +1,134 @@
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from rest_framework.test import APITestCase
+
+from catalog.models import Category, Product, StockMovement
+from sellers.models import SellerProfile
+
+
+User = get_user_model()
+
+
+class SellerInventoryAdjustmentTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="inventory-owner", email="inventory-owner@example.test",
+            password="test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.user, store_name="Inventory Store",
+            store_slug="inventory-store", status=SellerProfile.Status.VERIFIED,
+        )
+        self.other_user = User.objects.create_user(
+            username="other-inventory-owner", email="other-inventory@example.test",
+            password="test-password-123",
+        )
+        self.other_seller = SellerProfile.objects.create(
+            user=self.other_user, store_name="Other Inventory Store",
+            store_slug="other-inventory-store", status=SellerProfile.Status.VERIFIED,
+        )
+        category = Category.objects.create(name="Inventory Goods", slug="inventory-goods")
+        self.product = Product.objects.create(
+            name="Inventory Item", slug="inventory-item", category=category,
+            seller=self.seller, sku="INVENTORY-001", price="10000.00",
+            stock_quantity=8, status=Product.Status.ACTIVE,
+        )
+        self.other_product = Product.objects.create(
+            name="Other Inventory Item", slug="other-inventory-item",
+            category=category, seller=self.other_seller,
+            sku="INVENTORY-002", price="12000.00", stock_quantity=3,
+            status=Product.Status.ACTIVE,
+        )
+        self.url = f"/api/catalog/products/{self.product.pk}/inventory/"
+        self.client.force_authenticate(self.user)
+
+    def _adjust(self, delta, key=None, reason="Supplier stock count"):
+        return self.client.post(
+            self.url, {"quantity_delta": delta, "reason": reason},
+            format="json", HTTP_IDEMPOTENCY_KEY=str(key or uuid4()),
+        )
+
+    def test_seller_adjusts_own_stock_and_creates_audit_movement(self):
+        response = self._adjust(5)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 13)
+        movement = StockMovement.objects.get(product=self.product)
+        self.assertEqual((movement.quantity_before, movement.quantity_after), (8, 13))
+        self.assertEqual(movement.actor, self.user)
+
+    def test_seller_cannot_adjust_another_sellers_product(self):
+        response = self.client.post(
+            f"/api/catalog/products/{self.other_product.pk}/inventory/",
+            {"quantity_delta": 2, "reason": "Supplier stock count"},
+            format="json", HTTP_IDEMPOTENCY_KEY=str(uuid4()),
+        )
+        self.assertEqual(response.status_code, 404)
+        self.other_product.refresh_from_db()
+        self.assertEqual(self.other_product.stock_quantity, 3)
+
+    def test_platform_owned_product_is_not_seller_adjustable(self):
+        self.product.seller = None
+        self.product.save(update_fields=["seller"])
+        response = self._adjust(1)
+        self.assertEqual(response.status_code, 404)
+
+    def test_adjustment_cannot_make_available_stock_negative(self):
+        response = self._adjust(-9)
+        self.assertEqual(response.status_code, 409)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 8)
+        self.assertFalse(StockMovement.objects.filter(product=self.product).exists())
+
+    def test_invalid_delta_and_reason_are_rejected(self):
+        for delta in (0, -1.5, "two", True, 100001):
+            with self.subTest(delta=delta):
+                response = self._adjust(delta)
+                self.assertEqual(response.status_code, 400)
+        response = self._adjust(1, reason="bad")
+        self.assertEqual(response.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 8)
+
+    def test_idempotent_retry_does_not_apply_adjustment_twice(self):
+        key = uuid4()
+        first = self._adjust(4, key=key)
+        second = self._adjust(4, key=key)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 200)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 12)
+        self.assertEqual(StockMovement.objects.filter(product=self.product).count(), 1)
+
+    def test_reused_idempotency_key_with_different_payload_is_rejected(self):
+        key = uuid4()
+        self.assertEqual(self._adjust(2, key=key).status_code, 201)
+        response = self._adjust(3, key=key)
+        self.assertEqual(response.status_code, 409)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 10)
+
+    def test_stock_movement_cannot_be_updated_or_deleted(self):
+        self._adjust(1)
+        movement = StockMovement.objects.get(product=self.product)
+        movement.reason = "Altered history"
+        with self.assertRaises(ValidationError):
+            movement.save()
+        with self.assertRaises(ValidationError):
+            movement.delete()
+
+    def test_unverified_seller_is_denied(self):
+        self.seller.status = SellerProfile.Status.PENDING
+        self.seller.save()
+        response = self._adjust(1)
+        self.assertEqual(response.status_code, 403)
+
+    def test_inventory_history_is_limited_to_own_product(self):
+        self._adjust(2)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["available_stock"], 10)
+        self.assertEqual(len(response.data["movements"]), 1)
+        self.assertNotIn("other_product", response.data)
