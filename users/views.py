@@ -373,11 +373,10 @@ def customer_privacy_request_queue(request):
 def etg_access_control_centre(request):
     """Owner-only UI for scoped access and controlled ETG staff invitations."""
     from django.contrib.admin.models import CHANGE, LogEntry
-    from django.contrib.auth.models import Group
-    from django.contrib.contenttypes.models import ContentType
     from django.core.exceptions import PermissionDenied, ValidationError
-    from .access_control import DIVISIONS, DIVISION_ROLES, HR_ADMIN_GROUP, division_group_name
+    from .access_control import DIVISIONS, DIVISION_ROLES, HR_ADMIN_GROUP
     from .etg_invitations import issue_staff_invitation, revoke_staff_invitation
+    from .etg_access_services import set_division_access, set_hr_administrator
     from .models import ETGStaffInvitation
 
     is_group_owner = request.user.is_superuser
@@ -434,60 +433,49 @@ def etg_access_control_centre(request):
         elif action in {"grant_hr_admin", "revoke_hr_admin"}:
             if not is_group_owner:
                 raise PermissionDenied
-            target = get_object_or_404(
-                User, pk=request.POST.get("user_id"), is_staff=True,
-                is_active=True, is_superuser=False,
+            try:
+                target, changed = set_hr_administrator(
+                    actor=request.user,
+                    target_user_id=request.POST.get("user_id"),
+                    enabled=(action == "grant_hr_admin"),
+                )
+            except (ValidationError, PermissionDenied) as exc:
+                django_messages.error(request, str(exc))
+                return redirect("etg_access_control_centre")
+            outcome = "granted" if action == "grant_hr_admin" else "revoked"
+            message = (
+                f"HR administrator authority {outcome} for {target.username}."
+                if changed else f"No change: {target.username} already has the requested HR status."
             )
-            hr_group, _created = Group.objects.get_or_create(name=HR_ADMIN_GROUP)
-            if action == "grant_hr_admin":
-                target.groups.add(hr_group)
-                outcome = "granted"
-            else:
-                target.groups.remove(hr_group)
-                outcome = "revoked"
-            LogEntry.objects.log_action(
-                user_id=request.user.pk,
-                content_type_id=ContentType.objects.get_for_model(User).pk,
-                object_id=str(target.pk), object_repr=str(target)[:200],
-                action_flag=CHANGE,
-                change_message=f"ETG HR administrator authority {outcome}; target_user_id={target.pk}.",
-            )
-            django_messages.success(request, f"HR administrator authority {outcome} for {target.username}.")
+            django_messages.success(request, message)
             return redirect("etg_access_control_centre")
         else:
             if not is_group_owner:
                 raise PermissionDenied
-            target = get_object_or_404(
-                User, pk=request.POST.get("user_id"), is_staff=True, is_active=True
-            )
             division = request.POST.get("division", "")
             role = request.POST.get("role", "")
-            try:
-                group_name = division_group_name(division, role)
-            except ValueError:
-                django_messages.error(request, "Choose a valid ETG division and access role.")
-                return redirect("etg_access_control_centre")
-            group, _created = Group.objects.get_or_create(name=group_name)
-            if action == "grant":
-                target.groups.add(group)
-                outcome = "granted"
-            elif action == "revoke":
-                target.groups.remove(group)
-                outcome = "revoked"
-            else:
+            if action not in {"grant", "revoke"}:
                 django_messages.error(request, "Choose a valid access-control action.")
                 return redirect("etg_access_control_centre")
-            LogEntry.objects.log_action(
-                user_id=request.user.pk,
-                content_type_id=ContentType.objects.get_for_model(User).pk,
-                object_id=str(target.pk), object_repr=str(target)[:200],
-                action_flag=CHANGE,
-                change_message=f"ETG division access {outcome}: division={division}; role={role}; target_user_id={target.pk}.",
-            )
-            django_messages.success(
-                request,
-                f"{role.title()} access {outcome} for {target.username} in {dict(DIVISIONS)[division]}.",
-            )
+            try:
+                target, changed = set_division_access(
+                    actor=request.user,
+                    target_user_id=request.POST.get("user_id"),
+                    division=division,
+                    role=role,
+                    enabled=(action == "grant"),
+                )
+            except (ValidationError, PermissionDenied) as exc:
+                django_messages.error(request, str(exc))
+                return redirect("etg_access_control_centre")
+            outcome = "granted" if action == "grant" else "revoked"
+            if changed:
+                django_messages.success(
+                    request,
+                    f"{role.title()} access {outcome} for {target.username} in {dict(DIVISIONS)[division]}.",
+                )
+            else:
+                django_messages.info(request, f"No change: {target.username} already has the requested access.")
             return redirect("etg_access_control_centre")
 
     if is_group_owner:
