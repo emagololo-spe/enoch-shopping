@@ -1038,18 +1038,41 @@ def staff_seller_review_center(request):
     if not is_group_owner and not has_division_access(request.user, "shopping", "viewer"):
         raise PermissionDenied("Shopping division viewer access is required.")
 
-    pending_sellers = SellerProfile.objects.filter(
+    from django.core.paginator import Paginator
+
+    search_query = request.GET.get("q", "").strip()[:100]
+    pending_queryset = SellerProfile.objects.filter(
         status=SellerProfile.Status.PENDING
     ).select_related("user").prefetch_related("verification_events").order_by("created_at", "pk")
-    suspended_sellers = SellerProfile.objects.filter(
+    suspended_queryset = SellerProfile.objects.filter(
         status=SellerProfile.Status.SUSPENDED
     ).select_related("user").order_by("updated_at", "pk")
+    if search_query:
+        pending_queryset = pending_queryset.filter(
+            Q(store_name__icontains=search_query) | Q(user__username__icontains=search_query)
+        )
+        suspended_queryset = suspended_queryset.filter(
+            Q(store_name__icontains=search_query) | Q(user__username__icontains=search_query)
+        )
+
+    pending_count = pending_queryset.count()
+    suspended_count = suspended_queryset.count()
+    pending_sellers = Paginator(pending_queryset, 25).get_page(request.GET.get("pending_page", 1))
+    suspended_sellers = Paginator(suspended_queryset, 25).get_page(request.GET.get("suspended_page", 1))
 
     open_appeals = []
+    open_appeal_count = 0
     if is_group_owner:
-        open_appeals = SellerAppeal.objects.filter(
+        appeal_queryset = SellerAppeal.objects.filter(
             status__in=[SellerAppeal.Status.SUBMITTED, SellerAppeal.Status.IN_REVIEW]
         ).select_related("seller", "seller__user", "submitted_by").order_by("created_at", "pk")
+        if search_query:
+            appeal_queryset = appeal_queryset.filter(
+                Q(seller__store_name__icontains=search_query)
+                | Q(seller__user__username__icontains=search_query)
+            )
+        open_appeal_count = appeal_queryset.count()
+        open_appeals = Paginator(appeal_queryset, 25).get_page(request.GET.get("appeal_page", 1))
 
     return render(request, "storefront/staff_seller_review_center.html", {
         "site_name": "Seller review centre",
@@ -1057,9 +1080,10 @@ def staff_seller_review_center(request):
         "suspended_sellers": suspended_sellers,
         "open_appeals": open_appeals,
         "is_group_owner": is_group_owner,
-        "pending_count": pending_sellers.count(),
-        "suspended_count": suspended_sellers.count(),
-        "open_appeal_count": len(open_appeals),
+        "pending_count": pending_count,
+        "suspended_count": suspended_count,
+        "open_appeal_count": open_appeal_count,
+        "search_query": search_query,
     })
 
 
