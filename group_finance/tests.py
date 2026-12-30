@@ -1252,6 +1252,27 @@ class FinanceSellerPayoutWorkflowTests(APITestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_malformed_seller_payout_review_inputs_leave_request_pending(self):
+        self.client.force_authenticate(self.reviewer)
+        endpoint = f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/review/"
+        for payload in (
+            {"decision": [], "note": "Invalid decision type."},
+            {"decision": "cancel", "note": ["not", "plain", "text"]},
+            {"decision": None, "note": "Invalid decision type."},
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.post(endpoint, payload, format="json")
+                self.assertEqual(response.status_code, 400, response.data)
+                self.payout.refresh_from_db()
+                self.assertEqual(self.payout.status, "pending")
+                self.assertIsNone(self.payout.reviewed_by_id)
+                self.assertFalse(self.SellerPayoutEvent.objects.filter(
+                    payout=self.payout
+                ).exists())
+                self.assertFalse(FinanceAuditEvent.objects.filter(
+                    entity_type="seller_payout", object_id=self.payout.pk
+                ).exists())
+
     def test_supervisor_review_creates_append_only_event_and_finance_audit(self):
         self.client.force_authenticate(self.reviewer)
         response = self.client.post(
