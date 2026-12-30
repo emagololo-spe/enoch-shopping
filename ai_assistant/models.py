@@ -97,3 +97,44 @@ class AIDataConsent(models.Model):
 
     def __str__(self):
         return f"AI data consent for user {self.user_id}"
+
+
+class AgentGatewayAuditEvent(models.Model):
+    """Minimal audit metadata for ETG agent-gateway requests; never stores user query text."""
+
+    class Outcome(models.TextChoices):
+        SUCCESS = "success", "Success"
+        REJECTED = "rejected", "Rejected"
+        ERROR = "error", "Error"
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="etg_agent_gateway_events",
+    )
+    request_id = models.UUIDField(unique=True, editable=False)
+    action = models.CharField(max_length=80)
+    outcome = models.CharField(max_length=12, choices=Outcome.choices)
+    response_status = models.PositiveSmallIntegerField()
+    result_count = models.PositiveSmallIntegerField(default=0)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-occurred_at", "-pk")
+        indexes = [
+            models.Index(fields=("actor", "-occurred_at"), name="etg_agent_actor_time"),
+            models.Index(fields=("action", "-occurred_at"), name="etg_agent_action_time"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Agent gateway audit events are append-only.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Agent gateway audit events cannot be deleted through the application.")
+
+    def __str__(self):
+        return f"{self.action} {self.outcome} ({self.request_id})"
