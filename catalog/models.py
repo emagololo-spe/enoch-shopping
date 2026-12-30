@@ -1,5 +1,6 @@
 
 from decimal import Decimal
+import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -194,7 +195,7 @@ class StockMovement(models.Model):
     quantity_before = models.PositiveIntegerField()
     quantity_after = models.PositiveIntegerField()
     reason = models.CharField(max_length=300)
-    idempotency_key = models.UUIDField(unique=True)
+    idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
