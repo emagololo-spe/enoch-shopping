@@ -1088,7 +1088,6 @@ def product_detail(request, slug):
 
 
 @login_required
-@staff_member_required
 @ensure_csrf_cookie
 @require_GET
 def staff_seller_review_center(request):
@@ -1101,6 +1100,8 @@ def staff_seller_review_center(request):
     from sellers.models import SellerAppeal, SellerProfile
     from users.access_control import has_division_access
 
+    if not request.user.is_staff:
+        raise PermissionDenied("ETG staff access is required.")
     is_group_owner = bool(request.user.is_superuser)
     if not is_group_owner and not has_division_access(request.user, "shopping", "viewer"):
         raise PermissionDenied("Shopping division viewer access is required.")
@@ -1230,11 +1231,10 @@ def staff_assign_seller_case_review(request, seller_id):
     return redirect("storefront:staff_seller_case_detail", seller_id=seller_id)
 
 @login_required
-@staff_member_required
 @require_GET
 def staff_seller_case_detail(request, seller_id):
     """Private Group Owner case file with complete seller decision timeline."""
-    if not request.user.is_superuser:
+    if not request.user.is_staff or not request.user.is_superuser:
         raise PermissionDenied("Only the Group Owner can open a private seller case file.")
 
     from sellers.models import (
@@ -1283,11 +1283,10 @@ def staff_seller_case_detail(request, seller_id):
 
 
 @login_required
-@staff_member_required
 @require_POST
 def staff_seller_case_decision(request, seller_id):
     """Group Owner final seller decisions with mandatory reasons and audit events."""
-    if not request.user.is_superuser:
+    if not request.user.is_staff or not request.user.is_superuser:
         raise PermissionDenied("Only the Group Owner can make final seller decisions.")
 
     from sellers.models import (
