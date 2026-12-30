@@ -283,8 +283,16 @@ class ReturnStockDisposition(models.Model):
     def save(self, *args, **kwargs):
         if self.pk and type(self).objects.filter(pk=self.pk).exists():
             raise ValidationError("Return stock dispositions are immutable.")
-        if self.return_request_id and self.return_request.order_item_id is None:
-            raise ValidationError("A return without a specific order item cannot receive a stock disposition.")
+        if self.return_request_id:
+            return_request = self.return_request
+            if return_request.order_item_id is None:
+                raise ValidationError("A return without a specific order item cannot receive a stock disposition.")
+            if self.quantity > return_request.order_item.quantity:
+                raise ValidationError("Disposition quantity cannot exceed the returned order-item quantity.")
+            if self.inspected_by_id != return_request.received_by_id:
+                raise ValidationError("The inspector must match the recorded receiving operator.")
+            if self.reviewed_by_id == return_request.reviewed_by_id:
+                raise ValidationError("The original return-request reviewer cannot approve the stock disposition.")
         if self.inspected_by_id == self.reviewed_by_id:
             raise ValidationError("The inspector cannot approve their own stock disposition.")
         super().save(*args, **kwargs)
