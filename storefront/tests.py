@@ -2352,3 +2352,5 @@ class CustomerRefundOrderPageTests(TestCase):
         self.assertContains(response, "X-CSRFToken")
         self.assertContains(response, "5–1,000 characters")
         self.assertContains(response, "awaiting provider-confirmed refund")
+        self.assertContains(response, "customer-dispute-form")
+        self.assertContains(response, "Open a dispute")
