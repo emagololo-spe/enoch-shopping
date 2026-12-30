@@ -82,3 +82,14 @@ Treat 30 December as the candidate-preparation target. A New Year pilot should e
   - Dashboard template: `92b2d2f5977f4211a87268c351899a0893e03830`
   - Dashboard view context: `c5df901365a6109e8b816b288c5cd4120c442238`
 - Validation: source files were fetched back from GitHub and the new view/template snippets were checked. GitHub Actions returned no workflow run for this commit at the time of inspection, so Django checks and automated tests are **not yet verified**. Do not treat this as production-ready until CI passes and a staging smoke test is completed.
+
+
+## Additional implementation pass — Global TV & Radio directory
+
+- Added the `BroadcastStation` model with country, language, TV/radio type, publisher website, optional publisher-provided public stream URL, verification/publication state and review timestamps.
+- Added migration `integrations.0024_broadcaststation`.
+- Added public `/integrations/broadcast/` directory with country and media-type filters.
+- Public results require both explicit verification and publication. Unverified and private records are excluded.
+- Added Django admin curation controls, a visibility-boundary test and a link from the ETG dashboard Global TV & Radio panel.
+- Safety boundary: this is a directory, not a streaming service. It does not scrape, proxy, record or embed streams. A stream link is displayed only when an approved broadcaster has supplied a public URL. No stations or live feeds are fabricated.
+- Validation: source files were fetched back from GitHub. Django tests, migration execution, template rendering and Render staging have not been run. Apply the migration only after backup and migration-plan review; do not run it directly against production without owner approval.
