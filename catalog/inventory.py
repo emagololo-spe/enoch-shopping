@@ -120,6 +120,17 @@ class SellerInventoryView(APIView):
                         reason=reason.strip(),
                         idempotency_key=key,
                     )
+                    if before > 5 and after <= 5:
+                        from notifications.models import Notification
+                        Notification.objects.create(
+                            user=seller.user,
+                            title="Your product is running low",
+                            message=f"{product.name} now has {after} available unit(s). Review stock before accepting more orders.",
+                            kind="inventory",
+                            notification_type="system",
+                            related_id=product.pk,
+                            related_type="product",
+                        )
                 if replayed:
                     return Response(self._movement_payload(movement), status=200)
                 # The transaction commits the balance and movement together.
