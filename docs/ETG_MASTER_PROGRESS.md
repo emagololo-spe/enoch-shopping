@@ -4635,3 +4635,11 @@ reconciliation and owner approval are complete.
 - Added pre-staging checklist covering sandbox, contract tests, secret management, callback auth, replay protection, least privilege, privacy, monitoring, rollback and reconciliation.
 - Appointed product owners can submit evidence; only Group Owner can mark isolated staging readiness after every check and required specialist reviews pass. This does not activate production integrations or perform provider actions.
 - Connected the checklist to the integration workspace and added service-level tests. Exact-commit CI remains pending; no test success is claimed until verified.
+
+
+## Integration health monitoring — 2026-12-30
+
+- Added health status, last-check timestamp, bounded error code and consecutive failure counter to provider connections.
+- Added append-only health event history, adapter/manual source distinction, safe error-code allowlist and three-failure escalation to Needs attention. Success resets the counter.
+- Restricted provider connection management to Group Owner and displayed health observations in the management workspace.
+- Added tests for escalation, reset, manual-check access, error-code safety, event immutability and owner-only connection management. Provider adapters, scheduled probes and notification delivery remain future work.
