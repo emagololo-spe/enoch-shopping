@@ -56,6 +56,12 @@ class SellerAgreementAdminPermissionTests(TestCase):
         self.assertTrue(self.model_admin.has_view_permission(self.request(self.shopping_supervisor)))
         self.assertTrue(self.model_admin.has_change_permission(self.request(self.shopping_supervisor)))
         self.assertFalse(self.model_admin.has_view_permission(self.request(self.generic_staff)))
+        self.assertTrue({
+            "commission_rate", "commission_agreement_reference",
+            "commission_agreement_approved",
+        }.issubset(set(self.model_admin.get_readonly_fields(
+            self.request(self.shopping_supervisor)
+        ))))
         self.assertTrue(self.model_admin.has_delete_permission(self.request(self.owner)))
         self.assertFalse(self.model_admin.has_delete_permission(self.request(self.shopping_supervisor)))
 
