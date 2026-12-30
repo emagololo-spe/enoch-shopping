@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import DeliveryPartnerApplication, OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ManualDeliveryAssessment, ManualDeliveryAssessmentEvent, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent, CourierEarningRate, CourierEarning, CourierEarningEvent, DeliveryCostAllocation, DeliveryCostAllocationEvent
+from .models import DeliveryPartnerApplication, OrderDeliveryLeg, DeliveryQuote, DeliveryTariff, ManualDeliveryAssessment, ManualDeliveryAssessmentEvent, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnStockDisposition, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryProof, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent, CourierEarningRate, CourierEarning, CourierEarningEvent, DeliveryCostAllocation, DeliveryCostAllocationEvent
 
 
 @admin.register(ShippingZone)
@@ -47,6 +47,23 @@ class ReturnRequestAdmin(admin.ModelAdmin):
     list_filter = ["status", "created_at"]
     search_fields = ["order__id", "user__username"]
     readonly_fields = tuple(field.name for field in ReturnRequest._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ReturnStockDisposition)
+class ReturnStockDispositionAdmin(admin.ModelAdmin):
+    list_display = ["return_request", "decision", "quantity", "inspected_by", "reviewed_by", "created_at"]
+    list_filter = ["decision", "created_at"]
+    search_fields = ["return_request__order__id", "review_note", "condition_notes"]
+    readonly_fields = tuple(field.name for field in ReturnStockDisposition._meta.fields)
 
     def has_add_permission(self, request):
         return False
