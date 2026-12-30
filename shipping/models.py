@@ -287,8 +287,14 @@ class ReturnStockDisposition(models.Model):
             return_request = self.return_request
             if return_request.order_item_id is None:
                 raise ValidationError("A return without a specific order item cannot receive a stock disposition.")
-            if self.quantity > return_request.order_item.quantity:
-                raise ValidationError("Disposition quantity cannot exceed the returned order-item quantity.")
+            if return_request.order_item.order_id != return_request.order_id:
+                raise ValidationError("The return item must belong to the return order.")
+            from django.db.models import Sum
+            previously_disposed = type(self).objects.filter(
+                return_request__order_item_id=return_request.order_item_id
+            ).exclude(return_request_id=return_request.pk).aggregate(total=Sum("quantity"))["total"] or 0
+            if previously_disposed + self.quantity > return_request.order_item.quantity:
+                raise ValidationError("Cumulative disposition quantity cannot exceed the ordered item quantity.")
             if self.inspected_by_id != return_request.received_by_id:
                 raise ValidationError("The inspector must match the recorded receiving operator.")
             if self.reviewed_by_id == return_request.reviewed_by_id:
