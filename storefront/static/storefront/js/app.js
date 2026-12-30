@@ -397,24 +397,28 @@ async function loadProducts(search = state.search) {
   const grid = $("productGrid");
 
   if (grid) {
-    grid.innerHTML = '<p class="loading">Loading products...</p>';
+    grid.setAttribute("aria-busy", "true");
+    grid.innerHTML = '<p class="loading" role="status">Loading products…</p>';
   }
 
   try {
-    const data = await api(
-      `${CONFIG.productsUrl}?${params.toString()}`
-    );
-
+    const data = await api(CONFIG.productsUrl + "?" + params.toString());
     state.products = listFromResponse(data);
     renderProducts();
-
     const resultText = $("resultText");
-
     if (resultText) {
       resultText.textContent = state.search.trim()
-        ? `${state.products.length} results for "${state.search.trim()}"`
+        ? state.products.length + ' results for "' + state.search.trim() + '"'
         : "Fresh listings from Enock sellers.";
     }
+    if (grid) grid.setAttribute("aria-busy", "false");
+  } catch (error) {
+    if (grid) {
+      grid.setAttribute("aria-busy", "false");
+      grid.innerHTML = '<div class="loading" role="alert"><p>Products could not be loaded. Check your connection and try again.</p><button type="button" class="primary" onclick="loadProducts()">Try again</button></div>';
+    }
+    const resultText = $("resultText");
+    if (resultText) resultText.textContent = "Catalogue temporarily unavailable.";
   } finally {
     state.loadingProducts = false;
   }
