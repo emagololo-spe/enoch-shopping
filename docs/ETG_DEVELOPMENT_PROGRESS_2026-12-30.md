@@ -1,0 +1,72 @@
+# ETG Development Progress — 30 December 2026
+
+**Repository:** `emagololo-spe/enoch-shopping`  
+**Branch:** `solid-invention`  
+**Deployment target:** Render  
+**Release target:** 30 December 2026 candidate / New Year controlled pilot
+
+## 1. Work completed in this pass
+
+| Item | Status | Evidence |
+|---|---|---|
+| Release readiness and security engineering pack | Implemented (documentation) | `docs/ETG_RELEASE_READINESS_AND_SECURITY_IMPLEMENTATION.md` |
+| ETG dashboard and product integration blueprint | Implemented (documentation) | `docs/ETG_DASHBOARD_AND_PRODUCT_INTEGRATION_BLUEPRINT.md` |
+| Existing roadmap reviewed | Reviewed | `docs/ETG_MASTER_ROADMAP.md` |
+| Existing security baseline reviewed | Reviewed | `docs/ETG_CYBERSECURITY_OPERATIONS_STANDARD.md` |
+| Existing URL map and production settings reviewed | Reviewed, not changed | `config/urls.py`, `config/settings.py` |
+| CI workflow definitions reviewed | Reviewed, no execution evidence yet | `.github/workflows/django-ci.yml`, `.github/workflows/security.yml` |
+| Render Blueprint reviewed | Reviewed, not changed | `render.yaml` |
+
+## 2. Commits created during this pass
+
+- `ae080a23da827ab069605765d96017029eb307f3` — add release readiness and security engineering pack.
+- `ca92abd7a436b2cfe6499319ea07ebb8551f0def` — add ETG dashboard and product integration blueprint.
+
+The branch tree was read after the first commit and the new documents were fetched back from GitHub after creation. Both files were verified on `solid-invention`.
+
+## 3. Existing architecture observations
+
+- The repository is a Django modular monolith with separate apps for marketplace, users, sellers, catalog, cart, orders, commissions, group finance, shipping, advertising, support, integrations, education, digital services and AI assistant.
+- `config/urls.py` already maps a number of ETG Business OS routes and APIs. The root storefront route is separate from the restricted business-OS paths.
+- `admin_api.py` exposes admin-only operational and finance summaries. Finance output is currency-separated and describes its accounting limitations.
+- `config/health.py` contains a public minimal liveness endpoint and a protected read-only operational health centre.
+- `config/settings.py` requires a production secret, supports PostgreSQL through `DATABASE_URL`, and configures secure cookies and HTTPS behavior when DEBUG is off.
+- `render.yaml` defines a Render web service and PostgreSQL database; automatic production migrations are disabled by default.
+- The dashboard blueprint intentionally recommends integrating these existing apps rather than creating a duplicate dashboard app without reviewing the existing storefront entry point and template structure.
+
+## 4. Test and deployment evidence
+
+**Not yet verified in this pass:**
+- Django system check.
+- Migration consistency.
+- Full Django test suite.
+- Dependency vulnerability audit and CodeQL result for the new head.
+- Static collection in a clean environment.
+- Render staging deployment and smoke test.
+- Production database backup and isolated restore.
+- Live customer workflow validation.
+
+A GitHub Actions lookup for the dashboard blueprint commit returned no workflow runs at the time of inspection. This is not a passing CI result. The codebase has not been executed in this pass; repository document creation is not equivalent to application implementation or testing.
+
+## 5. Important release blockers
+
+1. Confirm the current branch head and Render service branch/commit match the intended candidate.
+2. Run the repository's CI checks on the exact candidate commit.
+3. Review all changes since the last known-good release.
+4. Verify a production database backup and successful isolated restore.
+5. Run staging smoke tests for login, role boundaries, catalog, checkout in non-live mode, orders, seller operations, delivery and support.
+6. Confirm production PostgreSQL, static files, persistent media storage, email/SMS, monitoring and domain configuration.
+7. Keep live payment collection, refunds, payouts and payroll transfers disabled until the owner completes provider onboarding and explicitly approves activation.
+8. Obtain owner review before production deployment, customer publication or irreversible data changes.
+
+## 6. Owner tasks
+
+- Complete MTN MoMo and Airtel Money provider onboarding and credentials.
+- Confirm provider callback URLs, sandbox test accounts and settlement arrangements.
+- Confirm Render billing/service settings and domain/DNS.
+- Complete applicable business, privacy, tax and consumer-protection review.
+- Approve the exact candidate release and customer-facing announcement.
+
+## 7. Release recommendation
+
+Treat 30 December as the candidate-preparation target. A New Year pilot should expose only workflows that pass their evidence-based gates. Do not claim the entire ETG group platform is complete or production-ready based on roadmap and blueprint documents. Delay any critical workflow that has not passed access-control, financial-integrity, backup/restore and staging checks.
