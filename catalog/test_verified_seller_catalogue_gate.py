@@ -63,7 +63,7 @@ class VerifiedSellerCatalogueWriteTests(APITestCase):
 
     def test_verified_seller_cannot_edit_another_sellers_listing(self):
         other = User.objects.create_user(
-            username="other-seller-gate", password="test-password-123",
+            username="other-seller-gate", email="other-seller-gate@example.test", password="test-password-123",
         )
         other_seller = SellerProfile.objects.create(
             user=other,
