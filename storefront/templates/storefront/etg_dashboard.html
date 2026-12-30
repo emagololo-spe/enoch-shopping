@@ -127,7 +127,7 @@
           <div class="stat-head"><span>Total paid sales</span><span class="stat-icon"><i class="fa-solid fa-chart-line"></i></span></div>
           {% if paid_sales_rows %}
             {% for row in paid_sales_rows %}
-              <div class="stat-value" style="font-size:17px;margin:7px 0 2px">{{ row.currency }} {{ row.total|floatformat:2 }}</div>
+              <div class="stat-value" style="font-size:17px;margin:7px 0 2px">{{ row.currency }} {{ row.paid_total|floatformat:2 }}</div>
               <div class="stat-growth">{% if row.month_growth_percent is not None %}{{ row.month_growth_percent }}% vs previous month{% else %}Monthly comparison baseline unavailable{% endif %}</div>
             {% endfor %}
             <div class="stat-note">Paid orders only · currencies kept separate</div>
