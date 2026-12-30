@@ -9,6 +9,7 @@
   </div>
   <div id="notificationMessage" class="alert alert-info" role="status">Loading notifications…</div>
   <div id="notificationList" class="d-grid gap-3"></div>
+  <div class="text-center pt-3"><button id="loadOlderNotifications" class="btn btn-outline-secondary" type="button" hidden>Load older notifications</button></div>
   <div id="notificationEmpty" class="text-center py-5" hidden><div class="fs-1 mb-2">🔔</div><h2 class="h5 fw-bold">You’re all caught up</h2><p class="text-secondary">New order and account updates will appear here.</p></div>
 </section>
 <style>
@@ -16,35 +17,33 @@
 .notification-card.unread{border-color:#bfdbfe;background:#f8fbff}
 .notification-kind{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#2563eb}
 .notification-message{white-space:pre-wrap;color:#475569}
-.notification-date{font-size:.78rem;color:#64748b}\n.notification-target{color:inherit;text-decoration:none}\n.notification-target:hover{color:#2563eb;text-decoration:underline}
+.notification-date{font-size:.78rem;color:#64748b}
+.notification-target{color:inherit;text-decoration:none}
+.notification-target:hover{color:#2563eb;text-decoration:underline}
 </style>
 {% endblock %}
 {% block extra_js %}
 <script src="{% static 'storefront/js/app.js' %}"></script>
 <script>
 document.addEventListener("DOMContentLoaded",()=>{
-  const endpoint="/api/notifications/",list=document.getElementById("notificationList"),message=document.getElementById("notificationMessage"),empty=document.getElementById("notificationEmpty");
-  let notifications=[];
+  const endpoint="/api/notifications/",list=document.getElementById("notificationList"),message=document.getElementById("notificationMessage"),empty=document.getElementById("notificationEmpty"),loadOlder=document.getElementById("loadOlderNotifications");
+  let notifications=[],nextPage=null,loading=false;
   const csrf=()=>{const part=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("csrftoken="));return part?decodeURIComponent(part.slice(10)):"";};
   const safe=value=>window.esc?window.esc(value):String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
-  async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":csrf()}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Unable to complete this request.");return data;}
+  async function api(url,options={}){const target=new URL(url,window.location.origin);if(target.origin!==window.location.origin)throw new Error("Notification request destination was not trusted.");const response=await fetch(target.pathname+target.search,{credentials:"same-origin",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":csrf()}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Unable to complete this request.");return data;}
   function render(){
     const unread=notifications.filter(n=>!n.is_read).length;
     document.getElementById("unreadNotificationTotal").textContent=unread+" unread";
-    const navBadge=document.querySelector("[data-unread-count]");
-    if(navBadge){navBadge.hidden=unread===0;navBadge.textContent=unread>99?"99+":String(unread);}
-    const navLink=document.querySelector("[data-notification-link]");
-    if(navLink)navLink.setAttribute("aria-label",unread?"Notifications, "+unread+" unread":"Notifications");
-    const markAll=document.getElementById("markAllNotifications");
-    markAll.disabled=unread===0;
+    const navBadge=document.querySelector("[data-unread-count]");if(navBadge){navBadge.hidden=unread===0;navBadge.textContent=unread>99?"99+":String(unread);}
+    const navLink=document.querySelector("[data-notification-link]");if(navLink)navLink.setAttribute("aria-label",unread?"Notifications, "+unread+" unread":"Notifications");
+    const markAll=document.getElementById("markAllNotifications");markAll.disabled=unread===0;
     list.innerHTML=notifications.map(n=>'<article class="notification-card '+(n.is_read?"":"unread")+'"><div class="d-flex justify-content-between align-items-start gap-2"><div><div class="notification-kind">'+safe(n.notification_type||"system")+'</div><h2 class="h6 fw-bold mt-1 mb-2">'+(n.target_url?'<a class="notification-target" href="'+safe(n.target_url)+'">'+safe(n.title)+'</a>':safe(n.title))+'</h2></div>'+(n.is_read?'':'<span class="badge text-bg-primary">New</span>')+'</div><p class="notification-message mb-2">'+safe(n.message)+'</p><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><span class="notification-date">'+safe(new Date(n.created_at).toLocaleString())+'</span><span class="d-flex gap-2">'+(n.target_url?'<a class="btn btn-sm btn-outline-secondary" href="'+safe(n.target_url)+'">View order</a>':'')+(n.is_read?'':'<button class="btn btn-sm btn-outline-primary" data-read="'+Number(n.id)+'">Mark as read</button>')+'</span></div></article>').join("");
-    empty.hidden=notifications.length>0;
-    if(notifications.length){message.hidden=true;}else{message.hidden=false;message.className="alert alert-info";message.textContent="No notifications yet.";}
+    empty.hidden=notifications.length>0;message.hidden=notifications.length>0;
+    loadOlder.hidden=!nextPage;loadOlder.disabled=loading;loadOlder.textContent=loading?"Loading…":"Load older notifications";
   }
-  async function load(){message.hidden=false;message.className="alert alert-info";message.textContent="Loading notifications…";try{const data=await api(endpoint);notifications=Array.isArray(data)?data:(data.results||[]);render();}catch(error){message.className="alert alert-warning";message.textContent=error.message;}}
-  list.addEventListener("click",async event=>{const button=event.target.closest("button[data-read]");if(!button)return;button.disabled=true;try{await api(endpoint+button.dataset.read+"/mark-read/",{method:"POST",body:"{}"});await load();}catch(error){button.disabled=false;message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}});
-  document.getElementById("markAllNotifications").addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;try{await api(endpoint+"mark-all-read/",{method:"POST",body:"{}"});await load();}catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}finally{button.disabled=false;}});
+  async function load(append=false){if(loading)return;loading=true;message.hidden=false;if(!append){message.className="alert alert-info";message.textContent="Loading notifications…";}render();try{const data=await api(append&&nextPage?nextPage:endpoint);const rows=Array.isArray(data)?data:(data.results||[]);const existing=new Set(notifications.map(n=>Number(n.id)));notifications=append?notifications.concat(rows.filter(n=>!existing.has(Number(n.id)))):rows;nextPage=Array.isArray(data)?null:data.next||null;render();if(!notifications.length){message.hidden=false;message.className="alert alert-info";message.textContent="No notifications yet.";}else message.hidden=true;}catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}finally{loading=false;render();}}
+  list.addEventListener("click",async event=>{const button=event.target.closest("button[data-read]");if(!button)return;button.disabled=true;try{await api(endpoint+button.dataset.read+"/mark-read/",{method:"POST",body:"{}"});const item=notifications.find(n=>Number(n.id)===Number(button.dataset.read));if(item){item.is_read=true;item.read=true;}render();}catch(error){button.disabled=false;message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}});
+  loadOlder.addEventListener("click",()=>load(true));
+  document.getElementById("markAllNotifications").addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;try{await api(endpoint+"mark-all-read/",{method:"POST",body:"{}"});notifications.forEach(n=>{n.is_read=true;n.read=true;});render();}catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}finally{button.disabled=false;render();}});
   load();
 });
-</script>
-{% endblock %}
