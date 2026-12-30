@@ -125,6 +125,23 @@ class SellerInventoryAdjustmentTests(APITestCase):
         response = self._adjust(1)
         self.assertEqual(response.status_code, 403)
 
+    def test_low_stock_notification_is_sent_only_when_crossing_threshold(self):
+        from notifications.models import Notification
+        self.product.stock_quantity = 7
+        self.product.save(update_fields=["stock_quantity"])
+        first = self._adjust(-2, reason="Physical stock count")
+        self.assertEqual(first.status_code, 201)
+        notice = Notification.objects.filter(
+            user=self.user, kind="inventory", related_type="product",
+            related_id=self.product.pk,
+        )
+        self.assertEqual(notice.count(), 1)
+        self.assertIn("5 available", notice.first().message)
+
+        second = self._adjust(-1, reason="Damaged item removed")
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(notice.count(), 1)
+
     def test_inventory_history_is_limited_to_own_product(self):
         self._adjust(2)
         response = self.client.get(self.url)
