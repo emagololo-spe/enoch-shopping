@@ -711,7 +711,7 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.assertEqual(self.submit(self.other_order.pk).status_code, 403)
 
     def test_return_reason_rejects_control_characters_without_creating_request(self):
-        for reason in ("The item arrived damaged\\x00 and cannot be used.", "The item arrived damaged\\x7f and cannot be used."):
+        for reason in ("The item arrived damaged" + chr(0) + " and cannot be used.", "The item arrived damaged" + chr(127) + " and cannot be used."):
             with self.subTest(reason=repr(reason)):
                 response = self.client.post(
                     "/api/shipping/returns/",
@@ -779,7 +779,7 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
             {"decision": "approve", "staff_note": "Approved for collection."},
             format="json",
         )
-        for note in (["forged"], "Contains\\x00control", "Contains\\x7fcontrol"):
+        for note in (["forged"], "Contains" + chr(0) + "control", "Contains" + chr(127) + "control"):
             with self.subTest(stage="collection", note=repr(note)):
                 response = self.client.post(
                     f"/api/shipping/returns/{return_request.pk}/mark-collected/",
@@ -793,7 +793,7 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
             f"/api/shipping/returns/{return_request.pk}/mark-collected/",
             {"staff_note": "Collected from customer."}, format="json",
         )
-        for note in ({"unexpected": "object"}, "Contains\\x00control", "Contains\\x7fcontrol"):
+        for note in ({"unexpected": "object"}, "Contains" + chr(0) + "control", "Contains" + chr(127) + "control"):
             with self.subTest(stage="inspection", note=repr(note)):
                 response = self.client.post(
                     f"/api/shipping/returns/{return_request.pk}/mark-received/",
