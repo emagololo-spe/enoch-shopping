@@ -105,20 +105,11 @@ def transition_integration_request(*, actor, request_id, new_status, note="", re
     } and not note:
         raise ValidationError("A written reason is required for this decision.")
 
-    reviewer = None
     if reviewer_id is not None:
-        from users.models import User
-        try:
-            reviewer = User.objects.get(pk=reviewer_id, is_active=True, is_staff=True)
-        except (User.DoesNotExist, TypeError, ValueError):
-            raise ValidationError("Choose an active ETG staff reviewer.")
-        if reviewer.pk == request.created_by_id:
-            raise ValidationError("The request creator cannot review their own request.")
+        raise ValidationError("Use the independent Security or Finance review assignment workflow.")
 
     old_status = request.status
     request.status = new_status
-    if reviewer is not None:
-        request.assigned_reviewer = reviewer
     if new_status in {IntegrationRequest.Status.APPROVED, IntegrationRequest.Status.REJECTED}:
         request.decision_by = actor
         request.decision_note = note
