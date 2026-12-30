@@ -375,7 +375,7 @@ class PaymentSecurityTests(APITestCase):
     @patch("payments.views.get_payment_provider")
     def test_currency_mismatch_is_rejected_before_provider_submission(self, get_provider):
         order = Order.objects.create(
-            user=self.owner, currency="UGX",
+            user=self.user, currency="UGX",
             subtotal=Decimal("9000.00"), total=Decimal("9000.00"),
             shipping_address="Butaleja", shipping_country="Uganda",
             payment_method="mtn_momo",
