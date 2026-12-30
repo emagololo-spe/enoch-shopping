@@ -336,6 +336,58 @@ class StaffCustomerCareDashboardTests(TestCase):
         self.assertTrue(LogEntry.objects.filter(object_id=str(self.ticket.pk), user=self.agent).exists())
 
 
+    def test_staff_cannot_self_assign_ticket_already_owned_by_another_agent(self):
+        other_agent = get_user_model().objects.create_user(
+            username="existing-ticket-owner", email="existing-ticket-owner@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        grant_customer_care_access(other_agent, "staff")
+        self.ticket.assigned_to = other_agent
+        self.ticket.save(update_fields=("assigned_to",))
+        self.client.force_login(self.agent)
+        self.client.post(reverse("support:staff_assign_ticket_to_me", args=[self.ticket.pk]))
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.assigned_to, other_agent)
+
+    def test_staff_cannot_self_assign_closed_ticket(self):
+        self.ticket.status = SupportTicket.Status.CLOSED
+        self.ticket.save(update_fields=("status",))
+        self.client.force_login(self.agent)
+        self.client.post(reverse("support:staff_assign_ticket_to_me", args=[self.ticket.pk]))
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.assigned_to_id)
+
+    def test_status_transition_cannot_reopen_resolved_ticket_directly(self):
+        self.ticket.status = SupportTicket.Status.RESOLVED
+        self.ticket.save(update_fields=("status",))
+        self.client.force_login(self.agent)
+        self.client.post(
+            reverse("support:ticket_update_status", args=[self.ticket.pk]),
+            {"status": SupportTicket.Status.OPEN},
+        )
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, SupportTicket.Status.RESOLVED)
+
+    def test_closed_ticket_status_is_terminal(self):
+        self.ticket.status = SupportTicket.Status.CLOSED
+        self.ticket.save(update_fields=("status",))
+        self.client.force_login(self.agent)
+        self.client.post(
+            reverse("support:ticket_update_status", args=[self.ticket.pk]),
+            {"status": SupportTicket.Status.IN_PROGRESS},
+        )
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, SupportTicket.Status.CLOSED)
+
+    def test_status_update_rejects_multiple_submitted_status_values(self):
+        self.client.force_login(self.agent)
+        response = self.client.post(
+            reverse("support:ticket_update_status", args=[self.ticket.pk]),
+            [("status", SupportTicket.Status.RESOLVED), ("status", SupportTicket.Status.CLOSED)],
+        )
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, SupportTicket.Status.OPEN)
+
     def test_staff_can_assign_privacy_request_to_self_with_append_only_history(self):
         from users.models import CustomerDataRightsEvent
         from django.contrib.admin.models import LogEntry
