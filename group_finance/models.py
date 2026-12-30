@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 
@@ -396,11 +396,17 @@ class JournalEntry(models.Model):
         if self.status == self.Status.POSTED and (not self.posted_by_id or not self.posted_at):
             raise ValidationError("Posted journals require posting actor and timestamp.")
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
         if self.pk:
             previous = JournalEntry.objects.get(pk=self.pk)
             if previous.status == self.Status.POSTED:
                 raise ValidationError("Posted journal entries are immutable.")
+        # Serialize draft creation/date changes with period closure. The close
+        # service locks this same period row before checking for draft journals.
+        AccountingPeriod.objects.select_for_update().filter(
+            start_date__lte=self.entry_date, end_date__gte=self.entry_date,
+        ).first()
         self.reference = (self.reference or "").strip().upper()
         self.full_clean()
         super().save(*args, **kwargs)
