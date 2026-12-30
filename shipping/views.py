@@ -1283,6 +1283,141 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(return_request).data)
 
 
+    @action(detail=True, methods=["post"], url_path="stock-disposition", permission_classes=[ETGShoppingSupervisorPermission])
+    @transaction.atomic
+    def stock_disposition(self, request, pk=None):
+        """Record a one-time inspected disposition; only resalable goods increase stock."""
+        import uuid
+        from django.db import IntegrityError
+        from notifications.services import create_notification
+        from catalog.models import Product, StockMovement
+        from .models import ReturnStockDisposition
+
+        return_request = ReturnRequest.objects.select_for_update().select_related(
+            "order_item", "received_by", "reviewed_by", "user"
+        ).filter(pk=pk).first()
+        if return_request is None:
+            return Response({"detail": "Return request not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        decision = str(request.data.get("decision", "")).strip().lower()
+        quantity = request.data.get("quantity")
+        condition_notes = request.data.get("condition_notes")
+        review_note = request.data.get("review_note")
+        if decision not in ReturnStockDisposition.Decision.values:
+            return Response({"detail": "decision must be resalable, damaged, or not_restockable."}, status=status.HTTP_400_BAD_REQUEST)
+        if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
+            return Response({"detail": "quantity must be a positive whole number."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(condition_notes, str) or not 5 <= len(condition_notes.strip()) <= 2000:
+            return Response({"detail": "condition_notes must contain 5 to 2000 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        if not isinstance(review_note, str) or not 5 <= len(review_note.strip()) <= 500:
+            return Response({"detail": "review_note must contain 5 to 500 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            key = uuid.UUID(request.headers.get("Idempotency-Key", ""))
+        except (TypeError, ValueError, AttributeError):
+            return Response({"detail": "A valid UUID Idempotency-Key header is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        existing = ReturnStockDisposition.objects.filter(idempotency_key=key).first()
+        if existing:
+            same = (
+                existing.return_request_id == return_request.pk
+                and existing.decision == decision
+                and existing.quantity == quantity
+                and existing.condition_notes == condition_notes.strip()
+                and existing.review_note == review_note.strip()
+            )
+            if not same:
+                return Response({"detail": "This idempotency key was already used for different disposition evidence."}, status=status.HTTP_409_CONFLICT)
+            return Response(self._disposition_payload(existing), status=status.HTTP_200_OK)
+
+        if return_request.status != ReturnRequest.Status.RECEIVED:
+            return Response({"detail": "The return must be received before stock disposition."}, status=status.HTTP_409_CONFLICT)
+        if return_request.order_item_id is None:
+            return Response({"detail": "This return has no specific order item. Item-level reconciliation is required; stock cannot be restocked."}, status=status.HTTP_409_CONFLICT)
+        if return_request.received_by_id is None:
+            return Response({"detail": "A recorded receiving inspector is required before disposition."}, status=status.HTTP_409_CONFLICT)
+        if return_request.received_by_id == request.user.pk:
+            return Response({"detail": "The receiving inspector cannot approve their own stock disposition."}, status=status.HTTP_403_FORBIDDEN)
+        if return_request.reviewed_by_id == request.user.pk:
+            return Response({"detail": "The original return-request reviewer cannot approve the stock disposition."}, status=status.HTTP_403_FORBIDDEN)
+        if quantity > return_request.order_item.quantity:
+            return Response({"detail": "Disposition quantity cannot exceed the returned order-item quantity."}, status=status.HTTP_400_BAD_REQUEST)
+        if ReturnStockDisposition.objects.filter(return_request=return_request).exists():
+            return Response({"detail": "A stock disposition has already been recorded for this return."}, status=status.HTTP_409_CONFLICT)
+
+        product = Product.objects.select_for_update().get(pk=return_request.order_item.product_id)
+        before = product.stock_quantity
+        try:
+            row = ReturnStockDisposition.objects.create(
+                return_request=return_request,
+                decision=decision,
+                quantity=quantity,
+                condition_notes=condition_notes.strip(),
+                inspected_by=return_request.received_by,
+                reviewed_by=request.user,
+                review_note=review_note.strip(),
+                idempotency_key=key,
+            )
+        except IntegrityError:
+            existing = ReturnStockDisposition.objects.filter(idempotency_key=key).first()
+            if existing and (
+                existing.return_request_id == return_request.pk
+                and existing.decision == decision
+                and existing.quantity == quantity
+                and existing.condition_notes == condition_notes.strip()
+                and existing.review_note == review_note.strip()
+            ):
+                return Response(self._disposition_payload(existing), status=status.HTTP_200_OK)
+            return Response({"detail": "A disposition already exists or the idempotency key conflicts. Refresh the return before retrying."}, status=status.HTTP_409_CONFLICT)
+
+        if decision == ReturnStockDisposition.Decision.RESALABLE:
+            after = before + quantity
+            product.stock_quantity = after
+            product.save(update_fields=["stock_quantity", "updated_at"])
+            StockMovement.objects.create(
+                product=product,
+                actor=request.user,
+                quantity_delta=quantity,
+                quantity_before=before,
+                quantity_after=after,
+                reason=f"Supervisor-approved resalable return #{return_request.pk}: {condition_notes.strip()[:220]}",
+                movement_type=StockMovement.MovementType.RETURN_RESTOCK,
+                source_reference=f"return_disposition:{row.pk}",
+                idempotency_key=key,
+            )
+
+        ReturnRequestEvent.objects.create(
+            return_request=return_request,
+            from_status=ReturnRequest.Status.RECEIVED,
+            to_status=ReturnRequest.Status.RECEIVED,
+            actor=request.user,
+            action="stock_disposition",
+            note=f"{decision}; quantity={quantity}; {review_note.strip()}",
+        )
+        create_notification(
+            return_request.user,
+            "Returned item inspection completed",
+            f"Your return for order #{return_request.order_id} was inspected. Stock disposition: {decision.replace('_', ' ')}. Refund handling is separate.",
+            notification_type="order",
+            related_id=return_request.pk,
+            related_type="return_request",
+        )
+        return Response(self._disposition_payload(row), status=status.HTTP_201_CREATED)
+
+    @staticmethod
+    def _disposition_payload(row):
+        return {
+            "disposition_id": row.pk,
+            "return_request_id": row.return_request_id,
+            "decision": row.decision,
+            "quantity": row.quantity,
+            "inspected_by": row.inspected_by_id,
+            "reviewed_by": row.reviewed_by_id,
+            "created_at": row.created_at,
+            "stock_changed": row.decision == ReturnStockDisposition.Decision.RESALABLE,
+            "detail": "Only approved resalable goods are added to available stock. Damaged and non-restockable goods do not increase stock.",
+        }
+
+
 class PublicTrackingViewSet(viewsets.ViewSet):
     permission_classes = [permissions.AllowAny]
 
