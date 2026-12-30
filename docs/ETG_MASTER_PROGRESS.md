@@ -5173,3 +5173,15 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Added `docs/ETG_INVENTORY_CONTROL_AND_STOCK_MOVEMENT.md` as the implementation contract for the next inventory slice: append-only stock movements, on-hand/reserved/available separation, seller-owned adjustments, idempotency, transaction locking, low-stock warnings, supervisor review for higher-risk changes, and inspected-return restocking.
 - The document explicitly prevents seller adjustments from bypassing existing order reservations, QR/OTP verification, payment confirmation or Finance controls.
 - Important status distinction: this commit adds the design and acceptance contract only. The stock movement model, seller adjustment API, dashboard controls, low-stock alerts and approval workflow are not yet implemented. No database migration, production deployment or payment action was performed.
+
+
+## Seller inventory adjustment API — 2026-12-30
+
+- Added `catalog.StockMovement`, an append-only application-level audit record for seller-initiated stock adjustments, with actor, product, signed quantity delta, before/after balance, reason, UUID idempotency key and timestamp.
+- Added migration `catalog.0004_stockmovement`.
+- Added seller-scoped endpoint `/api/catalog/products/<product_id>/inventory/`: GET returns available stock and the latest 50 movements; POST applies a reasoned integer adjustment.
+- POST requires an authenticated verified seller and restricts access to that seller's own product. Platform-owned and other sellers' products are not adjustable through this endpoint.
+- Adjustments are bounded to +/-100,000, reject zero/fractional/malformed quantities, and cannot make available stock negative. Product row locking and one database transaction protect the balance and movement insert. A retry with the same UUID and same payload returns the original movement; reuse with a different payload is rejected.
+- Added `catalog/test_inventory_adjustments.py` covering ownership, verified seller requirement, bounds, negative balance protection, idempotency, movement immutability and history scope.
+- Scope limitation: this ledger currently records seller-initiated adjustments only. Existing checkout/reservation lifecycle remains authoritative and is not yet mirrored into this ledger; stock quantity currently represents sellable available quantity after checkout reservations. Low-stock alerts, supervisor review for high-risk adjustments, PostgreSQL concurrency tests and browser UI remain future work.
+- No production migration, deployment, payment activation or live-data change was performed. CI and migration consistency must pass before treating this feature as validated.
