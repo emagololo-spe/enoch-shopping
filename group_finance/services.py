@@ -890,9 +890,15 @@ def settle_courier_earning_with_evidence(
         ),
     )):
         raise ValidationError("Courier payout destination verification changed after approval; a new review is required.")
-    provider_reference = str(provider_reference or "").strip()
-    evidence_reference = str(evidence_reference or "").strip()
-    reconciliation_reference = str(reconciliation_reference or "").strip()
+    if any(not isinstance(value, str) for value in (
+        provider_reference, evidence_reference, reconciliation_reference,
+    )):
+        raise ValidationError(
+            "Provider reference, settlement evidence and reconciliation reference must be plain text."
+        )
+    provider_reference = provider_reference.strip()
+    evidence_reference = evidence_reference.strip()
+    reconciliation_reference = reconciliation_reference.strip()
     if not all((provider_reference, evidence_reference, reconciliation_reference)):
         raise ValidationError("Provider reference, settlement evidence and reconciliation reference are required.")
     if earning.events.filter(metadata__provider_reference=provider_reference).exists():
