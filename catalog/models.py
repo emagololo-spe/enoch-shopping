@@ -324,8 +324,17 @@ class InventoryCountSubmission(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        if self.pk and type(self).objects.filter(pk=self.pk).exists():
-            raise ValidationError("Submitted inventory count snapshots are immutable.")
+        if self.pk:
+            original = type(self).objects.filter(pk=self.pk).first()
+            if original and any(
+                getattr(original, field) != getattr(self, field)
+                for field in (
+                    "product_id", "actor_id", "system_available_quantity",
+                    "counted_available_quantity", "variance", "reason",
+                    "idempotency_key", "created_at",
+                )
+            ):
+                raise ValidationError("Submitted inventory count evidence is immutable.")
         if self.variance != self.counted_available_quantity - self.system_available_quantity:
             raise ValidationError("Variance must equal counted available stock minus captured system stock.")
         super().save(*args, **kwargs)
