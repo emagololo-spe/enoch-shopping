@@ -1195,7 +1195,7 @@ def etg_integration_requests(request):
         owner=request.user, is_active=True
     ).values_list("product_slug", flat=True)
     owned_slugs = set(appointments)
-    products = [item for item in ETG_PRODUCTS if item["slug"] in owned_slugs]
+    products = list(ETG_PRODUCTS) if is_group_owner else [item for item in ETG_PRODUCTS if item["slug"] in owned_slugs]
 
     if request.method == "POST":
         action = request.POST.get("action", "submit")
