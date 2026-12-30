@@ -64,6 +64,10 @@ class PaymentSecurityTests(APITestCase):
         self.assertEqual(second.status_code, 200)
         self.assertEqual(provider.collect.call_count, 1)
         self.assertEqual(Payment.objects.count(), 1)
+        saved_metadata = Payment.objects.get(order=self.order).metadata
+        self.assertNotIn("provider_response", saved_metadata)
+        self.assertNotIn("http_status", saved_metadata)
+        self.assertEqual(saved_metadata["external_id"], "ENOCK-1-LEDGER" if "external_id" in saved_metadata else saved_metadata["external_id"])
 
     @patch("payments.views.get_payment_provider")
     def test_verified_provider_amount_currency_and_external_id_mark_order_paid(self, get_provider):
@@ -1718,3 +1722,18 @@ class StripeLiveMoneySafetyTests(TestCase):
             "ETG_LIVE_MONEY_ENABLED": "false",
         }):
             self.assertTrue(CardProvider().configured())
+
+
+class StripeProviderErrorHandlingTests(TestCase):
+    @patch.dict("os.environ", {"STRIPE_SECRET_KEY": "sk_test_placeholder"})
+    def test_ambiguous_stripe_create_error_is_converted_to_safe_provider_error(self):
+        import sys
+        from payments.providers import CardProvider, ProviderError
+
+        stripe = Mock()
+        stripe.PaymentIntent.create.side_effect = TimeoutError("sensitive network diagnostic")
+        with patch.dict(sys.modules, {"stripe": stripe}):
+            with self.assertRaisesRegex(ProviderError, "manual status review"):
+                CardProvider().create_intent(
+                    amount=Decimal("10.00"), currency="USD", reference="ETG-TIMEOUT-1"
+                )
