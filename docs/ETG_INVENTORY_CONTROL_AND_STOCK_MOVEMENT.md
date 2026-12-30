@@ -1,85 +1,70 @@
-# ETG Inventory Control and Stock Movement Design
+# ETG Inventory Control and Stock Movement
 
 Date: 2026-12-30
-Status: design and acceptance contract; not yet an implemented inventory adjustment feature.
+Status: implemented foundation with automated coverage added; full release verification remains pending.
 
-## 1. Existing verified foundation
+## 1. Quantity semantics
 
-- Catalogue products currently hold `stock_quantity`.
-- Checkout consolidates duplicate product IDs, locks selected product rows in ascending ID order inside the checkout transaction, validates requested quantity, creates order items and `StockReservation` records, then reduces `stock_quantity`.
-- Reservation lifecycle events record consumption or release.
-- Existing order cancellation and reservation-expiry rules must remain the authority for returning reserved quantities.
-- A reservation event is not a complete stock movement ledger: it does not record seller restock, damage, count correction, supplier receipt or a reasoned manual adjustment.
+The current `Product.stock_quantity` field is the **available-to-sell balance**. Checkout locks product rows, validates availability, creates an order item and active `StockReservation`, then decreases this balance. Reserved units are therefore not included in the current available balance. Do not subtract active reservations a second time when calculating availability.
 
-## 2. Required inventory ledger
+This is not yet a separate physical on-hand ledger. A seller's count submission currently captures available-to-sell stock only; it does not claim to count units already reserved for orders, goods in transit, or goods awaiting return inspection.
 
-The next implementation should add an append-only stock movement record owned by the catalogue/inventory domain. Every movement must identify:
-- product and seller owner (or ETG platform ownership);
-- movement type: opening balance, supplier receipt, manual increase, manual decrease, damage/write-off, count correction, checkout reservation, reservation release, sale consumption, or approved return-to-stock;
-- signed quantity delta and resulting on-hand quantity snapshot;
-- reason code and bounded human-readable explanation;
-- actor, timestamp, source reference and idempotency key where a source operation exists.
+## 2. Append-only movement ledger
 
-Do not duplicate reservation events as a second source of truth. Reservation lifecycle events should be linked to inventory movements where a stock quantity change occurs. Keep a clear distinction between physical on-hand, reserved quantity and sellable available quantity.
+`catalog.StockMovement` records balance changes with:
+- product and actor;
+- signed quantity delta and before/after available balance;
+- bounded reason, movement type, source reference and idempotency UUID;
+- creation timestamp.
 
-## 3. Safe adjustment workflow
+Movement types now include seller adjustment, approved count reconciliation, order stock reserved, and reservation released. Checkout writes a negative movement when it reserves stock. Safe cancellation and eligible expired unpaid online reservations write positive release movements. Payment consumption changes reservation state but does not change available stock again, so it does not create a second quantity movement.
 
-- Seller may request a stock adjustment only for their own product and verified seller account.
-- Seller cannot alter another seller's product, platform-owned product, price, seller identity, commission, approval state or order records through the inventory endpoint.
-- A seller adjustment requires a reason and positive integer quantity; reject zero, negative, fractional, malformed and unreasonably large values.
-- Decreases must not reduce available stock below already-reserved units.
-- The service must lock the product row and calculate the resulting balance inside one database transaction.
-- Movement record and product balance update must commit or roll back together.
-- Use idempotency for retried adjustment requests. A repeated key with the same payload returns the original result; a repeated key with a different payload is rejected.
-- Corrections are new compensating movements, never edits or deletions of historical movements.
-- Higher-risk adjustments (large decreases, write-offs, repeated corrections) should be routed for independent Shopping supervisor review. Do not silently auto-approve these.
+Seller adjustments and approved inventory count corrections also write ledger movements. Stock movement records are protected against normal model update/delete and are read-only in Django admin. This is application-level protection, not database-level tamper-proof storage; privileged direct SQL or bulk operations require separate database controls.
 
-## 4. Reservation and return rules
+## 3. Reservation and payment safety
 
 - Checkout is the only authority that reserves stock for an order.
-- A reservation release must be idempotent and tied to the existing cancellation/expiry decision; never let sellers release a reservation manually.
-- Reservation consumption must be idempotent and tied to the existing paid/fulfilment transition rules.
-- A return is not automatically sellable. Restock only after a return is received, inspected and explicitly approved as resalable by an authorised role.
-- Damaged, incomplete or disputed returns must not increase sellable stock.
-- QR/OTP delivery verification is not a stock adjustment or payment confirmation.
+- Customer cancellation is limited to eligible pending orders before fulfilment.
+- Expiry release is limited to eligible unpaid online orders where payment is absent or provider-confirmed failed. Ambiguous, created, pending, successful or refunded payment states are not automatically released.
+- Reservation state and movement writes occur in the same transaction as the stock balance change.
+- Consuming a reservation after verified payment does not reduce stock again.
+- Sellers cannot manually release order reservations.
 
-## 5. Seller and customer views
+## 4. Seller adjustment and count review
 
-Seller workspace should show, per own product:
-- on-hand quantity, reserved quantity and available-to-sell quantity;
-- low-stock threshold and warning;
-- recent stock movements with actor, reason, source and timestamp;
-- pending adjustments requiring review.
+- Only verified sellers can adjust or submit counts for their own products.
+- Seller adjustments require a positive/negative whole-number delta, reason and idempotency key; negative available balances are blocked.
+- Large adjustments are routed to Shopping supervisor approval.
+- Physical count submissions capture system available stock, seller count, variance and reason without changing stock.
+- A different Shopping supervisor must review; self-review is blocked.
+- Approval locks the product and compares current available stock with the captured snapshot. If stock changed, the submission becomes stale and cannot overwrite newer changes.
+- Approved non-zero variances create a count-reconciliation movement; zero variance can be approved without a zero-delta movement.
 
-Public catalogue may show only available-to-sell status, never internal movement history or other sellers' inventory details. Do not expose private supplier, staff or audit notes.
+## 5. Returns and damaged goods
 
-## 6. Tests and release gates
+A return request, collection or delivery OTP does not increase available stock. The current return workflow tracks customer request, approval, collection and received/inspection states. A complete, explicit resalable-restock decision workflow tied to inventory movement is still outstanding. Until that exists, returned goods must not be added back to sellable stock through an automatic return or delivery event.
 
-Required automated coverage:
-1. Seller can adjust own verified product within policy.
-2. Seller cannot adjust another seller's or ETG-owned product.
-3. Unverified seller and generic staff without Shopping scope are denied.
-4. Negative, zero, fractional, oversized and malformed adjustments are rejected.
-5. Decrease cannot consume already-reserved stock.
-6. Concurrent adjustments serialize correctly on PostgreSQL.
-7. Repeated idempotency key does not double-apply a movement.
-8. Same idempotency key with different payload is rejected.
-9. Movement records cannot be updated or deleted through application services/admin.
-10. Failed transaction leaves both product balance and movement history unchanged.
-11. Cancellation/expiry release and sale consumption cannot double-adjust stock.
-12. Return-to-stock requires received, inspected, resalable approval.
+Damaged/write-off and supplier-receipt movement types are also future work; use the governed adjustment workflow until dedicated workflows are implemented.
 
-Before release, run the full Django suite, migration consistency checks, PostgreSQL concurrency tests and seller/customer browser QA. SQLite is not evidence of row-lock correctness.
+## 6. Interfaces and reporting
 
-## 7. Explicit non-goals until separately approved
+- Seller dashboard provides own-product stock visibility, low-stock threshold controls, adjustment controls and physical count submission.
+- Shopping supervisor approval centre provides adjustment and count review queues and reviewed history.
+- Seller inventory API returns the latest movement history.
+- CSV inventory snapshots show system-recorded available stock and thresholds. They are not a physical stocktake, inventory valuation, or complete warehouse reconciliation report.
 
-- No production migration or deployment.
-- No automatic supplier purchasing.
-- No seller ability to override checkout reservations.
-- No stock adjustment by AI agents.
-- No automatic return-to-stock from QR scan or courier delivery.
-- No change to payment, seller payout or customer authentication flows.
+## 7. Release gates and remaining work
 
-## 8. Current implementation status
+Added tests cover seller adjustment permissions, idempotency, low-stock alerts, count review, checkout reservation ledger movements and reservation-release ledger movements. The GitHub Actions suite and migration consistency checks must pass before release.
 
-This document is a design contract only. The seller stock-adjustment API, movement model, dashboard controls, low-stock alerts and approval workflow have not yet been implemented. Existing checkout stock reservations remain in place.
+Remaining work:
+1. Add full movement history and source links to seller and supervisor UI.
+2. Add approved return inspection and resalable-restock workflow with independent review.
+3. Add damaged/write-off and supplier-receipt workflows with reason codes and approval thresholds.
+4. Reconcile legacy stock and reservation data on a verified restored database copy.
+5. Test PostgreSQL row-lock concurrency and browser workflows.
+6. Add database-level audit protections and operational monitoring.
+
+## 8. Safety boundaries
+
+No production migration, production stock adjustment, payment action, seller payout, supplier order, or deployment is authorised by this implementation. The new migration must be rehearsed on a disposable/restored database and reviewed before any production use.
