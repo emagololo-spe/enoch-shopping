@@ -321,7 +321,6 @@ class PaymentSecurityTests(APITestCase):
 
 
     @patch("payments.views.get_payment_provider")
-    @patch("payments.views.get_payment_provider")
     def test_confirmed_failed_payment_can_start_a_new_audited_attempt(self, get_provider):
         import uuid
 
@@ -360,6 +359,7 @@ class PaymentSecurityTests(APITestCase):
         self.assertEqual(retry_event.provider_reference, "old-provider-transaction")
         self.assertEqual(retry_event.safe_metadata["verification_result"], "retry_after_verified_failure")
 
+    @patch("payments.views.get_payment_provider")
     def test_currency_mismatch_is_rejected_before_provider_submission(self, get_provider):
         order = Order.objects.create(
             user=self.owner, currency="UGX",
