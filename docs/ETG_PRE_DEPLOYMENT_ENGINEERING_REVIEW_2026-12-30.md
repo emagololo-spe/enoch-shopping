@@ -22,6 +22,8 @@ This review is based on the current branch files inspected for the Render Bluepr
 
 These are repository/code observations, not evidence that the live hosting environment has been configured or tested.
 
+- The protected Health Centre now distinguishes configured email backend from an actually configured SMTP host/sender, reports SMS-provider readiness, requires both durable bucket settings and malware-scanner endpoints for media/trade-evidence readiness, and reports the live-money safety switch. These are configuration indicators only; they do not send test messages, scan files, probe storage or certify a payment provider.
+
 ## 2. Blocking items before production
 
 ### A. Confirm the actual Render service and hostname
