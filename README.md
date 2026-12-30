@@ -129,3 +129,10 @@ New endpoints include:
 - `POST /api/shipping/shipments/{id}/refresh/`
 
 Provider credentials are deliberately excluded from source control. Live activation still requires the provider's onboarding, business/compliance approval and production credentials.
+
+
+## Cybersecurity and Digital Trust
+
+The restricted Cybersecurity Operations Centre is available at `/business-os/cybersecurity/`. It provides read-only, role-scoped visibility into staff access governance, privileged-account counts, pending invitations and recent access changes. Cybersecurity supervisors can review the latest audited access events; viewers receive aggregate metrics only.
+
+This is an access-governance oversight feature, not an intrusion-detection system, vulnerability scanner, penetration test, or proof of security. Independent identity-provider, hosting, repository and application monitoring remain necessary. The control baseline is aligned as a development reference with the stable OWASP ASVS 5.0.0; ETG has not been independently assessed or certified against it.
