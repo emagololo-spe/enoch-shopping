@@ -147,3 +147,9 @@ After CI is green and the staging environment is configured:
 This review did not connect to or modify the Render account, create a database or bucket, add credentials, deploy a service, run production migrations, change customer records, enable uploads, send emails/SMS, activate payment providers, move money, merge the pull request or change `main`.
 
 **Bottom line:** the repository contains meaningful deployment preparation, but it is not yet safe to call production-ready. The largest practical blockers are durable uploads, verified email/OTP delivery, a confirmed production database/backup plan, payment sandbox completion, exact-host security configuration and green CI/security checks on the final commit.
+
+## Customer-care concurrency safeguards — 30 December 2026
+
+- Support-ticket replies now re-read and lock the ticket row inside the write transaction before checking whether a customer may reply. This prevents a stale page request from appending a customer reply after the ticket has concurrently been resolved or closed.
+- Staff status changes now lock and re-read the ticket row before updating status, assigning the agent, creating the customer notification, and writing the admin audit entry. These database changes remain in one transaction.
+- This is application-level concurrency hardening, not a substitute for exercising the workflow against the production database engine. The automated support tests are present but must be run in CI against the exact release commit before launch.
