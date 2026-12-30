@@ -185,7 +185,7 @@ class GroupFinanceAPITests(APITestCase):
             reason="Partial refund approved.", status=RefundRequest.Status.APPROVED,
         )
         self.client.force_authenticate(self.reviewer)
-        response = self.client.get("/api/admin/group-finance/operations-queue/?limit=20")
+        response = self.client.get("/api/admin/group-finance/operations/queues/?limit=20")
         self.assertEqual(response.status_code, 200, response.data)
         rows = {row["id"]: row for row in response.data["refunds"]}
         self.assertEqual(rows[pending.pk]["settlement_stage"], "finance_review_required")
