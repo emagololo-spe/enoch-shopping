@@ -268,6 +268,8 @@ class CardProvider:
         except ImportError as exc:
             raise ProviderError("The optional Stripe SDK is not installed.") from exc
         stripe.api_key = self.secret_key
+        if self.api_version:
+            stripe.api_version = self.api_version
         try:
             intent = stripe.PaymentIntent.create(
                 amount=_stripe_minor_units(amount, currency),
@@ -295,6 +297,8 @@ class CardProvider:
         except ImportError as exc:
             raise ProviderError("The optional Stripe SDK is not installed.") from exc
         stripe.api_key = self.secret_key
+        if self.api_version:
+            stripe.api_version = self.api_version
         try:
             intent = stripe.PaymentIntent.retrieve(reference)
         except Exception as exc:
