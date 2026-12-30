@@ -96,7 +96,7 @@
     <main>
       <details class="module-list" id="mobile-modules">
         <summary>Open ETG navigation and divisions</summary>
-        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Enock Shopping</a>{% if request.user.is_staff %}
+        <a class="side-link" href="/">Global Overview</a><a class="side-link" href="/marketplace/">Enock Shopping</a><a class="side-link" href="#finance">ETG Finance</a><a class="side-link" href="{% if request.user.is_staff %}/business-os/fulfilment/{% else %}/tracking/{% endif %}">ETG Logistics</a><a class="side-link" href="{% if request.user.is_authenticated %}/support/{% else %}/login/{% endif %}">Customer Care</a><a class="side-link" href="#tv-radio">Global TV &amp; Radio</a><a class="side-link" href="/integrations/">Global Connect</a><a class="side-link" href="/ai/">AI Assistant</a><a class="side-link" href="/advertising/campaigns/">Marketing</a>{% if request.user.is_staff %}
         <a class="side-link" href="/business-os/">Business OS</a><a class="side-link" href="/business-os/tasks/">Staff Tasks</a><a class="side-link" href="/business-os/objectives/">Strategic Objectives</a>
         <a class="side-link" href="/business-os/financial-control/">ETG Financial Control</a>
         <a class="side-link" href="/business-os/finance-operations/">Refund &amp; Payout Queues</a>
