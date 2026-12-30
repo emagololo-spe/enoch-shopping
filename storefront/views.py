@@ -804,6 +804,8 @@ def etg_dashboard(request):
             "active_product_count": Product.objects.filter(
                 status=Product.Status.ACTIVE
             ).count(),
+            "total_order_count": Order.objects.count(),
+            "paid_order_count": paid_orders.count(),
             "unread_notification_count": unread_notification_count,
             "unread_message_count": unread_message_count,
             "latest_notifications": latest_notifications,
