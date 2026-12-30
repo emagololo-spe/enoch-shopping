@@ -60,6 +60,7 @@ class StaffSellerReviewCentreTests(TestCase):
         self.assertNotContains(response, "Please review the suspension decision.")
         self.assertNotContains(response, "CASE-123")
         self.assertNotContains(response, "Confidential internal verification note.")
+        self.assertNotContains(response, "Open private case file")
 
     def test_group_owner_can_see_open_appeal_details(self):
         self.client.force_login(self.owner)
@@ -84,7 +85,7 @@ class StaffSellerReviewCentreTests(TestCase):
     def test_review_page_is_read_only_and_does_not_change_seller_or_appeal(self):
         self.client.force_login(self.owner)
         response = self.client.post(self.url, {"decision": "reinstate", "seller_id": self.suspended_seller.pk})
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 405)
         self.pending_seller.refresh_from_db()
         self.suspended_seller.refresh_from_db()
         self.appeal.refresh_from_db()
@@ -104,3 +105,8 @@ class StaffSellerReviewCentreTests(TestCase):
         response = self.client.get(self.url, {"q": "x" * 500})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context["search_query"]), 100)
+
+    def test_review_center_rejects_post_requests(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(self.url, {"decision": "reinstate"})
+        self.assertEqual(response.status_code, 405)
