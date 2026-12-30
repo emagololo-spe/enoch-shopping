@@ -1152,6 +1152,12 @@ class CustomerOrderShipmentSummaryTests(APITestCase):
         self.assertNotIn("destination_address", summary)
         self.assertNotIn("destination_latitude", summary)
         self.assertNotIn("description", summary)
+        self.assertEqual(len(summary["events"]), 1)
+        self.assertEqual(summary["events"][0]["status_display"], "Departed")
+        self.assertIn("timestamp", summary["events"][0])
+        self.assertNotIn("description", summary["events"][0])
+        self.assertNotIn("location", summary["events"][0])
+        self.assertNotIn("latitude", summary["events"][0])
 
     def test_customer_cannot_view_another_customers_order_shipment(self):
         self.client.force_authenticate(self.other_customer)
