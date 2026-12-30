@@ -25,6 +25,11 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = SellerProfile.objects.select_related("user").all().order_by("-created_at")
         actor = self.request.user
+        if actor.is_authenticated and self.action in {"store_location", "verify_store_location"} and has_division_access(
+            actor, "logistics", "supervisor"
+        ):
+            # Logistics supervisors need this seller record only for the collection-point workflow.
+            return queryset
         if actor.is_authenticated and (
             actor.is_superuser or has_division_access(actor, "shopping", "viewer")
         ):
