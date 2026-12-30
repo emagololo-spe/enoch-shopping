@@ -5108,3 +5108,12 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - This is event-based tracking, not a live courier map or real-time polling. All customer shipment and return querysets remain scoped to the authenticated customer.
 
 - Checkout evidence-state hardening: starting a new GPS or manual assessment request now disables order submission and clears stale evidence from the alternative delivery path; pending assessment IDs are distinct from accepted IDs. This prevents an earlier accepted manual assessment from being accidentally combined with a fresh GPS quote set (or reused after a failed request).
+
+
+## Customer shipment tracking refresh — 2026-12-30
+
+- The order-detail shipment panel now includes an explicit refresh control. It reloads the authenticated customer's order through the existing order API, checks the returned order ID matches the page, and re-renders the shipment status, estimated delivery date and customer-safe event history.
+- Refresh status is announced accessibly; the control is disabled while the request is running and restored on either success or failure. It does not call a public tracking endpoint or expose private courier/customer GPS coordinates, internal free-text notes, OTPs or QR tokens.
+- Added a storefront template regression test for the refresh control, status region and event-history container. The existing API serializer supplies only shipment status, tracking number, dates and event types/timestamps for the order owner.
+- The customer order-list and modal loader functions were inspected and are already declared async; the earlier apparent missing async was a truncated inspection excerpt, not a confirmed source defect. No change was made to those functions.
+- Browser/device QA and full CI remain outstanding. This refresh is customer-initiated, not continuous live GPS tracking. No deployment, production migration or provider transfer was performed.
