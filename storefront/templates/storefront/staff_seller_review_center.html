@@ -20,7 +20,7 @@
       <div class="table-responsive"><table class="table align-middle">
         <thead><tr><th>Store</th><th>Applicant</th><th>Country</th><th>Submitted</th><th>Verification record</th></tr></thead>
         <tbody>{% for seller in pending_sellers %}
-          <tr><td><strong>{{ seller.store_name }}</strong><div class="small text-secondary">{{ seller.store_slug }}</div></td><td>{{ seller.user.get_username }}</td><td>{{ seller.country_code }}</td><td>{{ seller.created_at|date:"Y-m-d H:i" }}</td><td>{% with event=seller.verification_events.all|first %}{% if event %}{{ event.get_new_status_display }} · {{ event.reason|truncatechars:90 }}{% else %}Awaiting first review{% endif %}{% endwith %}</td></tr>
+          <tr><td><strong>{{ seller.store_name }}</strong><div class="small text-secondary">{{ seller.store_slug }}</div>{% if is_group_owner %}<div class="small"><a href="{% url 'storefront:staff_seller_case_detail' seller.pk %}">Open private case file</a></div>{% endif %}</td><td>{{ seller.user.get_username }}</td><td>{{ seller.country_code }}</td><td>{{ seller.created_at|date:"Y-m-d H:i" }}</td><td>{% with event=seller.verification_events.all|first %}{% if event %}{{ event.get_new_status_display }} · {{ event.reason|truncatechars:90 }}{% else %}Awaiting first review{% endif %}{% endwith %}</td></tr>
         {% empty %}<tr><td colspan="5" class="text-secondary text-center py-4">No pending seller applications.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% if pending_sellers.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Pending seller pages">{% if pending_sellers.has_previous %}<a href="?q={{ search_query|urlencode }}&pending_page={{ pending_sellers.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ pending_sellers.number }} of {{ pending_sellers.paginator.num_pages }}</span>{% if pending_sellers.has_next %}<a href="?q={{ search_query|urlencode }}&pending_page={{ pending_sellers.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
@@ -33,7 +33,7 @@
       <div class="table-responsive"><table class="table align-middle">
         <thead><tr><th>Store</th><th>Seller</th><th>Last updated</th><th>Status</th></tr></thead>
         <tbody>{% for seller in suspended_sellers %}
-          <tr><td>{{ seller.store_name }}</td><td>{{ seller.user.get_username }}</td><td>{{ seller.updated_at|date:"Y-m-d H:i" }}</td><td><span class="badge text-bg-warning">Suspended</span></td></tr>
+          <tr><td>{{ seller.store_name }}<div class="small"><a href="{% url 'storefront:staff_seller_case_detail' seller.pk %}">Open private case file</a></div></td><td>{{ seller.user.get_username }}</td><td>{{ seller.updated_at|date:"Y-m-d H:i" }}</td><td><span class="badge text-bg-warning">Suspended</span></td></tr>
         {% empty %}<tr><td colspan="4" class="text-secondary text-center py-4">No suspended seller accounts.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% if suspended_sellers.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Suspended seller pages">{% if suspended_sellers.has_previous %}<a href="?q={{ search_query|urlencode }}&suspended_page={{ suspended_sellers.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ suspended_sellers.number }} of {{ suspended_sellers.paginator.num_pages }}</span>{% if suspended_sellers.has_next %}<a href="?q={{ search_query|urlencode }}&suspended_page={{ suspended_sellers.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
@@ -48,7 +48,7 @@
       <div class="table-responsive"><table class="table align-middle">
         <thead><tr><th>Store</th><th>Submitted by</th><th>Reason</th><th>Evidence reference</th><th>Status</th><th>Submitted</th></tr></thead>
         <tbody>{% for appeal in open_appeals %}
-          <tr><td>{{ appeal.seller.store_name }}</td><td>{{ appeal.submitted_by.get_username }}</td><td>{{ appeal.reason|truncatechars:180 }}</td><td>{{ appeal.evidence_reference|default:"Not supplied" }}</td><td>{{ appeal.get_status_display }}</td><td>{{ appeal.created_at|date:"Y-m-d H:i" }}</td></tr>
+          <tr><td>{{ appeal.seller.store_name }}<div class="small"><a href="{% url 'storefront:staff_seller_case_detail' appeal.seller_id %}">Open private case file</a></div></td><td>{{ appeal.submitted_by.get_username }}</td><td>{{ appeal.reason|truncatechars:180 }}</td><td>{{ appeal.evidence_reference|default:"Not supplied" }}</td><td>{{ appeal.get_status_display }}</td><td>{{ appeal.created_at|date:"Y-m-d H:i" }}</td></tr>
         {% empty %}<tr><td colspan="6" class="text-secondary text-center py-4">No open seller appeals.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% if open_appeals.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Seller appeal pages">{% if open_appeals.has_previous %}<a href="?q={{ search_query|urlencode }}&appeal_page={{ open_appeals.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ open_appeals.number }} of {{ open_appeals.paginator.num_pages }}</span>{% if open_appeals.has_next %}<a href="?q={{ search_query|urlencode }}&appeal_page={{ open_appeals.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
