@@ -165,3 +165,51 @@ class ConversationAccessTests(APITestCase):
             reverse("conversation-start"), {"product": self.product.pk}, format="json"
         )
         self.assertEqual(own_product_response.status_code, 400)
+
+    def test_unrelated_user_cannot_enumerate_private_conversations_or_messages(self):
+        self.client.force_authenticate(user=self.other_user)
+
+        conversation_list = self.client.get(reverse("conversation-list"))
+        message_list = self.client.get(reverse("message-list"))
+        filtered_messages = self.client.get(
+            reverse("message-list"), {"conversation": self.conversation.pk}
+        )
+        message_detail = self.client.get(
+            reverse("message-detail", args=[self.message.pk])
+        )
+
+        self.assertEqual(conversation_list.status_code, 200)
+        self.assertEqual(message_list.status_code, 200)
+        self.assertEqual(filtered_messages.status_code, 200)
+        self.assertEqual(message_detail.status_code, 404)
+        self.assertEqual(
+            len(conversation_list.data.get("results", conversation_list.data)), 0
+        )
+        self.assertEqual(
+            len(message_list.data.get("results", message_list.data)), 0
+        )
+        self.assertEqual(
+            len(filtered_messages.data.get("results", filtered_messages.data)), 0
+        )
+
+    def test_seller_cannot_access_another_sellers_conversation(self):
+        User = get_user_model()
+        other_seller_user = User.objects.create_user(
+            username="second-message-seller",
+            email="second-message-seller@example.test",
+            password="Strong-test-password-123",
+        )
+        other_seller = SellerProfile.objects.create(
+            user=other_seller_user,
+            store_name="Second Messaging Store",
+            store_slug="second-messaging-store",
+        )
+        other_conversation = Conversation.objects.create(
+            buyer=self.buyer, seller=other_seller, product=None
+        )
+
+        self.client.force_authenticate(user=self.seller_user)
+        response = self.client.get(
+            reverse("conversation-detail", args=[other_conversation.pk])
+        )
+        self.assertEqual(response.status_code, 404)
