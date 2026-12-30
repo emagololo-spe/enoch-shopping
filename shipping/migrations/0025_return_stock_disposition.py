@@ -8,6 +8,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("shipping", "0023_delivery_leg_source_constraint"),
         ("shipping", "0024_courier_earning_ledger"),
+        ("shipping", "0020_rebuild_delivery_cost_allocation_review_constraint"),
         ("catalog", "0009_stockmovement_return_restock_choice"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
