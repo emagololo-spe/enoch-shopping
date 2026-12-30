@@ -15,7 +15,7 @@ from .models import CourierDispatchEvent, CourierDispatchJob, DeliveryPartnerApp
 
 def _is_logistics_supervisor(user):
     return bool(
-        user.is_authenticated and user.is_staff
+        user.is_authenticated and user.is_active and user.is_staff
         and (user.is_superuser or has_division_access(user, "logistics", "supervisor"))
     )
 
@@ -82,8 +82,14 @@ class CourierJobPublishView(APIView):
         if not _is_logistics_supervisor(request.user):
             return Response({"detail": "A Group Owner or authorised Logistics supervisor is required."}, status=status.HTTP_403_FORBIDDEN)
         shipment_id = request.data.get("shipment_id")
-        if shipment_id in (None, ""):
-            return Response({"detail": "shipment_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if isinstance(shipment_id, bool) or not (
+            isinstance(shipment_id, int)
+            or (isinstance(shipment_id, str) and shipment_id.strip().isascii() and shipment_id.strip().isdigit())
+        ):
+            return Response({"detail": "shipment_id must be a positive integer."}, status=status.HTTP_400_BAD_REQUEST)
+        shipment_id = int(shipment_id)
+        if shipment_id <= 0:
+            return Response({"detail": "shipment_id must be a positive integer."}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
             shipment = Shipment.objects.select_for_update().filter(pk=shipment_id).first()
             if shipment is None:
