@@ -6,7 +6,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from catalog.models import Category, Product
-from orders.models import Order
+from orders.models import Order, RefundRequest
 
 
 User = get_user_model()
