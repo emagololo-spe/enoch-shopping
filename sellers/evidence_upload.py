@@ -55,6 +55,26 @@ def store_seller_case_evidence(
                 evidence=evidence, actor=actor,
                 note="Evidence uploaded to private malware-scan quarantine.",
             )
+            from notifications.services import create_notification
+            recipients = set(
+                get_user.pk for get_user in
+                __import__("django.contrib.auth", fromlist=["get_user_model"]).get_user_model().objects.filter(
+                    is_active=True, is_superuser=True
+                )
+            )
+            review = getattr(seller, "case_review", None)
+            if review and review.reviewer_id:
+                recipients.add(review.reviewer_id)
+            User = __import__("django.contrib.auth", fromlist=["get_user_model"]).get_user_model()
+            for recipient in User.objects.filter(pk__in=recipients):
+                create_notification(
+                    recipient,
+                    "Seller appeal evidence uploaded",
+                    f"New private supporting evidence was uploaded for seller case #{seller.pk}. It remains unavailable until malware scanning completes.",
+                    notification_type="account",
+                    related_id=seller.pk,
+                    related_type="seller_case_evidence",
+                )
     except Exception:
         # The object is private and remains unavailable if the database operation fails.
         if asset is not None:
