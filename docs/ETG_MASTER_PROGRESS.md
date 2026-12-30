@@ -4509,3 +4509,12 @@ reconciliation and owner approval are complete.
 - Commits: `9984b6252a7f69eb31d564ac12ec4debf1aff9f5`, `972225ea39437337e0e3529f18bc3e81b2bf74d8`, `71ebf408656a528591d0d08e83fd07953b30557d`, `fe7a799de5af01feeb97e7da4b7916beb73db747`, `62a069124fdb8f06daeb61b45ca4f541ccd94b64`.
 - Verification: GitHub Actions for the preceding branch head were still running when these later changes were committed; no successful CI result is yet confirmed for this exact head. Do not treat this work as fully tested until the latest push and pull-request workflows pass.
 - Scope remains partial: a full route-to-service-to-model permission audit, all endpoint tests, browser/device QA, and independent review of finance/HR/shipping workflows are still required. No production deployment, migration, live provider integration or real-money transfer was performed.
+
+
+### Additional Shopping return-control authorization
+
+- Replaced generic Django administrator checks on return review, collection and inspection API actions with an explicit ETG Shopping supervisor permission.
+- Added a regression test proving an unscoped staff account cannot approve a customer return.
+- Updated the return workflow fixture to grant the explicit Shopping supervisor role to its authorised reviewer.
+- Commits: `e0b88c3287aee5565e03b6cbb231bc048663f44b`, `08c3ba47400ec9353f81800f92cf417806ad6edb`, `f9e5189783bbe93e73b05bd015df4ecf24146c57`.
+- CI for this latest work is queued; it is not yet verified as passing.
