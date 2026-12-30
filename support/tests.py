@@ -11,11 +11,33 @@ class SupportTicketWorkflowTests(TestCase):
         self.other = User.objects.create_user(username="support-other", email="support-other@example.test", password="Strong-test-password-123")
         self.staff = User.objects.create_user(username="support-agent", email="support-agent@example.test", password="Strong-test-password-123", is_staff=True)
         self.ticket = SupportTicket.objects.create(requester=self.customer, subject="Order has not arrived", category=SupportTicket.Category.ORDERS)
+        from orders.models import Order
+        self.own_order = Order.objects.create(user=self.customer, shipping_country="Uganda")
+        self.other_order = Order.objects.create(user=self.other, shipping_country="Uganda")
 
     def test_customer_sees_only_own_tickets_and_cannot_open_another_ticket(self):
         self.client.force_login(self.other)
         self.assertEqual(self.client.get(reverse("support:ticket_list")).status_code, 200)
         self.assertEqual(self.client.get(reverse("support:ticket_detail", args=[self.ticket.pk])).status_code, 404)
+
+    def test_customer_can_link_only_their_own_order_to_a_complaint(self):
+        self.client.force_login(self.customer)
+        response = self.client.post(reverse("support:ticket_create"), {
+            "subject": "My delivery complaint", "category": "orders",
+            "related_order": self.own_order.pk,
+        })
+        self.assertEqual(response.status_code, 302)
+        ticket = SupportTicket.objects.get(subject="My delivery complaint")
+        self.assertEqual(ticket.related_order_id, self.own_order.pk)
+
+    def test_customer_cannot_link_another_customers_order(self):
+        self.client.force_login(self.customer)
+        response = self.client.post(reverse("support:ticket_create"), {
+            "subject": "Forged order complaint", "category": "orders",
+            "related_order": self.other_order.pk,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(SupportTicket.objects.filter(subject="Forged order complaint").exists())
 
     def test_customer_can_create_ticket_and_reply(self):
         self.client.force_login(self.customer)
