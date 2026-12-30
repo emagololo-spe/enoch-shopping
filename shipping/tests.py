@@ -1029,7 +1029,7 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.assertEqual(self.submit().status_code, 201)
         return_request = self.ReturnRequest.objects.get(order=self.order)
         self.client.force_authenticate(self.staff)
-        for note in ("Approved\\nwithout a clean line.", "Approved\\x7f note."):
+        for note in ("Approved" + chr(10) + "without a clean line.", "Approved" + chr(127) + " note."):
             with self.subTest(note=repr(note)):
                 response = self.client.post(
                     f"/api/shipping/returns/{return_request.pk}/review/",
@@ -2453,7 +2453,7 @@ class CustomerDeliveryLocationInputValidationTests(APITestCase):
         self.url = "/api/shipping/delivery-locations/"
 
     def test_saved_location_rejects_control_characters_in_label_and_address(self):
-        for field, value in (("label", "Home\\nAddress"), ("address", "Kampala\x00 Central")):
+        for field, value in (("label", "Home" + chr(10) + "Address"), ("address", "Kampala\x00 Central")):
             with self.subTest(field=field):
                 response = self.client.post(self.url, {"label": "Home", "address": "Kampala Central", field: value}, format="json")
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
