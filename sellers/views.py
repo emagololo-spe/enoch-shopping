@@ -195,7 +195,7 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
             appeal.status = outcome
             appeal.reviewer = request.user
             appeal.decision_note = note.strip()
-            appeal.reviewed_at = timezone.now()
+            appeal.reviewed_at = None if outcome == SellerAppeal.Status.IN_REVIEW else timezone.now()
             appeal.save(update_fields=[
                 "status", "reviewer", "decision_note", "reviewed_at",
             ])
