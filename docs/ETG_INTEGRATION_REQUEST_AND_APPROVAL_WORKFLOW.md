@@ -122,3 +122,5 @@ The current callable registry still contains only the read-only public Enock Sho
 - Group Owner approval is blocked until every specialist review flagged by the policy has an approved independent review record. This does not activate the capability or bypass separate release controls.
 - Reviewer assignment and findings are added to the request event history. Review records are visible read-only in Django admin.
 - Delegated reviewers can see requests assigned to them in the integration workspace. Unappointed staff without assigned reviews are denied access.
+
+- If a specialist requests changes, the Group Owner can reassign that review for a new cycle after the product owner responds. Prior findings remain in the append-only request event history while the review record tracks the current cycle.
