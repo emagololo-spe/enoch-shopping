@@ -19,7 +19,7 @@
     .pill{display:inline-block;border-radius:99px;background:#fff7ed;color:#9a3412;padding:5px 10px;font-size:12px;font-weight:700}
     .delta{font-size:24px;font-weight:800;margin:8px 0}.meta{font-size:13px;color:#475569;line-height:1.7}
     label{display:block;font-size:13px;font-weight:700;margin:10px 0 6px}
-    select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:10px;font:inherit;background:white}
+    select,textarea,input{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:10px;font:inherit;background:white}
     textarea{min-height:78px;resize:vertical}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
     button{border:0;border-radius:9px;padding:10px 15px;font:inherit;font-weight:700;cursor:pointer;background:#2563eb;color:white}
     button.reject{background:#475569}button:disabled{opacity:.55;cursor:wait}.status{font-size:13px;min-height:20px;color:#334155}
@@ -70,6 +70,62 @@
       </article>
     {% empty %}
       <div class="empty"><strong>No pending inventory requests.</strong><p class="muted">New exceptional seller stock changes will appear here for independent review.</p></div>
+    {% endfor %}
+  </section>
+
+  <section aria-label="Returned item stock disposition">
+    <h2>Returned items awaiting stock disposition</h2>
+    <p class="muted">Only a supervisor other than the original reviewer and receiving inspector may approve the final stock condition. Resalable items return to available stock; damaged and non-restockable items do not.</p>
+    <div class="summary"><div class="metric"><strong>{{ pending_return_disposition_count }}</strong><span class="muted">Awaiting independent disposition (maximum 100)</span></div></div>
+    {% for item in pending_return_dispositions %}
+      <article class="request" data-return-id="{{ item.pk }}">
+        <div>
+          <span class="pill">Received · awaiting stock decision</span>
+          <h3>{{ item.order_item.product.name }}</h3>
+          <div class="meta">
+            <strong>Order:</strong> #{{ item.order_id }}<br>
+            <strong>Customer:</strong> {{ item.user.get_username }}<br>
+            <strong>Ordered quantity:</strong> {{ item.order_item.quantity }} units<br>
+            <strong>Received by:</strong> {{ item.received_by.get_username }}<br>
+            <strong>Original return reviewer:</strong> {{ item.reviewed_by.get_username|default:"Unavailable" }}<br>
+            <strong>Customer reason:</strong> {{ item.reason|truncatechars:300 }}
+          </div>
+        </div>
+        <form class="return-disposition-form">
+          {% csrf_token %}
+          <label for="return-decision-{{ item.pk }}">Inspection outcome</label>
+          <select id="return-decision-{{ item.pk }}" name="decision" required>
+            <option value="resalable">Resalable — add to available stock</option>
+            <option value="damaged">Damaged — do not restock</option>
+            <option value="not_restockable">Not restockable — do not restock</option>
+          </select>
+          <label for="return-quantity-{{ item.pk }}">Quantity physically inspected</label>
+          <input id="return-quantity-{{ item.pk }}" name="quantity" type="number" min="1" max="{{ item.order_item.quantity }}" value="{{ item.order_item.quantity }}" required>
+          <label for="return-condition-{{ item.pk }}">Inspection evidence</label>
+          <textarea id="return-condition-{{ item.pk }}" name="condition_notes" minlength="5" maxlength="2000" required placeholder="Describe packaging, condition and quantity checked."></textarea>
+          <label for="return-review-{{ item.pk }}">Independent supervisor decision note</label>
+          <textarea id="return-review-{{ item.pk }}" name="review_note" minlength="5" maxlength="500" required placeholder="Explain why this stock disposition is approved."></textarea>
+          <div class="actions"><button type="submit">Approve stock disposition</button></div>
+          <p class="status" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+    {% empty %}
+      <div class="empty"><strong>No received returns are awaiting stock disposition.</strong></div>
+    {% endfor %}
+  </section>
+  <section aria-label="Recent return stock dispositions" class="empty">
+    <h2>Recent return stock decisions</h2>
+    <p class="muted">Latest 50 immutable decisions. Refunds are handled separately by Finance.</p>
+    {% for item in reviewed_return_dispositions %}
+      <article style="border-top:1px solid #e2e8f0;padding:14px 0">
+        <strong>{{ item.return_request.order_item.product.name }}</strong> · {{ item.get_decision_display }} · {{ item.quantity }} units
+        <div class="meta">
+          Order #{{ item.return_request.order_id }} · Inspected by {{ item.inspected_by.get_username }} · Approved by {{ item.reviewed_by.get_username }}<br>
+          {{ item.created_at|date:"Y-m-d H:i" }} · {{ item.review_note }}
+        </div>
+      </article>
+    {% empty %}
+      <p class="muted">No return stock dispositions have been approved yet.</p>
     {% endfor %}
   </section>
   <section aria-label="Physical inventory count submissions">
@@ -150,6 +206,31 @@
     const row=document.cookie.split("; ").find(value=>value.startsWith(name+"="));
     return row?decodeURIComponent(row.split("=").slice(1).join("=")):"";
   }
+
+  document.querySelectorAll(".return-disposition-form").forEach(form=>{
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!form.reportValidity()) return;
+      const card=form.closest("[data-return-id]");
+      const button=form.querySelector("button");
+      const status=form.querySelector(".status");
+      const payload=Object.fromEntries(new FormData(form).entries());
+      payload.quantity=Number(payload.quantity);
+      form.dataset.idempotencyKey=form.dataset.idempotencyKey||crypto.randomUUID();
+      button.disabled=true;status.textContent="Checking return evidence and recording stock decision…";
+      try{
+        const response=await fetch("/api/shipping/returns/"+encodeURIComponent(card.dataset.returnId)+"/stock-disposition/",{
+          method:"POST",credentials:"same-origin",
+          headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":cookie("csrftoken"),"Idempotency-Key":form.dataset.idempotencyKey},
+          body:JSON.stringify(payload)
+        });
+        const result=await response.json();
+        if(!response.ok) throw new Error(result.detail||"The stock disposition could not be recorded.");
+        status.textContent="Stock disposition recorded: "+result.decision+". Refreshing queue…";
+        window.setTimeout(()=>window.location.reload(),900);
+      }catch(error){status.textContent=error.message||"Return stock review failed. You can retry this same form safely.";button.disabled=false;}
+    });
+  });
   document.querySelectorAll(".inventory-count-review-form").forEach(form=>{
     form.addEventListener("submit",async event=>{
       event.preventDefault();
