@@ -136,6 +136,7 @@
                 <p class="small text-muted mt-2">No files attached to this appeal.</p>
               {% endfor %}
               {% if appeal.status == "submitted" or appeal.status == "in_review" %}
+                {% if seller_evidence_upload_enabled %}
                 <form method="post" enctype="multipart/form-data" class="border rounded p-3 mt-3">
                   {% csrf_token %}
                   <input type="hidden" name="action" value="upload_evidence">
@@ -150,6 +151,9 @@
                   <input class="form-control mb-2" id="evidence-file-{{ appeal.pk }}" type="file" name="evidence_file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required>
                   <button class="btn btn-outline-primary" type="submit">Upload privately for review</button>
                 </form>
+                {% else %}
+                  <p class="small text-muted mt-3 mb-0">Private evidence uploads are not enabled yet. ETG must first configure and verify private storage and malware scanning.</p>
+                {% endif %}
               {% endif %}
             </div>
             {% if appeal.decision_note %}
