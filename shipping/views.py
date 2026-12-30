@@ -1487,6 +1487,8 @@ class SellerItemFulfilmentViewSet(viewsets.ReadOnlyModelViewSet):
         queryset = SellerItemFulfilment.objects.select_related(
             "seller", "order_item__order", "order_item__product"
         ).prefetch_related("events__actor")
+        if not user.is_active:
+            return queryset.none()
         if user.is_staff and has_division_access(user, "shopping", "viewer"):
             return queryset
         try:
@@ -1500,6 +1502,8 @@ class SellerItemFulfilmentViewSet(viewsets.ReadOnlyModelViewSet):
     def transition(self, request, pk=None):
         from .services import transition_seller_item_fulfilment
         from .models import SellerItemFulfilment
+        if not request.user.is_active:
+            return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
         if request.user.is_staff:
             return Response({"detail": "Staff shipment control remains separate from seller item preparation."}, status=status.HTTP_403_FORBIDDEN)
         try:
