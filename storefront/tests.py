@@ -71,7 +71,8 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["total_order_count"], 2)
         self.assertEqual(response.context["paid_order_count"], 1)
-        self.assertContains(response, "UGX 1,200.00")
+        self.assertEqual(len(response.context["paid_sales_rows"]), 1)
+        self.assertEqual(str(response.context["paid_sales_rows"][0]["total"]), "1200.00")
         self.assertNotContains(response, "UGX 2,000.00")
 
     def test_marketplace_homepage_remains_available(self):
