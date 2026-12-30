@@ -22,6 +22,7 @@ This review is based on the current branch files inspected for the Render Bluepr
 
 These are repository/code observations, not evidence that the live hosting environment has been configured or tested.
 
+- The Finance asset-lifecycle review service now runs inside a database transaction, locks the pending event, checks the conditional status update succeeded, and writes its audit event in the same transaction. A regression test covers repeat-review rejection and duplicate-audit prevention; CI is still required to execute it.
 - The protected Health Centre now distinguishes configured email backend from an actually configured SMTP host/sender, reports SMS-provider readiness, requires both durable bucket settings and malware-scanner endpoints for media/trade-evidence readiness, and reports the live-money safety switch. These are configuration indicators only; they do not send test messages, scan files, probe storage or certify a payment provider.
 
 ## 2. Blocking items before production
