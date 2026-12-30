@@ -319,6 +319,32 @@ class PaymentSecurityTests(APITestCase):
         )
 
 
+    @patch("payments.views.get_payment_provider")
+    def test_currency_mismatch_is_rejected_before_provider_submission(self, get_provider):
+        order = Order.objects.create(
+            user=self.owner, currency="UGX",
+            subtotal=Decimal("9000.00"), total=Decimal("9000.00"),
+            shipping_address="Butaleja", shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+        provider = Mock()
+        provider.configured.return_value = True
+        provider.supports_currency.return_value = False
+        get_provider.return_value = provider
+        self.client.force_authenticate(self.owner)
+
+        response = self.client.post(
+            "/api/payments/initialize/",
+            {"order_id": order.pk, "provider": "mtn_momo", "phone": "256772123456"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["integration_status"], "currency_not_supported")
+        provider.collect.assert_not_called()
+        payment = Payment.objects.get(order=order)
+        self.assertEqual(payment.status, Payment.Status.CREATED)
+        self.assertFalse(payment.reference)
+
     def test_customer_cannot_enumerate_or_retrieve_another_customers_payment(self):
         other_user = User.objects.create_user(
             username="private-payment-owner",
