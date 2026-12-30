@@ -5038,3 +5038,13 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - MTN MoMo and card options remain disabled; no provider collection or live payment was enabled.
 - Marketplace seller items still require their own valid customer-owned delivery quote/manual assessment. This page does not invent or bypass those quotes; the backend rejects checkout if required delivery pricing is missing.
 - Added a page regression test for the guarded COD flow. Browser/device QA and full CI remain required. No deployment or production migration was performed.
+
+
+## Checkout delivery-quote integration audit — 2026-12-30
+
+- Follow-up source inspection confirms the order checkout API already requires exactly one valid delivery price for each marketplace seller: either an unexpired customer-owned GPS road-route quote or an accepted manual delivery assessment. It validates seller/location snapshots, common delivery address, currency, quote expiry/use, and seller coverage before creating delivery legs and calculating shipping fees.
+- The API accepts `delivery_quote_references` and `manual_delivery_assessment_ids`; it does not trust client-supplied delivery fees. Platform-owned-only orders must not submit seller delivery assessments.
+- The legacy cart modal in `storefront/static/storefront/js/app.js` remains fail-closed: `openCheckout()` displays a disabled submit button and `submitCheckout()` does not call the API. This is distinct from the server-rendered checkout page flow documented above and must not be represented as a working cart-modal checkout.
+- Cart items currently persist product ID and quantity plus display metadata; the cart does not yet retain a verified seller-to-quote selection. A customer-facing quote/location selector and end-to-end tests are still required to connect multiple sellers to the API safely.
+- Road-route quotation also depends on a configured routing provider. No route is to be estimated with straight-line distance or a fabricated fee when routing is unavailable.
+- This audit is a source-level finding, not proof of browser operation. No live payment, payout, production migration or deployment was performed.
