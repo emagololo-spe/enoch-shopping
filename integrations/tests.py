@@ -53,6 +53,16 @@ class GlobalConnectTests(TestCase):
         self.assertEqual(self.connection.status, IntegrationConnection.Status.AVAILABLE)
         self.assertEqual(self.connection.credential_reference, "")
 
+    def test_group_owner_cannot_manually_mark_provider_connected(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(reverse("integrations:update_connection", args=[self.connection.pk]), {
+            "status": "connected", "credential_reference": "ETG_PROVIDER_KEY", "configuration_note": "Manual activation attempt"
+        })
+        self.assertEqual(response.status_code, 302)
+        self.connection.refresh_from_db()
+        self.assertEqual(self.connection.status, IntegrationConnection.Status.AVAILABLE)
+        self.assertEqual(self.connection.credential_reference, "")
+
     def test_staff_can_record_non_secret_configuration_reference(self):
         self.client.force_login(self.owner)
         response = self.client.post(reverse("integrations:update_connection", args=[self.connection.pk]), {
