@@ -279,7 +279,20 @@ class CustomerRefundRequestTests(APITestCase):
         viewer_group, _ = Group.objects.get_or_create(
             name=division_group_name("finance", "viewer")
         )
+        supervisor_group, _ = Group.objects.get_or_create(
+            name=division_group_name("finance", "supervisor")
+        )
         self.finance_viewer.groups.add(viewer_group)
+        self.finance_reviewer = User.objects.create_user(
+            username="refund-finance-reviewer", email="refund-finance-reviewer@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.finance_independent = User.objects.create_user(
+            username="refund-finance-independent", email="refund-finance-independent@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.finance_reviewer.groups.add(supervisor_group)
+        self.finance_independent.groups.add(supervisor_group)
         category = Category.objects.create(name="Refund Items", slug="refund-items")
         product = Product.objects.create(
             name="Refund test item", slug="refund-test-item", category=category,
@@ -509,6 +522,82 @@ class CustomerRefundRequestTests(APITestCase):
         )
         self.assertEqual(review.status_code, 403)
 
+
+    def _create_rejected_refund_and_open_dispute(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        self.client.force_authenticate(self.finance_reviewer)
+        reviewed = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "reject", "review_note": "Evidence does not support refund"},
+            format="json",
+        )
+        self.assertEqual(reviewed.status_code, 200)
+        self.client.force_authenticate(self.customer)
+        disputed = self.client.post(
+            reverse("refund-requests-dispute", kwargs={"pk": created.data["id"]}),
+            {"reason": "I disagree with the decision and provide more context."},
+            format="json",
+        )
+        self.assertEqual(disputed.status_code, 201)
+        return created.data["id"]
+
+    def test_customer_can_dispute_a_reviewed_refund_decision(self):
+        refund_id = self._create_rejected_refund_and_open_dispute()
+        self.client.force_authenticate(self.customer)
+        response = self.client.get(reverse("refund-requests-detail", kwargs={"pk": refund_id}))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["dispute"]["status"], "submitted")
+        self.assertEqual(len(response.data["dispute"]["events"]), 1)
+
+    def test_original_refund_decision_maker_cannot_resolve_dispute(self):
+        refund_id = self._create_rejected_refund_and_open_dispute()
+        self.client.force_authenticate(self.finance_reviewer)
+        response = self.client.post(
+            reverse("refund-requests-resolve-dispute", kwargs={"pk": refund_id}),
+            {"outcome": "customer_upheld", "resolution_note": "Independent review supports customer"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_independent_finance_supervisor_can_uphold_customer_and_approve_refund(self):
+        refund_id = self._create_rejected_refund_and_open_dispute()
+        self.client.force_authenticate(self.finance_independent)
+        response = self.client.post(
+            reverse("refund-requests-resolve-dispute", kwargs={"pk": refund_id}),
+            {"outcome": "customer_upheld", "resolution_note": "Additional evidence supports the customer"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "approved")
+        self.assertEqual(response.data["dispute"]["status"], "customer_upheld")
+        self.assertEqual(response.data["dispute"]["resolved_by"], None)
+        self.assertEqual(response.data["dispute"]["events"][-1]["action"], "independent_finance_resolution")
+
+    def test_customer_cannot_dispute_pending_refund_or_open_duplicate_dispute(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        pending = self.client.post(
+            reverse("refund-requests-dispute", kwargs={"pk": created.data["id"]}),
+            {"reason": "I disagree with this decision"},
+            format="json",
+        )
+        self.assertEqual(pending.status_code, 409)
+        refund_id = self._create_rejected_refund_and_open_dispute()
+        duplicate = self.client.post(
+            reverse("refund-requests-dispute", kwargs={"pk": refund_id}),
+            {"reason": "I am submitting another dispute"},
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 409)
 
     def test_customer_can_filter_refund_history_to_one_order(self):
         from orders.models import RefundRequest, OrderItem
