@@ -113,3 +113,6 @@ class NotificationServiceTests(APITestCase):
         self.assertContains(response, "Mark all as read")
         self.assertContains(response, "unreadNotificationTotal")
         self.assertContains(response, "ENOCK SHOPPING")
+        self.assertContains(response, "loadOlderNotifications")
+        self.assertContains(response, "Load older notifications")
+        self.assertContains(response, "target.origin!==window.location.origin")
