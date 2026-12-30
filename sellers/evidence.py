@@ -3,7 +3,7 @@ from django.conf import settings
 from django.core.exceptions import PermissionDenied
 
 from integrations.general_media_storage import (
-    GeneralMediaStorageError, _build_s3_client, verify_general_media_storage,
+    _build_s3_client, verify_general_media_storage,
 )
 from integrations.models import GeneralMediaAsset
 
