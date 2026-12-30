@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.decorators import login_required
@@ -419,6 +420,9 @@ def seller_account_status(request):
         "verification_events": seller.verification_events.all(),
         "appeals": appeals,
         "open_appeal": open_appeal,
+        "seller_evidence_upload_enabled": bool(
+            settings.ETG_MEDIA_STORAGE_ENABLED and settings.ETG_MEDIA_SCAN_ENABLED
+        ),
         "account_notifications": Notification.objects.filter(
             user=request.user, notification_type="account"
         ).order_by("-created_at")[:20],
