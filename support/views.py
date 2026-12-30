@@ -77,22 +77,28 @@ def ticket_detail(request, ticket_id):
             messages.error(request, "This ticket is closed. Reopen it by creating a new support request.")
             return redirect("support:ticket_detail", ticket_id=ticket.pk)
         if form.is_valid():
-            reply = form.save(commit=False)
-            reply.ticket = ticket
-            reply.author = request.user
             with transaction.atomic():
+                # Re-read and lock the ticket before checking its state or appending
+                # a reply, so a concurrent close/reply cannot be overwritten.
+                ticket = get_object_or_404(
+                    _ticket_queryset(request.user).select_for_update(), pk=ticket_id
+                )
+                if ticket.status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED) and not _has_customer_care_access(request.user, "staff"):
+                    messages.error(request, "This ticket is closed. Reopen it by creating a new support request.")
+                    return redirect("support:ticket_detail", ticket_id=ticket.pk)
+                reply = form.save(commit=False)
+                reply.ticket = ticket
+                reply.author = request.user
                 reply.save()
-                if _has_customer_care_access(request.user, "staff"):
-                    notify_ticket_customer(ticket, event="staff_reply")
-                else:
-                    notify_ticket_assignee(ticket)
                 if _has_customer_care_access(request.user, "staff"):
                     if ticket.status == SupportTicket.Status.OPEN:
                         ticket.status = SupportTicket.Status.IN_PROGRESS
                     ticket.assigned_to = ticket.assigned_to or request.user
+                    notify_ticket_customer(ticket, event="staff_reply")
                 else:
                     ticket.status = SupportTicket.Status.OPEN
                     ticket.resolved_at = None
+                    notify_ticket_assignee(ticket)
                 ticket.save(update_fields=("status", "assigned_to", "resolved_at", "updated_at"))
             messages.success(request, "Your reply was added.")
             return redirect("support:ticket_detail", ticket_id=ticket.pk)
@@ -107,25 +113,26 @@ def ticket_update_status(request, ticket_id):
     from django.core.exceptions import PermissionDenied
     if not _has_customer_care_access(request.user, "staff"):
         raise PermissionDenied
-    ticket = get_object_or_404(SupportTicket, pk=ticket_id)
     new_status = request.POST.get("status")
     valid = {value for value, _label in SupportTicket.Status.choices}
     if new_status not in valid:
         messages.error(request, "Choose a valid ticket status.")
-        return redirect("support:ticket_detail", ticket_id=ticket.pk)
-    old_status = ticket.status
-    ticket.status = new_status
-    ticket.assigned_to = ticket.assigned_to or request.user
-    ticket.resolved_at = timezone.now() if new_status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED) else None
-    ticket.save(update_fields=("status", "assigned_to", "resolved_at", "updated_at"))
-    if old_status != new_status:
-        notify_ticket_customer(ticket, event="status")
-    LogEntry.objects.log_action(
-        user_id=request.user.pk,
-        content_type_id=ContentType.objects.get_for_model(SupportTicket).pk,
-        object_id=str(ticket.pk), object_repr=str(ticket)[:200], action_flag=CHANGE,
-        change_message=f"Support ticket status changed from {old_status} to {new_status}.",
-    )
+        return redirect("support:ticket_detail", ticket_id=ticket_id)
+    with transaction.atomic():
+        ticket = get_object_or_404(SupportTicket.objects.select_for_update(), pk=ticket_id)
+        old_status = ticket.status
+        ticket.status = new_status
+        ticket.assigned_to = ticket.assigned_to or request.user
+        ticket.resolved_at = timezone.now() if new_status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED) else None
+        ticket.save(update_fields=("status", "assigned_to", "resolved_at", "updated_at"))
+        if old_status != new_status:
+            notify_ticket_customer(ticket, event="status")
+        LogEntry.objects.log_action(
+            user_id=request.user.pk,
+            content_type_id=ContentType.objects.get_for_model(SupportTicket).pk,
+            object_id=str(ticket.pk), object_repr=str(ticket)[:200], action_flag=CHANGE,
+            change_message=f"Support ticket status changed from {old_status} to {new_status}.",
+        )
     messages.success(request, f"Ticket status changed to {ticket.get_status_display()}.")
     return redirect("support:ticket_detail", ticket_id=ticket.pk)
 
