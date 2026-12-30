@@ -9,7 +9,7 @@ This checklist is the handover point for completing payment onboarding and deplo
 
 ## Payment code changes in this pass
 
-- Stripe PaymentIntent amounts are converted using Stripe currency minor-unit rules. UGX uses Stripe's documented two-decimal backwards-compatibility representation and only whole-shilling amounts are accepted.
+- Stripe PaymentIntent amounts are converted using Stripe currency minor-unit rules. UGX and ISK use Stripe's documented two-decimal backwards-compatibility representation and only whole currency units are accepted.
 - Stripe status can be retrieved server-to-server and is matched against the stored ETG reference, exact amount and currency before an order is marked paid.
 - Stripe live API keys are disabled unless `ETG_LIVE_MONEY_ENABLED=true`; test keys remain available for sandbox work.
 - New payment attempts no longer copy provider payloads wholesale into Payment metadata. Terminal success/failure updates also discard legacy raw provider payloads, tokens and the no-longer-needed card client secret. While a card payment is pending, only its checkout client secret is retained for the authenticated buyer.
