@@ -462,3 +462,40 @@ class ETGStrategicObjectiveEvent(models.Model):
 
     def __str__(self):
         return f"Objective #{self.objective_id}: {self.action}"
+
+
+class ETGAccessControlEvent(models.Model):
+    """Append-only record of Group Owner appointments and ETG access changes."""
+    class Action(models.TextChoices):
+        HR_GRANTED = "hr_admin_granted", "HR administrator appointed"
+        HR_REVOKED = "hr_admin_revoked", "HR administrator removed"
+        DIVISION_GRANTED = "division_granted", "Division access granted"
+        DIVISION_REVOKED = "division_revoked", "Division access revoked"
+
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="etg_access_changes_made")
+    target = models.ForeignKey(User, on_delete=models.PROTECT, related_name="etg_access_changes_received")
+    action = models.CharField(max_length=32, choices=Action.choices)
+    division = models.CharField(max_length=40, blank=True)
+    role = models.CharField(max_length=20, blank=True)
+    note = models.CharField(max_length=500, blank=True)
+    occurred_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-occurred_at", "-pk")
+        indexes = [
+            models.Index(fields=("target", "occurred_at"), name="etg_access_target_time_idx"),
+            models.Index(fields=("action", "occurred_at"), name="etg_access_action_time_idx"),
+        ]
+
+    def save(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        if self.pk:
+            raise ValidationError("ETG access-control events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError("ETG access-control events cannot be deleted.")
+
+    def __str__(self):
+        return f"{self.action}: user #{self.target_id} by user #{self.actor_id}"
