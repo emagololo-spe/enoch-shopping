@@ -83,7 +83,7 @@ class CourierPayoutDestinationTests(APITestCase):
         finance.groups.add(Group.objects.get_or_create(name=division_group_name("finance", "supervisor"))[0])
         self.client.force_authenticate(finance)
         audit_before = FinanceAuditEvent.objects.count()
-        invalid_values = [None, ["not", "text"], "", "R" * 181, "REF\\n001", "REF\\x7f001"]
+        invalid_values = [None, ["not", "text"], "", "R" * 181, "REF" + chr(10) + "001", "REF" + chr(127) + "001"]
         for reference in invalid_values:
             with self.subTest(reference=repr(reference)):
                 response = self.client.post(
