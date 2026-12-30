@@ -5223,3 +5223,14 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - The threshold of 50 units is a conservative first policy, not dynamically configured. It applies to both positive and negative adjustments. The current queue is API-only; a supervisor dashboard UI, request cancellation, richer evidence attachments, policy configuration and PostgreSQL concurrency tests remain outstanding.
 - Added regression tests for immediate changes below the threshold, pending large changes, idempotent pending retries, supervisor approval/rejection, generic-staff denial and maker/checker separation.
 - CI is not yet confirmed green for the latest branch head. No production migration or deployment has been performed.
+
+
+## Supervisor inventory approval centre UI — 2026-12-30
+
+- Added the Group Business OS route `/business-os/inventory-approvals/` and a dedicated responsive supervisor review page.
+- The page is protected by the Shopping supervisor division permission; generic staff and Shopping viewers cannot open it. Group Owner authority continues through the central access policy.
+- Pending requests display product, seller, requesting account, quantity change, submission time and seller reason. The reviewer must select approve/reject and enter a 5–500 character independent review note.
+- The browser submits decisions to the existing authenticated, CSRF-protected review API. The API remains the authority for maker/checker, permission, stock revalidation, transaction and audit state. The page does not duplicate stock-write logic.
+- Added a Business OS action link visible only to Shopping supervisors and regression tests for page access and link visibility.
+- Queue currently displays up to 100 pending requests and has no pagination or evidence attachment upload. Reviewer identity and notes are preserved by the underlying request record. Browser/device QA remains pending.
+- Latest branch-head CI must pass before this UI is considered validated. No production migration or deployment has been performed.
