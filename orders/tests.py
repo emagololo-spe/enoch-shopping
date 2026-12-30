@@ -578,6 +578,34 @@ class CustomerRefundRequestTests(APITestCase):
         self.assertEqual(response.data["dispute"]["resolved_by_username"], "refund-finance-independent")
         self.assertEqual(response.data["dispute"]["events"][-1]["action"], "independent_finance_resolution")
 
+    def test_independent_finance_can_uphold_original_rejection_without_changing_refund(self):
+        refund_id = self._create_rejected_refund_and_open_dispute()
+        self.client.force_authenticate(self.finance_independent)
+        response = self.client.post(
+            reverse("refund-requests-resolve-dispute", kwargs={"pk": refund_id}),
+            {"outcome": "finance_upheld", "resolution_note": "Original decision remains supported by the evidence"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "rejected")
+        self.assertEqual(response.data["dispute"]["status"], "finance_upheld")
+        repeated = self.client.post(
+            reverse("refund-requests-resolve-dispute", kwargs={"pk": refund_id}),
+            {"outcome": "customer_upheld", "resolution_note": "Attempt second resolution"},
+            format="json",
+        )
+        self.assertEqual(repeated.status_code, 409)
+
+    def test_non_finance_staff_cannot_resolve_refund_dispute(self):
+        refund_id = self._create_rejected_refund_and_open_dispute()
+        self.client.force_authenticate(self.unscoped_staff)
+        response = self.client.post(
+            reverse("refund-requests-resolve-dispute", kwargs={"pk": refund_id}),
+            {"outcome": "finance_upheld", "resolution_note": "No permission for this action"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_customer_cannot_dispute_pending_refund_or_open_duplicate_dispute(self):
         created = self.client.post(
             reverse("refund-requests-list"),
