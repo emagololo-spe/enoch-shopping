@@ -84,3 +84,12 @@ Activation is a separate release step requiring product-owner sign-off, security
 ## Current boundary
 
 The current callable registry still contains only the read-only public Enock Shopping catalogue search. No payment, payout, payroll, refund, staff administration or external social/messaging integration is enabled by this document. No production migration, deployment or provider activation is authorized.
+
+
+## Implemented validation foundation — 2026-12-30
+
+- Added `integrations/request_policy.py` to validate bounded request metadata against the registered ETG product list, capability naming rules, data classifications, requested scopes and known risk flags.
+- Only HTTPS documentation references are accepted; they are stored as references and never fetched. Unknown fields (including arbitrary secret fields) are rejected. Request metadata does not accept provider credentials, tokens, OTPs or full payout destinations.
+- The policy derives mandatory security and finance/compliance review flags for sensitive risk categories. It always returns `activation_allowed=False`; it cannot add a capability to the callable allowlist.
+- Added `integrations/test_request_policy.py` for public read-only requests, money-movement review gates, invalid products, unexpected fields, non-HTTPS references, duplicate scopes, unknown risk flags and oversized text.
+- **Scope limitation:** this is a validation foundation only. It is not yet a database-backed request workflow and does not create requests, assign reviewers, record approval transitions or provide user-facing screens/APIs. Those remain the next implementation stage.
