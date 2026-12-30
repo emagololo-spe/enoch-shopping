@@ -906,8 +906,10 @@ async function requestCheckoutQuotes() {
   const button = $("quoteDeliveryButton");
   const statusNode = $("deliveryQuoteStatus");
   const address = $("shipAddress")?.value.trim();
-  if (!address) {
-    toast("Enter your full delivery address first.");
+  const town = $("shipTown")?.value.trim();
+  const district = $("shipDistrict")?.value.trim();
+  if (!address || !town || !district) {
+    toast("Enter your full delivery address, town and district first.");
     $("shipAddress")?.focus();
     return;
   }
@@ -926,7 +928,7 @@ async function requestCheckoutQuotes() {
       headers: { "X-CSRFToken": csrf() },
       body: JSON.stringify({
         label: "Checkout delivery",
-        address,
+        address: address + ", " + town + ", " + district,
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
         gps_consent: true
