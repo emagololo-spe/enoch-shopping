@@ -62,8 +62,7 @@ class ETGIntegrationRequestViewTests(TestCase):
     def test_unappointed_staff_cannot_open_workspace(self):
         self.client.force_login(self.other_staff)
         response = self.client.get(reverse("storefront:etg_integration_requests"))
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context["products"], [])
+        self.assertEqual(response.status_code, 403)
 
     def test_customer_is_denied(self):
         customer = User.objects.create_user(
