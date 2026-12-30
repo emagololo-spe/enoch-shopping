@@ -288,6 +288,37 @@ class ETGPayrollWorkflowTests(APITestCase):
 
         self.assertEqual(PayrollRun.objects.count(), run_count_before)
 
+    def test_salary_terms_for_inactive_employee_cannot_be_approved(self):
+        from decimal import Decimal
+        from .payroll import approve_staff_compensation
+
+        inactive_employee = User.objects.create_user(
+            username="inactive-compensation-employee",
+            email="inactive-compensation-employee@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+            is_active=False,
+        )
+        compensation = StaffCompensation.objects.create(
+            employee=inactive_employee,
+            base_salary=Decimal("600000.00"),
+            currency="UGX",
+            effective_from=date(2026, 12, 1),
+            created_by=self.creator,
+        )
+        audit_before = FinanceAuditEvent.objects.count()
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Salary terms for inactive staff cannot be approved.",
+        ):
+            approve_staff_compensation(compensation.pk, self.approver)
+
+        compensation.refresh_from_db()
+        self.assertIsNone(compensation.approved_by_id)
+        self.assertIsNone(compensation.approved_at)
+        self.assertEqual(FinanceAuditEvent.objects.count(), audit_before)
+
     def test_creator_cannot_approve_own_salary_terms(self):
         from .payroll import approve_staff_compensation
         item = self._create_compensation()
