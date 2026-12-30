@@ -1796,7 +1796,7 @@ class FinanceReviewMalformedInputTests(APITestCase):
             username="finance-malformed-reviewer", email="finance-malformed-reviewer@example.test",
             password="strong-test-password", is_staff=True,
         )
-        self.reviewer.groups.add(Group.objects.create(name="ETG:DIVISION:finance:supervisor"))
+        self.reviewer.groups.add(Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")[0])
         self.division = BusinessDivision.objects.get(code="enock-shopping-center")
 
     def create_expense(self):
