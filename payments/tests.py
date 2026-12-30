@@ -320,6 +320,45 @@ class PaymentSecurityTests(APITestCase):
 
 
     @patch("payments.views.get_payment_provider")
+    @patch("payments.views.get_payment_provider")
+    def test_confirmed_failed_payment_can_start_a_new_audited_attempt(self, get_provider):
+        import uuid
+
+        self.payment.status = Payment.Status.FAILED
+        self.payment.reference = "old-provider-transaction"
+        self.payment.metadata = {
+            "external_id": "OLD-ETG-REFERENCE",
+            "verified_provider_status": {"status": "FAILED"},
+        }
+        self.payment.save(update_fields=["status", "reference", "metadata", "updated_at"])
+        provider = Mock()
+        provider.configured.return_value = True
+        provider.supports_currency.return_value = True
+        provider.collect.return_value = {
+            "reference": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+        }
+        get_provider.return_value = provider
+        self.client.force_authenticate(self.owner)
+
+        response = self.client.post(
+            "/api/payments/initialize/",
+            {"order_id": self.order.pk, "provider": "mtn_momo", "phone": "256772123456"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.payment.refresh_from_db()
+        self.assertEqual(self.payment.status, Payment.Status.PENDING)
+        self.assertEqual(uuid.UUID(provider.collect.call_args.kwargs["reference"]).version, 4)
+        self.assertNotEqual(self.payment.reference, "old-provider-transaction")
+        self.assertNotEqual(self.payment.metadata["external_id"], "OLD-ETG-REFERENCE")
+        retry_event = PaymentEvent.objects.get(
+            payment=self.payment,
+            previous_status=Payment.Status.FAILED,
+            current_status=Payment.Status.CREATED,
+        )
+        self.assertEqual(retry_event.provider_reference, "old-provider-transaction")
+        self.assertEqual(retry_event.safe_metadata["verification_result"], "retry_after_verified_failure")
+
     def test_currency_mismatch_is_rejected_before_provider_submission(self, get_provider):
         order = Order.objects.create(
             user=self.owner, currency="UGX",
