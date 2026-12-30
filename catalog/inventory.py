@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -127,9 +127,18 @@ class SellerInventoryView(APIView):
 
         except Product.DoesNotExist:
             return Response({"detail": "Product not found."}, status=404)
-        except Exception:
-            # A failed ledger write must roll back the stock balance too.
-            raise
+        except IntegrityError:
+            # A concurrent request may claim the same UUID on another product.
+            # The unique database constraint decides the winner; never apply twice.
+            existing = StockMovement.objects.filter(idempotency_key=key).first()
+            if existing and (
+                existing.actor_id == request.user.pk
+                and existing.product_id == product_id
+                and existing.quantity_delta == delta
+                and existing.reason == reason.strip()
+            ):
+                return Response(self._movement_payload(existing), status=200)
+            return Response({"detail": "This idempotency key has already been used."}, status=409)
         return Response(self._movement_payload(movement), status=201)
 
     @staticmethod
