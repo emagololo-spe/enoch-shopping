@@ -46,6 +46,13 @@
   <p class="muted">This is a platform-owned listing. Seller messaging is not available.</p>
 {% endif %}
 <div class="description"><strong>Product description</strong><br>{{ product.description|default:"The seller has not added a description yet." }}</div>
+<section class="description" aria-labelledby="verified-reviews-heading">
+<strong id="verified-reviews-heading">Verified customer reviews</strong>
+<p class="muted">{% if verified_review_count %}★ {{ verified_average_rating|floatformat:1 }} / 5 from {{ verified_review_count }} verified purchase{{ verified_review_count|pluralize }}{% else %}No verified customer reviews yet.{% endif %}</p>
+{% for review in verified_reviews %}
+<article class="seller" aria-label="Verified customer review"><strong>{{ review.title|default:"Customer review" }}</strong><p class="muted">★ {{ review.rating }} / 5 · {{ review.user.username|escape }} · {{ review.created_at|date:"j M Y" }}</p>{% if review.comment %}<p>{{ review.comment|linebreaksbr }}</p>{% endif %}<span class="eyebrow">Verified purchase</span></article>
+{% empty %}<p class="muted">Reviews will appear here after eligible customers submit feedback.</p>{% endfor %}
+</section>
 </div>
 </section>
 </main>
