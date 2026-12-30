@@ -1496,10 +1496,15 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    async function loadCustomerRefundTracking(orderNumber) {
+    async function loadCustomerRefundTracking(orderNumber, orderItems) {
         const container = document.getElementById("customerRefundTracking");
         if (!container) return;
         container.innerHTML = '<p class="loading">Loading refund history…</p>';
+        function safe(value) {
+            return String(value ?? "").replace(/[&<>"']/g, function (char) {
+                return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[char];
+            });
+        }
         try {
             const response = await fetch("/api/orders/refund-requests/", {
                 method: "GET",
@@ -1517,16 +1522,20 @@ document.addEventListener("DOMContentLoaded", function () {
             const matching = records.filter(function (refund) {
                 return String(refund.order_id) === String(orderNumber);
             });
-            if (!matching.length) {
-                container.innerHTML = '<p class="modal-note">No refund requests have been recorded for this order.</p>';
-                return;
-            }
-            function safe(value) {
-                return String(value ?? "").replace(/[&<>"']/g, function (char) {
-                    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[char];
-                });
-            }
-            container.innerHTML = matching.map(function (refund) {
+            const forms = (Array.isArray(orderItems) ? orderItems : []).map(function (item) {
+                return '<form class="customer-refund-form" data-order-item="' + safe(item.id) +
+                    '" style="padding:14px;margin:12px 0;border:1px solid #e7eaf2;border-radius:12px;">' +
+                    '<strong>Request a refund · ' + safe(item.product_name || item.name || "Order item") + '</strong>' +
+                    '<label style="display:block;margin-top:10px;">Amount (' + safe(orderCurrency) + ')' +
+                    '<input name="requested_amount" type="number" min="0.01" step="0.01" required ' +
+                    'style="display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #ccd2df;border-radius:8px;"></label>' +
+                    '<label style="display:block;margin-top:10px;">Reason (5–1,000 characters)' +
+                    '<textarea name="reason" minlength="5" maxlength="1000" required ' +
+                    'style="display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #ccd2df;border-radius:8px;"></textarea></label>' +
+                    '<button type="submit" style="margin-top:10px;padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;">Submit refund request</button>' +
+                    '</form>';
+            }).join("");
+            const history = matching.length ? matching.map(function (refund) {
                 const status = safe(refund.status || "pending").replace(/_/g, " ");
                 const events = Array.isArray(refund.events) ? refund.events : [];
                 const eventMarkup = events.map(function (event) {
@@ -1550,14 +1559,64 @@ document.addEventListener("DOMContentLoaded", function () {
                     '<p class="modal-note">Reason: ' + safe(refund.reason) + '</p>' + decision + providerMessage +
                     (eventMarkup ? '<details><summary>Refund history</summary><ul>' + eventMarkup + '</ul></details>' : "") +
                     '</section>';
-            }).join("");
+            }).join("") : '<p class="modal-note">No refund requests have been recorded for this order.</p>';
+            container.innerHTML = '<p class="modal-note">Submit a request for an item below. Eligibility and remaining refundable value are checked securely by ETG when you submit.</p>' +
+                forms + '<h3>Request history</h3>' + history;
         } catch (error) {
             container.innerHTML = '<p class="modal-note" role="alert">' +
-                String(error.message || "Refund history could not be loaded.").replace(/[&<>"]/g, function (char) {
-                    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[char];
-                }) + '</p>';
+                safe(error.message || "Refund history could not be loaded.") + '</p>';
         }
     }
+
+    const refundTracking = document.getElementById("customerRefundTracking");
+    if (refundTracking) {
+        refundTracking.addEventListener("submit", async function (event) {
+            const form = event.target.closest(".customer-refund-form");
+            if (!form) return;
+            event.preventDefault();
+            const amount = form.elements.requested_amount.value.trim();
+            const reason = form.elements.reason.value.trim();
+            if (!amount || Number(amount) <= 0 || reason.length < 5 || reason.length > 1000) {
+                window.alert("Enter a positive refund amount and a reason of 5–1,000 characters.");
+                return;
+            }
+            const button = form.querySelector("button[type=submit]");
+            button.disabled = true;
+            button.textContent = "Submitting…";
+            const csrfMatch = document.cookie.match(/(?:^|;\\s*)csrftoken=([^;]+)/);
+            const csrfToken = csrfMatch ? decodeURIComponent(csrfMatch[1]) : "";
+            try {
+                const response = await fetch("/api/orders/refund-requests/", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                        "X-CSRFToken": csrfToken
+                    },
+                    body: JSON.stringify({
+                        order_item: Number(form.dataset.orderItem),
+                        requested_amount: amount,
+                        reason: reason
+                    })
+                });
+                const payload = await response.json().catch(function () { return {}; });
+                if (!response.ok) {
+                    const detail = payload.detail || payload.requested_amount || payload.reason ||
+                        "The refund request could not be submitted. Check the order's eligibility and remaining refundable amount.";
+                    throw new Error(Array.isArray(detail) ? detail.join(" ") : String(detail));
+                }
+                await loadCustomerRefundTracking(orderId, currentOrderItems);
+                window.alert("Your refund request has been submitted. You can follow its progress here.");
+            } catch (error) {
+                button.disabled = false;
+                button.textContent = "Submit refund request";
+                window.alert(error.message || "Refund request failed.");
+            }
+        });
+    }
+
+    let currentOrderItems = [];
 
     /*
      * Called by your API integration after the backend
@@ -1578,6 +1637,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const shipment = order.shipment_summary || null;
         const status = shipment?.status || order.status || "Processing";
         const items = Array.isArray(order.items) ? order.items : [];
+        currentOrderItems = items;
 
         setText("orderNumber", "Order #" + orderNumber);
         setText("orderStatus", String(status).replace(/_/g, " "));
@@ -1619,7 +1679,7 @@ document.addEventListener("DOMContentLoaded", function () {
         renderItems(items);
         renderDeliveryLegs(order.delivery_legs);
         updateTimeline(status);
-        loadCustomerRefundTracking(order.id ?? orderNumber);
+        loadCustomerRefundTracking(order.id ?? orderNumber, items);
 
         const trackingNumber = shipment?.tracking_number || "";
         setText("shipmentTrackingNumber", trackingNumber
