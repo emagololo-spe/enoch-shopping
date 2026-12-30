@@ -407,6 +407,42 @@ class CustomerRefundRequestTests(APITestCase):
         refund = RefundRequest.objects.get(pk=created.data["id"])
         self.assertEqual(refund.status, RefundRequest.Status.PENDING)
 
+    def test_customer_is_notified_when_finance_approves_refund(self):
+        from notifications.models import Notification
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve", "review_note": "Evidence checked; awaiting provider refund."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        notice = Notification.objects.get(user=self.customer, related_type="refund_request", related_id=created.data["id"])
+        self.assertIn("approved", notice.title.lower())
+        self.assertIn("awaiting provider refund", notice.message.lower())
+
+    def test_customer_is_notified_when_finance_rejects_refund(self):
+        from notifications.models import Notification
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "reject", "review_note": "The supplied evidence does not support this claim."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        notice = Notification.objects.get(user=self.customer, related_type="refund_request", related_id=created.data["id"])
+        self.assertIn("declined", notice.title.lower())
+        self.assertIn("does not support this claim", notice.message)
+
     def test_staff_approval_does_not_mark_refund_as_paid(self):
         created = self.client.post(
             reverse("refund-requests-list"),
