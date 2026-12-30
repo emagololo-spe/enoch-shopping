@@ -259,6 +259,7 @@ class SellerInventoryAdjustmentTests(APITestCase):
         self.assertEqual(movement.quantity_delta, 50)
         self.assertEqual(movement.actor, self.user)
         from django.urls import reverse
+        self.client.force_login(self._shopping_supervisor())
         page = self.client.get(reverse("storefront:staff_inventory_approval_center"))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Recent approval history")
