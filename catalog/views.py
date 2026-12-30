@@ -1,7 +1,7 @@
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Avg, Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -29,6 +29,9 @@ class ProductViewSet(viewsets.ModelViewSet):
     # Confirm "active" is an actual value in your Product status choices.
     queryset = Product.objects.select_related(
         "seller", "category"
+    ).annotate(
+        review_count=Count("reviews", filter=Q(reviews__verified_purchase=True), distinct=True),
+        average_rating=Avg("reviews__rating", filter=Q(reviews__verified_purchase=True)),
     ).prefetch_related(
         Prefetch("images", queryset=ProductImage.objects.filter(is_primary=True).only("id", "product_id"))
     ).filter(status="active")
@@ -64,7 +67,10 @@ class ProductViewSet(viewsets.ModelViewSet):
             and self.request.query_params.get("include_inactive") == "1"
             and has_division_access(self.request.user, "shopping", "viewer")
         ):
-            qs = Product.objects.select_related("seller", "category").prefetch_related(
+            qs = Product.objects.select_related("seller", "category").annotate(
+                review_count=Count("reviews", filter=Q(reviews__verified_purchase=True), distinct=True),
+                average_rating=Avg("reviews__rating", filter=Q(reviews__verified_purchase=True)),
+            ).prefetch_related(
                 Prefetch("images", queryset=ProductImage.objects.filter(is_primary=True).only("id", "product_id"))
             ).all()
 
