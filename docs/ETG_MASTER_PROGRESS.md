@@ -4692,3 +4692,12 @@ reconciliation and owner approval are complete.
 - Seller product creation through the API remains draft-only; seller-controlled status, commission rate and agreement fields remain read-only. Seller verification is required for seller catalogue writes.
 - Added regression tests in `catalog/test_seller_publication_admin_gate.py` for Group Owner-only agreement actions and the two publication gates.
 - This is an admin publication safeguard and test coverage; independent legal/document verification of uploaded agreement evidence and a dedicated product review workflow remain future work. No production deployment, migration, provider activation or money movement was performed. CI must pass on the current branch head before these changes are considered verified.
+
+
+## Seller verification and suspension authority (2026-12-30)
+- Seller status remains read-only in the public seller API; applicants cannot self-verify or self-reinstate.
+- Seller status is now read-only for Shopping supervisors in Django admin. Only the Group Owner can verify, suspend or reinstate a seller.
+- Group Owner status changes create a Django admin change-log entry recording the previous and new status. This is an application audit trail, not a tamper-proof external ledger.
+- Added `sellers/test_status_governance.py` covering supervisor read-only access, Group Owner verification and audit logging, and attempted non-owner bypass.
+- Current lifecycle remains intentionally conservative: sellers can submit a profile and see their status, while verification/suspension/reinstatement is Group Owner-controlled. A structured seller evidence checklist, documented reason/appeal workflow, independent reviewer assignment and seller-facing decision notices remain to be built.
+- No production deployment, migration or payment activation was performed. Latest branch CI must pass before this work is considered verified.
