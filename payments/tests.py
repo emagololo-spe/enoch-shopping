@@ -443,6 +443,29 @@ class PaymentSecurityTests(APITestCase):
             payment=payment, event_type=PaymentEvent.EventType.SUCCEEDED,
         ).count(), 1)
 
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
+    @patch("stripe.Webhook.construct_event", side_effect=ValueError("signature mismatch"))
+    def test_stripe_webhook_rejects_invalid_signature_without_changing_payment(self, construct_event):
+        self.order.payment_method = "card"
+        self.order.save(update_fields=["payment_method", "updated_at"])
+        payment = Payment.objects.create(
+            order=self.order, user=self.user, provider="card",
+            reference="pi_invalid_signature", amount=Decimal("50000.00"),
+            currency="UGX", status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-STRIPE-ORDER-4"},
+        )
+        response = self.client.post(
+            "/api/payments/webhooks/stripe/", data=b"{}",
+            content_type="application/json", HTTP_STRIPE_SIGNATURE="t=123,v1=invalid",
+        )
+        self.assertEqual(response.status_code, 400)
+        payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(self.order.status, Order.Status.PENDING)
+        construct_event.assert_called_once()
+
+
     @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": ""}, clear=False)
     def test_stripe_webhook_fails_closed_without_webhook_secret(self):
         response = self.client.post(
