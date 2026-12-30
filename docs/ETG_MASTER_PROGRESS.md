@@ -4759,3 +4759,13 @@ reconciliation and owner approval are complete.
 - Added tests for search filtering and input-length bounding.
 - Review centre remains read-only. It does not itself verify, suspend or reinstate sellers; the audited Group Owner API workflow remains the decision authority.
 - Latest CI must verify the current branch head before this work is considered tested.
+
+
+## Private seller case files — 2026-12-30
+
+- Added a Group Owner-only seller case detail page at `/business-os/seller-reviews/<seller_id>/`.
+- The case file brings together the seller profile, complete verification/suspension decision history, four-part verification checklist, evidence reference, appeal narratives, reviewer/decision notes and append-only appeal timeline.
+- The Seller Review Centre now links to the private case file from seller and appeal rows. Shopping viewers continue to see only the permitted summary queues; the case detail page returns 403 unless the actor is the Group Owner.
+- The case file is read-only. Existing audited seller verification, suspension and appeal APIs remain the only decision path. No new permission to approve, suspend or reinstate was introduced.
+- Added access and timeline tests in `storefront/test_staff_seller_case_detail.py`.
+- Evidence references remain pointers only; no identity-document upload, malware scanning or secure evidence vault is implemented. Exact-head CI must pass before this change is treated as verified.
