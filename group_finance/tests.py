@@ -1300,6 +1300,37 @@ class FinanceSellerPayoutWorkflowTests(APITestCase):
         self.payout.refresh_from_db()
         self.assertEqual(self.payout.status, "processing")
 
+    def test_malformed_seller_settlement_references_cannot_mark_payout_paid(self):
+        self.client.force_authenticate(self.reviewer)
+        reviewed = self.client.post(
+            f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/review/",
+            {"decision": "approve"}, format="json",
+        )
+        self.assertEqual(reviewed.status_code, 200, reviewed.data)
+        self.client.force_authenticate(self.settler)
+        endpoint = f"/api/admin/group-finance/seller-payouts/{self.payout.pk}/settle/"
+        malformed = (
+            {"provider_reference": [], "evidence_reference": "STATEMENT-1",
+             "refund_reconciliation_reference": "REFUND-CHECK-1"},
+            {"provider_reference": "BANK-1", "evidence_reference": None,
+             "refund_reconciliation_reference": "REFUND-CHECK-1"},
+            {"provider_reference": "BANK-1", "evidence_reference": "STATEMENT-1",
+             "refund_reconciliation_reference": ["not", "text"]},
+        )
+        for payload in malformed:
+            with self.subTest(payload=payload):
+                response = self.client.post(endpoint, payload, format="json")
+                self.assertEqual(response.status_code, 400, response.data)
+                self.payout.refresh_from_db()
+                self.assertEqual(self.payout.status, "processing")
+                self.assertEqual(self.payout.provider_reference, "")
+                self.assertEqual(self.payout.settlement_evidence_reference, "")
+                self.assertIsNone(self.payout.settled_by)
+                self.assertFalse(FinanceAuditEvent.objects.filter(
+                    entity_type="seller_payout", object_id=self.payout.pk,
+                    action="provider_payment_confirmed",
+                ).exists())
+
     def test_failed_ledger_reconciliation_rolls_back_paid_status_and_evidence(self):
         self.client.force_authenticate(self.reviewer)
         reviewed = self.client.post(
