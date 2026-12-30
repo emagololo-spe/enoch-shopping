@@ -11,11 +11,16 @@ from .forms import SupportTicketForm, TicketReplyForm
 from .models import SupportTicket, TicketReply
 from .sla import ticket_response_sla, privacy_review_overdue
 from .customer_notifications import notify_ticket_customer, notify_ticket_assignee
+from users.access_control import has_division_access
+
+
+def _has_customer_care_access(user, minimum_role="staff"):
+    return has_division_access(user, "customer-care", minimum_role)
 
 
 def _ticket_queryset(user):
     qs = SupportTicket.objects.select_related("requester", "assigned_to").prefetch_related("replies__author")
-    return qs if user.is_staff else qs.filter(requester=user)
+    return qs if _has_customer_care_access(user, "viewer") else qs.filter(requester=user)
 
 
 @login_required
@@ -82,7 +87,7 @@ def ticket_detail(request, ticket_id):
 
 
 @login_required
-@user_passes_test(lambda user: user.is_staff)
+@user_passes_test(lambda user: _has_customer_care_access(user, "staff"))
 @require_POST
 def ticket_update_status(request, ticket_id):
     ticket = get_object_or_404(SupportTicket, pk=ticket_id)
@@ -134,7 +139,7 @@ def staff_customer_care_dashboard(request):
     from django.core.exceptions import PermissionDenied
     from users.models import CustomerDataRightsRequest
 
-    if not request.user.is_staff:
+    if not _has_customer_care_access(request.user, "staff"):
         raise PermissionDenied
     now = timezone.now()
     cutoff = now - timedelta(days=7)
@@ -321,7 +326,7 @@ def staff_customer_care_dashboard(request):
 @require_POST
 def staff_assign_ticket_to_me(request, ticket_id):
     from django.core.exceptions import PermissionDenied
-    if not request.user.is_staff:
+    if not _has_customer_care_access(request.user, "staff"):
         raise PermissionDenied
     ticket = get_object_or_404(SupportTicket, pk=ticket_id)
     previous_assignee = ticket.assigned_to_id
@@ -342,7 +347,7 @@ def staff_assign_ticket_to_me(request, ticket_id):
 def staff_assign_privacy_request_to_me(request, request_id):
     from django.core.exceptions import PermissionDenied
     from users.models import CustomerDataRightsRequest, CustomerDataRightsEvent
-    if not request.user.is_staff:
+    if not _has_customer_care_access(request.user, "staff"):
         raise PermissionDenied
     with transaction.atomic():
         item = get_object_or_404(CustomerDataRightsRequest.objects.select_for_update(), pk=request_id)
@@ -370,7 +375,7 @@ def staff_assign_privacy_request_to_me(request, request_id):
 def staff_escalate_ticket(request, ticket_id):
     """Escalate an overdue active ticket and retain an admin audit entry."""
     from django.core.exceptions import PermissionDenied
-    if not request.user.is_staff:
+    if not _has_customer_care_access(request.user, "staff"):
         raise PermissionDenied
     ticket = get_object_or_404(SupportTicket, pk=ticket_id)
     if ticket.status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED):
@@ -401,7 +406,7 @@ def staff_escalate_privacy_request(request, request_id):
     from django.contrib.auth import get_user_model
     from users.models import CustomerDataRightsRequest, CustomerDataRightsEvent
     from notifications.models import Notification
-    if not request.user.is_staff:
+    if not _has_customer_care_access(request.user, "supervisor"):
         raise PermissionDenied
     User = get_user_model()
     supervisor = get_object_or_404(User, pk=request.POST.get("supervisor_id"), is_staff=True, is_active=True)
@@ -447,7 +452,7 @@ def staff_supervisor_control_centre(request):
     from django.db.models import Count, Q
     from users.models import CustomerDataRightsRequest
 
-    if not request.user.is_staff:
+    if not _has_customer_care_access(request.user, "supervisor"):
         raise PermissionDenied
 
     User = get_user_model()
@@ -533,7 +538,7 @@ def staff_supervisor_reassign_ticket(request, ticket_id):
     from django.db import transaction
     from notifications.models import Notification
 
-    if not request.user.is_staff:
+    if not _has_customer_care_access(request.user, "supervisor"):
         raise PermissionDenied
     User = get_user_model()
     assignee = get_object_or_404(User, pk=request.POST.get("assignee_id"), is_staff=True, is_active=True)
@@ -574,7 +579,7 @@ def staff_supervisor_reassign_privacy(request, request_id):
     from notifications.models import Notification
     from users.models import CustomerDataRightsRequest, CustomerDataRightsEvent
 
-    if not request.user.is_staff:
+    if not _has_customer_care_access(request.user, "supervisor"):
         raise PermissionDenied
     User = get_user_model()
     assignee = get_object_or_404(User, pk=request.POST.get("assignee_id"), is_staff=True, is_active=True)
