@@ -61,7 +61,7 @@ class SellerCaseReviewServiceTests(TestCase):
 
     def test_assignment_notifies_investigator(self):
         assign_seller_case_review(self.owner, self.seller.pk, self.reviewer.pk)
-        notification = Notification.objects.get(user=self.reviewer, kind="seller_case_review")
+        notification = Notification.objects.get(user=self.reviewer, related_type="seller_case_review")
         self.assertIn("assigned", notification.title.lower())
 
     def test_submission_notifies_group_owner(self):
@@ -69,7 +69,7 @@ class SellerCaseReviewServiceTests(TestCase):
         submit_seller_case_findings(
             self.reviewer, self.seller.pk, "Reviewed the supplied information.", "reassess"
         )
-        notification = Notification.objects.get(user=self.owner, kind="seller_case_review")
+        notification = Notification.objects.get(user=self.owner, related_type="seller_case_review")
         self.assertIn("submitted", notification.title.lower())
 
     def test_assignment_for_unknown_seller_returns_validation_error(self):
