@@ -719,6 +719,42 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.client.force_authenticate(self.customer)
         self.assertEqual(self.submit().status_code, 400)
 
+    def test_unscoped_admin_cannot_collect_or_receive_returns(self):
+        from django.contrib.auth import get_user_model
+        self.assertEqual(self.submit().status_code, 201)
+        return_request = self.ReturnRequest.objects.get(order=self.order)
+        unscoped = get_user_model().objects.create_user(
+            username="return-unscoped-admin",
+            email="return-unscoped-admin@example.test",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.client.force_authenticate(unscoped)
+        collected = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/mark-collected/",
+            {"staff_note": "Collected from customer at agreed location."},
+            format="json",
+        )
+        self.assertEqual(collected.status_code, 403)
+        return_request.refresh_from_db()
+        self.assertEqual(return_request.status, self.ReturnRequest.Status.REQUESTED)
+        self.client.force_authenticate(self.staff)
+        approved = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/review/",
+            {"decision": "approve", "staff_note": "Approved for collection."},
+            format="json",
+        )
+        self.assertEqual(approved.status_code, 200, approved.data)
+        self.client.force_authenticate(unscoped)
+        received = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/mark-received/",
+            {"inspection_note": "Package inspected and condition recorded."},
+            format="json",
+        )
+        self.assertEqual(received.status_code, 403)
+        return_request.refresh_from_db()
+        self.assertEqual(return_request.status, self.ReturnRequest.Status.APPROVED)
+
     def test_unscoped_staff_cannot_make_return_decisions(self):
         from django.contrib.auth import get_user_model
         self.assertEqual(self.submit().status_code, 201)
