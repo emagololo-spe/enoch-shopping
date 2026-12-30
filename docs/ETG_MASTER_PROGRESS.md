@@ -4683,3 +4683,12 @@ reconciliation and owner approval are complete.
 - New tests in `catalog/test_verified_seller_catalogue_gate.py` cover pending/suspended denial, verified seller draft submission, and cross-seller edit isolation.
 - Seller-submitted products remain drafts; this change does not grant sellers publication or activation authority. Product activation and commission-agreement enforcement remain separate staff/governance controls to audit.
 - No production deployment, migration, payment activation or money movement was performed. CI must pass on the latest branch head before this change is considered verified.
+
+
+## Seller commission agreement and product publication controls (2026-12-30)
+- Seller profile administration is now scoped: Shopping viewers can view, Shopping supervisors can manage seller profiles, and only the Group Owner can delete profiles.
+- Commission agreement approval/revocation actions are visible and executable only by the Group Owner. Approval requires a recorded agreement reference; non-owner staff cannot use these actions.
+- Product administration is now scoped to Shopping roles. A seller-owned product can be saved as ACTIVE only when its seller is verified and the Group Owner-approved commission agreement has a non-empty reference. Platform-owned products are not subject to seller commission agreement checks.
+- Seller product creation through the API remains draft-only; seller-controlled status, commission rate and agreement fields remain read-only. Seller verification is required for seller catalogue writes.
+- Added regression tests in `catalog/test_seller_publication_admin_gate.py` for Group Owner-only agreement actions and the two publication gates.
+- This is an admin publication safeguard and test coverage; independent legal/document verification of uploaded agreement evidence and a dedicated product review workflow remain future work. No production deployment, migration, provider activation or money movement was performed. CI must pass on the current branch head before these changes are considered verified.
