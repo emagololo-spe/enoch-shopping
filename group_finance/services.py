@@ -67,6 +67,8 @@ def settle_expense(expense_id, actor, payment_reference, evidence_reference):
         raise ValidationError("Only approved expenses can be marked paid.")
     if expense.reviewed_by_id == actor.pk:
         raise ValidationError("The expense reviewer cannot settle the same expense.")
+    if not isinstance(payment_reference, str) or not isinstance(evidence_reference, str):
+        raise ValidationError("Payment and evidence references must be plain text.")
     payment_reference = payment_reference.strip()
     evidence_reference = evidence_reference.strip()
     if not payment_reference or not evidence_reference:
