@@ -37,7 +37,7 @@ def search_public_catalogue(query, limit=8):
     from catalog.models import Product
     from sellers.models import SellerProfile
 
-    cleaned = re.sub(r"\\s+", " ", str(query or "")).strip()
+    cleaned = re.sub(r"\s+", " ", str(query or "")).strip()
     if not 2 <= len(cleaned) <= 120:
         raise ValueError("Search query must contain 2–120 characters.")
 
@@ -68,7 +68,7 @@ def search_public_catalogue(query, limit=8):
         {
             "id": product.pk,
             "name": product.name,
-            "description": re.sub(r"\\s+", " ", product.description or "").strip()[:240],
+            "description": re.sub(r"\s+", " ", product.description or "").strip()[:240],
             "category": product.category.name,
             "price": str(product.price),
             "currency": product.currency,
