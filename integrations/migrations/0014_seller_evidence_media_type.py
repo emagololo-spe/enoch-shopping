@@ -3,7 +3,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("integrations", "0013_general_media_quarantine"),
+        ("integrations", "0023_integration_health_monitoring"),
     ]
 
     operations = [
