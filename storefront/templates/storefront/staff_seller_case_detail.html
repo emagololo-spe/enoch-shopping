@@ -53,6 +53,54 @@
     </form>
     <div class="border-top mt-3 pt-2"><strong class="small">Assignment and submission history</strong>{% for event in review_events %}<p class="small text-secondary mb-1">{{ event.created_at|date:"Y-m-d H:i" }} · {{ event.actor.get_username }} · {{ event.get_event_type_display }} · Investigator: {{ event.reviewer.get_username }}{% if event.note %} · {{ event.note }}{% endif %}{% if event.findings_snapshot %}<br>Findings: {{ event.findings_snapshot }} · Recommendation: {{ event.recommendation_snapshot }}{% endif %}</p>{% empty %}<p class="small text-secondary mb-0">No investigation activity recorded.</p>{% endfor %}</div>
   </div></section>
+  <section class="card border-primary mt-4"><div class="card-body">
+    <h2 class="h5 fw-bold">Group Owner final decision centre</h2>
+    <p class="small text-secondary">Only the Group Owner can submit these decisions. Each decision requires a written reason and creates an audit event. Investigator recommendations are advisory.</p>
+    {% if seller.status == "pending" %}
+      <form method="post" action="{% url 'storefront:staff_seller_case_decision' seller.pk %}" class="border rounded p-3 mb-3">
+        {% csrf_token %}<input type="hidden" name="action" value="verify">
+        <h3 class="h6">Verify seller application</h3>
+        <div class="row g-2 mb-2">
+          {% for key,label in "identity_checked:Identity|business_checked:Business|contact_checked:Contact|location_checked:Location".split:"|" %}
+            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="{{ key }}" required> {{ label }}</label></div>
+          {% endfor %}
+        </div>
+        <label class="form-label">Decision reason</label><textarea class="form-control mb-2" name="reason" maxlength="1000" required></textarea>
+        <label class="form-label">Evidence reference (not a secret)</label><input class="form-control mb-2" name="evidence_reference" maxlength="180" required>
+        <button class="btn btn-success" type="submit">Verify seller</button>
+      </form>
+    {% elif seller.status == "verified" %}
+      <form method="post" action="{% url 'storefront:staff_seller_case_decision' seller.pk %}" class="border rounded p-3 mb-3">
+        {% csrf_token %}<input type="hidden" name="action" value="suspend">
+        <h3 class="h6">Suspend verified seller</h3>
+        <label class="form-label">Suspension reason</label><textarea class="form-control mb-2" name="reason" maxlength="1000" required></textarea>
+        <label class="form-label">Evidence reference</label><input class="form-control mb-2" name="evidence_reference" maxlength="180" required>
+        <button class="btn btn-outline-danger" type="submit">Suspend seller</button>
+      </form>
+    {% endif %}
+    {% for appeal in appeals %}
+      {% if appeal.status == "submitted" or appeal.status == "in_review" %}
+        <form method="post" action="{% url 'storefront:staff_seller_case_decision' seller.pk %}" class="border rounded p-3 mb-3">
+          {% csrf_token %}<input type="hidden" name="action" value="appeal"><input type="hidden" name="appeal_id" value="{{ appeal.pk }}">
+          <h3 class="h6">Decide appeal #{{ appeal.pk }}</h3>
+          <label class="form-label">Decision</label>
+          <select class="form-select mb-2" name="outcome" required>
+            <option value="in_review">Keep in review</option><option value="upheld">Uphold original decision</option><option value="reinstated">Reinstate seller</option><option value="closed">Close appeal</option>
+          </select>
+          <label class="form-label">Written findings / decision reason</label><textarea class="form-control mb-2" name="reason" maxlength="1000" required></textarea>
+          <div class="small fw-semibold mb-1">Fresh checks (required only for reinstatement)</div>
+          <div class="row g-2 mb-2">
+            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="identity_checked"> Identity</label></div>
+            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="business_checked"> Business</label></div>
+            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="contact_checked"> Contact</label></div>
+            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="location_checked"> Location</label></div>
+          </div>
+          <label class="form-label">Fresh verification evidence reference (required for reinstatement)</label><input class="form-control mb-2" name="evidence_reference" maxlength="180">
+          <button class="btn btn-primary" type="submit">Record appeal decision</button>
+        </form>
+      {% endif %}
+    {% endfor %}
+  </div></section>
   <p class="small text-secondary mt-3">Seller status and appeal decisions remain exclusively in the audited Group Owner workflow. Investigator recommendations are not final decisions. Evidence references are not uploaded documents.</p>
 </div>
 {% endblock %}
