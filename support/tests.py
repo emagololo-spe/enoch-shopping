@@ -492,6 +492,23 @@ class StaffCustomerCareDashboardTests(TestCase):
         self.assertEqual(response.context["metrics"]["overdue_sla_tickets"], 1)
         self.assertContains(response, "Overdue")
 
+    def test_staff_response_stops_first_response_sla_clock(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from .sla import ticket_response_sla
+
+        self.ticket.created_at = timezone.now() - timedelta(days=5)
+        self.ticket.save(update_fields=("created_at",))
+        self.assertTrue(ticket_response_sla(self.ticket)["overdue"])
+        TicketReply.objects.create(
+            ticket=self.ticket, author=self.agent,
+            body="We are reviewing your request.",
+        )
+        result = ticket_response_sla(self.ticket)
+        self.assertTrue(result["responded"])
+        self.assertFalse(result["overdue"])
+        self.assertIsNotNone(result["first_response_at"])
+
     def test_staff_can_escalate_only_overdue_active_ticket_with_audit_history(self):
         from datetime import timedelta
         from django.contrib.admin.models import LogEntry
