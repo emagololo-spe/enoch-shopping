@@ -971,6 +971,7 @@ def staff_inventory_approval_center(request):
     """Shopping-supervisor-only review UI for exceptional seller stock changes."""
     from users.access_control import has_division_access
     from catalog.models import InventoryAdjustmentRequest, InventoryCountSubmission
+    from shipping.models import ReturnRequest, ReturnStockDisposition
 
     if not has_division_access(request.user, "shopping", "supervisor"):
         raise PermissionDenied("Shopping supervisor access is required.")
@@ -991,6 +992,17 @@ def staff_inventory_approval_center(request):
     ).select_related("product", "actor", "reviewed_by", "product__seller").order_by(
         "-reviewed_at", "-pk"
     )[:50]
+    pending_return_dispositions = ReturnRequest.objects.filter(
+        status=ReturnRequest.Status.RECEIVED,
+        order_item__isnull=False,
+        received_by__isnull=False,
+        stock_disposition__isnull=True,
+    ).select_related("order_item__product", "user", "received_by", "reviewed_by").order_by(
+        "received_at", "pk"
+    )[:100]
+    reviewed_return_dispositions = ReturnStockDisposition.objects.select_related(
+        "return_request", "return_request__order_item__product", "inspected_by", "reviewed_by"
+    ).order_by("-created_at", "-pk")[:50]
 
     return render(request, "storefront/inventory_approval_center.html", {
         "site_name": "Inventory Approval Centre",
@@ -1000,6 +1012,9 @@ def staff_inventory_approval_center(request):
         "pending_counts": pending_counts,
         "pending_count_total": len(pending_counts),
         "reviewed_counts": reviewed_counts,
+        "pending_return_dispositions": pending_return_dispositions,
+        "pending_return_disposition_count": len(pending_return_dispositions),
+        "reviewed_return_dispositions": reviewed_return_dispositions,
     })
 
 
