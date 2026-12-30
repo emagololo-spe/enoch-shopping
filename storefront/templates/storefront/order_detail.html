@@ -1074,6 +1074,12 @@
                             <p id="shipmentStatus" style="margin:6px 0;color:#667085;font-size:12px;">Shipment status pending.</p>
                             <p id="shipmentEta" style="margin:0;color:#667085;font-size:12px;"></p>
                             <p id="shipmentLastUpdate" style="margin:6px 0 0;color:#667085;font-size:12px;"></p>
+                            <div style="margin-top:14px;padding-top:12px;border-top:1px solid #e7eaf2;">
+                                <strong style="display:block;font-size:12px;color:#172033;">Delivery event history</strong>
+                                <div id="shipmentEventHistory" aria-live="polite" style="margin-top:8px;">
+                                    <p style="margin:0;color:#667085;font-size:11px;">Shipment events will appear here when recorded.</p>
+                                </div>
+                            </div>
                         </div>
                     </article>
 
@@ -1699,6 +1705,23 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let currentOrderItems = [];
 
+    function renderShipmentEventHistory(events) {
+        const container = document.getElementById("shipmentEventHistory");
+        if (!container) return;
+        if (!Array.isArray(events) || events.length === 0) {
+            container.innerHTML = '<p style="margin:0;color:#667085;font-size:11px;">No delivery events have been recorded yet.</p>';
+            return;
+        }
+        container.innerHTML = events.slice(-10).map(function (event) {
+            const label = escapeHtml(event.status_display || event.event_type || "Shipment update");
+            const when = escapeHtml(formatDate(event.timestamp));
+            return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #edf0f5;">' +
+                '<span aria-hidden="true" style="width:8px;height:8px;flex:0 0 8px;margin-top:5px;border-radius:50%;background:#4f46e5;"></span>' +
+                '<div><strong style="display:block;font-size:11px;color:#344054;">' + label + '</strong>' +
+                '<span style="font-size:10px;color:#667085;">' + when + '</span></div></div>';
+        }).join("");
+    }
+
     /*
      * Called by your API integration after the backend
      * returns the authenticated customer's order data.
@@ -1774,6 +1797,7 @@ document.addEventListener("DOMContentLoaded", function () {
             ? "Latest update: " + shipment.last_event_title +
               (shipment.last_event_at ? " · " + formatDate(shipment.last_event_at) : "")
             : "Shipment updates will appear here when recorded.");
+        renderShipmentEventHistory(shipment?.events || []);
     };
 
     const printButton = document.getElementById("printOrderButton");
