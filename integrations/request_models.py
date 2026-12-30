@@ -71,3 +71,36 @@ class IntegrationRequestEvent(models.Model):
 
     def __str__(self):
         return f"{self.request_id}: {self.action}"
+
+
+class IntegrationRequestReview(models.Model):
+    """Independent, scoped security or Finance review of an integration request."""
+    class ReviewType(models.TextChoices):
+        SECURITY = "security", "Security review"
+        FINANCE_COMPLIANCE = "finance_compliance", "Finance and compliance review"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        CHANGES_REQUESTED = "changes_requested", "Changes requested"
+        REJECTED = "rejected", "Rejected"
+
+    request = models.ForeignKey(IntegrationRequest, on_delete=models.PROTECT, related_name="reviews")
+    review_type = models.CharField(max_length=24, choices=ReviewType.choices)
+    reviewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="etg_integration_reviews")
+    assigned_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="etg_integration_review_assignments")
+    status = models.CharField(max_length=24, choices=Status.choices, default=Status.PENDING)
+    note = models.CharField(max_length=1500, blank=True)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("review_type", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("request", "review_type"), name="etg_req_review_type_uniq"),
+        ]
+        indexes = [models.Index(fields=("reviewer", "status"), name="etg_req_reviewer_status_idx")]
+
+    def __str__(self):
+        return f"{self.request_id}: {self.review_type} ({self.status})"
