@@ -1319,6 +1319,15 @@ class SellerDashboardTests(TestCase):
         self.assertContains(response, "100000.00")
         self.assertNotContains(response, "Other Dashboard Store")
 
+    def test_seller_fulfilment_workspace_has_paginated_queue_controls(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(reverse("storefront:seller_fulfilments"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "loadOlderFulfilments")
+        self.assertContains(response, "Load older items")
+        self.assertContains(response, "target.origin!==window.location.origin")
+        self.assertNotContains(response, "Enock Technologies Group")
+
     def test_dashboard_requires_verified_seller(self):
         self.seller.status = "pending"
         self.seller.save(update_fields=["status", "updated_at"])
