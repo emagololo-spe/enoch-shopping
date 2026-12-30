@@ -1104,6 +1104,20 @@
                         </div>
                     </article>
 
+                    <!-- Customer return tracking -->
+                    <article class="order-card" id="customerReturnCard">
+                        <div class="order-card-title">
+                            <div>
+                                <div class="order-eyebrow">BUYER PROTECTION</div>
+                                <h2>Return requests</h2>
+                            </div>
+                        </div>
+                        <p class="modal-note">Follow collection, inspection and stock-condition decisions. A completed inspection does not itself confirm a refund; Finance handles refunds separately.</p>
+                        <div id="customerReturnTracking" aria-live="polite">
+                            <p class="loading">Loading return history…</p>
+                        </div>
+                    </article>
+
                     <!-- Customer refund tracking -->
                     <article class="order-card" id="customerRefundCard">
                         <div class="order-card-title">
@@ -1566,6 +1580,62 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    async function loadCustomerReturnTracking(orderNumber) {
+        const container = document.getElementById("customerReturnTracking");
+        if (!container) return;
+        function safe(value) {
+            return String(value ?? "").replace(/[&<>"']/g, function (char) {
+                return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[char];
+            });
+        }
+        try {
+            const response = await fetch("/api/shipping/returns/", {
+                method: "GET",
+                credentials: "same-origin",
+                headers: { "Accept": "application/json" }
+            });
+            if (!response.ok) {
+                if (response.status === 401 || response.status === 403) {
+                    throw new Error("Sign in with the purchasing account to view return history.");
+                }
+                throw new Error("Return history is temporarily unavailable.");
+            }
+            const payload = await response.json();
+            const records = Array.isArray(payload) ? payload : (payload.results || []);
+            const matching = records.filter(function (item) {
+                return String(item.order) === String(orderNumber);
+            });
+            if (!matching.length) {
+                container.innerHTML = '<p class="modal-note">No return requests have been recorded for this order.</p>';
+                return;
+            }
+            container.innerHTML = matching.map(function (item) {
+                const status = safe(item.status || "requested").replace(/_/g, " ");
+                const events = Array.isArray(item.events) ? item.events : [];
+                const timeline = events.map(function (event) {
+                    const label = safe(event.action || event.to_status || "Update").replace(/_/g, " ");
+                    return '<li><strong>' + label + '</strong><small> · ' + safe(event.created_at || "") + '</small></li>';
+                }).join("");
+                const disposition = item.stock_disposition
+                    ? '<p class="modal-note"><strong>Inspection outcome:</strong> ' +
+                        safe(item.stock_disposition.decision_display || item.stock_disposition.decision) +
+                        ' · Quantity: ' + safe(item.stock_disposition.quantity) + '</p>'
+                    : "";
+                return '<section class="order-list-card" style="padding:14px;margin:12px 0;border:1px solid #e7eaf2;border-radius:12px;">' +
+                    '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><strong>Return #' +
+                    safe(item.id) + '</strong><span>' + status + '</span></div>' +
+                    '<p class="modal-note">Reason: ' + safe(item.reason || "Not supplied") + '</p>' +
+                    disposition +
+                    (timeline ? '<details><summary>Return history</summary><ul>' + timeline + '</ul></details>' : "") +
+                    '<p class="modal-note">Refund decisions and provider-confirmed transfers are tracked separately.</p>' +
+                    '</section>';
+            }).join("");
+        } catch (error) {
+            container.innerHTML = '<p class="modal-note" role="alert">' +
+                safe(error.message || "Return history could not be loaded.") + '</p>';
+        }
+    }
+
     async function loadCustomerRefundTracking(orderNumber, orderItems) {
         const container = document.getElementById("customerRefundTracking");
         if (!container) return;
@@ -1818,6 +1888,7 @@ document.addEventListener("DOMContentLoaded", function () {
         renderItems(items);
         renderDeliveryLegs(order.delivery_legs);
         updateTimeline(status);
+        loadCustomerReturnTracking(order.id ?? orderNumber);
         loadCustomerRefundTracking(order.id ?? orderNumber, items);
 
         const trackingNumber = shipment?.tracking_number || "";
