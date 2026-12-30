@@ -1,7 +1,7 @@
 from django.db import transaction
 from django.utils import timezone
 
-from catalog.models import Product
+from catalog.models import Product, StockMovement
 from payments.models import Payment
 from .models import Order, StockReservation, StockReservationEvent
 from shipping.models import Shipment, ShipmentEvent
@@ -75,8 +75,18 @@ def release_order_reservations(order_id, reason, now=None, require_expired=False
         product = Product.objects.select_for_update().get(
             pk=reservation.order_item.product_id
         )
+        before_available = product.stock_quantity
         product.stock_quantity += reservation.quantity
         product.save(update_fields=["stock_quantity", "updated_at"])
+        StockMovement.objects.create(
+            product=product, actor=order.user,
+            quantity_delta=reservation.quantity,
+            quantity_before=before_available,
+            quantity_after=product.stock_quantity,
+            reason=f"Released reservation for order #{order.pk}: {reason[:180]}",
+            movement_type=StockMovement.MovementType.RESERVATION_RELEASED,
+            source_reference=f"order_item:{reservation.order_item_id}",
+        )
         reservation.state = StockReservation.State.RELEASED
         reservation.released_at = now
         reservation.release_reason = reason[:80]
@@ -173,8 +183,18 @@ def cancel_pending_order(order_id):
     now = timezone.now()
     for reservation in reservations:
         product = products[reservation.order_item.product_id]
+        before_available = product.stock_quantity
         product.stock_quantity += reservation.quantity
         product.save(update_fields=["stock_quantity", "updated_at"])
+        StockMovement.objects.create(
+            product=product, actor=order.user,
+            quantity_delta=reservation.quantity,
+            quantity_before=before_available,
+            quantity_after=product.stock_quantity,
+            reason=f"Released reservation for cancelled order #{order.pk}.",
+            movement_type=StockMovement.MovementType.RESERVATION_RELEASED,
+            source_reference=f"order_item:{reservation.order_item_id}",
+        )
         reservation.state = StockReservation.State.RELEASED
         reservation.released_at = now
         reservation.release_reason = "customer_order_cancellation"
