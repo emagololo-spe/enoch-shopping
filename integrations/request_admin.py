@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .request_models import IntegrationRequest, IntegrationRequestEvent
+from .request_models import IntegrationRequest, IntegrationRequestEvent, IntegrationRequestReview
 
 
 @admin.register(IntegrationRequest)
@@ -24,6 +24,23 @@ class IntegrationRequestAdmin(admin.ModelAdmin):
 class IntegrationRequestEventAdmin(admin.ModelAdmin):
     list_display = ("request", "action", "actor", "from_status", "to_status", "created_at")
     readonly_fields = tuple(field.name for field in IntegrationRequestEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(IntegrationRequestReview)
+class IntegrationRequestReviewAdmin(admin.ModelAdmin):
+    list_display = ("request", "review_type", "reviewer", "status", "assigned_by", "assigned_at", "reviewed_at")
+    list_filter = ("review_type", "status")
+    search_fields = ("request__capability_name", "reviewer__username")
+    readonly_fields = tuple(field.name for field in IntegrationRequestReview._meta.fields)
 
     def has_add_permission(self, request):
         return False
