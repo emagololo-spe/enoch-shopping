@@ -32,6 +32,26 @@ def _json_request(method, url, *, headers=None, payload=None, timeout=30):
         raise ProviderError(f"Provider connection failed: {exc.reason}") from exc
 
 
+def _normalize_mtn_msisdn(phone, *, production_uganda=False):
+    """Return an ASCII-digit MSISDN; normalize common Uganda local formats."""
+    raw = str(phone or "").strip()
+    if not raw or any(ord(char) < 32 or ord(char) == 127 for char in raw):
+        raise ProviderError("A valid mobile money phone number is required.")
+    if any(char not in "0123456789+ ()-." for char in raw):
+        raise ProviderError("Phone number contains unsupported characters.")
+    digits = "".join(char for char in raw if "0" <= char <= "9")
+    if production_uganda:
+        if len(digits) == 10 and digits.startswith("0"):
+            digits = "256" + digits[1:]
+        elif len(digits) == 9 and digits.startswith("7"):
+            digits = "256" + digits
+        if len(digits) != 12 or not digits.startswith("256"):
+            raise ProviderError("MTN Uganda requires a 256-prefixed Ugandan mobile number.")
+    elif not 9 <= len(digits) <= 15:
+        raise ProviderError("Enter a mobile number with 9 to 15 digits.")
+    return digits
+
+
 class MTNMoMoProvider:
     name = "mtn_momo"
 
@@ -102,8 +122,7 @@ class MTNMoMoProvider:
             raise ProviderError(
                 f"MTN MoMo {self.target_environment} expects {self.currency}; order currency does not match."
             )
-        if not phone.isdigit() or not 9 <= len(phone) <= 15:
-            raise ProviderError("MTN MoMo requires an international-format phone number using digits only.")
+        phone = _normalize_mtn_msisdn(phone, production_uganda=not self.is_sandbox)
         token = self._token()
         transaction_id = str(uuid.uuid5(uuid.NAMESPACE_URL, reference))
         status, data = _json_request(
