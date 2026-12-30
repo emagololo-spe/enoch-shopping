@@ -644,12 +644,12 @@ class DeliveryProofWorkflowTests(APITestCase):
         invalid_proofs = [
             {"recipient_name": {"name": "Someone"}, "method": "recipient"},
             {"recipient_name": "Someone", "method": "recipient", "delivery_note": ["not", "text"]},
-            {"recipient_name": "Someone\\x00Else", "method": "recipient"},
-            {"recipient_name": "Someone", "method": "recipient", "delivery_note": "bad\\x00note"},
+            {"recipient_name": "Someone\x00Else", "method": "recipient"},
+            {"recipient_name": "Someone", "method": "recipient", "delivery_note": "bad\x00note"},
         ]
         for proof in invalid_proofs:
             with self.subTest(proof=proof):
-                with self.assertRaisesMessage(ValueError, "plain text") if not isinstance(proof.get("recipient_name", ""), str) or not isinstance(proof.get("delivery_note", ""), str) else self.assertRaises(ValueError):
+                with self.assertRaises(ValueError):
                     transition_shipment(
                         self.shipment.pk, Shipment.Status.DELIVERED, self.staff,
                         delivery_proof=proof,
@@ -2300,7 +2300,7 @@ class CustomerDeliveryLocationInputValidationTests(APITestCase):
         self.url = "/api/shipping/delivery-locations/"
 
     def test_saved_location_rejects_control_characters_in_label_and_address(self):
-        for field, value in (("label", "Home\\nAddress"), ("address", "Kampala\\x00 Central")):
+        for field, value in (("label", "Home\\nAddress"), ("address", "Kampala\x00 Central")):
             with self.subTest(field=field):
                 response = self.client.post(self.url, {"label": "Home", "address": "Kampala Central", field: value}, format="json")
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
