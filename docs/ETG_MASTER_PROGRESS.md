@@ -4990,3 +4990,13 @@ reconciliation and owner approval are complete.
 - The catalogue view prefetches primary image associations to avoid a per-product image query while serializing search results.
 - Existing cart, wishlist, product-detail and seller-verification behavior remains the owning application/API responsibility.
 - Browser QA and CI remain pending.
+
+
+## Seller storefront discovery and buyer trust (2026-12-30)
+
+- Public seller storefronts now support bounded product-name/description search, active category filtering, and allowlisted sorting by newest, price or name.
+- Product results are paginated at 12 per page; filters and sort are preserved while navigating pages.
+- Storefronts continue to resolve only verified seller profiles and active products owned by that seller. Draft, rejected, archived and other sellers' products remain excluded.
+- Added lazy-loaded product images using only primary image records and the existing public media endpoint, which retains malware scan, moderation and release checks.
+- Product cards now show currency, price, stock availability and a direct product detail link. Search and empty states are mobile-friendly and accessible.
+- Added regression tests for seller ownership, active-only filtering, search and category/sort selection. CI and browser/device QA remain pending.
