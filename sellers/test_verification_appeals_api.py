@@ -4,6 +4,7 @@ from rest_framework.test import APITestCase
 from sellers.models import (
     SellerAppeal, SellerAppealEvent, SellerProfile, SellerVerificationEvent,
 )
+from notifications.models import Notification
 
 
 User = get_user_model()
@@ -57,6 +58,9 @@ class SellerVerificationAndAppealApiTests(APITestCase):
             event.identity_checked and event.business_checked
             and event.contact_checked and event.location_checked
         )
+        notice = Notification.objects.get(user=self.seller_user, related_type="seller_profile")
+        self.assertEqual(notice.notification_type, "account")
+        self.assertIn("verified", notice.message.lower())
 
     def test_group_owner_can_suspend_verified_seller_with_reason_and_evidence(self):
         self.seller.status = SellerProfile.Status.VERIFIED
@@ -74,6 +78,8 @@ class SellerVerificationAndAppealApiTests(APITestCase):
         event = SellerVerificationEvent.objects.get(seller=self.seller)
         self.assertEqual(event.new_status, SellerProfile.Status.SUSPENDED)
         self.assertEqual(event.evidence_reference, "SELLER-CASE-009")
+        notice = Notification.objects.get(user=self.seller_user, related_type="seller_profile")
+        self.assertIn("suspended", notice.message.lower())
 
     def test_suspended_seller_can_submit_appeal_and_owner_can_reinstate(self):
         self.seller.status = SellerProfile.Status.SUSPENDED
@@ -99,6 +105,8 @@ class SellerVerificationAndAppealApiTests(APITestCase):
         self.assertEqual(self.seller.status, SellerProfile.Status.VERIFIED)
         self.assertEqual(appeal.status, SellerAppeal.Status.REINSTATED)
         self.assertEqual(SellerAppealEvent.objects.filter(appeal=appeal).count(), 2)
+        notice = Notification.objects.get(user=self.seller_user, related_type="seller_appeal")
+        self.assertIn("reinstated", notice.message.lower())
 
     def test_seller_cannot_read_another_sellers_appeal(self):
         self.seller.status = SellerProfile.Status.SUSPENDED
