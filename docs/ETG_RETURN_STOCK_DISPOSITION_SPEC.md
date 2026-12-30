@@ -69,9 +69,10 @@ The branch now includes:
 - Resalable decisions update product available stock and create a `return_restock` StockMovement in the same transaction.
 - Damaged and not-restockable decisions create immutable disposition evidence but do not change available stock.
 - Customer notification and append-only return event for the decision.
-- Read-only Django admin view and automated tests for resalable/idempotent retry, damaged/non-restockable decisions, reviewer separation, itemless returns, over-quantity and conflicting idempotency reuse.
+- Read-only Django admin view and a Shopping-supervisor section in the Inventory Approval Centre, with explicit condition/quantity selection and idempotent API submission.
+- Automated tests for resalable/idempotent retry, damaged/non-restockable decisions, reviewer separation, itemless returns, over-quantity, cumulative quantity limits, conflicting idempotency reuse and supervisor queue visibility.
 
-This is an API/backend implementation, not a completed supervisor dashboard workflow. It has not been declared production-ready until the release gates below pass.
+The supervisor browser workflow is now included in the Inventory Approval Centre. It has not been declared production-ready until the release gates below pass.
 
 ## Release gates
 
