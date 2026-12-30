@@ -74,6 +74,17 @@ class NotificationAPITests(APITestCase):
         self.assertTrue(self.second.is_read and self.second.read)
         self.assertFalse(self.private.is_read or self.private.read)
 
+    def test_mark_all_read_repairs_inconsistent_legacy_read_flags(self):
+        self.first.is_read = True
+        self.first.read = False
+        self.first.save(update_fields=["is_read", "read"])
+        response = self.client.post("/api/notifications/mark-all-read/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["updated"], 2)
+        self.first.refresh_from_db()
+        self.assertTrue(self.first.is_read)
+        self.assertTrue(self.first.read)
+
     def test_clients_cannot_create_notifications_through_read_api(self):
         response = self.client.post("/api/notifications/", {
             "title": "Fake notice", "message": "Client supplied notice."
