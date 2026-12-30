@@ -1,7 +1,13 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.contrib.auth.models import Group
 from django.urls import reverse
 from .models import SupportTicket, TicketReply
+
+
+def grant_customer_care_access(user, role):
+    group, _ = Group.objects.get_or_create(name=f"ETG:DIVISION:customer-care:{role}")
+    user.groups.add(group)
 
 
 class SupportTicketWorkflowTests(TestCase):
@@ -154,10 +160,12 @@ class StaffCustomerCareDashboardTests(TestCase):
             username="care-agent", email="care-agent@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_customer_care_access(self.agent, "staff")
         self.other_agent = User.objects.create_user(
             username="care-other-agent", email="care-other@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_customer_care_access(self.other_agent, "staff")
         self.ticket = SupportTicket.objects.create(
             requester=self.customer, subject="Customer order issue",
         )
@@ -393,10 +401,12 @@ class StaffSupervisorControlCentreTests(TestCase):
             username="supervisor-one", email="supervisor-one@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_customer_care_access(self.supervisor, "supervisor")
         self.agent = User.objects.create_user(
             username="supervisor-agent", email="supervisor-agent@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_customer_care_access(self.agent, "staff")
         self.ticket = SupportTicket.objects.create(
             requester=self.customer, subject="Public queue subject",
         )
