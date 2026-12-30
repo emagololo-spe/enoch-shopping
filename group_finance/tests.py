@@ -1547,3 +1547,75 @@ class FinanceCurrencyCodeValidationTests(APITestCase):
             with self.subTest(serializer=serializer_class.__name__):
                 serializer = serializer_class()
                 self.assertEqual(serializer.validate_currency(" ugx "), "UGX")
+
+
+class FinanceReviewMalformedInputTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.recorder = User.objects.create_superuser(
+            username="finance-malformed-recorder", email="finance-malformed-recorder@example.test",
+            password="strong-test-password",
+        )
+        self.reviewer = User.objects.create_user(
+            username="finance-malformed-reviewer", email="finance-malformed-reviewer@example.test",
+            password="strong-test-password", is_staff=True,
+        )
+        self.reviewer.groups.add(Group.objects.create(name="ETG:DIVISION:finance:supervisor"))
+        self.division = BusinessDivision.objects.get(code="enock-shopping-center")
+
+    def test_income_review_rejects_malformed_decision_and_note_without_mutation(self):
+        from .models import IncomeRecord
+        record = IncomeRecord.objects.create(
+            division=self.division, description="Malformed review test", amount="1000.00",
+            currency="UGX", income_date="2026-12-25", source_reference="MALFORMED-INCOME-1",
+            evidence_reference="BANK-EVIDENCE-1", recorded_by=self.recorder,
+        )
+        self.client.force_authenticate(self.reviewer)
+        url = f"/api/admin/group-finance/income/{record.pk}/review/"
+        for payload in (
+            {"decision": []},
+            {"decision": "reject", "verification_note": ["not", "text"]},
+            {"decision": "reject", "verification_note": None},
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.post(url, payload, format="json")
+                self.assertEqual(response.status_code, 400)
+                record.refresh_from_db()
+                self.assertEqual(record.status, IncomeRecord.Status.RECORDED)
+                self.assertIsNone(record.verified_by)
+                self.assertFalse(FinanceAuditEvent.objects.filter(
+                    entity_type="income", object_id=record.pk
+                ).exists())
+
+    def test_asset_event_review_rejects_malformed_decision_and_note_without_mutation(self):
+        from .models import AssetEvent, AssetRecord
+        asset = AssetRecord.objects.create(
+            division=self.division, asset_tag="ETG-MALFORMED-01", asset_type="ICT equipment",
+            name="Malformed review laptop", acquired_on="2026-12-25", acquisition_cost="1000.00",
+            currency="UGX", condition="good", location="Office A", custodian_name="IT",
+            source_reference="MALFORMED-ASSET-1", evidence_reference="ASSET-INVOICE-1",
+            recorded_by=self.recorder,
+        )
+        event = AssetEvent.objects.create(
+            asset=asset, event_type=AssetEvent.EventType.CUSTODY_TRANSFER,
+            event_date="2026-12-25", description="Malformed review event",
+            previous_custodian="IT", new_custodian="Support", previous_location="Office A",
+            new_location="Office B", source_reference="MALFORMED-EVENT-1",
+            evidence_reference="HANDOVER-EVIDENCE-1", submitted_by=self.recorder,
+        )
+        self.client.force_authenticate(self.reviewer)
+        url = f"/api/admin/group-finance/asset-events/{event.pk}/review/"
+        for payload in (
+            {"decision": []},
+            {"decision": "reject", "review_note": ["not", "text"]},
+            {"decision": "reject", "review_note": None},
+        ):
+            with self.subTest(payload=payload):
+                response = self.client.post(url, payload, format="json")
+                self.assertEqual(response.status_code, 400)
+                event.refresh_from_db()
+                self.assertEqual(event.status, AssetEvent.Status.PENDING)
+                self.assertIsNone(event.reviewed_by)
+                self.assertFalse(FinanceAuditEvent.objects.filter(
+                    entity_type="asset_event", object_id=event.pk
+                ).exists())
