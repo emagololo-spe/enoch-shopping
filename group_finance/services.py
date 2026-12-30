@@ -574,8 +574,10 @@ def review_seller_payout(payout_id, actor, decision, note=""):
         raise ValidationError("Only pending seller payouts can be reviewed.")
     if payout.seller.user_id == actor.pk:
         raise ValidationError("A seller cannot review their own payout request.")
-    decision = str(decision or "").strip().lower()
-    note = str(note or "").strip()
+    if not isinstance(decision, str) or not isinstance(note, str):
+        raise ValidationError("Seller payout decision and note must be plain text.")
+    decision = decision.strip().lower()
+    note = note.strip()
     if decision not in {"approve", "cancel"}:
         raise ValidationError("Decision must be approve or cancel.")
     if decision == "cancel" and len(note) < 5:
@@ -629,9 +631,15 @@ def settle_seller_payout_with_evidence(
         or destination.verified_at != payout.destination_verified_at
     ):
         raise ValidationError("The seller payout destination is no longer verified or its verification has changed since this payout was requested.")
-    provider_reference = str(provider_reference or "").strip()
-    evidence_reference = str(evidence_reference or "").strip()
-    refund_reconciliation_reference = str(refund_reconciliation_reference or "").strip()
+    if any(not isinstance(value, str) for value in (
+        provider_reference, evidence_reference, refund_reconciliation_reference,
+    )):
+        raise ValidationError(
+            "Provider reference, settlement evidence and refund-reconciliation reference must be plain text."
+        )
+    provider_reference = provider_reference.strip()
+    evidence_reference = evidence_reference.strip()
+    refund_reconciliation_reference = refund_reconciliation_reference.strip()
     if payout.status != SellerPayout.Status.PROCESSING:
         raise ValidationError("Only processing seller payouts can be settled.")
     if payout.reviewed_by_id == actor.pk:
@@ -758,8 +766,10 @@ def review_courier_earning(earning_id, actor, decision, note=""):
         earning.rate.created_by_id, earning.rate.approved_by_id,
     }:
         raise ValidationError("The courier rate creator or rate approver cannot approve this earning.")
-    decision = str(decision or "").strip().lower()
-    note = str(note or "").strip()
+    if not isinstance(decision, str) or not isinstance(note, str):
+        raise ValidationError("Courier earning decision and note must be plain text.")
+    decision = decision.strip().lower()
+    note = note.strip()
     if decision not in {"approve", "reject"}:
         raise ValidationError("Decision must be approve or reject.")
     if decision == "reject":
@@ -989,7 +999,9 @@ def resolve_courier_earning_hold(earning_id, actor, note=""):
         raise ValidationError("A courier cannot resolve their own earning hold.")
     if earning.events.filter(actor=actor, action__startswith="created").exists():
         raise ValidationError("The delivery-recording actor cannot resolve the same earning hold.")
-    note = str(note or "").strip()
+    if not isinstance(note, str):
+        raise ValidationError("Finance reconciliation note must be plain text.")
+    note = note.strip()
     if not note:
         raise ValidationError("A Finance reconciliation note is required.")
     order = earning.shipment.order
