@@ -819,4 +819,4 @@ class ETGOperationalIncidentEvent(models.Model):
 
 
 # Keep governed integration request models in Django's model registry.
-from .request_models import IntegrationRequest, IntegrationRequestEvent  # noqa: E402,F401
+from .request_models import IntegrationRequest, IntegrationRequestEvent, IntegrationRequestReview  # noqa: E402,F401
