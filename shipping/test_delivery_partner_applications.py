@@ -92,7 +92,7 @@ class DeliveryPartnerApplicationTests(TestCase):
             {"decision": "approve", "note": ["Reviewed"]},
             {"decision": None, "note": "Reviewed"},
             {"decision": "approve", "note": None},
-            {"decision": "approve", "note": "Reviewed\\nwith hidden control"},
+            {"decision": "approve", "note": "Reviewed" + chr(10) + "with hidden control"},
         ):
             with self.subTest(payload=payload):
                 response = self.client.post(
@@ -111,10 +111,10 @@ class DeliveryPartnerApplicationTests(TestCase):
 
     def test_application_rejects_control_characters_in_personal_details(self):
         for field, value in (
-            ("full_name", "Test\\nPartner"),
-            ("service_area", "Kampala\\x00"),
-            ("licence_number", "LIC\\t123"),
-            ("vehicle_registration", "UXX\\x7f123A"),
+            ("full_name", "Test" + chr(10) + "Partner"),
+            ("service_area", "Kampala" + chr(0)),
+            ("licence_number", "LIC" + chr(9) + "123"),
+            ("vehicle_registration", "UXX" + chr(127) + "123A"),
         ):
             with self.subTest(field=field):
                 response = self.client.post(self.url, {**self.payload, field: value}, format="json")
@@ -122,7 +122,7 @@ class DeliveryPartnerApplicationTests(TestCase):
         self.assertEqual(DeliveryPartnerApplication.objects.count(), 0)
 
     def test_application_phone_requires_ascii_digits_and_standard_punctuation(self):
-        for phone in ("+٢٥٦٧٠٠٠٠٠٠٠١", "+25670000000\\n1", "+25670000000X"):
+        for phone in ("+٢٥٦٧٠٠٠٠٠٠٠١", "+25670000000" + chr(10) + "1", "+25670000000X"):
             with self.subTest(phone=phone):
                 response = self.client.post(self.url, {**self.payload, "phone": phone}, format="json")
                 self.assertEqual(response.status_code, 400, response.data)
