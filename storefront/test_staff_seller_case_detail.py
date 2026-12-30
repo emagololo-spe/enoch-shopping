@@ -64,3 +64,16 @@ class StaffSellerCaseDetailTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("storefront:staff_seller_case_detail", args=[999999]))
         self.assertEqual(response.status_code, 404)
+
+    def test_anonymous_user_is_redirected_to_login(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+
+    def test_case_detail_rejects_post_requests(self):
+        self.client.force_login(self.owner)
+        response = self.client.post(self.url, {"decision": "reinstate"})
+        self.assertEqual(response.status_code, 405)
+        self.seller.refresh_from_db()
+        self.appeal.refresh_from_db()
+        self.assertEqual(self.seller.status, SellerProfile.Status.SUSPENDED)
+        self.assertEqual(self.appeal.status, SellerAppeal.Status.SUBMITTED)
