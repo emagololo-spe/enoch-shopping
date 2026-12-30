@@ -4773,3 +4773,16 @@ reconciliation and owner approval are complete.
 - Follow-up hardening: private case detail is explicitly protected by login and staff decorators and accepts GET only; non-Group-Owner case links are hidden in the suspended queue. Added tests for anonymous login redirect and POST rejection without changing seller or appeal state.
 - Privacy follow-up: the Shopping viewer queue now displays only the latest verification status/date, not internal verification reasons. A regression test confirms internal notes stay out of the viewer queue; the Group Owner-only case file retains the full decision record.
 - Seller review read-only enforcement: both the review centre and private case detail now explicitly accept GET requests only. Tests assert POST requests return 405 without changing seller or appeal state, and Shopping viewers do not receive private case-file links.
+
+
+## Assigned seller case investigations — 2026-12-30
+
+- Added SellerCaseReview and SellerCaseReviewEvent with migration sellers.0011_seller_case_reviews.
+- Only the Group Owner can assign or reassign a case. The selected investigator must be an active ETG staff member with explicit Shopping supervisor access and cannot be the seller whose case is under review.
+- Assigned supervisors can access only cases currently assigned to their own account. They can submit bounded written findings and one of four recommendations to the Group Owner.
+- Investigators cannot verify, suspend or reinstate sellers, cannot change seller status, and cannot access the Group Owner's private case file or other sellers' appeal narratives through the investigator workspace.
+- Reassignment clears the current working submission but retains prior assignment/submission events in the append-only application audit history.
+- The Group Owner's private case file now provides assignment controls and the complete investigation activity timeline. Assigned supervisors have a separate queue and case submission page.
+- Added service and workspace tests for owner assignment, explicit division scope, self-review denial, assigned-only access, recommendation submission, reassignment history and seller-status isolation.
+- This is an application-level audit trail, not cryptographic tamper-proof storage. Evidence upload/vault, malware scanning, external reviewer notifications and independent security review remain outstanding. The recommendation is advisory only; final decisions remain in the existing Group Owner workflow.
+- No production migration, deployment, provider activation or money movement was performed. Exact-head CI and migration checks must pass before this work is considered verified.
