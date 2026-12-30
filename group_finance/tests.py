@@ -275,6 +275,22 @@ class GroupFinanceAPITests(APITestCase):
         self.assertEqual(reversed_period.status_code, 400, reversed_period.data)
         self.assertEqual(Budget.objects.count(), 0)
 
+    def test_budget_submission_rejects_zero_and_negative_amounts(self):
+        from .models import Budget
+        self.client.force_authenticate(self.staff)
+        for amount in ("0.00", "-1.00"):
+            with self.subTest(amount=amount):
+                response = self.client.post("/api/admin/group-finance/budgets/", {
+                    "division": self.division.pk,
+                    "category": self.category.pk,
+                    "period_start": "2027-05-01",
+                    "period_end": "2027-05-31",
+                    "amount": amount,
+                    "currency": "UGX",
+                }, format="json")
+                self.assertEqual(response.status_code, 400, response.data)
+                self.assertEqual(Budget.objects.count(), 0)
+
     def test_refund_queue_distinguishes_finance_approval_from_provider_confirmation(self):
         from orders.models import Order, OrderItem, RefundRequest
         from catalog.models import Category, Product
