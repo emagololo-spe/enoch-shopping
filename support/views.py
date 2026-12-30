@@ -136,14 +136,22 @@ def customer_communication_centre(request):
     from notifications.models import Notification
     from users.models import CustomerDataRightsRequest
     from orders.models import RefundRequest, RefundDispute
-    from shipping.models import Shipment, ReturnRequest
+    from django.db.models import Prefetch
+    from shipping.models import Shipment, ShipmentEvent, ReturnRequest
 
     user = request.user
     tickets = SupportTicket.objects.filter(requester=user)
     privacy_requests = CustomerDataRightsRequest.objects.filter(requester=user)
     refunds = RefundRequest.objects.filter(customer=user).select_related("order_item__order")
     disputes = RefundDispute.objects.filter(customer=user).select_related("refund_request__order_item__order")
-    shipments = Shipment.objects.filter(order__user=user).select_related("order")
+    shipments = Shipment.objects.filter(order__user=user).select_related("order").prefetch_related(
+        Prefetch(
+            "events",
+            queryset=ShipmentEvent.objects.only(
+                "id", "shipment_id", "event_type", "timestamp"
+            ).order_by("-timestamp", "-pk"),
+        )
+    )
     returns = ReturnRequest.objects.filter(user=user, order__user=user).select_related("order")
     context = {
         "ticket_count": tickets.count(),
