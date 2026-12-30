@@ -61,3 +61,6 @@ Keep all switches off until a dedicated private bucket has block-public-access e
 - Investigator evidence retrieval rechecks the investigator's current explicit Shopping supervisor division group on every download; removing that role immediately removes access.
 - Investigators can access evidence only for currently submitted or in-review appeals. Group Owner and the seller retain access to their own case evidence history.
 - Seller Centre hides the upload form unless both general-media private storage and malware scanning feature switches are enabled. This UI gate is not a substitute for verifying the bucket and confirming the worker is healthy.
+
+- Each evidence record is bound to the exact seller appeal and seller-owned media asset; mismatched seller/appeal/asset references are rejected by model validation.
+- Investigator access is revalidated against the current Shopping supervisor group on every request. Closed-appeal evidence is no longer available to the investigator through that assignment.
