@@ -804,6 +804,15 @@ def etg_dashboard(request):
             ),
         }
 
+    can_view_group_financials = bool(
+        request.user.is_authenticated
+        and request.user.is_staff
+        and (
+            request.user.is_superuser
+            or has_division_access(request.user, "finance", "viewer")
+        )
+    )
+
     finance_metrics = None
     if can_view_group_financials:
         from orders.models import RefundRequest
@@ -851,15 +860,6 @@ def etg_dashboard(request):
                 )
             ).values("shipment_id").distinct().count(),
         }
-
-    can_view_group_financials = bool(
-        request.user.is_authenticated
-        and request.user.is_staff
-        and (
-            request.user.is_superuser
-            or has_division_access(request.user, "finance", "viewer")
-        )
-    )
 
     return render(
         request,
