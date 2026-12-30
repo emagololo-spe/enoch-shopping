@@ -133,6 +133,7 @@ class SellerCaseEvidenceTests(TestCase):
             processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
             owner=self.seller_user,
             created_by=self.seller_user,
+            parent_type="seller_appeal", parent_id=self.appeal.pk,
             scanned_at=timezone.now(),
         )
         evidence = SellerCaseEvidence.objects.create(
