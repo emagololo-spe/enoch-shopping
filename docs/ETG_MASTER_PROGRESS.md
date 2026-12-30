@@ -4832,3 +4832,10 @@ reconciliation and owner approval are complete.
 - Timestamp consistency correction: both Group Owner web decisions and the seller API now leave `reviewed_at` empty while an appeal is merely moved into `in_review`, and set it only for a final outcome. Added API regression coverage for the first transition, duplicate transition rejection, and final outcome timestamp. Exact-head CI is pending; do not treat the change as verified until the full suite completes.
 
 - Seller appeal API hardening follow-up: the API now mirrors the Group Owner web workflow by requiring the seller to still be suspended before reinstatement, and it only sets `reviewed_at` for final outcomes (not the intermediate `in_review` state). Added regression coverage for an invalid reinstatement attempt against a non-suspended seller. Exact-head CI remains required before treating this as verified.
+
+
+### Customer-facing refund decision audit hardening — 2026-12-30
+- Finance refund approval and rejection now both require a customer-visible decision note of 5–1,000 characters. This prevents silent decisions and bounds text exposed in the customer refund record.
+- Added regression tests for missing/too-short notes, oversized notes, and ensuring rejected invalid attempts leave the refund pending with no extra event.
+- Finance approval still means approved/awaiting external refund; it does not mean the customer has been paid. The separate provider-confirmed reconciliation workflow remains required.
+- Exact-head CI is pending; no production migration, deployment, or provider refund was performed.
