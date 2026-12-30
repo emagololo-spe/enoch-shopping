@@ -5137,3 +5137,12 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - UI uses same-origin requests, escaped dynamic text and server-generated internal destinations. No email/SMS/push integration or continuous polling was added; the badge refreshes on page load. Full CI and browser/device QA remain outstanding. No production migration, deployment or real-money action was performed.
 
 - Follow-up: notification centre now synchronizes the global navigation unread badge immediately after mark-one-read or mark-all-read actions, without waiting for another page load. Template regression coverage includes the unread summary and Enock Shopping identity.
+
+
+## Notification history pagination — 2026-12-30
+
+- Customer notification centre now follows the authenticated API's pagination `next` link and appends older notifications using a Load older notifications control. Existing entries are deduplicated by notification ID.
+- The next-page URL is resolved against the current origin and rejected if it points to another origin; requests remain same-origin with session credentials. Dynamic text and destination links continue to be escaped/recipient-authorized.
+- Mark-one-read and mark-all-read update the in-memory list, unread total and global navigation badge without reloading the first page. Loading/error feedback is retained even when older entries are already visible.
+- Corrected the notification centre CSS newline formatting and added a template regression test for the history control and same-origin guard.
+- Full CI and mobile browser QA are still pending. This feature uses the existing API pagination and does not add polling, push, SMS or email. No migration, production deployment or money movement was performed.
