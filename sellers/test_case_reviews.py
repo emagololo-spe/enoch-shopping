@@ -48,6 +48,11 @@ class SellerCaseReviewServiceTests(TestCase):
                 seller=self.seller, event_type=SellerCaseReviewEvent.EventType.ASSIGNED
             ).count(), 1
         )
+        from notifications.models import Notification
+        self.assertTrue(Notification.objects.filter(
+            user=self.reviewer, related_type="seller_case_review",
+            related_id=self.seller.pk, title="Seller investigation assigned",
+        ).exists())
 
     def test_non_owner_cannot_assign_case(self):
         with self.assertRaises(PermissionDenied):
@@ -83,6 +88,11 @@ class SellerCaseReviewServiceTests(TestCase):
                 seller=self.seller, event_type=SellerCaseReviewEvent.EventType.SUBMITTED
             ).count(), 1
         )
+        from notifications.models import Notification
+        self.assertTrue(Notification.objects.filter(
+            user=self.owner, related_type="seller_case_review",
+            related_id=self.seller.pk, title="Seller investigation findings submitted",
+        ).exists())
 
     def test_unassigned_supervisor_cannot_submit_findings(self):
         assign_seller_case_review(self.owner, self.seller.pk, self.reviewer.pk)
