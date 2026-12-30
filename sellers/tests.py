@@ -520,3 +520,45 @@ class SellerStoreLocationPrivacyTests(APITestCase):
         response = self.client.get(f"/api/sellers/{self.seller.pk}/store-location/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["store_latitude"], "0.932100")
+
+
+class SellerCommissionPrivacyTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="commission-private-owner",
+            email="commission-private-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.viewer = User.objects.create_user(
+            username="commission-public-viewer",
+            email="commission-public-viewer@example.test",
+            password="Strong-test-password-123",
+        )
+        self.seller = SellerProfile.objects.create(
+            user=self.owner,
+            store_name="Private Commission Store",
+            store_slug="private-commission-store",
+            status=SellerProfile.Status.VERIFIED,
+            commission_rate="7.50",
+            commission_agreement_reference="PRIVATE-AGREEMENT-REF",
+            commission_agreement_approved=True,
+        )
+
+    def test_public_seller_profile_does_not_disclose_negotiated_commission_terms(self):
+        self.client.force_authenticate(self.viewer)
+        response = self.client.get(f"/api/sellers/{self.seller.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data["commission_rate"])
+        self.assertIsNone(response.data["commission_agreement_reference"])
+        self.assertIsNone(response.data["commission_agreement_approved"])
+
+    def test_seller_can_view_own_negotiated_commission_terms(self):
+        self.client.force_authenticate(self.owner)
+        response = self.client.get(f"/api/sellers/{self.seller.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["commission_rate"], "7.50")
+        self.assertEqual(
+            response.data["commission_agreement_reference"],
+            "PRIVATE-AGREEMENT-REF",
+        )
+        self.assertTrue(response.data["commission_agreement_approved"])
