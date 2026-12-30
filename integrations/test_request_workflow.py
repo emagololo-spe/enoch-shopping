@@ -312,7 +312,19 @@ class IntegrationRequestWorkflowTests(TestCase):
                 actor=self.owner, request_id=request.pk, checks=checks,
                 evidence_summary="Not approved request.",
             )
-        approved = self._approved_request()
+        transition_integration_request(
+            actor=self.owner, request_id=request.pk,
+            new_status=IntegrationRequest.Status.IN_REVIEW,
+        )
+        transition_integration_request(
+            actor=self.owner, request_id=request.pk,
+            new_status=IntegrationRequest.Status.RECOMMENDED,
+        )
+        approved = transition_integration_request(
+            actor=self.owner, request_id=request.pk,
+            new_status=IntegrationRequest.Status.APPROVED,
+            note="Approved for controlled release assessment.",
+        )
         with self.assertRaises(ValidationError):
             save_integration_release_assessment(
                 actor=self.owner, request_id=approved.pk, checks=checks,
