@@ -125,6 +125,17 @@ def approve_payroll_run(run_id, actor):
     lines = list(run.lines.select_related("employee").order_by("pk"))
     if not lines:
         raise ValidationError("An empty payroll run cannot be approved.")
+    inactive = [
+        line.employee_id for line in lines
+        if not line.employee.is_active
+        or not line.employee.is_staff
+        or line.employee.is_superuser
+    ]
+    if inactive:
+        raise ValidationError(
+            "Payroll approval is blocked because one or more employees are no longer active ETG staff. "
+            f"Employee IDs: {', '.join(map(str, inactive))}."
+        )
     missing = [
         line.employee_id for line in lines
         if not EmployeePaymentProfile.objects.filter(
