@@ -4824,3 +4824,7 @@ reconciliation and owner approval are complete.
 - Added decision workflow tests for owner-only access, incomplete verification rejection, successful verification/suspension, reinstatement checks, closed appeal protection and POST-only endpoint.
 - Follow-up CI audit identified and corrected additional pre-existing test/fixture issues: non-staff seller review requests now return explicit 403; password validators are configured; seller profile privacy tests reflect deliberate 404 hiding; Logistics supervisors can reach only seller collection-point actions; notification assertions use the actual related-case field; paginated seller directory tests read `results`; and anonymous Seller Centre requests now redirect to login.
 - CI on the latest branch is still running. No production deployment, migration, provider activation or seller decision has been performed against live accounts.
+
+
+- Appeal lifecycle hardening: entering “in review” is now recorded as an intermediate state, not a completed review timestamp. Repeating the same in-review transition is rejected with a controlled response rather than attempting an invalid no-op append-only event. Both the Group Owner web workflow and seller API apply the same rule; final outcomes set the review timestamp. Added regression coverage for entering review once, rejecting a repeated transition, and then recording a final outcome.
+- Exact-head CI is pending for these follow-up commits. Earlier system checks and migration-file consistency checks passed, but the full suite has not yet been confirmed green.
