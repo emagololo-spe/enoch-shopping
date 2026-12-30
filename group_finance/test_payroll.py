@@ -85,6 +85,35 @@ class ETGPayrollWorkflowTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_payroll_destination_verification_rejects_malformed_reference(self):
+        profile = EmployeePaymentProfile.objects.create(
+            user=self.employee,
+            method=EmployeePaymentProfile.Method.MTN_MOMO,
+            masked_destination="+256 7XX XXX 123",
+        )
+        self.client.force_authenticate(self.approver)
+        audit_before = FinanceAuditEvent.objects.count()
+        invalid_references = [
+            ["not", "text"],
+            None,
+            "",
+            "R" * 181,
+            "RECIPIENT\n001",
+            "RECIPIENT\x7f001",
+        ]
+        for reference in invalid_references:
+            with self.subTest(reference=repr(reference)):
+                response = self.client.post(
+                    f"/api/admin/group-finance/staff/payment-profiles/{self.employee.pk}/verify/",
+                    {"provider_recipient_reference": reference},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+                profile.refresh_from_db()
+                self.assertFalse(profile.is_verified)
+                self.assertEqual(profile.provider_recipient_reference, "")
+        self.assertEqual(FinanceAuditEvent.objects.count(), audit_before)
+
     def test_inactive_staff_cannot_verify_payroll_destination(self):
         inactive_verifier = User.objects.create_user(
             username="inactive-payroll-verifier",
