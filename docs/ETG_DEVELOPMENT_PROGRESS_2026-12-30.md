@@ -142,3 +142,23 @@ Treat 30 December as the candidate-preparation target. A New Year pilot should e
   3. Fix validation and domain-workflow failures (refund, shipment, payout and courier inputs).
   4. Rerun the complete exact-commit suite and inspect every remaining failure; do not infer success from partial tests.
   5. Rerun dependency/security workflows and stage only after the full suite is green.
+
+
+## Stabilisation fixes committed after CI triage — 30 December 2026
+
+The following targeted fixes were committed to `solid-invention` after analysing the failing run. These changes have **not yet been rerun in CI**, so they are implementation changes awaiting validation, not verified fixes.
+
+| Area | Change | Commit |
+|---|---|---|
+| Inventory | Added the missing seller stock-movement response serializer to the correct `SellerInventoryView` class; the previous helper existed only on the supervisor review class. | `6700fd4a745eba66247bc13bdb44b5ea64b28f6f` |
+| Payment test suite | Imported DRF's `status` constants used by the payment tests, removing a test-only `NameError`. | `3bb54bc97ea39bc17afd038a1df299f0674ec6c5` |
+| ETG dashboard | Renamed the lifetime paid-sales aggregate alias to `paid_total` so Django does not resolve subsequent `Sum("total")` expressions against an already-created aggregate alias. | `3fe71ed1ef0cf93c633bd9ffc5cc65582b95dd55` |
+| ETG dashboard template | Updated the paid-sales display to read the new `paid_total` context key. | `bdc2291e2e82142d1f7daffcb3afb96e970dcf51` |
+| Notifications page | Closed the missing `extra_js` template block. | `2fc228b26ff882f32bd7833703529b7c5363c915` |
+| Seller fulfilment page | Closed the missing `extra_js` template block. | `6bd5f7e5e2c72169392bfe396bb80819dea0f726` |
+
+- Aligned `pyproject.toml` with `requirements.txt` for Django REST Framework, Pillow, QR-code and S3 storage dependencies: `74d1ff33c1aed58afe4bf455d6158aef24c8670d`.
+- Recorded CI failure triage and the remaining grouped issues: `00f82b89b8006872429a080f9814448b2c17cbea`.
+- Latest branch head after this pass: `6bd5f7e5e2c72169392bfe396bb80819dea0f726`.
+- The existing draft/review path is pull request #1; it remains open and has not been merged. No production deployment or production migration was performed.
+- Still outstanding after these targeted fixes: full test rerun; remaining Finance/refund, provider verification, shipment response, seller/role authorization, test fixture isolation, input-validation and security-settings failures; Pillow dependency advisory; and all staging/backup/restore/owner-approval gates.
