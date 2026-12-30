@@ -4750,3 +4750,12 @@ reconciliation and owner approval are complete.
 - Added access-boundary tests for Shopping viewer, Group Owner, unscoped staff and customer access, plus a test confirming the review page does not mutate seller or appeal state.
 - This is a staff review queue, not a complete case-management system: evidence files are not uploaded or scanned, and the page does not itself submit decisions. Email/SMS/push delivery remains unconfigured.
 - CI must pass on the exact current branch head before this work is treated as verified. No production deployment, production migration or real-money action was performed.
+
+
+### Seller review queue usability and scale hardening — 2026-12-30
+
+- Added bounded seller/store search (maximum 100 characters) across pending and suspended seller queues; Group Owner search also covers open appeals.
+- Added independent pagination (25 records per page) for pending applications, suspended accounts and Group Owner appeal queue to avoid unbounded staff-page result rendering as the marketplace grows.
+- Added tests for search filtering and input-length bounding.
+- Review centre remains read-only. It does not itself verify, suspend or reinstate sellers; the audited Group Owner API workflow remains the decision authority.
+- Latest CI must verify the current branch head before this work is considered tested.
