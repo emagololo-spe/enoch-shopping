@@ -42,6 +42,49 @@ class CourierPayoutDestinationPrivacyTests(APITestCase):
         self.assertNotIn("provider_recipient_reference", response.data)
         self.assertNotIn("verified_by", response.data)
 
+    def test_malformed_payout_destination_fields_are_rejected_without_writing(self):
+        valid = {
+            "method": "mobile_money",
+            "provider_name": "MTN MoMo",
+            "masked_destination": "ending 1234",
+        }
+        malformed_cases = [
+            {"method": ["mobile_money"]},
+            {"provider_name": ["MTN MoMo"]},
+            {"masked_destination": None},
+            {"provider_name": 123},
+        ]
+        for invalid in malformed_cases:
+            with self.subTest(invalid=invalid):
+                response = self.client.put(
+                    self.url, {**valid, **invalid}, format="json"
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(
+                    CourierPayoutDestination.objects.filter(user=self.courier).exists()
+                )
+
+    def test_control_characters_in_provider_fields_are_rejected(self):
+        for field, value in (
+            ("provider_name", "MTN\\nMoMo"),
+            ("masked_destination", "ending 1234\\x7f"),
+        ):
+            with self.subTest(field=field):
+                response = self.client.put(
+                    self.url,
+                    {
+                        "method": "mobile_money",
+                        "provider_name": "MTN MoMo",
+                        "masked_destination": "ending 1234",
+                        field: value,
+                    },
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(
+                    CourierPayoutDestination.objects.filter(user=self.courier).exists()
+                )
+
     def test_courier_cannot_submit_a_full_account_number(self):
         response = self.client.put(
             self.url,
