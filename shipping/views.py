@@ -11,7 +11,11 @@ from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from .permissions import ETGLogisticsDispatchPermission, ETGLogisticsSupervisorPermission
+from .permissions import (
+    ETGLogisticsDispatchPermission,
+    ETGLogisticsSupervisorPermission,
+    ETGShoppingSupervisorPermission,
+)
 from users.access_control import has_division_access
 
 from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
@@ -1182,7 +1186,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
             notification_type="order", related_id=return_request.pk, related_type="return_request",
         )
 
-    @action(detail=True, methods=["post"], permission_classes=[permissions.IsAdminUser])
+    @action(detail=True, methods=["post"], permission_classes=[ETGShoppingSupervisorPermission])
     @transaction.atomic
     def review(self, request, pk=None):
         from django.utils import timezone
