@@ -4472,3 +4472,15 @@ reconciliation and owner approval are complete.
 - Commits: `1c7b1c1b392cf5abc0f4decb26ff0cfc85972d29`, `1517dd90e7c134e4db2aa030313789c17cdc33c7`, `faabb89e45bf707cb4ccea44130b0de152faba53`.
 - The latest exact-head CI run is queued/in progress and must pass before this security change is treated as verified. An earlier run on an older head failed in pre-existing disbursement test fixtures and one Business OS test; those results are not evidence about the latest head.
 - No login routes, passwords, credentials, customer/seller roles, marketplace records, production database, deployment or payment behaviour were changed.
+
+
+## ETG appointment audit foundation — 2026-12-30
+
+- Added `ETGAccessControlEvent`, a dedicated append-only record for Group Owner HR administrator appointments/removals and division-role grants/revocations.
+- Added transactional access services that enforce active Group Owner authority, validate active non-owner staff targets, record the before/after access decision and avoid duplicate audit rows when a requested role is already in the requested state.
+- Routed the access-control centre's HR appointment and division access actions through those services. Existing invitation acceptance and HR invitation ceilings remain unchanged.
+- Added read-only Django admin visibility for the access audit history and automated tests for owner-only changes, superuser protection, idempotent requests and immutable events.
+- Added migration `users.0011_etg_access_control_events`. It has not been applied to any production database.
+- Commits: `c7f05d1015f370c20d55173fa88867e727a62eea`, `74e9d11749b9589b0133d7e8441b0d58b8db10aa`, `293e01561c9cc8ef16103a6d7997a04ca4506f05`, `62ced68b5f5f09700a4f901447ce70a196fa5fd7`, `9fd81806c88f1215fe0c1c38d159cd0e827f8884`, `c629b43e12594e195b02ca5af72f27b0070c805d`.
+- CI for the exact latest branch head must pass before the new audit workflow is treated as verified. The migration remains unapplied and requires the established backup/rehearsal/approval process before any production use.
+- Remaining: formal Product Owner/Division Director appointment records and scoped approval requests, staff offboarding audit integration, complete route/API authorization matrix, and browser verification of the access-control UI.
