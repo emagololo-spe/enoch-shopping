@@ -547,6 +547,7 @@ def seller_dashboard(request):
         "pending_product_count": products.filter(status=Product.Status.PENDING).count(),
         "inventory_products": products.order_by("name")[:50],
         "inventory_product_total": products.count(),
+        "low_stock_count": products.filter(stock_quantity__lte=5).count(),
         "order_count": seller_orders.count(),
         "pending_order_count": seller_orders.filter(status=Order.Status.PENDING).count(),
         "performance_rows": performance_rows,
