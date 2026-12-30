@@ -127,3 +127,14 @@ class ETGHealthCentreTests(TestCase):
         self.assertEqual(incident_check["status"], "attention")
         self.assertIn("1 critical active incident(s)", incident_check["detail"])
         self.assertNotContains(response, "Private diagnostic description.")
+    def test_health_centre_does_not_treat_recent_unknown_integration_state_as_healthy(self):
+        from django.utils import timezone
+        from integrations.models import IntegrationProvider, IntegrationConnection
+        user = get_user_model().objects.create_superuser(username="health-unknown-owner", email="health-unknown-owner@example.test", password="Strong-test-password-123")
+        provider = IntegrationProvider.objects.create(name="Unknown State Provider", slug="unknown-state-provider", category=IntegrationProvider.Category.OTHER)
+        IntegrationConnection.objects.create(provider=provider, health_status="unknown", last_health_check_at=timezone.now())
+        self.client.force_login(user)
+        response = self.client.get("/business-os/health/")
+        integration_check = next(item for item in response.context["checks"] if item["label"] == "External integrations")
+        self.assertEqual(integration_check["status"], "unknown")
+        self.assertIn("recent result(s) are unknown", integration_check["detail"])
