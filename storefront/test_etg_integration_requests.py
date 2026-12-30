@@ -1,8 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.contrib.auth.models import Group
 from django.urls import reverse
 
-from integrations.request_models import IntegrationRequest
+from integrations.request_models import IntegrationRequest, IntegrationRequestReview
+from integrations.request_services import submit_integration_request, assign_integration_request_review
 from users.models import ETGProductOwnerAppointment
 
 
@@ -80,3 +82,40 @@ class ETGIntegrationRequestViewTests(TestCase):
         self.assertTrue(response.context["is_group_owner"])
         self.assertEqual(len(response.context["products"]), 15)
         self.assertContains(response, "All integration requests")
+
+
+    def test_assigned_specialist_reviewer_can_view_only_assigned_request(self):
+        request = submit_integration_request(
+            actor=self.product_owner,
+            payload={
+                "product_slug": "enock-shopping",
+                "capability_name": "marketplace.payments.reconcile",
+                "purpose": "Review payment reconciliation integration controls.",
+                "provider_name": "Approved provider candidate",
+                "documentation_url": "https://example.org/provider-docs",
+                "data_classification": "confidential",
+                "requested_scopes": ["payments:read"],
+                "risk_flags": ["money_movement"],
+                "data_fields": "Payment status and settlement references.",
+                "auth_summary": "Authenticated service credentials in secrets manager.",
+                "audit_summary": "Record request correlation and payment references only.",
+                "failure_summary": "Fail closed; unknown outcomes require reconciliation.",
+                "test_evidence_summary": "Sandbox and replay tests pending.",
+            },
+        )
+        reviewer = User.objects.create_user(
+            username="finance-viewer-reviewer", email="finance-viewer-reviewer@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")
+        reviewer.groups.add(group)
+        assign_integration_request_review(
+            actor=self.owner, request_id=request.pk,
+            review_type=IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE,
+            reviewer_id=reviewer.pk,
+        )
+        self.client.force_login(reviewer)
+        response = self.client.get(reverse("storefront:etg_integration_requests"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "marketplace.payments.reconcile")
+        self.assertEqual(list(response.context["requests"]), [request])
