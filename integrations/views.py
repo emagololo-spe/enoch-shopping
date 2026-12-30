@@ -23,6 +23,29 @@ from .models import (
 )
 
 
+def broadcast_directory(request):
+    """Public directory contains only verified, explicitly published broadcasters."""
+    from .models import BroadcastStation
+    stations = BroadcastStation.objects.filter(
+        is_verified=True, is_listed=True
+    ).order_by("country", "media_type", "name")
+    media_type = request.GET.get("type", "").strip()
+    country = request.GET.get("country", "").strip()[:80]
+    if media_type in {value for value, _label in BroadcastStation.MediaType.choices}:
+        stations = stations.filter(media_type=media_type)
+    if country:
+        stations = stations.filter(country__iexact=country)
+    return render(request, "integrations/broadcast_directory.html", {
+        "stations": stations,
+        "selected_type": media_type,
+        "selected_country": country,
+        "countries": BroadcastStation.objects.filter(
+            is_verified=True, is_listed=True
+        ).order_by().values_list("country", flat=True).distinct(),
+        "media_types": BroadcastStation.MediaType.choices,
+    })
+
+
 @login_required
 def directory(request):
     providers = IntegrationProvider.objects.filter(is_listed=True).prefetch_related("connection")
