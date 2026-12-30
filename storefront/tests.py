@@ -903,6 +903,28 @@ class PublicSellerStorefrontTests(TestCase):
             reverse("storefront:product_detail", args=[self.active_product.slug]),
         )
 
+    def test_public_storefront_search_filters_only_this_sellers_active_products(self):
+        response = self.client.get(
+            reverse("storefront:seller_storefront", args=[self.seller.store_slug]),
+            {"q": "Active Phone"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Storefront Active Phone")
+        self.assertNotContains(response, "Storefront Draft Phone")
+        self.assertNotContains(response, "Pending Seller Phone")
+        self.assertEqual(response.context["total_products"], 1)
+
+    def test_public_storefront_category_and_price_sort_are_applied(self):
+        category = self.active_product.category
+        response = self.client.get(
+            reverse("storefront:seller_storefront", args=[self.seller.store_slug]),
+            {"category": category.slug, "sort": "price_asc"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["selected_category"], category.slug)
+        self.assertEqual(response.context["selected_sort"], "price_asc")
+        self.assertEqual(response.context["total_products"], 1)
+
     def test_unverified_storefront_is_not_public(self):
         response = self.client.get(
             reverse("storefront:seller_storefront", args=[self.pending_seller.store_slug])
