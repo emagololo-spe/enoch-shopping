@@ -96,6 +96,7 @@ class SellerCaseReviewWorkspaceTests(TestCase):
         response = self.client.get(reverse("storefront:etg_dashboard"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "/business-os/my-seller-investigations/")
+        self.unassigned.groups.clear()
         self.client.force_login(self.unassigned)
         response = self.client.get(reverse("storefront:etg_dashboard"))
         self.assertNotContains(response, "/business-os/my-seller-investigations/")
