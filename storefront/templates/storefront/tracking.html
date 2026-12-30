@@ -64,7 +64,7 @@
                         type="text"
                         id="orderNumber"
                         name="order_number"
-                        placeholder="e.g. ESC-10001"
+                        placeholder="e.g. 1234"
                         autocomplete="off"
                         required
                     >
@@ -599,8 +599,8 @@
             pending: "confirmed",
             picked_up: "shipped",
             in_transit: "shipped",
-            returned: "processing",
-            cancelled: "processing"
+            returned: "returned",
+            cancelled: "cancelled"
         };
         const status = statusMap[normaliseStatus(rawStatus)] || normaliseStatus(rawStatus);
 
