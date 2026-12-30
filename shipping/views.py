@@ -1242,10 +1242,10 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         raw_note = request.data.get("staff_note", "")
         if not isinstance(raw_decision, str) or not isinstance(raw_note, str):
             return Response({"detail": "decision and staff_note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        if any(ord(char) < 32 and ord(char) != 9 for value in (raw_decision, raw_note) for char in value) or any(ord(char) == 127 for value in (raw_decision, raw_note) for char in value):
+            return Response({"detail": "decision and staff_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         decision = raw_decision.strip().lower()
         note = raw_note.strip()
-        if any(ord(char) < 32 and ord(char) != 9 for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
-            return Response({"detail": "decision and staff_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if return_request.status != ReturnRequest.Status.REQUESTED:
             return Response({"detail": "Only requested returns can be reviewed."}, status=status.HTTP_409_CONFLICT)
         if decision not in {"approve", "reject"}:
@@ -1283,9 +1283,9 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         raw_note = request.data.get("staff_note", "")
         if not isinstance(raw_note, str):
             return Response({"detail": "staff_note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
-        note = raw_note.strip()
-        if any(ord(char) < 32 and ord(char) != 9 for char in note) or any(ord(char) == 127 for char in note):
+        if any(ord(char) < 32 and ord(char) != 9 for char in raw_note) or any(ord(char) == 127 for char in raw_note):
             return Response({"detail": "staff_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
+        note = raw_note.strip()
         if return_request.status != ReturnRequest.Status.APPROVED:
             return Response({"detail": "Only approved returns can be marked collected."}, status=status.HTTP_409_CONFLICT)
         if len(note) < 5 or len(note) > 3000:
@@ -1619,10 +1619,10 @@ class DeliveryPartnerApplicationView(APIView):
         from .serializers import DeliveryPartnerApplicationSerializer
         if not request.user.is_active:
             return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
-        if DeliveryPartnerApplication.objects.filter(user=request.user).exists():
-            return Response({"detail": "An application already exists for this account. Contact ETG Logistics for assistance."}, status=status.HTTP_409_CONFLICT)
         serializer = DeliveryPartnerApplicationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if DeliveryPartnerApplication.objects.filter(user=request.user).exists():
+            return Response({"detail": "An application already exists for this account. Contact ETG Logistics for assistance."}, status=status.HTTP_409_CONFLICT)
         application = serializer.save(user=request.user)
         return Response(DeliveryPartnerApplicationSerializer(application).data, status=status.HTTP_201_CREATED)
 
