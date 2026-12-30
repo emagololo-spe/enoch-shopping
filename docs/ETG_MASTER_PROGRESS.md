@@ -4922,3 +4922,14 @@ reconciliation and owner approval are complete.
 - Form guidance warns customers never to submit passwords, PINs or one-time codes.
 - Updated tests to verify the first message is created with the ticket and existing order ownership restrictions remain covered.
 - No new table or migration is required for this improvement. CI for the latest branch head is pending; this is not yet verified by a completed full test run.
+
+
+## Customer Care division permissions — 2026-12-30
+
+- Added a dedicated `customer-care` ETG division to the central group-based access policy; roles are viewer, staff and supervisor, with Group Owner/global administrator access retained through the existing central policy.
+- Customer Care staff access is now required for the staff support queue, ticket assignment, support status changes, staff replies and customer-care dashboard. Generic `is_staff` alone no longer grants access to other customers' support tickets or privacy requests.
+- Customer Care supervisor access is required for supervisor workload/reassignment controls and privacy-case escalation. Ordinary Customer Care staff cannot perform supervisor-only reassignment.
+- Ticket visibility now uses division viewer access; users without the scope see only their own tickets. Customer account login and marketplace account arrangements are unchanged.
+- Tests were updated to provision explicit division groups and cover generic staff denial, customer-care staff access and supervisor-only controls.
+- This change uses existing Django Groups and requires no database migration. Group Owner must grant the appropriate Customer Care roles before staff can use these workspaces.
+- CI for the latest changes is running; no full-suite pass is claimed until it completes.
