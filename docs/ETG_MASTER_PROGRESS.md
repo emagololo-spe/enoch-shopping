@@ -4794,3 +4794,5 @@ reconciliation and owner approval are complete.
 - Investigation workflow follow-up: assigning/reassigning a case now creates private in-app notifications for the incoming investigator and, on reassignment, the previous investigator. Submitting findings notifies active Group Owner accounts. Authorised Shopping supervisors also receive a dashboard shortcut to their own assigned investigation queue; staff without the explicit division scope do not see it. Email/SMS/push delivery is not configured.
 
 - Navigation follow-up: ETG dashboard now exposes “My Seller Investigations” only to active staff holding explicit Shopping supervisor/owner division scope (excluding Group Owner, who uses the private case file). Added a dashboard visibility regression test for eligible and unscoped staff.
+
+- Investigation assignment validation now limits this queue to pending applications and suspended seller cases; already verified sellers cannot be assigned as application investigations. Missing seller IDs return a controlled validation error rather than an unhandled lookup failure. Regression coverage added.
