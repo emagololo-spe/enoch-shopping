@@ -466,7 +466,7 @@ function renderProducts() {
           </h3>
 
           <div class="seller-line">
-            ${esc(product.seller_name || "Enock seller")}
+            ${esc(product.seller_name || "Enock Shopping")}
             ${product.seller_verified
               ? '<span class="verified">✓ Verified</span>'
               : ""}
