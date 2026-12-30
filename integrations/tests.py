@@ -140,6 +140,43 @@ class GlobalConnectTests(TestCase):
         self.assertNotContains(response, "Verified but private radio")
 
 
+    def test_broadcast_directory_filters_by_media_type_and_country(self):
+        from .models import BroadcastStation
+        BroadcastStation.objects.create(
+            name="Uganda Radio", country="Uganda",
+            media_type=BroadcastStation.MediaType.RADIO,
+            is_verified=True, is_listed=True,
+        )
+        BroadcastStation.objects.create(
+            name="Kenya TV", country="Kenya",
+            media_type=BroadcastStation.MediaType.TELEVISION,
+            is_verified=True, is_listed=True,
+        )
+        response = self.client.get(
+            reverse("integrations:broadcast_directory"),
+            {"type": "radio", "country": "Uganda"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Uganda Radio")
+        self.assertNotContains(response, "Kenya TV")
+
+    def test_unverifying_station_automatically_removes_public_listing(self):
+        from .models import BroadcastStation
+        station = BroadcastStation.objects.create(
+            name="Review Station", country="Uganda",
+            media_type=BroadcastStation.MediaType.RADIO,
+            is_verified=True, is_listed=True,
+        )
+        self.assertIsNotNone(station.verified_at)
+        station.is_verified = False
+        station.save()
+        station.refresh_from_db()
+        self.assertFalse(station.is_listed)
+        self.assertIsNone(station.verified_at)
+        response = self.client.get(reverse("integrations:broadcast_directory"))
+        self.assertNotContains(response, "Review Station")
+
+
 
 class PartnerNetworkTests(TestCase):
     def setUp(self):
