@@ -134,6 +134,7 @@ class SellerCaseEvidenceTests(TestCase):
             owner=self.seller_user,
             created_by=self.seller_user,
             parent_type="seller_appeal", parent_id=self.appeal.pk,
+            parent_type="seller_appeal", parent_id=self.appeal.pk,
             scanned_at=timezone.now(),
         )
         evidence = SellerCaseEvidence.objects.create(
@@ -165,6 +166,7 @@ class SellerCaseEvidenceTests(TestCase):
             processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
             owner=self.seller_user,
             created_by=self.seller_user,
+            parent_type="seller_appeal", parent_id=self.appeal.pk,
             scanned_at=timezone.now(),
         )
         evidence = SellerCaseEvidence.objects.create(
@@ -193,6 +195,7 @@ class SellerCaseEvidenceTests(TestCase):
             processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
             owner=self.seller_user,
             created_by=self.seller_user,
+            parent_type="seller_appeal", parent_id=self.appeal.pk,
             scanned_at=timezone.now(),
         )
         evidence = SellerCaseEvidence.objects.create(
@@ -232,6 +235,7 @@ class SellerCaseEvidenceTests(TestCase):
             processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
             owner=self.seller_user,
             created_by=self.seller_user,
+            parent_type="seller_appeal", parent_id=self.appeal.pk,
             scanned_at=timezone.now(),
         )
         evidence = SellerCaseEvidence.objects.create(
@@ -266,6 +270,7 @@ class SellerCaseEvidenceTests(TestCase):
             processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
             owner=self.seller_user,
             created_by=self.seller_user,
+            parent_type="seller_appeal", parent_id=self.appeal.pk,
             scanned_at=timezone.now(),
         )
         evidence = SellerCaseEvidence.objects.create(
@@ -289,6 +294,7 @@ class SellerCaseEvidenceTests(TestCase):
             processing_status=GeneralMediaAsset.ProcessingStatus.QUEUED,
             owner=self.seller_user,
             created_by=self.seller_user,
+            parent_type="seller_appeal", parent_id=self.appeal.pk,
         )
         evidence = SellerCaseEvidence.objects.create(
             seller=self.seller, appeal=self.appeal, asset=asset,
