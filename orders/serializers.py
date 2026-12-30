@@ -54,7 +54,10 @@ class OrderSerializer(serializers.ModelSerializer):
             shipment = obj.shipment
         except AttributeError:
             return None
-        latest_event = shipment.events.order_by("-timestamp", "-pk").first()
+        # Customer-safe event history: expose only event type and time.
+        # Descriptions, free-text locations and GPS coordinates remain private.
+        recent_events = list(shipment.events.all()[:10])
+        latest_event = recent_events[0] if recent_events else None
         return {
             "tracking_number": shipment.tracking_number,
             "status": shipment.status,
@@ -63,6 +66,14 @@ class OrderSerializer(serializers.ModelSerializer):
             "actual_delivery_date": shipment.actual_delivery_date,
             "last_event_title": latest_event.title if latest_event else "",
             "last_event_at": latest_event.timestamp if latest_event else None,
+            "events": [
+                {
+                    "event_type": event.event_type,
+                    "status_display": event.get_event_type_display(),
+                    "timestamp": event.timestamp,
+                }
+                for event in reversed(recent_events)
+            ],
             "delivery_confirmed": shipment.status == "delivered" and hasattr(shipment, "delivery_proof"),
         }
 
