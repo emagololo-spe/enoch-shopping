@@ -451,6 +451,35 @@ class MTNProviderIdempotencyTests(TestCase):
 
 
 
+    @patch("payments.providers._json_request")
+    @patch.dict("os.environ", {
+        "MTN_MOMO_BASE_URL": "https://momoapi.momo.africa",
+        "MTN_MOMO_SUBSCRIPTION_KEY": "new-subscription",
+        "MTN_MOMO_USER_ID": "uganda-user",
+        "MTN_MOMO_CREDENTIAL_TOKEN": "uganda-token",
+        "MTN_MOMO_TARGET_ENVIRONMENT": "mtnuganda",
+        "MTN_MOMO_CURRENCY": "UGX",
+        "ETG_LIVE_MONEY_ENABLED": "true",
+    }, clear=False)
+    def test_one_api_token_uses_new_credentials_and_required_country_header(self, json_request):
+        from payments.providers import MTNMoMoProvider
+        import base64
+
+        json_request.return_value = (200, {"access_token": "test-access-token"})
+        provider = MTNMoMoProvider()
+        self.assertEqual(provider._token(), "test-access-token")
+        args, kwargs = json_request.call_args
+        self.assertEqual(args[0], "POST")
+        self.assertEqual(args[1], "https://momoapi.momo.africa/collection/token/")
+        headers = kwargs["headers"]
+        self.assertEqual(headers["X-Target-Environment"], "mtnuganda")
+        self.assertEqual(headers["Ocp-Apim-Subscription-Key"], "new-subscription")
+        self.assertEqual(
+            headers["Authorization"],
+            "Basic " + base64.b64encode(b"uganda-user:uganda-token").decode(),
+        )
+
+
 class PaymentEventImmutabilityTests(TestCase):
     def setUp(self):
         user = User.objects.create_user(username="payment-event-user", email="payment-event-user@example.test")
