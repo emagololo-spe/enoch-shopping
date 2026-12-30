@@ -164,12 +164,12 @@ def assign_integration_request_review(*, actor, request_id, review_type, reviewe
         defaults={"reviewer": reviewer, "assigned_by": actor},
     )
     if not created:
-        if review.status != IntegrationRequestReview.Status.PENDING:
-            raise ValidationError("A completed review cannot be reassigned; request a new review cycle.")
         review.reviewer = reviewer
         review.assigned_by = actor
+        review.status = IntegrationRequestReview.Status.PENDING
         review.note = ""
-        review.save(update_fields=("reviewer", "assigned_by", "note", "updated_at"))
+        review.reviewed_at = None
+        review.save(update_fields=("reviewer", "assigned_by", "status", "note", "reviewed_at", "updated_at"))
     request.assigned_reviewer = reviewer
     request.save(update_fields=("assigned_reviewer", "updated_at"))
     IntegrationRequestEvent.objects.create(
