@@ -33,6 +33,44 @@ class IntegrationProvider(models.Model):
         return self.name
 
 
+
+class BroadcastStation(models.Model):
+    """Curated public TV/radio directory; listing never implies ETG partnership."""
+    class MediaType(models.TextChoices):
+        TELEVISION = "tv", "Television"
+        RADIO = "radio", "Radio"
+
+    name = models.CharField(max_length=160)
+    country = models.CharField(max_length=80)
+    language = models.CharField(max_length=80, blank=True)
+    media_type = models.CharField(max_length=8, choices=MediaType.choices)
+    website_url = models.URLField(blank=True)
+    public_stream_url = models.URLField(blank=True, help_text="Publisher-provided public stream only; never enter private or restricted URLs.")
+    is_verified = models.BooleanField(default=False)
+    is_listed = models.BooleanField(default=False)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    last_checked_at = models.DateTimeField(null=True, blank=True)
+    editorial_note = models.CharField(max_length=300, blank=True, help_text="Internal note; never shown publicly.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("country", "media_type", "name")
+        indexes = [models.Index(fields=("is_listed", "is_verified", "country"), name="broadcast_public_idx")]
+
+    def save(self, *args, **kwargs):
+        from django.utils import timezone
+        if not self.is_verified:
+            self.is_listed = False
+            self.verified_at = None
+        elif self.verified_at is None:
+            self.verified_at = timezone.now()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} ({self.country})"
+
+
 class IntegrationConnection(models.Model):
     class Status(models.TextChoices):
         PLANNED = "planned", "Planned"
