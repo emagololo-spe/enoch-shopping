@@ -126,3 +126,12 @@ The current callable registry still contains only the read-only public Enock Sho
 - If a specialist requests changes, the Group Owner can reassign that review for a new cycle after the product owner responds. Prior findings remain in the append-only request event history while the review record tracks the current cycle.
 
 - Closed requests (approved, rejected or withdrawn) cannot receive new specialist assignments or review submissions.
+
+
+## Evidence-backed pre-staging release gate — 2026-12-30
+
+- Added `IntegrationReleaseGate` and append-only `IntegrationReleaseGateEvent` records with migration `0022_integration_release_gate`.
+- An approved request can receive a release assessment from its appointed product owner or the Group Owner. The checklist records sandbox testing, contract tests, secret-manager use, callback authentication, replay protection, least privilege, privacy review, monitoring/alerts, rollback and reconciliation.
+- Group Owner alone can mark the request **Ready for isolated staging**, and only when every checklist item is true and all policy-required specialist reviews remain approved. Evidence summary is required; evidence URL must be HTTPS if supplied.
+- This status is not production activation. It does not create provider credentials, call provider APIs, enable traffic, perform real-money transfers or deploy a service. Actual sandbox runs, evidence verification and staging environment integration remain to be performed.
+- Added workspace form, persisted checkbox state, read-only admin views and tests for incomplete checks, product-owner versus Group Owner authority, unapproved requests and HTTPS evidence references.
