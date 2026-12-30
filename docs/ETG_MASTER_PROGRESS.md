@@ -4484,3 +4484,15 @@ reconciliation and owner approval are complete.
 - Commits: `c7f05d1015f370c20d55173fa88867e727a62eea`, `74e9d11749b9589b0133d7e8441b0d58b8db10aa`, `293e01561c9cc8ef16103a6d7997a04ca4506f05`, `62ced68b5f5f09700a4f901447ce70a196fa5fd7`, `9fd81806c88f1215fe0c1c38d159cd0e827f8884`, `c629b43e12594e195b02ca5af72f27b0070c805d`.
 - CI for the exact latest branch head must pass before the new audit workflow is treated as verified. The migration remains unapplied and requires the established backup/rehearsal/approval process before any production use.
 - Remaining: formal Product Owner/Division Director appointment records and scoped approval requests, staff offboarding audit integration, complete route/API authorization matrix, and browser verification of the access-control UI.
+
+
+## Product-owner appointment workflow — 2026-12-30
+
+- Added users.ETGProductOwnerAppointment with one active appointment per product, protected staff references, appointment time, revocation time/actor and a retained historical record.
+- Added Group Owner-only appointment and revocation services. Only active, non-superuser ETG staff can be appointed; product slugs must exist in the central ETG product registry.
+- Replacing an owner revokes the prior appointment and records both revocation and new appointment in ETGAccessControlEvent. Repeating the same appointment is idempotent.
+- Connected the Group Owner product-governance page to appointment, replacement and revocation controls. The page remains inaccessible to ordinary staff and customers.
+- Appointment does not automatically grant division permissions, payroll eligibility or launch approval. Those remain separate governed decisions.
+- Added read-only Django admin visibility and tests for owner-only access, eligibility, invalid products, replacement, idempotency and audit history.
+- Migration: users.0012_etg_product_owner_appointments. Not applied to production.
+- Verification status: awaiting CI on the latest branch commit; do not treat this as passed until the full workflow succeeds.
