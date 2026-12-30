@@ -47,6 +47,23 @@ class IntegrationHealthMonitoringTests(TestCase):
         self.assertEqual(self.connection.consecutive_health_failures, 0)
         self.assertEqual(self.connection.last_health_error_code, "")
 
+    def test_health_success_does_not_reconnect_provider_after_three_failures(self):
+        record_successful_connection_check(
+            self.connection.pk, verifier=lambda connection: True,
+        )
+        for _ in range(3):
+            record_connection_health_result(
+                self.connection.pk, outcome=IntegrationHealthEvent.Outcome.FAILURE,
+                error_code="provider_unavailable",
+            )
+        self.connection = record_connection_health_result(
+            self.connection.pk, outcome=IntegrationHealthEvent.Outcome.SUCCESS,
+        )
+        self.assertEqual(self.connection.health_status, "healthy")
+        self.assertEqual(self.connection.status, IntegrationConnection.Status.ERROR)
+        # A separate authenticated provider verification is required to restore CONNECTED.
+        self.assertIsNotNone(self.connection.last_verified_at)
+
     def test_manual_check_requires_active_staff(self):
         customer = User.objects.create_user(
             username="customer", email="customer@example.test",
