@@ -183,7 +183,6 @@ class ETGPayrollWorkflowTests(APITestCase):
         run = PayrollRun.objects.get(pk=created.data["id"])
         self.employee.is_active = False
         self.employee.save(update_fields=["is_active"])
-        self._verified_payment_profile()
         payroll_events_before = PayrollEvent.objects.filter(run=run).count()
         audit_before = FinanceAuditEvent.objects.filter(
             entity_type="payroll_run", object_id=run.pk
