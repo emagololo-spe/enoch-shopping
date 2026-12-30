@@ -699,7 +699,8 @@ function addCart(id) {
       name: product.name,
       price: product.price,
       currency: product.currency || "UGX",
-      image: product.image || ""
+      image: product.image || "",
+      seller_id: product.seller || null
     });
   }
 
@@ -842,77 +843,160 @@ function openCart() {
    CHECKOUT AND ORDER SUBMISSION
    ============================================================ */
 
+function checkoutSellerIds() {
+  return [...new Set(state.cart.map(item => {
+    const current = state.products.find(product => Number(product.id) === Number(item.product_id));
+    return Number(item.seller_id ?? current?.seller ?? 0);
+  }).filter(id => Number.isInteger(id) && id > 0))];
+}
+
+function checkoutItems() {
+  return state.cart.map(item => ({
+    product_id: Number(item.product_id),
+    quantity: Number(item.quantity)
+  }));
+}
+
 function openCheckout() {
   if (!state.cart.length) {
     toast("Your cart is empty.");
     return;
   }
-
   if (!state.user) {
     openAccount("login");
     toast("Please sign in before checkout.");
     return;
   }
-
-  const currencies = [
-    ...new Set(state.cart.map(item => item.currency || "UGX"))
-  ];
-
+  const currencies = [...new Set(state.cart.map(item => item.currency || "UGX"))];
   if (currencies.length > 1) {
     toast("Your cart contains different currencies.");
     return;
   }
-
+  const sellerCount = checkoutSellerIds().length;
   showModal(`
     <h2>Secure checkout</h2>
-
-    <p class="modal-note">
-      You are ordering as
-      <b>${esc(state.user.email || state.user.username || "")}</b>.
-    </p>
-
+    <p class="modal-note">Ordering as <b>${esc(state.user.email || state.user.username || "")}</b>.</p>
+    <div class="cart-item"><div><b>${state.cart.length} cart line(s)</b><p class="modal-note">Items subtotal (server recalculates): ${money(cartTotal(), currencies[0] || "UGX")}</p></div></div>
     <form class="form" onsubmit="submitCheckout(event)">
-      <label for="shipAddress">Delivery address</label>
-      <textarea id="shipAddress"
-                required
-                maxlength="2000"
-                placeholder="Full delivery address"></textarea>
-
+      <label for="shipAddress">Full delivery address</label>
+      <textarea id="shipAddress" required maxlength="500" placeholder="House, road, area and delivery instructions"></textarea>
       <label for="shipCountry">Country</label>
-      <input id="shipCountry"
-             required
-             maxlength="100"
-             value="${esc(state.user.country || "Uganda")}">
-
+      <input id="shipCountry" required maxlength="100" value="${esc(state.user.country || "Uganda")}">
+      <label for="shipTown">Town / City</label>
+      <input id="shipTown" required maxlength="120" placeholder="e.g. Kampala">
+      <label for="shipDistrict">District</label>
+      <input id="shipDistrict" required maxlength="120" placeholder="e.g. Kampala">
+      ${sellerCount ? `
+        <section class="checkout-delivery-quotes">
+          <h3>Seller delivery prices</h3>
+          <p class="modal-note">This order contains ${sellerCount} marketplace seller(s). Give permission to use your current GPS pin to request a road-route quote for each seller. Your pin is saved only with your explicit action.</p>
+          <button type="button" class="secondary" id="quoteDeliveryButton" onclick="requestCheckoutQuotes()">Use my GPS pin and calculate delivery</button>
+          <div id="deliveryQuoteStatus" class="modal-note" role="status" aria-live="polite">Delivery quotes are required before ordering.</div>
+        </section>` : `
+        <p class="modal-note">This cart contains only Enock Shopping-owned products; no seller delivery quote is required.</p>`}
       <label for="paymentMethod">Payment method</label>
-      <select id="paymentMethod" required>
-        <option value="cash_on_delivery">Cash on delivery</option>
-        <option value="mobile_money">Mobile money</option>
-        <option value="card">Bank card</option>
-      </select>
-
-      <p class="modal-note">
-        Mobile money and card payments require server-side payment
-        provider integration and confirmation.
-      </p>
-
-      <button class="primary" type="submit" disabled>
-        Checkout is temporarily unavailable
-      </button>
-      <p class="modal-note" role="status">
-        Ordering is temporarily disabled while GPS delivery quotes, stock validation,
-        payment confirmation and finance reconciliation are completed. Your cart is saved.
-        No order or payment will be submitted from this preview.
-      </p>
+      <select id="paymentMethod" required><option value="cash_on_delivery">Cash on delivery (unpaid until collected and reconciled)</option></select>
+      <button class="primary" id="submitCheckoutButton" type="submit" ${sellerCount ? "disabled" : ""}>Place COD order</button>
+      <p class="modal-note">Mobile money and card remain unavailable until provider confirmation is implemented. Delivery charges are calculated by the server, never entered by the browser.</p>
     </form>
   `);
 }
 
+async function requestCheckoutQuotes() {
+  const button = $("quoteDeliveryButton");
+  const statusNode = $("deliveryQuoteStatus");
+  const address = $("shipAddress")?.value.trim();
+  if (!address) {
+    toast("Enter your full delivery address first.");
+    $("shipAddress")?.focus();
+    return;
+  }
+  if (!navigator.geolocation) {
+    toast("This browser does not provide GPS location. Seller delivery needs a verified manual assessment.");
+    return;
+  }
+  if (button) button.disabled = true;
+  if (statusNode) statusNode.textContent = "Requesting your GPS permission…";
+  try {
+    const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: true, timeout: 15000, maximumAge: 0
+    }));
+    const location = await api("/api/shipping/delivery-locations/", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf() },
+      body: JSON.stringify({
+        label: "Checkout delivery",
+        address,
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        gps_consent: true
+      })
+    });
+    const references = [];
+    const sellerIds = checkoutSellerIds();
+    for (const sellerId of sellerIds) {
+      const quote = await api("/api/shipping/delivery-quotes/", {
+        method: "POST",
+        headers: { "X-CSRFToken": csrf() },
+        body: JSON.stringify({ seller_id: sellerId, delivery_location_id: location.id })
+      });
+      references.push(quote.quote_reference);
+    }
+    window.checkoutDeliveryQuoteReferences = references;
+    if (statusNode) statusNode.textContent = "Delivery price(s) calculated for all " + sellerIds.length + " seller(s). Total delivery fees will be recalculated and validated by the server at order placement.";
+    const submit = $("submitCheckoutButton");
+    if (submit) submit.disabled = false;
+  } catch (error) {
+    window.checkoutDeliveryQuoteReferences = [];
+    if (statusNode) statusNode.textContent = error.message || "Delivery quote could not be calculated. No order was placed.";
+    toast(error.message || "Unable to calculate delivery.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 async function submitCheckout(event) {
   event.preventDefault();
-  // Keep this legacy modal fail-closed until the customer delivery quote,
-  // stock reservation, payment confirmation and finance workflow is enabled.
-  toast("Checkout is temporarily unavailable. Your cart has been saved.");
+  const address = $("shipAddress")?.value.trim();
+  const country = $("shipCountry")?.value.trim();
+  const town = $("shipTown")?.value.trim();
+  const district = $("shipDistrict")?.value.trim();
+  const sellerIds = checkoutSellerIds();
+  const references = window.checkoutDeliveryQuoteReferences || [];
+  if (!address || !country || !town || !district) {
+    toast("Complete your delivery address, town and district.");
+    return;
+  }
+  if (sellerIds.length && references.length !== sellerIds.length) {
+    toast("Calculate a valid delivery quote for every marketplace seller first.");
+    return;
+  }
+  const button = $("submitCheckoutButton");
+  if (button) button.disabled = true;
+  try {
+    const order = await api(CONFIG.checkoutUrl, {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf() },
+      body: JSON.stringify({
+        items: checkoutItems(),
+        shipping_address: address + ", " + town + ", " + district,
+        shipping_country: country,
+        payment_method: "cash_on_delivery",
+        delivery_quote_references: references,
+        manual_delivery_assessment_ids: []
+      })
+    });
+    if (!order || !order.id) throw new Error("The server did not return a confirmed order number. Your cart has been kept.");
+    state.cart = [];
+    save();
+    window.checkoutDeliveryQuoteReferences = [];
+    hideModal();
+    toast("COD order placed. Payment is still due on delivery.");
+    window.location.href = "/orders/" + encodeURIComponent(order.id) + "/";
+  } catch (error) {
+    toast(error.message || "Order could not be placed. Your cart has been kept.");
+    if (button) button.disabled = false;
+  }
 }
 
 /* ============================================================
