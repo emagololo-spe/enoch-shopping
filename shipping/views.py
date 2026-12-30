@@ -1203,8 +1203,14 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         from notifications.services import create_notification
         return_request = self.get_object()
         return_request = ReturnRequest.objects.select_for_update().get(pk=return_request.pk)
-        decision = str(request.data.get("decision", "")).strip().lower()
-        note = str(request.data.get("staff_note", "")).strip()
+        raw_decision = request.data.get("decision", "")
+        raw_note = request.data.get("staff_note", "")
+        if not isinstance(raw_decision, str) or not isinstance(raw_note, str):
+            return Response({"detail": "decision and staff_note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        decision = raw_decision.strip().lower()
+        note = raw_note.strip()
+        if any(ord(char) < 32 and char not in "\\t" for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
+            return Response({"detail": "decision and staff_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if return_request.status != ReturnRequest.Status.REQUESTED:
             return Response({"detail": "Only requested returns can be reviewed."}, status=status.HTTP_409_CONFLICT)
         if decision not in {"approve", "reject"}:
