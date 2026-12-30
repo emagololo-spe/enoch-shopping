@@ -394,6 +394,43 @@ class MTNProviderIdempotencyTests(TestCase):
                 _normalize_mtn_msisdn(value, production_uganda=True)
 
 
+    @patch("payments.providers._json_request")
+    @patch.dict("os.environ", {
+        "MTN_MOMO_BASE_URL": "https://momoapi.momo.africa",
+        "MTN_MOMO_SUBSCRIPTION_KEY": "prod-subscription",
+        "MTN_MOMO_USER_ID": "uganda-user",
+        "MTN_MOMO_CREDENTIAL_TOKEN": "uganda-token",
+        "MTN_MOMO_TARGET_ENVIRONMENT": "mtnuganda",
+        "MTN_MOMO_CURRENCY": "UGX",
+        "ETG_LIVE_MONEY_ENABLED": "true",
+    }, clear=False)
+    def test_uganda_production_collection_uses_current_host_currency_and_normalized_phone(self, json_request):
+        from payments.providers import MTNMoMoProvider
+
+        json_request.side_effect = [
+            (200, {"access_token": "access-token"}),
+            (202, {}),
+        ]
+        result = MTNMoMoProvider().collect(
+            amount=Decimal("15000.00"),
+            currency="UGX",
+            phone="0772 123 456",
+            reference="ENOCK-UGANDA-COLLECTION-001",
+        )
+
+        self.assertEqual(result["http_status"], 202)
+        self.assertEqual(json_request.call_args_list[0].args[1], "https://momoapi.momo.africa/collection/token/")
+        collect_call = json_request.call_args_list[1]
+        self.assertEqual(
+            collect_call.args[1],
+            "https://momoapi.momo.africa/collection/v1_0/requesttopay",
+        )
+        self.assertEqual(collect_call.kwargs["headers"]["X-Target-Environment"], "mtnuganda")
+        self.assertEqual(collect_call.kwargs["payload"]["currency"], "UGX")
+        self.assertEqual(collect_call.kwargs["payload"]["payer"]["partyId"], "256772123456")
+        self.assertEqual(collect_call.kwargs["payload"]["amount"], "15000.00")
+
+
 
     @patch.dict("os.environ", {
         "MTN_MOMO_BASE_URL": "https://momoapi.momo.africa",
