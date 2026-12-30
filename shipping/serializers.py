@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, DeliveryProof, ReturnRequestEvent, DeliveryPartnerApplication
+from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnStockDisposition, DeliveryProof, ReturnRequestEvent, DeliveryPartnerApplication
 
 
 class CustomerDeliveryLocationSerializer(serializers.ModelSerializer):
@@ -121,8 +121,20 @@ class ReturnRequestEventSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class CustomerReturnStockDispositionSerializer(serializers.ModelSerializer):
+    """Customer-safe inspection outcome; never exposes internal inspection/review notes or staff IDs."""
+
+    decision_display = serializers.CharField(source="get_decision_display", read_only=True)
+
+    class Meta:
+        model = ReturnStockDisposition
+        fields = ["decision", "decision_display", "quantity", "created_at"]
+        read_only_fields = fields
+
+
 class ReturnRequestSerializer(serializers.ModelSerializer):
     events = ReturnRequestEventSerializer(many=True, read_only=True)
+    stock_disposition = CustomerReturnStockDispositionSerializer(read_only=True)
     user_username = serializers.CharField(source="user.username", read_only=True)
 
     class Meta:
@@ -130,7 +142,7 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
         fields = [
             "id", "order", "order_item", "user", "user_username", "reason", "status", "staff_note",
             "reviewed_by", "reviewed_at", "collected_by", "collected_at",
-            "received_by", "received_at", "created_at", "updated_at", "events",
+            "received_by", "received_at", "created_at", "updated_at", "events", "stock_disposition",
         ]
         read_only_fields = [
             "id", "user", "status", "staff_note", "reviewed_by", "reviewed_at",
