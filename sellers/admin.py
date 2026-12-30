@@ -42,11 +42,38 @@ class SellerProfileAdmin(admin.ModelAdmin):
         fields = list(super().get_readonly_fields(request, obj))
         if not request.user.is_superuser:
             fields.extend((
+                "status",
                 "commission_rate",
                 "commission_agreement_reference",
                 "commission_agreement_approved",
             ))
         return tuple(dict.fromkeys(fields))
+
+    def save_model(self, request, obj, form, change):
+        previous_status = None
+        if change:
+            previous_status = SellerProfile.objects.only("status").get(pk=obj.pk).status
+            if previous_status != obj.status and not request.user.is_superuser:
+                self.message_user(
+                    request,
+                    "Only the Group Owner can verify, suspend or reinstate a seller.",
+                    level=messages.ERROR,
+                )
+                obj.status = previous_status
+                return
+        super().save_model(request, obj, form, change)
+        if change and previous_status != obj.status:
+            LogEntry.objects.create(
+                user=request.user,
+                content_type=ContentType.objects.get_for_model(SellerProfile),
+                object_id=str(obj.pk),
+                object_repr=str(obj),
+                action_flag=CHANGE,
+                change_message=(
+                    f"Group Owner changed seller status from {previous_status} "
+                    f"to {obj.status}. Review the seller record for supporting evidence."
+                ),
+            )
 
     def get_actions(self, request):
         actions = super().get_actions(request)
