@@ -180,6 +180,11 @@
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.detail || "Inventory adjustment failed.");
+      if (response.status === 202 || payload.status === "pending") {
+        status.textContent = "Your large adjustment request was submitted for supervisor review. Stock has NOT changed yet.";
+        button.disabled = false;
+        return;
+      }
       status.textContent = "Stock updated successfully. Previous: " + payload.quantity_before + "; new available stock: " + payload.quantity_after + ". Refreshing…";
       window.setTimeout(() => window.location.reload(), 900);
     } catch (error) {
