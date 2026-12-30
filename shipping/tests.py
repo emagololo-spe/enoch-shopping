@@ -1737,6 +1737,29 @@ class ShipmentBoundQrOtpVerificationTests(APITestCase):
         )
         self.assertEqual(replay.status_code, 409)
 
+    def test_stale_challenge_instance_cannot_consume_same_otp_twice(self):
+        from .models import ShipmentVerificationChallenge
+        from .verification import _digest, consume_shipment_challenge
+        self.client.force_authenticate(self.staff)
+        issued = self._issue()
+        self.assertEqual(issued.status_code, 201, issued.data)
+        stale_instance = ShipmentVerificationChallenge.objects.get(
+            pk=issued.data["challenge_id"]
+        )
+        stale_instance.code_hash = _digest("482951")
+        stale_instance.save(update_fields=["code_hash"])
+
+        self.assertTrue(consume_shipment_challenge(
+            challenge=stale_instance, code="482951"
+        ))
+        # Deliberately reuse the original, now-stale Python object.
+        self.assertFalse(consume_shipment_challenge(
+            challenge=stale_instance, code="482951"
+        ))
+        persisted = ShipmentVerificationChallenge.objects.get(pk=stale_instance.pk)
+        self.assertIsNotNone(persisted.consumed_at)
+        self.assertEqual(persisted.attempts, 1)
+
     def test_challenge_cannot_be_used_for_another_shipment_or_customer(self):
         from orders.models import Order
         from .models import Shipment, ShipmentVerificationChallenge
