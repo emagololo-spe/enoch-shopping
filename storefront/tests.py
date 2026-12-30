@@ -2436,3 +2436,48 @@ class CustomerCheckoutPageActivationTests(TestCase):
         self.assertContains(response, '/api/orders/checkout/')
         self.assertContains(response, 'localStorage.removeItem(cartKey)')
         self.assertNotContains(response, 'id="placeOrderButton" class="primary checkout-button" disabled')
+
+
+class ETGInventoryApprovalCentreTests(TestCase):
+    def _staff(self, username, role=None):
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        user = get_user_model().objects.create_user(
+            username=username,
+            email=f"{username}@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        if role:
+            group, _ = Group.objects.get_or_create(
+                name=division_group_name("shopping", role)
+            )
+            user.groups.add(group)
+        return user
+
+    def test_shopping_supervisor_can_open_inventory_approval_centre(self):
+        supervisor = self._staff("inventory-approval-supervisor", "supervisor")
+        self.client.force_login(supervisor)
+        response = self.client.get(reverse("storefront:staff_inventory_approval_center"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Inventory Approval Centre")
+        self.assertContains(response, "No pending inventory requests")
+
+    def test_generic_staff_cannot_open_inventory_approval_centre(self):
+        staff = self._staff("inventory-approval-unscoped")
+        self.client.force_login(staff)
+        response = self.client.get(reverse("storefront:staff_inventory_approval_center"))
+        self.assertEqual(response.status_code, 403)
+
+    def test_business_os_shows_inventory_approval_link_only_to_shopping_supervisor(self):
+        supervisor = self._staff("inventory-link-supervisor", "supervisor")
+        self.client.force_login(supervisor)
+        response = self.client.get(reverse("storefront:business_os"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Open inventory approval centre")
+
+        viewer = self._staff("inventory-link-viewer", "viewer")
+        self.client.force_login(viewer)
+        response = self.client.get(reverse("storefront:business_os"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Open inventory approval centre")
