@@ -1,0 +1,19 @@
+{% extends "storefront/base.html" %}
+{% block title %}My Seller Investigations | ETG{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <p class="small fw-bold text-primary">ETG BUSINESS OS · SHOPPING SUPERVISOR</p>
+  <h1 class="h2 fw-bold">My assigned seller investigations</h1>
+  <p class="text-secondary">Only cases currently assigned to your account appear here. Your role is to investigate and recommend; the Group Owner makes every final seller decision.</p>
+  <div class="row g-3">
+    {% for review in reviews %}
+    <div class="col-12 col-lg-6"><article class="card h-100"><div class="card-body">
+      <h2 class="h5">{{ review.seller.store_name }}</h2>
+      <p class="small text-secondary mb-2">Seller: {{ review.seller.user.get_username }} · Current status: {{ review.seller.get_status_display }}</p>
+      <p><strong>Investigation:</strong> {{ review.get_status_display }}</p>
+      <a class="btn btn-primary" href="{% url 'storefront:staff_assigned_seller_case_detail' review.seller_id %}">Open assigned investigation</a>
+    </div></article></div>
+    {% empty %}<div class="col-12"><div class="alert alert-info">No seller investigations are currently assigned to you.</div></div>{% endfor %}
+  </div>
+</div>
+{% endblock %}
