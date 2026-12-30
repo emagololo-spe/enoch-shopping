@@ -39,6 +39,7 @@ Never commit credentials or paste them into source code, chat, screenshots or lo
 - `STRIPE_SECRET_KEY`: test-mode key only during sandbox validation.
 - `STRIPE_WEBHOOK_SECRET`: the endpoint-specific signing secret from the Stripe test-mode webhook configuration.
 - Stripe test mode must be used to verify create-intent, buyer confirmation, server-side status lookup, exact amount/currency matching, duplicate requests, cancelled/failed payments and delayed status.
+- The customer checkout UI still does not confirm a Stripe PaymentIntent with Stripe.js; online card/mobile-money checkout remains unavailable/disabled until the publishable key, approved UI flow and end-to-end sandbox tests are completed.
 - Signed Stripe webhook handling now verifies `Stripe-Signature` with a 300-second tolerance, requires a succeeded PaymentIntent, and matches the exact stored intent reference, ETG external reference, amount and currency before confirmation. Automated tests are added; exact-head CI and Stripe sandbox verification are still pending. Do not treat a browser redirect as payment confirmation.
 - Live Stripe keys must remain disabled unless the formal production release gate is passed and the live-money switch is explicitly approved.
 
