@@ -35,7 +35,7 @@ class ProductSerializer(serializers.ModelSerializer):
         ]
 
     def get_primary_image_url(self, obj):
-        image = obj.images.filter(is_primary=True).only("id").first()
+        image = next((item for item in obj.images.all() if item.is_primary), None)
         if not image:
             return None
         return f"/api/catalog/products/{obj.pk}/images/{image.pk}/"
