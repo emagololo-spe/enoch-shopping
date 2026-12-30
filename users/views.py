@@ -377,7 +377,7 @@ def etg_access_control_centre(request):
     from .access_control import DIVISIONS, DIVISION_ROLES, HR_ADMIN_GROUP
     from .etg_invitations import issue_staff_invitation, revoke_staff_invitation
     from .etg_access_services import set_division_access, set_hr_administrator
-    from .models import ETGStaffInvitation
+    from .models import ETGAccessControlEvent, ETGStaffInvitation
 
     is_group_owner = request.user.is_superuser
     is_hr_admin = (request.user.is_active and request.user.is_staff and request.user.groups.filter(name=HR_ADMIN_GROUP).exists())
@@ -496,6 +496,9 @@ def etg_access_control_centre(request):
         invitations = ETGStaffInvitation.objects.filter(
             accepted_at__isnull=True, revoked_at__isnull=True
         )
+        access_events = ETGAccessControlEvent.objects.select_related(
+            "actor", "target"
+        ).order_by("-occurred_at", "-pk")[:100]
     else:
         # HR recruitment is deliberately limited to invitations HR issued.
         # Do not expose the wider staff directory, division assignments or other
@@ -506,6 +509,7 @@ def etg_access_control_centre(request):
             invited_by=request.user,
             accepted_at__isnull=True, revoked_at__isnull=True,
         )
+        access_events = ETGAccessControlEvent.objects.none()
 
     return render(request, "users/etg_access_control_centre.html", {
         "is_group_owner": is_group_owner,
@@ -514,6 +518,7 @@ def etg_access_control_centre(request):
         "divisions": DIVISIONS,
         "division_roles": DIVISION_ROLES,
         "assignments": assignments,
+        "access_events": access_events,
         "invitations": invitations.select_related("invited_by").order_by("-created_at")[:50],
         "one_time_invitation_token": one_time_invitation_token,
         "invitation_email": invitation_email,
