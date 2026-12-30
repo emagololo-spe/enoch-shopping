@@ -386,7 +386,7 @@ class ETGStaffOffboardingTests(TestCase):
         self.staff_customer.groups.add(self.etg_group, self.other_group)
 
     def test_owner_offboards_etg_access_but_preserves_marketplace_account(self):
-        from django.contrib.admin.models import LogEntry
+        from users.models import ETGAccessControlEvent
         self.client.force_login(self.owner)
         response = self.client.post(
             f"/business-os/staff/{self.staff_customer.pk}/offboard/",
@@ -775,18 +775,18 @@ class ETGHRAdministratorAppointmentTests(TestCase):
         })
         self.assertRedirects(response, "/business-os/access-control/")
         self.assertTrue(self.staff.groups.filter(pk=self.hr_group.pk).exists())
-        self.assertTrue(LogEntry.objects.filter(
-            user=self.owner, object_id=str(self.staff.pk),
-            change_message__contains="HR administrator authority granted",
+        self.assertTrue(ETGAccessControlEvent.objects.filter(
+            actor=self.owner, target=self.staff,
+            action=ETGAccessControlEvent.Action.HR_GRANTED,
         ).exists())
         response = self.client.post("/business-os/access-control/", {
             "action": "revoke_hr_admin", "user_id": self.staff.pk,
         })
         self.assertRedirects(response, "/business-os/access-control/")
         self.assertFalse(self.staff.groups.filter(pk=self.hr_group.pk).exists())
-        self.assertTrue(LogEntry.objects.filter(
-            user=self.owner, object_id=str(self.staff.pk),
-            change_message__contains="HR administrator authority revoked",
+        self.assertTrue(ETGAccessControlEvent.objects.filter(
+            actor=self.owner, target=self.staff,
+            action=ETGAccessControlEvent.Action.HR_REVOKED,
         ).exists())
 
     def test_non_owner_cannot_appoint_hr_administrator(self):
