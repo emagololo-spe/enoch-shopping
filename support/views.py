@@ -69,6 +69,9 @@ def ticket_create(request):
 def ticket_detail(request, ticket_id):
     ticket = get_object_or_404(_ticket_queryset(request.user), pk=ticket_id)
     if request.method == "POST":
+        if _has_customer_care_access(request.user, "viewer") and not _has_customer_care_access(request.user, "staff"):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
         form = TicketReplyForm(request.POST)
         if ticket.status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED) and not _has_customer_care_access(request.user, "staff"):
             messages.error(request, "This ticket is closed. Reopen it by creating a new support request.")
