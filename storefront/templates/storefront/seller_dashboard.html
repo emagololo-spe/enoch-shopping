@@ -155,7 +155,7 @@
           const item = document.createElement("li");
           const sign = movement.quantity_delta > 0 ? "+" : "";
           const when = movement.created_at ? new Date(movement.created_at).toLocaleString() : "Date unavailable";
-          item.textContent = when + " · " + sign + movement.quantity_delta + " units · " + movement.quantity_before + " → " + movement.quantity_after + " · " + movement.reason + " · " + movement.actor;
+          item.textContent = when + " · " + (movement.movement_type || "stock movement") + " · " + sign + movement.quantity_delta + " units · " + movement.quantity_before + " → " + movement.quantity_after + " · " + movement.reason + (movement.source_reference ? " · " + movement.source_reference : "") + " · " + movement.actor;
           list.appendChild(item);
         });
         statusNode.textContent = payload.movements.length ? "Latest " + payload.movements.length + " recorded adjustments." : "No stock adjustments recorded yet.";
