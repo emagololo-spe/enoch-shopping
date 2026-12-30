@@ -4796,3 +4796,5 @@ reconciliation and owner approval are complete.
 - Navigation follow-up: ETG dashboard now exposes “My Seller Investigations” only to active staff holding explicit Shopping supervisor/owner division scope (excluding Group Owner, who uses the private case file). Added a dashboard visibility regression test for eligible and unscoped staff.
 
 - Investigation assignment validation now limits this queue to pending applications and suspended seller cases; already verified sellers cannot be assigned as application investigations. Missing seller IDs return a controlled validation error rather than an unhandled lookup failure. Regression coverage added.
+
+- Investigation audit administration: the current investigation assignment and report records, plus their historical events and report snapshots, are now registered in Django admin as read-only and Group Owner-only. Shopping supervisors cannot use the admin to inspect private investigation narratives or modify case records.
