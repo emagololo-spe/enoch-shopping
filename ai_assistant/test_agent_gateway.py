@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .agent_gateway import discover_capabilities, search_public_catalogue
+from .models import AgentGatewayAuditEvent
 
 
 class ETGAgentGatewayAPITests(TestCase):
@@ -24,6 +25,11 @@ class ETGAgentGatewayAPITests(TestCase):
         self.client.force_login(self.customer)
         response = self.client.get(reverse("ai_assistant:agent_capabilities_api"))
         self.assertEqual(response.status_code, 200)
+        self.assertTrue(response["X-ETG-Request-ID"])
+        event = AgentGatewayAuditEvent.objects.get(request_id=response["X-ETG-Request-ID"])
+        self.assertEqual(event.actor, self.customer)
+        self.assertEqual(event.action, "capabilities.discover")
+        self.assertEqual(event.outcome, AgentGatewayAuditEvent.Outcome.SUCCESS)
         data = response.json()
         self.assertEqual(data["mode"], "read_only")
         self.assertEqual(
@@ -41,6 +47,10 @@ class ETGAgentGatewayAPITests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 403)
+        event = AgentGatewayAuditEvent.objects.latest("pk")
+        self.assertEqual(event.action, "capability.denied")
+        self.assertEqual(event.outcome, AgentGatewayAuditEvent.Outcome.REJECTED)
+        self.assertEqual(event.response_status, 403)
 
     def test_invoke_rejects_malformed_json_and_short_query(self):
         self.client.force_login(self.customer)
@@ -87,12 +97,33 @@ class ETGAgentGatewayAPITests(TestCase):
         data = response.json()
         self.assertTrue(data["read_only"])
         self.assertEqual(data["action"], "marketplace.catalogue.search")
+        self.assertTrue(response["X-ETG-Request-ID"])
+        event = AgentGatewayAuditEvent.objects.get(request_id=response["X-ETG-Request-ID"])
+        self.assertEqual(event.actor, self.customer)
+        self.assertEqual(event.action, "marketplace.catalogue.search")
+        self.assertEqual(event.outcome, AgentGatewayAuditEvent.Outcome.SUCCESS)
+        self.assertEqual(event.result_count, data["count"])
+        self.assertNotIn("solar panel", str(event.__dict__))
         self.assertIn("results", data)
         self.assertNotIn("customer_email", data)
         self.assertNotIn("phone_number", data)
 
 
 class ETGAgentGatewayServiceTests(TestCase):
+    def test_gateway_audit_events_are_append_only_through_model(self):
+        event = AgentGatewayAuditEvent.objects.create(
+            request_id="a1d9f6e3-0c6e-4e51-bb21-5f77a0c6f913",
+            action="marketplace.catalogue.search",
+            outcome=AgentGatewayAuditEvent.Outcome.SUCCESS,
+            response_status=200,
+            result_count=2,
+        )
+        event.action = "changed"
+        with self.assertRaises(ValueError):
+            event.save()
+        with self.assertRaises(ValueError):
+            event.delete()
+
     def test_capability_discovery_returns_independent_copies(self):
         first = discover_capabilities()
         first[0]["name"] = "changed"
