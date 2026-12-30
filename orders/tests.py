@@ -327,6 +327,19 @@ class CustomerRefundRequestTests(APITestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_customer_refund_reason_is_bounded(self):
+        response = self.client.post(
+            reverse("refund-requests-list"),
+            {
+                "order_item": self.item.pk,
+                "requested_amount": "1000.00",
+                "reason": "x" * 1001,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(RefundRequest.objects.count(), 0)
+
     def test_customer_cannot_request_more_than_remaining_item_value(self):
         response = self.client.post(
             reverse("refund-requests-list"),
