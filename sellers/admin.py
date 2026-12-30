@@ -36,6 +36,16 @@ class SellerProfileAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return bool(request.user.is_superuser)
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if not request.user.is_superuser:
+            fields.extend((
+                "commission_rate",
+                "commission_agreement_reference",
+                "commission_agreement_approved",
+            ))
+        return tuple(dict.fromkeys(fields))
+
     def get_actions(self, request):
         actions = super().get_actions(request)
         if not request.user.is_superuser:
