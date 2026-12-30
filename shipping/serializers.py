@@ -231,18 +231,42 @@ class DeliveryPartnerApplicationSerializer(serializers.ModelSerializer):
         fields = ["id", "full_name", "phone", "transport_mode", "service_area", "licence_number", "vehicle_registration", "terms_accepted", "status", "submitted_at", "reviewed_at", "review_note"]
         read_only_fields = ["id", "status", "submitted_at", "reviewed_at", "review_note"]
 
-    def validate_full_name(self, value):
-        value = " ".join(str(value).split())
-        if len(value) < 3:
-            raise serializers.ValidationError("Enter your full legal name.")
+    @staticmethod
+    def _clean_text(value, field_name, minimum=0):
+        if not isinstance(value, str):
+            raise serializers.ValidationError("Enter plain text.")
+        if any(ord(char) < 32 or ord(char) == 127 for char in value):
+            raise serializers.ValidationError("Control characters are not allowed.")
+        value = " ".join(value.split())
+        if len(value) < minimum:
+            raise serializers.ValidationError("Enter at least %s characters." % minimum)
         return value
 
-    def validate_phone(self, value):
-        value = str(value).strip()
-        digits = "".join(ch for ch in value if ch.isdigit())
-        if len(digits) < 9 or len(digits) > 15:
-            raise serializers.ValidationError("Enter a valid phone number with 9 to 15 digits.")
+    def validate_full_name(self, value):
+        value = self._clean_text(value, "full_name", minimum=3)
         return value
+
+    def validate_service_area(self, value):
+        return self._clean_text(value, "service_area", minimum=2)
+
+    def validate_phone(self, value):
+        if not isinstance(value, str):
+            raise serializers.ValidationError("Enter a phone number as plain text.")
+        value = value.strip()
+        if any(ord(char) < 32 or ord(char) == 127 for char in value):
+            raise serializers.ValidationError("Control characters are not allowed.")
+        if any(char not in "+0123456789 ()-." for char in value):
+            raise serializers.ValidationError("Use only digits and standard phone-number punctuation.")
+        digits = "".join(ch for ch in value if ch in "0123456789")
+        if len(digits) < 9 or len(digits) > 15:
+            raise serializers.ValidationError("Enter a valid phone number with 9 to 15 ASCII digits.")
+        return value
+
+    def validate_licence_number(self, value):
+        return self._clean_text(value, "licence_number")
+
+    def validate_vehicle_registration(self, value):
+        return self._clean_text(value, "vehicle_registration")
 
     def validate_terms_accepted(self, value):
         if value is not True:
