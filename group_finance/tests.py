@@ -246,6 +246,35 @@ class GroupFinanceAPITests(APITestCase):
             entity_type="budget", object_id=category_budget_id
         ).exists())
 
+    def test_budget_submission_rejects_inactive_category_and_reversed_dates(self):
+        from .models import Budget
+        self.client.force_authenticate(self.staff)
+        self.category.is_active = False
+        self.category.save(update_fields=["is_active"])
+        inactive_category = self.client.post("/api/admin/group-finance/budgets/", {
+            "division": self.division.pk,
+            "category": self.category.pk,
+            "period_start": "2027-03-01",
+            "period_end": "2027-03-31",
+            "amount": "300000.00",
+            "currency": "UGX",
+        }, format="json")
+        self.assertEqual(inactive_category.status_code, 400, inactive_category.data)
+        self.assertEqual(Budget.objects.count(), 0)
+
+        self.category.is_active = True
+        self.category.save(update_fields=["is_active"])
+        reversed_period = self.client.post("/api/admin/group-finance/budgets/", {
+            "division": self.division.pk,
+            "category": self.category.pk,
+            "period_start": "2027-04-30",
+            "period_end": "2027-04-01",
+            "amount": "300000.00",
+            "currency": "UGX",
+        }, format="json")
+        self.assertEqual(reversed_period.status_code, 400, reversed_period.data)
+        self.assertEqual(Budget.objects.count(), 0)
+
     def test_refund_queue_distinguishes_finance_approval_from_provider_confirmation(self):
         from orders.models import Order, OrderItem, RefundRequest
         from catalog.models import Category, Product
