@@ -4687,7 +4687,7 @@ reconciliation and owner approval are complete.
 
 ## Seller commission agreement and product publication controls (2026-12-30)
 - Seller profile administration is now scoped: Shopping viewers can view, Shopping supervisors can manage seller profiles, and only the Group Owner can delete profiles.
-- Commission agreement approval/revocation actions are visible and executable only by the Group Owner. Approval requires a recorded agreement reference; non-owner staff cannot use these actions.
+- Commission agreement rate/reference/approval fields are editable only by the Group Owner. Approval/revocation actions are visible and executable only by the Group Owner; approval requires a recorded agreement reference. Shopping supervisors cannot bypass this through the seller profile form.
 - Product administration is now scoped to Shopping roles. A seller-owned product can be saved as ACTIVE only when its seller is verified and the Group Owner-approved commission agreement has a non-empty reference. Platform-owned products are not subject to seller commission agreement checks.
 - Seller product creation through the API remains draft-only; seller-controlled status, commission rate and agreement fields remain read-only. Seller verification is required for seller catalogue writes.
 - Added regression tests in `catalog/test_seller_publication_admin_gate.py` for Group Owner-only agreement actions and the two publication gates.
