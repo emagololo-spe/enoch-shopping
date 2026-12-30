@@ -5294,3 +5294,25 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Migration `catalog.0007_inventorycountsubmission` depends on the current
   catalog migration `0006_product_low_stock_threshold`. It has not been run
   against any database. Exact-head CI is still required.
+
+
+## Inventory count submission and supervisor review APIs — 2026-12-30
+
+- Added seller-only `POST /api/catalog/products/<product_id>/inventory/count/`
+  for verified sellers to submit an available-stock count with a UUID
+  idempotency key and reason. It captures the current system balance and
+  calculated variance without changing stock.
+- Prevents a second pending count for the same product and scopes seller
+  submissions to the seller's own product.
+- Added supervisor-only queue and review routes under
+  `/api/catalog/inventory/count-submissions/`. Approval locks the product and
+  compares its current available balance with the captured balance. If the
+  balance has changed, the count becomes stale and no adjustment is posted.
+- A non-stale approved variance is applied with a StockMovement audit record
+  in the same transaction. Zero-variance approval records the decision without
+  creating a zero-delta movement. Review requires a note and forbids self-review.
+- Added API tests for submission without stock mutation, seller isolation,
+  duplicate pending count, approved ledger posting, and stale-count protection.
+- Tests have been authored but not executed in this environment. Exact-head
+  CI and migration checks remain outstanding. The count remains an available-
+  stock count, not a total physical stocktake; reserved orders are excluded.
