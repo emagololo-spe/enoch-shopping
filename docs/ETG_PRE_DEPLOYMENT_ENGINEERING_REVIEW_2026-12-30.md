@@ -68,9 +68,9 @@ At the time of this review, the latest known HR/governance commit's Django CI an
 
 ### G. Review domain, CSRF and CORS allowlists
 
-The Blueprint includes a wildcard Render CSRF origin, while Django settings also append broad platform host suffixes. Broad wildcard origins are not a substitute for a known production-domain allowlist.
+**Code hardening completed on the development branch:** removed the broad `.onrender.com` and `.vercel.app` host suffixes from Django's default allowlist and removed the wildcard Render CSRF origin from the Blueprint. Render's declared service hostname is now listed exactly. A regression test rejects wildcard shared-hosting origins.
 
-**Required:** after confirming the actual production hostname and any explicitly approved frontend origins, restrict `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` to the exact required values. Test login, checkout, staff actions and API calls over HTTPS from the approved origins.
+**Still required:** verify that the actual live service really owns `enock-shopping-center.onrender.com`; the repository cannot confirm the active Render service or domain. Keep `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` restricted to the exact verified production hostnames and approved frontend origins. Test login, checkout, staff actions and API calls over HTTPS from those origins.
 
 ### H. Run migration and data-integrity checks safely
 
