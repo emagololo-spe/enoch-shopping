@@ -182,6 +182,8 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
                 expected_external_id = (payment.metadata or {}).get("external_id")
                 try:
                     confirmed_amount = Decimal(str(provider_data.get("amount")))
+                    if not confirmed_amount.is_finite():
+                        raise InvalidOperation
                 except (InvalidOperation, TypeError, ValueError):
                     return Response({"detail": "Provider response is missing a valid amount; payment remains pending."}, status=409)
                 if (
