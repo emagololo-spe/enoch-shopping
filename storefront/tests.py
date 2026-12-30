@@ -1312,6 +1312,7 @@ class StaffFulfilmentDashboardSummaryTests(TestCase):
             password="Strong-test-password-123",
             is_staff=True,
         )
+        grant_division_access(self.staff, "logistics", "viewer")
 
     def test_staff_dashboard_exposes_aggregate_operations_metrics(self):
         self.client.force_login(self.staff)
