@@ -2,6 +2,7 @@ from io import BytesIO
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -12,8 +13,9 @@ from integrations.models import GeneralMediaAsset
 from notifications.models import Notification
 from sellers.evidence import open_seller_case_evidence
 from sellers.evidence_upload import store_seller_case_evidence
+from users.access_control import division_group_name
 from sellers.models import (
-    SellerAppeal, SellerCaseEvidence, SellerCaseEvidenceAccessEvent, SellerProfile,
+    SellerAppeal, SellerCaseEvidence, SellerCaseEvidenceAccessEvent, SellerCaseReview, SellerProfile,
 )
 
 
@@ -170,6 +172,45 @@ class SellerCaseEvidenceTests(TestCase):
         )
         with self.assertRaises(PermissionDenied):
             open_seller_case_evidence(evidence.pk, actor=self.other_user)
+
+    def test_currently_assigned_shopping_supervisor_can_download_clean_evidence(self):
+        reviewer = User.objects.create_user(
+            username="evidence-reviewer", email="evidence-reviewer@example.test",
+            password="StrongPass!234", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name=division_group_name("shopping", "supervisor")
+        )
+        reviewer.groups.add(group)
+        asset = GeneralMediaAsset.objects.create(
+            asset_type=GeneralMediaAsset.AssetType.SELLER_EVIDENCE,
+            storage_backend="s3-media-quarantine",
+            private_object_key="media-quarantine/assigned-reviewer",
+            sha256_checksum="d" * 64,
+            content_type="application/pdf",
+            file_size_bytes=len(self.pdf),
+            processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
+            owner=self.seller_user,
+            created_by=self.seller_user,
+            scanned_at=timezone.now(),
+        )
+        evidence = SellerCaseEvidence.objects.create(
+            seller=self.seller, appeal=self.appeal, asset=asset,
+            evidence_type="business", uploaded_by=self.seller_user,
+        )
+        SellerCaseReview.objects.create(
+            seller=self.seller, reviewer=reviewer, assigned_by=self.owner,
+        )
+        self.client_s3.head_object.return_value = {
+            "ContentLength": len(self.pdf),
+            "Metadata": {"sha256": "d" * 64, "detected-content-type": "application/pdf"},
+            "ETag": '"reviewer-private-etag"',
+        }
+        self.client_s3.get_object.return_value = {"Body": BytesIO(self.pdf)}
+        with patch("sellers.evidence._build_s3_client", return_value=self.client_s3):
+            returned, body = open_seller_case_evidence(evidence.pk, actor=reviewer)
+        self.assertEqual(returned.pk, evidence.pk)
+        self.assertEqual(body.read(), self.pdf)
 
     def test_pending_scan_evidence_is_never_downloadable(self):
         asset = GeneralMediaAsset.objects.create(
