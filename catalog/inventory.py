@@ -18,6 +18,22 @@ class SellerInventoryView(APIView):
     """Seller-scoped stock adjustment and movement history."""
     permission_classes = [IsAuthenticated]
 
+    @staticmethod
+    def _movement_payload(row):
+        """Return the safe, stable response shape for an applied stock movement."""
+        return {
+            "id": row.pk,
+            "product_id": row.product_id,
+            "quantity_delta": row.quantity_delta,
+            "quantity_before": row.quantity_before,
+            "quantity_after": row.quantity_after,
+            "reason": row.reason,
+            "movement_type": row.movement_type,
+            "source_reference": row.source_reference,
+            "actor": row.actor.get_username(),
+            "created_at": row.created_at,
+        }
+
     def _seller(self, request):
         try:
             seller = request.user.seller_profile
