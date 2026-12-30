@@ -176,7 +176,7 @@ def _configuration_status():
     live_money_enabled = bool(__import__("os").getenv("ETG_LIVE_MONEY_ENABLED", "false").strip().lower() in {"1", "true", "yes"})
     cache_backend = settings.CACHES.get("default", {}).get("BACKEND", "")
     media_ready = media_enabled and media_bucket and media_region and media_scanner_enabled and media_scanner_host
-    trade_ready = trade_storage_enabled and trade_bucket and trade_scanner_enabled
+    trade_ready = trade_storage_enabled and trade_bucket and trade_scanner_enabled and bool(getattr(settings, "ETG_TRADE_SCAN_CLAMAV_HOST", ""))
     return [
         *_payment_provider_status(),
         {
@@ -210,7 +210,7 @@ def _configuration_status():
             "label": "Private trade evidence storage",
             "status": "configured" if trade_ready else "attention",
             "detail": (
-                "Private trade storage and scanner settings are present; private access, encryption, quarantine and retention still need verification."
+                "Private trade storage and scanner endpoint settings are present; private access, encryption, quarantine and retention still need verification."
                 if trade_ready else
                 "Private trade-document storage and scanning are not fully configured; keep evidence uploads disabled until both controls are verified."
             ),
