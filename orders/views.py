@@ -507,8 +507,12 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
                 {"detail": "The original refund decision-maker cannot resolve the customer's dispute."},
                 status=403,
             )
-        outcome = str(request.data.get("outcome", "")).strip().lower()
-        note = str(request.data.get("resolution_note", "")).strip()
+        raw_outcome = request.data.get("outcome", "")
+        raw_note = request.data.get("resolution_note", "")
+        if not isinstance(raw_outcome, str) or not isinstance(raw_note, str):
+            return Response({"detail": "outcome and resolution_note must be plain text."}, status=400)
+        outcome = raw_outcome.strip().lower()
+        note = raw_note.strip()
         if outcome not in {RefundDispute.Status.CUSTOMER_UPHELD, RefundDispute.Status.FINANCE_UPHELD}:
             return Response({"detail": "outcome must be customer_upheld or finance_upheld."}, status=400)
         if len(note) < 5 or len(note) > 1000:
