@@ -9,6 +9,8 @@ This checklist is the handover point for completing payment onboarding and deplo
 
 ## Payment code changes in this pass
 
+- Confirmed provider failures can be retried through a new audited attempt with a fresh transaction reference; pending/unknown outcomes cannot be blindly retried.
+
 - Stripe PaymentIntent amounts are converted using Stripe currency minor-unit rules. UGX and ISK use Stripe's documented two-decimal backwards-compatibility representation and only whole currency units are accepted.
 - Stripe status can be retrieved server-to-server and is matched against the stored ETG reference, exact amount and currency before an order is marked paid.
 - Stripe live API keys are disabled unless `ETG_LIVE_MONEY_ENABLED=true`; test keys remain available for sandbox work.
