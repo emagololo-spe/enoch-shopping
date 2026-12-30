@@ -115,6 +115,32 @@ class GlobalConnectTests(TestCase):
         self.assertContains(response, "Last health check:")
 
 
+    def test_broadcast_directory_only_shows_verified_published_stations(self):
+        from .models import BroadcastStation
+        BroadcastStation.objects.create(
+            name="Unverified TV", country="Uganda",
+            media_type=BroadcastStation.MediaType.TELEVISION,
+            is_verified=False, is_listed=True,
+        )
+        BroadcastStation.objects.create(
+            name="Verified but private radio", country="Uganda",
+            media_type=BroadcastStation.MediaType.RADIO,
+            is_verified=True, is_listed=False,
+        )
+        BroadcastStation.objects.create(
+            name="ETG Listed Radio", country="Uganda", language="English",
+            media_type=BroadcastStation.MediaType.RADIO,
+            website_url="https://radio.example.test/",
+            is_verified=True, is_listed=True,
+        )
+        response = self.client.get(reverse("integrations:broadcast_directory"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ETG Listed Radio")
+        self.assertNotContains(response, "Unverified TV")
+        self.assertNotContains(response, "Verified but private radio")
+
+
+
 class PartnerNetworkTests(TestCase):
     def setUp(self):
         self.staff = get_user_model().objects.create_user(
