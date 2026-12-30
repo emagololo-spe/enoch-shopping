@@ -580,6 +580,8 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.staff = User.objects.create_user(
             username="return-staff", email="return-staff@example.test", is_staff=True
         )
+        from django.contrib.auth.models import Group
+        self.staff.groups.add(Group.objects.create(name="ETG:DIVISION:shopping:supervisor"))
         self.order = Order.objects.create(
             user=self.customer, status=Order.Status.DELIVERED,
             payment_method="cash_on_delivery", shipping_address="Private address",
@@ -682,6 +684,23 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         )
         self.client.force_authenticate(self.customer)
         self.assertEqual(self.submit().status_code, 400)
+
+    def test_unscoped_staff_cannot_make_return_decisions(self):
+        from django.contrib.auth import get_user_model
+        self.assertEqual(self.submit().status_code, 201)
+        return_request = self.ReturnRequest.objects.get(order=self.order)
+        unscoped = get_user_model().objects.create_user(
+            username="return-unscoped-staff",
+            email="return-unscoped-staff@example.test",
+            is_staff=True,
+        )
+        self.client.force_authenticate(unscoped)
+        response = self.client.post(
+            f"/api/shipping/returns/{return_request.pk}/review/",
+            {"decision": "approve", "staff_note": "Approved for return collection."},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_customer_cannot_review_return_and_rejection_requires_explanation(self):
         self.assertEqual(self.submit().status_code, 201)
