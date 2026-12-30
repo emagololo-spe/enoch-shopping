@@ -5197,3 +5197,14 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Added a dashboard regression test for seller-only inventory visibility, low-stock display and adjustment controls.
 - Inventory dashboard is currently a first operational slice: it shows available stock (after checkout reservations), not a separate physical-on-hand/reserved ledger. It does not yet include paginated movement history UI, supervisor review queues or automated low-stock notifications. Browser QA, full CI and PostgreSQL concurrency testing remain required.
 - No production deployment, migration execution, real-money operation or live customer data change was performed.
+
+
+## Seller inventory movement history and low-stock alerts — 2026-12-30
+
+- Seller inventory rows now expose a collapsible recent-movement panel. Opening it calls the authenticated seller inventory GET endpoint and displays the latest 50 adjustments with timestamp, signed quantity, before/after stock, reason and actor. Text is inserted with DOM text nodes rather than HTML interpolation.
+- Seller inventory dashboard now displays the count of products at or below five available units.
+- Inventory adjustments now create an in-app seller notification only when a product crosses from above five available units to five or fewer. Repeated adjustments while it remains low do not create duplicate threshold-crossing alerts. This is an in-app notification only; no SMS, email or push provider is configured.
+- Added tests for threshold-crossing notification behavior and dashboard movement-history controls.
+- Current limitation: low-stock threshold is fixed at five; seller-configurable thresholds, scheduled stock checks, notification preferences and supervisor review queue are not yet implemented. The history endpoint currently returns only the latest 50 movements per product.
+- CI is running for the latest commits; do not consider this feature validated until the exact branch-head workflow passes. Browser QA and PostgreSQL concurrency tests remain outstanding.
+- No production deployment, production migration, payment activation or live-data changes were performed.
