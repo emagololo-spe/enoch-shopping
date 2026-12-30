@@ -65,6 +65,28 @@ class ProductSecurityTests(APITestCase):
         self.assertFalse(permission.has_object_permission(request, None, product))
 
 
+class ProductCataloguePresentationTests(APITestCase):
+    def setUp(self):
+        self.category = Category.objects.create(
+            name="Presentation Electronics",
+            slug="presentation-electronics",
+        )
+        self.product = Product.objects.create(
+            name="Presentation Phone",
+            slug="presentation-phone",
+            category=self.category,
+            sku="PRESENTATION-PHONE-001",
+            price="150000.00",
+            currency="UGX",
+            status=Product.Status.ACTIVE,
+        )
+
+    def test_product_payload_has_image_url_field_without_exposing_unreleased_media(self):
+        payload = ProductSerializer(self.product).data
+        self.assertIn("primary_image_url", payload)
+        self.assertIsNone(payload["primary_image_url"])
+        self.assertEqual(payload["category_name"], self.category.name)
+
 class ShoppingDivisionCatalogPermissionTests(APITestCase):
     def setUp(self):
         from django.contrib.auth.models import Group
