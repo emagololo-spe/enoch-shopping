@@ -73,3 +73,9 @@ Do not add guessed endpoints, payloads or callback signatures. Obtain the approv
 ## Safety boundary
 
 This branch contains development changes only. No production database has been migrated, no production deployment has been performed, no provider credentials have been inserted, and no live payment or payout has been sent by this work.
+
+
+## Payment implementation references
+
+- Stripe's official currency rules: https://docs.stripe.com/currencies (amounts are in minor units; UGX has a documented two-decimal backwards-compatibility exception and cannot include fractional shillings).
+- Current implementation checkpoint is on `solid-invention`; verify all CI and security checks against the final commit before release.
