@@ -184,6 +184,29 @@ class SellerInventoryAdjustmentTests(APITestCase):
         supervisor.groups.add(group)
         return supervisor
 
+    def test_supervisor_page_lists_pending_request_details(self):
+        from django.urls import reverse
+        from django.contrib.auth.models import Group
+        from users.access_control import division_group_name
+        self._adjust(50, reason="Large supplier delivery")
+        supervisor = User.objects.create_user(
+            username="inventory-page-supervisor",
+            email="inventory-page-supervisor@example.test",
+            password="test-password-123",
+            is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(
+            name=division_group_name("shopping", "supervisor")
+        )
+        supervisor.groups.add(group)
+        self.client.force_authenticate(user=None)
+        self.client.force_login(supervisor)
+        response = self.client.get(reverse("storefront:staff_inventory_approval_center"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Inventory Item")
+        self.assertContains(response, "Large supplier delivery")
+        self.assertContains(response, "Inventory Store")
+
     def test_shopping_supervisor_can_approve_large_adjustment(self):
         from catalog.models import InventoryAdjustmentRequest
         self._adjust(50, reason="Large supplier delivery")
