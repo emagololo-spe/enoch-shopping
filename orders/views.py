@@ -8,7 +8,7 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from catalog.models import Product
+from catalog.models import Product, StockMovement
 from payments.models import Payment
 from shipping.models import Shipment, ShipmentEvent, SellerItemFulfilment, SellerItemFulfilmentEvent, DeliveryQuote, OrderDeliveryLeg
 from commissions.models import RefundAdjustment
@@ -298,8 +298,18 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                     related_id=seller_fulfilment.pk,
                     related_type="seller_item_fulfilment",
                 )
+            before_available = product.stock_quantity
             product.stock_quantity -= quantity
             product.save(update_fields=["stock_quantity", "updated_at"])
+            StockMovement.objects.create(
+                product=product, actor=request.user,
+                quantity_delta=-quantity,
+                quantity_before=before_available,
+                quantity_after=product.stock_quantity,
+                reason=f"Checkout stock reservation for order #{order.pk}.",
+                movement_type=StockMovement.MovementType.ORDER_RESERVED,
+                source_reference=f"order_item:{order_item.pk}",
+            )
         shipment = Shipment.objects.create(
             order=order, carrier="Local Courier", status=Shipment.Status.PENDING,
             destination_address=address,
