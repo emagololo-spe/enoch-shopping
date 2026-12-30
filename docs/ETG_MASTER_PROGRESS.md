@@ -5088,3 +5088,13 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Fixed the generic storefront page initializer so it does not overwrite the dedicated tracking page's own renderer. Updated the order-number placeholder to match the numeric ID accepted by the API.
 - Event history is capped at the latest ten events. If no shipment exists yet, the page truthfully reports that fulfilment updates are not available.
 - Source implementation and regression tests for serializer privacy are committed. Full CI, JavaScript/browser tests, and Android/mobile QA are pending. No live courier map or background polling was enabled.
+
+
+## Customer delivery tracking connection — 2026-12-30
+
+- Connected the customer order list to the account-protected tracking page when a shipment tracking number exists. Links carry the numeric order ID, not a public tracking token.
+- Corrected the tracking search example and guidance to require the numeric order ID used by the authenticated order API. Tracking requests continue to use the signed-in customer's own order endpoint; another customer's order remains inaccessible.
+- The tracking page displays the existing customer-safe shipment summary and chronological event labels/timestamps, delivery method, destination and estimated delivery when available. It explicitly explains that recorded updates are not live courier GPS.
+- Removed the free-text shipment event title from the customer order serializer response. Customer tracking exposes event type/display label and timestamp only; event descriptions, staff-entered location text, and GPS coordinates remain private.
+- Existing QR + shipment-bound OTP verification is unchanged. A tracking status, QR scan, or customer-facing tracking page does not independently prove payment or trigger a seller/courier payout.
+- Validation/browser QA still required. Confirm exact workflow status for this commit before claiming CI success. No production migration, deployment, provider call, or real-money transfer was performed.
