@@ -357,6 +357,7 @@ class MTNProviderIdempotencyTests(TestCase):
         provider.subscription_key = "test-subscription"
         provider.api_user = "test-user"
         provider.api_key = "test-key"
+        provider.currency = "UGX"
         with patch.object(provider, "_token", return_value="test-token"):
             json_request.return_value = (202, {})
             first = provider.collect(
@@ -377,6 +378,76 @@ class MTNProviderIdempotencyTests(TestCase):
             json_request.call_args_list[0].kwargs["headers"]["X-Reference-Id"],
             json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
         )
+
+
+    @patch.dict("os.environ", {
+        "MTN_MOMO_BASE_URL": "https://momoapi.momo.africa",
+        "MTN_MOMO_SUBSCRIPTION_KEY": "new-subscription",
+        "MTN_MOMO_USER_ID": "new-user-id",
+        "MTN_MOMO_CREDENTIAL_TOKEN": "new-credential-token",
+        "MTN_MOMO_TARGET_ENVIRONMENT": "mtnuganda",
+        "MTN_MOMO_CURRENCY": "UGX",
+        "ETG_LIVE_MONEY_ENABLED": "true",
+        "MTN_MOMO_API_USER": "",
+        "MTN_MOMO_API_KEY": "",
+    }, clear=False)
+    def test_current_uganda_production_configuration_uses_new_momo_credentials(self):
+        from payments.providers import MTNMoMoProvider
+
+        provider = MTNMoMoProvider()
+        self.assertTrue(provider.configured())
+        self.assertEqual(provider._authorization_credentials(), ("new-user-id", "new-credential-token"))
+        self.assertEqual(provider.base_url, "https://momoapi.momo.africa")
+        self.assertEqual(provider.target_environment, "mtnuganda")
+        self.assertEqual(provider.currency, "UGX")
+
+    @patch.dict("os.environ", {
+        "MTN_MOMO_BASE_URL": "https://proxy.momoapi.mtn.com",
+        "MTN_MOMO_SUBSCRIPTION_KEY": "old-subscription",
+        "MTN_MOMO_API_USER": "old-user",
+        "MTN_MOMO_API_KEY": "old-key",
+        "MTN_MOMO_TARGET_ENVIRONMENT": "mtnuganda",
+        "ETG_LIVE_MONEY_ENABLED": "true",
+    }, clear=False)
+    def test_legacy_production_endpoint_is_not_accepted(self):
+        from payments.providers import MTNMoMoProvider
+
+        self.assertFalse(MTNMoMoProvider().configured())
+
+    @patch.dict("os.environ", {
+        "MTN_MOMO_BASE_URL": "https://sandbox.momodeveloper.mtn.com",
+        "MTN_MOMO_SUBSCRIPTION_KEY": "sandbox-subscription",
+        "MTN_MOMO_API_USER": "sandbox-user",
+        "MTN_MOMO_API_KEY": "sandbox-key",
+        "MTN_MOMO_TARGET_ENVIRONMENT": "sandbox",
+        "MTN_MOMO_CURRENCY": "EUR",
+        "ETG_LIVE_MONEY_ENABLED": "false",
+    }, clear=False)
+    def test_sandbox_configuration_requires_eur_and_legacy_sandbox_credentials(self):
+        from payments.providers import MTNMoMoProvider
+
+        provider = MTNMoMoProvider()
+        self.assertTrue(provider.configured())
+        self.assertEqual(provider._authorization_credentials(), ("sandbox-user", "sandbox-key"))
+
+    @patch.dict("os.environ", {
+        "MTN_MOMO_BASE_URL": "https://sandbox.momodeveloper.mtn.com",
+        "MTN_MOMO_SUBSCRIPTION_KEY": "sandbox-subscription",
+        "MTN_MOMO_API_USER": "sandbox-user",
+        "MTN_MOMO_API_KEY": "sandbox-key",
+        "MTN_MOMO_TARGET_ENVIRONMENT": "sandbox",
+        "MTN_MOMO_CURRENCY": "EUR",
+        "ETG_LIVE_MONEY_ENABLED": "false",
+    }, clear=False)
+    def test_sandbox_rejects_ugx_order_instead_of_sending_wrong_currency(self):
+        from payments.providers import MTNMoMoProvider, ProviderError
+
+        provider = MTNMoMoProvider()
+        with self.assertRaises(ProviderError):
+            provider.collect(
+                amount=Decimal("1000.00"), currency="UGX",
+                phone="256700000000", reference="ENOCK-ORDER-UGX",
+            )
 
 
 
