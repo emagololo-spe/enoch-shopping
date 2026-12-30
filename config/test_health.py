@@ -110,6 +110,7 @@ class ETGHealthCentreTests(TestCase):
         from django.utils import timezone
         from integrations.models import IntegrationProvider, IntegrationConnection
         user = get_user_model().objects.create_superuser(username="health-integration-owner", email="health-integration-owner@example.test", password="Strong-test-password-123")
+        IntegrationConnection.objects.all().delete()
         provider = IntegrationProvider.objects.create(name="Health Test Provider", slug="health-test-provider", category=IntegrationProvider.Category.OTHER)
         IntegrationConnection.objects.create(provider=provider, status=IntegrationConnection.Status.AVAILABLE, health_status="healthy", last_health_check_at=timezone.now())
         self.client.force_login(user)
@@ -134,6 +135,7 @@ class ETGHealthCentreTests(TestCase):
         from django.utils import timezone
         from integrations.models import IntegrationProvider, IntegrationConnection
         user = get_user_model().objects.create_superuser(username="health-unknown-owner", email="health-unknown-owner@example.test", password="Strong-test-password-123")
+        IntegrationConnection.objects.all().delete()
         provider = IntegrationProvider.objects.create(name="Unknown State Provider", slug="unknown-state-provider", category=IntegrationProvider.Category.OTHER)
         IntegrationConnection.objects.create(provider=provider, health_status="unknown", last_health_check_at=timezone.now())
         self.client.force_login(user)
