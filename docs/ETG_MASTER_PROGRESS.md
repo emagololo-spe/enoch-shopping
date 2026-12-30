@@ -4518,3 +4518,17 @@ reconciliation and owner approval are complete.
 - Updated the return workflow fixture to grant the explicit Shopping supervisor role to its authorised reviewer.
 - Commits: `e0b88c3287aee5565e03b6cbb231bc048663f44b`, `08c3ba47400ec9353f81800f92cf417806ad6edb`, `f9e5189783bbe93e73b05bd015df4ecf24146c57`.
 - CI for this latest work is queued; it is not yet verified as passing.
+
+
+
+## AI-first Agent Gateway — 2026-12-30
+
+- Added a first read-only ETG Agent Gateway slice in ai_assistant.
+- Added authenticated capability discovery at GET /ai/api/agent/capabilities/ and authenticated capability invocation at POST /ai/api/agent/invoke/.
+- The only enabled capability is marketplace.catalogue.search. It returns limited public catalogue fields from active ETG-owned and verified-seller listings.
+- Added tests for authentication, capability discovery, unknown-action rejection, malformed/short requests and public-data response boundaries.
+- Added docs/ETG_AI_FIRST_AGENT_GATEWAY.md with the AI-first architecture, release gates and staged integration plan.
+- No order creation, payment, payout, refund approval, account changes, private business data access or external AI provider call is enabled through this gateway.
+- Existing login arrangements and product-specific permission boundaries are preserved. The gateway is a starting point, not a complete multi-product AI agent.
+- CI baseline warning: GitHub Actions for prior commit 1e1ea284930b92ea1f4b0900de91dc8bdd2fe032 failed. The run executed 1,003 tests and reported 25 failures and 2 errors, mainly because older Shipping/Business OS fixtures still assume generic is_staff access after division-scoped permissions were tightened. These failures must be repaired without weakening the new access controls. The new gateway commit must not be treated as CI-verified until its own workflows pass.
+- No production deployment, production migration, provider activation or real-money operation was performed.
