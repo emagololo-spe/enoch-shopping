@@ -4627,3 +4627,11 @@ reconciliation and owner approval are complete.
 - Added tests for Finance review gating, unqualified reviewer rejection and reviewer identity checks. Exact-commit CI and migration checks remain pending; no claim of test success is made yet.
 
 - Specialist reviews can be reassigned for a new review cycle after changes are requested; prior findings remain in the append-only request event history.
+
+
+## Integration release readiness gate — 2026-12-30
+
+- Added migration `integrations.0022_integration_release_gate`, release assessment model and append-only event history.
+- Added pre-staging checklist covering sandbox, contract tests, secret management, callback auth, replay protection, least privilege, privacy, monitoring, rollback and reconciliation.
+- Appointed product owners can submit evidence; only Group Owner can mark isolated staging readiness after every check and required specialist reviews pass. This does not activate production integrations or perform provider actions.
+- Connected the checklist to the integration workspace and added service-level tests. Exact-commit CI remains pending; no test success is claimed until verified.
