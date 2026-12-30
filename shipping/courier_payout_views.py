@@ -46,13 +46,20 @@ class CourierPayoutDestinationView(APIView):
             "verification_evidence_reference",
         )):
             return Response({"detail": "Finance verification fields cannot be supplied by a courier."}, status=400)
-        method = str(request.data.get("method", "")).strip().lower()
-        provider = str(request.data.get("provider_name", "")).strip()
-        masked = str(request.data.get("masked_destination", "")).strip()
+        raw_method = request.data.get("method", "")
+        raw_provider = request.data.get("provider_name", "")
+        raw_masked = request.data.get("masked_destination", "")
+        if not all(isinstance(value, str) for value in (raw_method, raw_provider, raw_masked)):
+            return Response({"detail": "Method, provider name and masked destination must be plain text."}, status=400)
+        method = raw_method.strip().lower()
+        provider = raw_provider.strip()
+        masked = raw_masked.strip()
         if method not in CourierPayoutDestination.Method.values:
             return Response({"detail": "Choose mobile_money or bank."}, status=400)
         if not provider or len(provider) > 80 or not masked or len(masked) > 80:
             return Response({"detail": "Provider name and masked destination are required."}, status=400)
+        if any(ord(char) < 32 or ord(char) == 127 for value in (provider, masked) for char in value):
+            return Response({"detail": "Provider name and masked destination cannot contain control characters."}, status=400)
         digits = sum(ch.isdigit() for ch in masked)
         if digits > 8 or not any(mark in masked.lower() for mark in ("*", "•", "ending")):
             return Response({"detail": "Enter a masked destination only, such as a number ending in 1234. Do not submit a full account number."}, status=400)
