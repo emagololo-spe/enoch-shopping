@@ -151,8 +151,8 @@ class MTNMoMoProvider:
                 "currency": self.currency,
                 "externalId": external_id,
                 "payer": {"partyIdType": "MSISDN", "partyId": phone},
-                "payerMessage": f"Enock Shopping Center payment {reference}",
-                "payeeNote": f"Order payment {reference}",
+                "payerMessage": f"Enock Shopping Center payment {external_id}",
+                "payeeNote": f"Order payment {external_id}",
             },
         )
         return {
