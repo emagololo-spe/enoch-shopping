@@ -398,3 +398,15 @@ class SellerInventoryCountTests(SellerInventoryAdjustmentTests):
         self.assertEqual(self.product.stock_quantity, 10)
         self.assertEqual(row.status, InventoryCountSubmission.Status.STALE)
         self.assertFalse(StockMovement.objects.filter(product=self.product).exists())
+
+    def test_supervisor_page_lists_pending_physical_count_details(self):
+        from django.urls import reverse
+        self._count(6, reason="Shelf count and photo evidence checked")
+        supervisor = self._shopping_supervisor()
+        self.client.force_authenticate(user=None)
+        self.client.force_login(supervisor)
+        response = self.client.get(reverse("storefront:staff_inventory_approval_center"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Physical stock count submissions")
+        self.assertContains(response, "Shelf count and photo evidence checked")
+        self.assertContains(response, "Physical count decisions")
