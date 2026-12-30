@@ -32,10 +32,23 @@ Sandbox onboarding sequence (follow the portal's current instructions):
 3. Generate sandbox subscription keys, API user and API key as documented by MTN.
 4. Keep Collection and Disbursement credentials separated in ETG configuration.
 5. Run success, rejection, timeout, duplicate request, delayed status and insufficient-balance tests.
-6. Keep all sandbox requests pointed at the sandbox host and Uganda target environment.
+6. Keep sandbox requests on `https://sandbox.momodeveloper.mtn.com`, with `X-Target-Environment: sandbox` and currency `EUR`. MTN's sandbox does not accept UGX; never relabel an UGX customer order as EUR.
 7. Submit business KYC and test evidence through MTN's official go-live process before requesting production credentials.
 
 Production is a separate approval. Do not copy sandbox credentials into production or assume sandbox approval grants live access. MTN's Uganda documentation describes KYC/AML and technical/security requirements for participants.
+
+### MTN One API migration (announced 12 October 2026)
+
+MTN's official MoMo Developer Community migration notice requires the updated production integration to use:
+- Base URL: `https://momoapi.momo.africa`.
+- Partner Portal `User ID` and `Credential Token` instead of the legacy production API User/API Key pair.
+- The Collections subscription key.
+- `X-Target-Environment: mtnuganda` on token, collection and status requests; this header is mandatory on token generation.
+- Uganda production currency `UGX`.
+
+The legacy sandbox remains separate: `https://sandbox.momodeveloper.mtn.com`, `X-Target-Environment: sandbox`, EUR, and sandbox API User/API Key credentials. Do not mix credentials between platforms. See MTN's [One API migration notice](https://momodevelopercommunity.mtn.com/product-updates).
+
+Every RequestToPay must use a UUID version 4 in `X-Reference-Id`. Persist that identifier before making the provider request and reuse it for status checks and any permitted retry. Keep the ETG order reference in `externalId`; these two identifiers serve different purposes.
 
 ## Airtel Money Uganda
 
