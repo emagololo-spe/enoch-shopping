@@ -162,6 +162,18 @@ class CourierPayoutDestinationPrivacyTests(APITestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.client.get(self.url).status_code, 403)
 
+    def test_inactive_approved_courier_cannot_read_payout_destination(self):
+        CourierPayoutDestination.objects.create(
+            user=self.courier,
+            method=CourierPayoutDestination.Method.MOBILE_MONEY,
+            provider_name="MTN MoMo",
+            masked_destination="ending 1234",
+        )
+        self.courier.is_active = False
+        self.courier.save(update_fields=["is_active"])
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 403)
+
     def test_destination_is_private_to_its_owner(self):
         other = get_user_model().objects.create_user(username="other-approved-courier")
         DeliveryPartnerApplication.objects.create(
