@@ -15,7 +15,7 @@ This checklist is the handover point for completing payment onboarding and deplo
 - New payment attempts no longer copy provider payloads wholesale into Payment metadata. Terminal success/failure updates also discard legacy raw provider payloads, tokens and the no-longer-needed card client secret. While a card payment is pending, only its checkout client secret is retained for the authenticated buyer.
 - MTN collection results retain only a transaction reference and a short status label; the raw collection response is not saved.
 - Airtel Money remains fail-closed until the current approved Uganda merchant API contract and webhook/status verification are available.
-- All provider webhooks remain fail-closed. Do not configure a webhook endpoint as a successful payment source until provider-specific signature validation, replay protection and idempotent event storage are implemented.
+- Stripe webhook events are signature-verified with a 300-second tolerance, exact PaymentIntent/reference/amount/currency matching and terminal-state duplicate protection. MTN and Airtel callbacks remain fail-closed until their provider-specific authentication and replay controls are implemented.
 - Seller, courier and payroll disbursements remain evidence-based/manual. No real payout API is enabled.
 
 ## Secrets and environment configuration
@@ -35,13 +35,14 @@ Never commit credentials or paste them into source code, chat, screenshots or lo
 ### Stripe card testing
 
 - `STRIPE_SECRET_KEY`: test-mode key only during sandbox validation.
+- `STRIPE_WEBHOOK_SECRET`: the endpoint-specific signing secret from the Stripe test-mode webhook configuration.
 - Stripe test mode must be used to verify create-intent, buyer confirmation, server-side status lookup, exact amount/currency matching, duplicate requests, cancelled/failed payments and delayed status.
 - Signed Stripe webhook handling now verifies `Stripe-Signature` with a 300-second tolerance, requires a succeeded PaymentIntent, and matches the exact stored intent reference, ETG external reference, amount and currency before confirmation. Automated tests are added; exact-head CI and Stripe sandbox verification are still pending. Do not treat a browser redirect as payment confirmation.
 - Live Stripe keys must remain disabled unless the formal production release gate is passed and the live-money switch is explicitly approved.
 
 ### MTN MoMo Uganda
 
-The repository currently has a collection adapter, not a complete production-ready collection-and-disbursement integration. Obtain the Uganda sandbox subscription key, API user and API key from the official developer portal. Keep the sandbox host and target environment aligned. Test request-to-pay, transaction status, rejection, delayed status, timeout, duplicate request and mismatch cases.
+The repository currently has a collection adapter, not a complete production-ready collection-and-disbursement integration. Obtain the Uganda sandbox subscription key, sandbox API user and API key from the official developer portal. The sandbox uses EUR and `X-Target-Environment: sandbox` only; it cannot process UGX. For Uganda production, MTN's 12 October 2026 One API migration requires `https://momoapi.momo.africa`, Partner Portal User ID/Credential Token, the Collections subscription key, `mtnuganda` and UGX. Every RequestToPay uses a persisted UUIDv4 transaction reference distinct from the ETG external order ID. Test request-to-pay, transaction status, rejection, delayed status, timeout, duplicate request and mismatch cases.
 
 ### Airtel Money Uganda
 
