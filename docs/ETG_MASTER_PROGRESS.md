@@ -5273,3 +5273,24 @@ Marketplace product cards and the product-detail modal now display the catalogue
   the guarantee. Continue to protect database credentials and audit access.
 - No migration or database change was required. Automated tests and exact-head
   CI have not yet been run for this commit.
+
+
+## Inventory count snapshot foundation — 2026-12-30
+
+- Added an immutable `InventoryCountSubmission` record to preserve the seller,
+  product, captured system-available quantity, counted available quantity,
+  calculated variance, idempotency key, and later reviewer decision metadata.
+- Counts are explicitly of available/sellable stock, not total physical stock
+  and not reserved order quantities. The schema does not claim full physical
+  inventory reconciliation while checkout/reservation lifecycle movements are
+  not all represented in the stock ledger.
+- Database constraints require the stored variance to equal counted minus
+  captured system stock and permit only one pending count per product.
+- Count records are visible as read-only admin audit records; ordinary admin
+  add/edit/delete operations are disabled.
+- This is the data foundation only. Seller submission API, supervisor review,
+  stale-count detection under a product row lock, ledger posting, UI, and tests
+  remain to be implemented. No stock balance is changed by this schema.
+- Migration `catalog.0007_inventorycountsubmission` depends on the current
+  catalog migration `0006_product_low_stock_threshold`. It has not been run
+  against any database. Exact-head CI is still required.
