@@ -113,14 +113,34 @@ def ticket_update_status(request, ticket_id):
     from django.core.exceptions import PermissionDenied
     if not _has_customer_care_access(request.user, "staff"):
         raise PermissionDenied
-    new_status = request.POST.get("status")
+    submitted_statuses = request.POST.getlist("status")
+    new_status = submitted_statuses[0] if len(submitted_statuses) == 1 else None
     valid = {value for value, _label in SupportTicket.Status.choices}
-    if new_status not in valid:
-        messages.error(request, "Choose a valid ticket status.")
+    if not isinstance(new_status, str) or new_status not in valid:
+        messages.error(request, "Choose one valid ticket status.")
         return redirect("support:ticket_detail", ticket_id=ticket_id)
+    allowed_transitions = {
+        SupportTicket.Status.OPEN: {
+            SupportTicket.Status.IN_PROGRESS, SupportTicket.Status.WAITING_CUSTOMER,
+            SupportTicket.Status.RESOLVED,
+        },
+        SupportTicket.Status.IN_PROGRESS: {
+            SupportTicket.Status.OPEN, SupportTicket.Status.WAITING_CUSTOMER,
+            SupportTicket.Status.RESOLVED,
+        },
+        SupportTicket.Status.WAITING_CUSTOMER: {
+            SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS,
+            SupportTicket.Status.RESOLVED,
+        },
+        SupportTicket.Status.RESOLVED: {SupportTicket.Status.CLOSED},
+        SupportTicket.Status.CLOSED: set(),
+    }
     with transaction.atomic():
         ticket = get_object_or_404(SupportTicket.objects.select_for_update(), pk=ticket_id)
         old_status = ticket.status
+        if new_status != old_status and new_status not in allowed_transitions.get(old_status, set()):
+            messages.error(request, "That ticket status transition is not allowed. Ask a supervisor if the case needs reopening.")
+            return redirect("support:ticket_detail", ticket_id=ticket.pk)
         ticket.status = new_status
         ticket.assigned_to = ticket.assigned_to or request.user
         ticket.resolved_at = timezone.now() if new_status in (SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED) else None
@@ -374,16 +394,28 @@ def staff_assign_ticket_to_me(request, ticket_id):
     from django.core.exceptions import PermissionDenied
     if not _has_customer_care_access(request.user, "staff"):
         raise PermissionDenied
-    ticket = get_object_or_404(SupportTicket, pk=ticket_id)
-    previous_assignee = ticket.assigned_to_id
-    ticket.assigned_to = request.user
-    ticket.save(update_fields=("assigned_to", "updated_at"))
-    LogEntry.objects.log_action(
-        user_id=request.user.pk,
-        content_type_id=ContentType.objects.get_for_model(SupportTicket).pk,
-        object_id=str(ticket.pk), object_repr=str(ticket)[:200], action_flag=CHANGE,
-        change_message=f"Assigned support ticket to staff user {request.user.pk}; previous assignee id: {previous_assignee or 'none'}.",
-    )
+    with transaction.atomic():
+        ticket = get_object_or_404(SupportTicket.objects.select_for_update(), pk=ticket_id)
+        active_statuses = {
+            SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS,
+            SupportTicket.Status.WAITING_CUSTOMER,
+        }
+        if ticket.status not in active_statuses:
+            messages.error(request, "Only active support tickets can be self-assigned.")
+            return redirect("support:staff_customer_care")
+        if ticket.assigned_to_id not in (None, request.user.pk):
+            messages.error(request, "This ticket is already assigned. Ask a supervisor to reassign it.")
+            return redirect("support:staff_customer_care")
+        previous_assignee = ticket.assigned_to_id
+        if previous_assignee != request.user.pk:
+            ticket.assigned_to = request.user
+            ticket.save(update_fields=("assigned_to", "updated_at"))
+            LogEntry.objects.log_action(
+                user_id=request.user.pk,
+                content_type_id=ContentType.objects.get_for_model(SupportTicket).pk,
+                object_id=str(ticket.pk), object_repr=str(ticket)[:200], action_flag=CHANGE,
+                change_message=f"Assigned support ticket to staff user {request.user.pk}; previous assignee id: {previous_assignee or 'none'}.",
+            )
     messages.success(request, f"{ticket.reference} is assigned to you.")
     return redirect("support:staff_customer_care")
 
