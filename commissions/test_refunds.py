@@ -108,12 +108,21 @@ class RefundAdjustmentLedgerTests(TestCase):
 
     def test_confirmed_adjustment_is_linked_to_approved_customer_request(self):
         from orders.models import RefundRequest
+        approver = get_user_model().objects.create_user(
+            username="refund-finance-approver",
+            email="refund-finance-approver@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        from django.utils import timezone
         refund_request = RefundRequest.objects.create(
             order_item=self.entry.order_item,
             customer=self.buyer,
             requested_amount=Decimal("100.00"),
             reason="Item arrived damaged",
             status=RefundRequest.Status.APPROVED,
+            reviewed_by=approver,
+            reviewed_at=timezone.now(),
         )
         adjustment, created = record_confirmed_refund(
             commission_entry_id=self.entry.pk,
