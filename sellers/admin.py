@@ -8,6 +8,7 @@ from users.access_control import has_division_access
 from .models import (
     SellerAppeal, SellerAppealEvent, SellerProfile, SellerPayout,
     SellerPayoutEvent, SellerVerificationEvent,
+    SellerCaseReview, SellerCaseReviewEvent,
 )
 
 
@@ -331,6 +332,57 @@ class SellerAppealEventAdmin(admin.ModelAdmin):
 
     def has_view_permission(self, request, obj=None):
         return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+
+@admin.register(SellerCaseReview)
+class SellerCaseReviewAdmin(admin.ModelAdmin):
+    """Private investigation findings are visible only to the Group Owner."""
+
+    list_display = ("seller", "reviewer", "status", "recommendation", "submitted_at", "updated_at")
+    list_filter = ("status", "recommendation", "created_at")
+    search_fields = ("seller__store_name", "reviewer__username", "findings")
+    readonly_fields = tuple(field.name for field in SellerCaseReview._meta.fields)
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SellerCaseReviewEvent)
+class SellerCaseReviewEventAdmin(admin.ModelAdmin):
+    """Owner-only read-only investigation and assignment history."""
+
+    list_display = ("seller", "event_type", "actor", "reviewer", "created_at")
+    list_filter = ("event_type", "created_at")
+    search_fields = ("seller__store_name", "actor__username", "reviewer__username", "note", "findings_snapshot")
+    readonly_fields = tuple(field.name for field in SellerCaseReviewEvent._meta.fields)
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user.is_superuser)
 
     def has_add_permission(self, request):
         return False
