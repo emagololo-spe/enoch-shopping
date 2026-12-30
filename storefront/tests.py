@@ -100,6 +100,47 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertNotContains(response, "Total paid sales")
         self.assertContains(response, "Enock Shopping")
 
+    def test_finance_and_logistics_command_cards_are_scoped_to_division_roles(self):
+        from decimal import Decimal
+        from orders.models import Order
+        from shipping.models import Shipment, ShipmentEvent
+
+        owner = User.objects.get(username="etg-dashboard-routing-staff")
+        order = Order.objects.create(
+            user=owner, currency="UGX", subtotal=Decimal("1000.00"),
+            total=Decimal("1000.00"), payment_method="cash_on_delivery",
+        )
+        Shipment.objects.create(order=order, status=Shipment.Status.IN_TRANSIT)
+        ShipmentEvent.objects.create(
+            shipment=Shipment.objects.get(order=order),
+            event_type=ShipmentEvent.EventType.EXCEPTION,
+            title="Delivery exception",
+        )
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_view_group_financials"])
+        self.assertEqual(response.context["finance_metrics"]["pending_refunds"], 0)
+        self.assertFalse(response.context["can_view_logistics"])
+        self.assertIsNone(response.context["logistics_metrics"])
+        self.assertContains(response, "Finance Control")
+        self.assertNotContains(response, "Logistics Operations")
+
+        logistics_staff = User.objects.create_user(
+            username="dashboard-logistics-viewer",
+            email="dashboard-logistics-viewer@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        grant_division_access(logistics_staff, "logistics", "viewer")
+        self.client.force_login(logistics_staff)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_view_logistics"])
+        self.assertEqual(response.context["logistics_metrics"]["active_shipments"], 1)
+        self.assertEqual(response.context["logistics_metrics"]["delivery_exceptions"], 1)
+        self.assertNotContains(response, "Finance Control")
+        self.assertContains(response, "Logistics Operations")
+
     def test_customer_care_dashboard_summary_is_visible_only_to_customer_care_staff(self):
         from support.models import SupportTicket
 
