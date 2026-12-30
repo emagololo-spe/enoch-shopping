@@ -31,6 +31,8 @@ def detect_media_content_type(prefix):
         return "video/mp4"
     if prefix.startswith(b"\x1a\x45\xdf\xa3"):
         return "video/webm"
+    if prefix.startswith(b"%PDF-"):
+        return "application/pdf"
     raise GeneralMediaStorageError("The uploaded file signature is not an approved media type.")
 
 
