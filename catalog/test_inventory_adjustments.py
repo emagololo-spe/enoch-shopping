@@ -364,6 +364,25 @@ class SellerInventoryCountTests(SellerInventoryAdjustmentTests):
         response = self._count(6)
         self.assertEqual(response.status_code, 409)
 
+    def test_count_idempotency_retry_returns_original_submission(self):
+        key = uuid4()
+        first = self._count(6, key=key, reason="Shelf count verified")
+        retry = self._count(6, key=key, reason="Shelf count verified")
+        self.assertEqual(first.status_code, 202, first.data)
+        self.assertEqual(retry.status_code, 202, retry.data)
+        self.assertEqual(first.data["count_id"], retry.data["count_id"])
+        from catalog.models import InventoryCountSubmission
+        self.assertEqual(InventoryCountSubmission.objects.count(), 1)
+
+    def test_count_idempotency_key_reuse_with_different_evidence_is_rejected(self):
+        key = uuid4()
+        first = self._count(6, key=key, reason="Shelf count verified")
+        conflict = self._count(5, key=key, reason="Different count evidence")
+        self.assertEqual(first.status_code, 202, first.data)
+        self.assertEqual(conflict.status_code, 409)
+        from catalog.models import InventoryCountSubmission
+        self.assertEqual(InventoryCountSubmission.objects.count(), 1)
+
     def test_supervisor_approval_posts_variance_to_stock_ledger(self):
         from catalog.models import InventoryCountSubmission
         self._count(6)
