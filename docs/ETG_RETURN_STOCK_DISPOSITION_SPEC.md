@@ -96,3 +96,8 @@ Return collection and receipt endpoints are restricted to authenticated staff wi
 ## Finance refund visibility boundary
 
 The Finance operations queue now exposes an explicit `settlement_stage` and `provider_refund_confirmed` flag for each refund request. A Finance-approved refund is labelled `awaiting_provider_refund`; it is not represented as paid or provider-confirmed. Only the explicit `refunded` state is reported as provider-confirmed. The queue is read-only and cannot initiate a refund or change a refund to completed. Provider refund adapters, authenticated callback/statement verification, evidence-backed refund completion, and the corresponding accounting settlement remain separate outstanding work; no live refund transfer is enabled by this change.
+
+
+## Finance refund confirmation separation of duties
+
+A customer refund request must first be approved through the refund review workflow. Recording provider-confirmed refund evidence is a separate Finance supervisor action and must be performed by a different staff member from the person who approved the customer refund. The evidence-recording operation requires a unique provider reference, evidence reference, idempotency key, matching approved amount and currency context, and creates the linked commission/seller-liability reversal and audit event transactionally. It records evidence of an externally completed refund; it does not initiate a refund or contact a payment provider. Provider credentials, authenticated callbacks, bank/mobile-money statement ingestion and independent provider verification remain integration work and are not implied by manual evidence entry.
