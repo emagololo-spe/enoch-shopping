@@ -1244,9 +1244,14 @@
                     The order may not exist, or you may not have permission to view it.
                 </p>
 
-                <a href="{% url 'storefront:orders' %}" class="btn btn-primary">
-                    <i class="fa-solid fa-arrow-left"></i> Back to orders
-                </a>
+                <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                    <button id="retryOrderButton" type="button" class="btn btn-primary">
+                        <i class="fa-solid fa-rotate-right"></i> Try again
+                    </button>
+                    <a href="{% url 'storefront:orders' %}" class="btn btn-outline">
+                        <i class="fa-solid fa-arrow-left"></i> Back to orders
+                    </a>
+                </div>
             </section>
 
         </div>
@@ -1282,6 +1287,30 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     const orderId = getOrderId();
+
+    const retryOrderButton = document.getElementById("retryOrderButton");
+    if (retryOrderButton) {
+        retryOrderButton.addEventListener("click", async function () {
+            if (!orderId || typeof window.loadOrderDetail !== "function") {
+                showOrderError("Order details are temporarily unavailable. Please return to your orders and try again.");
+                return;
+            }
+            retryOrderButton.disabled = true;
+            retryOrderButton.textContent = "Loading…";
+            if (errorElement) errorElement.style.display = "none";
+            if (layoutElement) layoutElement.style.display = "none";
+            if (loadingElement) loadingElement.style.display = "block";
+            try {
+                const order = await window.loadOrderDetail(orderId);
+                window.renderOrderDetail(order);
+            } catch (error) {
+                showOrderError("We couldn't retrieve this order. Check your connection and try again.");
+            } finally {
+                retryOrderButton.disabled = false;
+                retryOrderButton.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Try again';
+            }
+        });
+    }
 
     function showOrderError(message) {
         if (loadingElement) loadingElement.style.display = "none";
