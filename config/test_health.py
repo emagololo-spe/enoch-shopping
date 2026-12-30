@@ -53,6 +53,34 @@ class ETGHealthCentreTests(TestCase):
         response = self.client.get("/business-os/health/")
         self.assertEqual(response.status_code, 200)
 
+
+    def test_health_centre_reports_payment_readiness_without_exposing_credentials(self):
+        from unittest.mock import patch
+
+        user = get_user_model().objects.create_superuser(
+            username="health-payment-owner", email="health-payment-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.client.force_login(user)
+        with patch.dict("os.environ", {
+            "MTN_MOMO_SUBSCRIPTION_KEY": "private-subscription-value",
+            "MTN_MOMO_API_USER": "private-api-user",
+            "MTN_MOMO_API_KEY": "private-api-key",
+            "MTN_MOMO_BASE_URL": "https://sandbox.momodeveloper.mtn.com",
+            "MTN_MOMO_TARGET_ENVIRONMENT": "sandbox",
+            "STRIPE_SECRET_KEY": "sk_test_private-value",
+        }, clear=False):
+            response = self.client.get("/business-os/health/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "MTN MoMo collection and status")
+        self.assertContains(response, "Airtel Money Uganda")
+        self.assertContains(response, "Card processing")
+        self.assertContains(response, "Payment webhooks")
+        self.assertNotContains(response, "private-subscription-value")
+        self.assertNotContains(response, "private-api-key")
+        self.assertNotContains(response, "sk_test_private-value")
+        self.assertContains(response, "fail closed")
+
     def test_public_liveness_endpoint_discloses_no_diagnostic_details(self):
         response = self.client.get("/health/")
         self.assertEqual(response.status_code, 200)
