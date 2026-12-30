@@ -16,8 +16,18 @@ from .models import (
 )
 
 
+def _require_active_staff_actor(actor):
+    if not (
+        actor and getattr(actor, "is_authenticated", False)
+        and getattr(actor, "is_active", False)
+        and getattr(actor, "is_staff", False)
+    ):
+        raise ValidationError("Only an active authenticated ETG staff member can perform payroll actions.")
+
+
 @transaction.atomic
 def approve_staff_compensation(compensation_id, actor):
+    _require_active_staff_actor(actor)
     compensation = StaffCompensation.objects.select_for_update().select_related(
         "employee", "created_by"
     ).get(pk=compensation_id)
@@ -46,6 +56,7 @@ def approve_staff_compensation(compensation_id, actor):
 
 @transaction.atomic
 def create_payroll_run(*, period_start, period_end, pay_date, currency, actor):
+    _require_active_staff_actor(actor)
     currency = str(currency or "UGX").strip().upper()
     if len(currency) != 3 or not currency.isascii() or not currency.isalpha():
         raise ValidationError("Use an uppercase three-letter payroll currency.")
@@ -103,6 +114,7 @@ def create_payroll_run(*, period_start, period_end, pay_date, currency, actor):
 
 @transaction.atomic
 def approve_payroll_run(run_id, actor):
+    _require_active_staff_actor(actor)
     run = PayrollRun.objects.select_for_update().get(pk=run_id)
     if run.status != PayrollRun.Status.DRAFT:
         raise ValidationError("Only draft payroll runs can be approved.")
@@ -142,6 +154,7 @@ def approve_payroll_run(run_id, actor):
 
 @transaction.atomic
 def settle_payroll_line(*, line_id, actor, payment_reference, evidence_reference):
+    _require_active_staff_actor(actor)
     line = PayrollLine.objects.select_for_update().select_related("run").get(pk=line_id)
     run = PayrollRun.objects.select_for_update().get(pk=line.run_id)
     if not isinstance(payment_reference, str) or not isinstance(evidence_reference, str):
@@ -207,6 +220,7 @@ def settle_payroll_line(*, line_id, actor, payment_reference, evidence_reference
 
 @transaction.atomic
 def deactivate_staff_compensation(compensation_id, actor):
+    _require_active_staff_actor(actor)
     compensation = StaffCompensation.objects.select_for_update().get(pk=compensation_id)
     if not compensation.is_active:
         raise ValidationError("These salary terms are already inactive.")
