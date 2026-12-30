@@ -4625,3 +4625,5 @@ reconciliation and owner approval are complete.
 - Assigned reviewers can record findings only while their staff account and division supervisor access remain active. Review decisions are included in the request event history.
 - Final Group Owner approval is now blocked until all policy-required specialist reviews are approved. Integration approval remains governance-only and does not activate APIs or provider connections.
 - Added tests for Finance review gating, unqualified reviewer rejection and reviewer identity checks. Exact-commit CI and migration checks remain pending; no claim of test success is made yet.
+
+- Specialist reviews can be reassigned for a new review cycle after changes are requested; prior findings remain in the append-only request event history.
