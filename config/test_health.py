@@ -85,3 +85,45 @@ class ETGHealthCentreTests(TestCase):
         response = self.client.get("/health/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok", "service": "etg-platform"})
+
+    def test_health_centre_summarises_worker_heartbeats_without_exposing_instance_ids(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from integrations.models import ETGWorkerHeartbeat
+        user = get_user_model().objects.create_superuser(username="health-worker-owner", email="health-worker-owner@example.test", password="Strong-test-password-123")
+        now = timezone.now()
+        ETGWorkerHeartbeat.objects.create(worker_name="trade-scan", instance_id="private-instance-123", status=ETGWorkerHeartbeat.Status.RUNNING, started_at=now - timedelta(minutes=10), last_seen_at=now)
+        ETGWorkerHeartbeat.objects.create(worker_name="media-scan", instance_id="private-stale-instance", status=ETGWorkerHeartbeat.Status.RUNNING, started_at=now - timedelta(hours=2), last_seen_at=now - timedelta(hours=1))
+        self.client.force_login(user)
+        response = self.client.get("/business-os/health/")
+        self.assertEqual(response.status_code, 200)
+        worker_check = next(item for item in response.context["checks"] if item["label"] == "Background workers")
+        self.assertEqual(worker_check["status"], "attention")
+        self.assertIn("1 running worker heartbeat(s) are fresh", worker_check["detail"])
+        self.assertIn("1 running heartbeat(s) are stale", worker_check["detail"])
+        self.assertNotContains(response, "private-instance-123")
+
+    def test_health_centre_uses_recent_integration_observations(self):
+        from django.utils import timezone
+        from integrations.models import IntegrationProvider, IntegrationConnection
+        user = get_user_model().objects.create_superuser(username="health-integration-owner", email="health-integration-owner@example.test", password="Strong-test-password-123")
+        provider = IntegrationProvider.objects.create(name="Health Test Provider", slug="health-test-provider", category=IntegrationProvider.Category.OTHER)
+        IntegrationConnection.objects.create(provider=provider, status=IntegrationConnection.Status.AVAILABLE, health_status="healthy", last_health_check_at=timezone.now())
+        self.client.force_login(user)
+        response = self.client.get("/business-os/health/")
+        self.assertEqual(response.status_code, 200)
+        integration_check = next(item for item in response.context["checks"] if item["label"] == "External integrations")
+        self.assertEqual(integration_check["status"], "ok")
+        self.assertIn("1 connection(s) have recent healthy observations", integration_check["detail"])
+
+    def test_health_centre_summarises_incidents_without_disclosing_descriptions(self):
+        from integrations.models import ETGOperationalIncident
+        user = get_user_model().objects.create_superuser(username="health-incident-owner", email="health-incident-owner@example.test", password="Strong-test-password-123")
+        ETGOperationalIncident.objects.create(title="Queue backlog", summary="Private diagnostic description.", source="test", severity=ETGOperationalIncident.Severity.CRITICAL, created_by=user)
+        self.client.force_login(user)
+        response = self.client.get("/business-os/health/")
+        self.assertEqual(response.status_code, 200)
+        incident_check = next(item for item in response.context["checks"] if item["label"] == "Operational incident register")
+        self.assertEqual(incident_check["status"], "attention")
+        self.assertIn("1 critical active incident(s)", incident_check["detail"])
+        self.assertNotContains(response, "Private diagnostic description.")
