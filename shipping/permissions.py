@@ -39,3 +39,19 @@ class ETGShoppingSupervisorPermission(BasePermission):
             request.user and request.user.is_authenticated and request.user.is_staff
             and has_division_access(request.user, "shopping", "supervisor")
         )
+
+
+class ETGReturnOperationsPermission(BasePermission):
+    """Allow explicitly scoped Shopping or Logistics supervisors to handle return custody."""
+
+    message = "Explicit ETG Shopping or Logistics supervisor access is required."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user and user.is_authenticated and user.is_staff
+            and (
+                has_division_access(user, "shopping", "supervisor")
+                or has_division_access(user, "logistics", "supervisor")
+            )
+        )
