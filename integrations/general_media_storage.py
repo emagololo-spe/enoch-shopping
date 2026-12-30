@@ -130,12 +130,16 @@ def store_quarantined_general_media_upload(
         raise GeneralMediaStorageError("The requested media category is not enabled for upload.")
     if not settings.ETG_MEDIA_STORAGE_ENABLED:
         raise GeneralMediaStorageError("General-media private storage is disabled.")
-    allowed = _VIDEO_TYPES if asset_type == GeneralMediaAsset.AssetType.AD_VIDEO else _IMAGE_TYPES
-    max_bytes = (
-        int(getattr(settings, "ETG_MEDIA_VIDEO_MAX_BYTES", 100 * 1024 * 1024))
-        if asset_type == GeneralMediaAsset.AssetType.AD_VIDEO
-        else int(getattr(settings, "ETG_MEDIA_IMAGE_MAX_BYTES", 5 * 1024 * 1024))
-    )
+    if asset_type == GeneralMediaAsset.AssetType.SELLER_EVIDENCE:
+        allowed = _IMAGE_TYPES | {"application/pdf"}
+        max_bytes = int(getattr(settings, "ETG_SELLER_EVIDENCE_MAX_BYTES", 10 * 1024 * 1024))
+    else:
+        allowed = _VIDEO_TYPES if asset_type == GeneralMediaAsset.AssetType.AD_VIDEO else _IMAGE_TYPES
+        max_bytes = (
+            int(getattr(settings, "ETG_MEDIA_VIDEO_MAX_BYTES", 100 * 1024 * 1024))
+            if asset_type == GeneralMediaAsset.AssetType.AD_VIDEO
+            else int(getattr(settings, "ETG_MEDIA_IMAGE_MAX_BYTES", 5 * 1024 * 1024))
+        )
     if max_bytes < 1:
         raise GeneralMediaStorageError("The configured media upload limit is invalid.")
     declared_size = getattr(uploaded_file, "size", None)
