@@ -5007,3 +5007,10 @@ reconciliation and owner approval are complete.
 The product review API now limits public review visibility to active products. Creating a review requires an order item for that product belonging to the authenticated customer, a delivered order, and a succeeded payment record. The server sets the verified-purchase flag; callers cannot self-assert it. Reviews can be edited or deleted only by their author. Ratings are constrained to whole numbers from 1 to 5 and review text is length-bounded. A payment prompt, courier cash declaration, or shipment QR scan is not treated as payment confirmation.
 
 This is a first buyer-trust control, not a complete moderation or reputation system. Review reporting, moderation queues, seller response workflow, aggregate-rating UI and abuse/rate-limit controls remain outstanding. COD reviews remain unavailable until a trusted payment record exists. No money movement, production database migration or deployment was performed.
+
+
+## Marketplace product reputation summaries
+
+The catalogue API now includes aggregate rating and verified-review count for each product. Aggregates include only reviews marked verified by the server after a delivered order and confirmed payment. The product list queryset annotates both values in SQL to avoid a per-product aggregation query. Products without qualifying reviews return a null average and a zero count; the API does not invent ratings. Seller verification remains a separate status and is not inferred from product reviews.
+
+The marketplace frontend still needs to render these fields accessibly, and full abuse reporting/moderation and seller response workflows remain future work. CI and browser verification are required before release.
