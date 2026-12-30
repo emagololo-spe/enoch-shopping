@@ -1,0 +1,123 @@
+{% extends 'storefront/base.html' %}
+{% block title %}Seller application status — Enock Shopping{% endblock %}
+{% block content %}
+<section class="container py-4" style="max-width: 960px;">
+  <header class="mb-4">
+    <span class="text-uppercase small fw-semibold text-primary">ENOCK SHOPPING · SELLER CENTRE</span>
+    <h1 class="mt-2">Seller application and account status</h1>
+    <p class="text-muted">Track your seller verification decisions and any appeal submitted for your store.</p>
+  </header>
+
+  <section class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+          <h2 class="h4 mb-1">{{ seller.store_name }}</h2>
+          <p class="text-muted mb-0">Seller account #{{ seller.pk }}</p>
+        </div>
+        {% if seller.status == "verified" %}
+          <span class="badge text-bg-success fs-6">Verified</span>
+        {% elif seller.status == "suspended" %}
+          <span class="badge text-bg-danger fs-6">Suspended</span>
+        {% else %}
+          <span class="badge text-bg-warning fs-6">Pending verification</span>
+        {% endif %}
+      </div>
+      <hr>
+      {% if seller.status == "pending" %}
+        <p class="mb-0">Your application is awaiting the required ETG verification checks. You can review the recorded decisions below. You will be able to use seller listing and order tools after approval.</p>
+      {% elif seller.status == "verified" %}
+        <p class="mb-0">Your seller account is verified. You can open your Seller Centre to manage eligible listings and orders.</p>
+        <a class="btn btn-primary mt-3" href="{% url 'storefront:seller_dashboard' %}">Open Seller Centre</a>
+      {% else %}
+        <p class="mb-0">Your seller account is currently suspended. Review the decision history below. If you believe this decision should be reconsidered, submit an appeal with a clear explanation.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {% if seller.status == "suspended" and not open_appeal %}
+    <section class="card shadow-sm mb-4">
+      <div class="card-body">
+        <h2 class="h5">Submit an appeal</h2>
+        <p class="text-muted">Explain why the suspension should be reconsidered. Do not enter passwords, PINs, OTPs or full bank/mobile-money account details.</p>
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label" for="appeal-reason">Reason for appeal</label>
+            <textarea class="form-control" id="appeal-reason" name="reason" rows="5" maxlength="1500" required></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="appeal-evidence">Evidence reference (optional)</label>
+            <input class="form-control" id="appeal-evidence" name="evidence_reference" maxlength="180" placeholder="Reference only; do not upload private credentials">
+          </div>
+          <button class="btn btn-primary" type="submit">Submit appeal</button>
+        </form>
+      </div>
+    </section>
+  {% elif open_appeal %}
+    <div class="alert alert-info" role="status">You already have an open appeal. Please follow its status below instead of submitting another one.</div>
+  {% endif %}
+
+  <section class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h5">Verification and account decisions</h2>
+      {% if verification_events %}
+        <ol class="list-group list-group-numbered list-group-flush">
+          {% for event in verification_events %}
+            <li class="list-group-item px-0">
+              <div class="d-flex flex-wrap justify-content-between gap-2">
+                <strong>{{ event.get_new_status_display }}</strong>
+                <time class="text-muted small">{{ event.created_at|date:"j M Y, H:i" }}</time>
+              </div>
+              <p class="mb-2">{{ event.reason }}</p>
+              {% if event.new_status == "verified" %}
+                <div class="small text-muted">Checks recorded:
+                  Identity {{ event.identity_checked|yesno:"passed,not recorded" }} ·
+                  Business {{ event.business_checked|yesno:"passed,not recorded" }} ·
+                  Contact {{ event.contact_checked|yesno:"passed,not recorded" }} ·
+                  Location {{ event.location_checked|yesno:"passed,not recorded" }}
+                </div>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="text-muted mb-0">No verification decision has been recorded yet.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card shadow-sm">
+    <div class="card-body">
+      <h2 class="h5">Appeal history</h2>
+      {% if appeals %}
+        {% for appeal in appeals %}
+          <article class="border rounded p-3 mb-3">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+              <strong>{{ appeal.get_status_display }}</strong>
+              <time class="text-muted small">{{ appeal.created_at|date:"j M Y, H:i" }}</time>
+            </div>
+            <p class="mt-2 mb-2">{{ appeal.reason }}</p>
+            {% if appeal.decision_note %}
+              <p class="mb-2"><strong>Review response:</strong> {{ appeal.decision_note }}</p>
+            {% endif %}
+            <ul class="list-unstyled small text-muted mb-0">
+              {% for event in appeal.events.all %}
+                <li>{{ event.created_at|date:"j M Y, H:i" }} · {{ event.get_new_status_display }}{% if event.note %}: {{ event.note }}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </article>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted mb-0">You have not submitted an appeal.</p>
+      {% endif %}
+    </div>
+  </section>
+</section>
+{% endblock %}
