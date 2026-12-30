@@ -23,9 +23,27 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=["post"], url_path="initialize")
     @transaction.atomic
     def initialize(self, request):
+        if not request.user.is_active:
+            return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
+
         order_id = request.data.get("order_id")
-        provider_name = str(request.data.get("provider") or "card").strip().lower()
-        phone = str(request.data.get("phone") or getattr(request.user, "phone", "") or "").strip()
+        raw_provider = request.data.get("provider", "card")
+        if not isinstance(raw_provider, str):
+            return Response({"detail": "Provider must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        provider_name = raw_provider.strip().lower() or "card"
+
+        raw_phone = request.data.get("phone", getattr(request.user, "phone", "") or "")
+        if not isinstance(raw_phone, str):
+            return Response({"detail": "Phone number must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        phone = raw_phone.strip()
+        if any(ord(char) < 32 or ord(char) == 127 for char in phone):
+            return Response({"detail": "Phone number contains invalid control characters."}, status=status.HTTP_400_BAD_REQUEST)
+        if phone and (
+            any(char not in "0123456789+ ()-." for char in phone)
+            or not 9 <= sum(char in "0123456789" for char in phone) <= 15
+        ):
+            return Response({"detail": "Enter a valid phone number using 9 to 15 ASCII digits."}, status=status.HTTP_400_BAD_REQUEST)
+
         if provider_name not in {"mtn_momo", "airtel_money", "card"}:
             return Response({"detail": "Unsupported payment provider."}, status=400)
 
