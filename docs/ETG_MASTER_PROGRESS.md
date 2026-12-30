@@ -4739,3 +4739,14 @@ reconciliation and owner approval are complete.
 - Appeal reinstatement now requires a fresh four-part verification checklist and a new evidence reference; it creates a corresponding SellerVerificationEvent so the seller's verified status is never restored without a matching verification audit record. The API test covers this requirement.
 - No provider credentials, external messages, production migrations or deployments were used.
 
+
+
+## Seller review centre — 2026-12-30
+
+- Added the ETG staff seller review workspace at `/business-os/seller-reviews/`.
+- Shopping division viewers can inspect pending applications and suspended seller account queues.
+- Private appeal narratives and evidence references are visible only to the Group Owner; the page does not expose them to ordinary Shopping viewers.
+- The workspace is deliberately read-only. Seller verification, suspension, appeal decisions and reinstatement remain on the existing Group Owner-only API actions, which require written reasons and evidence. Reinstatement additionally requires fresh identity, business, contact and location checks.
+- Added access-boundary tests for Shopping viewer, Group Owner, unscoped staff and customer access, plus a test confirming the review page does not mutate seller or appeal state.
+- This is a staff review queue, not a complete case-management system: evidence files are not uploaded or scanned, and the page does not itself submit decisions. Email/SMS/push delivery remains unconfigured.
+- CI must pass on the exact current branch head before this work is treated as verified. No production deployment, production migration or real-money action was performed.
