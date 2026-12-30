@@ -69,6 +69,12 @@ class RefundRequest(models.Model):
             models.Index(fields=["customer", "status"], name="orders_ref_customer_status_idx"),
             models.Index(fields=["status", "created_at"], name="orders_ref_status_created_idx"),
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(requested_amount__gt=0),
+                name="orders_refund_amount_positive",
+            ),
+        ]
 
     def __str__(self):
         return f"Refund request #{self.pk} — order item {self.order_item_id}"
