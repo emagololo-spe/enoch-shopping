@@ -6,7 +6,7 @@ from decimal import Decimal
 from datetime import timedelta
 from django.utils import timezone
 
-from catalog.models import Category, Product
+from catalog.models import Category, Product, StockMovement
 from orders.models import Order, RefundRequest
 
 
@@ -142,6 +142,13 @@ class MarketplaceCheckoutTests(APITestCase):
         self.assertEqual(reservation.state, StockReservation.State.ACTIVE)
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock_quantity, 0)
+        movement = StockMovement.objects.get(
+            product=self.product, movement_type=StockMovement.MovementType.ORDER_RESERVED
+        )
+        self.assertEqual(movement.quantity_delta, -5)
+        self.assertEqual(movement.quantity_before, 5)
+        self.assertEqual(movement.quantity_after, 0)
+        self.assertEqual(movement.source_reference, f"order_item:{item.pk}")
 
     def test_platform_owned_product_can_be_checked_out(self):
         response = self.client.post(
@@ -807,6 +814,13 @@ class StockReservationLifecycleTests(APITestCase):
         self.assertEqual(StockReservationEvent.objects.filter(
             reservation=reservation, event_type=StockReservationEvent.EventType.RELEASED
         ).count(), 1)
+        movement = StockMovement.objects.get(
+            product=self.product, movement_type=StockMovement.MovementType.RESERVATION_RELEASED
+        )
+        self.assertEqual(movement.quantity_delta, 1)
+        self.assertEqual(movement.quantity_before, 4)
+        self.assertEqual(movement.quantity_after, 5)
+        self.assertEqual(movement.source_reference, f"order_item:{reservation.order_item_id}")
 
     def test_created_or_pending_payment_is_never_auto_released(self):
         from datetime import timedelta
