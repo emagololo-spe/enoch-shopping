@@ -1279,6 +1279,18 @@ def etg_integration_requests(request):
         "staff": staff,
         "statuses": IntegrationRequest.Status.choices,
         "release_check_fields": RELEASE_CHECK_FIELDS,
+        "release_check_options": [
+            ("sandbox_tested", "Sandbox tests completed"),
+            ("contract_tests_passed", "Contract tests passed"),
+            ("credentials_in_secret_manager", "Credentials stored in secret manager"),
+            ("callback_authentication_verified", "Callback authentication verified"),
+            ("replay_protection_verified", "Replay protection verified"),
+            ("least_privilege_verified", "Least-privilege permissions verified"),
+            ("privacy_review_completed", "Privacy review completed"),
+            ("monitoring_and_alerts_configured", "Monitoring and alerts configured"),
+            ("rollback_plan_tested", "Rollback plan tested"),
+            ("reconciliation_plan_verified", "Reconciliation plan verified"),
+        ],
         "risk_options": [
             ("money_movement", "Money movement"), ("payroll", "Payroll"),
             ("lending", "Lending"), ("identity", "Identity"),
