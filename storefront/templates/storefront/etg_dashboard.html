@@ -74,7 +74,9 @@
       {% if can_view_group_financials %}<a class="side-link" href="/business-os/financial-control/"><i class="fa-solid fa-chart-line"></i> ETG Financial Control</a>
       <a class="side-link" href="/business-os/finance-operations/"><i class="fa-solid fa-list-check"></i> Refund &amp; Payout Queues</a>
       <a class="side-link" href="/business-os/ledger-reconciliation/"><i class="fa-solid fa-scale-balanced"></i> Ledger Reconciliation</a>{% endif %}
+      {% if can_view_group_financials %}
       <a class="side-link" href="/business-os/finance-reconciliation/"><i class="fa-solid fa-receipt"></i> Refund Reconciliation</a>
+      {% endif %}
       {% if can_view_advertising %}<a class="side-link" href="/business-os/advertising/moderation/"><i class="fa-solid fa-bullhorn"></i> Advertising Review</a>{% endif %}
       {% if can_view_group_financials %}<a class="side-link" href="/business-os/advertising/billing/"><i class="fa-solid fa-file-invoice-dollar"></i> Advertising Billing</a>{% endif %}
       <a class="side-link" href="/integrations/business-os/"><i class="fa-solid fa-plug"></i> Manage Integrations</a>
