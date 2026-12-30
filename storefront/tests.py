@@ -1587,6 +1587,7 @@ class EtgDashboardLogisticsNavigationTests(TestCase):
             password="Strong-test-password-123",
             is_staff=True,
         )
+        grant_division_access(staff, "logistics", "viewer")
         self.client.force_login(staff)
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
@@ -1600,6 +1601,7 @@ class EtgDashboardLogisticsNavigationTests(TestCase):
             password="Strong-test-password-123",
             is_staff=True,
         )
+        grant_division_access(staff, "logistics", "viewer")
         self.client.force_login(staff)
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
@@ -1812,6 +1814,7 @@ class EtgDashboardFinanceNavigationTests(TestCase):
             password="Strong-test-password-123",
             is_staff=True,
         )
+        grant_division_access(staff, "finance", "viewer")
         self.client.force_login(staff)
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
