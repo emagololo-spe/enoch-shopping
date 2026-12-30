@@ -2194,8 +2194,12 @@ class ManualDeliveryAssessmentPermissionTests(APITestCase):
         accepting = self.client.post(
             "/api/shipping/manual-delivery-assessments/999/accept/", {}, format="json"
         )
+        cancelling = self.client.post(
+            "/api/shipping/manual-delivery-assessments/999/cancel/", {}, format="json"
+        )
         self.assertEqual(listing.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(accepting.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(cancelling.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_logistics_viewer_cannot_review_manual_assessment(self):
         from django.contrib.auth import get_user_model
