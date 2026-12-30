@@ -901,6 +901,28 @@ def etg_product_governance(request):
     })
 
 
+
+@login_required
+@ensure_csrf_cookie
+def staff_inventory_approval_center(request):
+    """Shopping-supervisor-only review UI for exceptional seller stock changes."""
+    from users.access_control import has_division_access
+    from catalog.models import InventoryAdjustmentRequest
+
+    if not has_division_access(request.user, "shopping", "supervisor"):
+        raise PermissionDenied("Shopping supervisor access is required.")
+
+    pending_requests = InventoryAdjustmentRequest.objects.filter(
+        status=InventoryAdjustmentRequest.Status.PENDING
+    ).select_related("product", "actor", "product__seller").order_by("created_at", "pk")[:100]
+
+    return render(request, "storefront/inventory_approval_center.html", {
+        "site_name": "Inventory Approval Centre",
+        "pending_requests": pending_requests,
+        "pending_request_count": len(pending_requests),
+    })
+
+
 @staff_member_required
 def business_os(request):
     """
