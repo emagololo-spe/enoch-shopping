@@ -640,6 +640,13 @@ def settle_seller_payout_with_evidence(
     provider_reference = provider_reference.strip()
     evidence_reference = evidence_reference.strip()
     refund_reconciliation_reference = refund_reconciliation_reference.strip()
+    if any(len(value) > 180 for value in (
+        provider_reference, evidence_reference, refund_reconciliation_reference,
+    )):
+        raise ValidationError("Seller payout references must not exceed 180 characters.")
+    if any(any(ord(character) < 32 or ord(character) == 127 for character in value)
+           for value in (provider_reference, evidence_reference, refund_reconciliation_reference)):
+        raise ValidationError("Seller payout references cannot contain control characters.")
     if payout.status != SellerPayout.Status.PROCESSING:
         raise ValidationError("Only processing seller payouts can be settled.")
     if payout.reviewed_by_id == actor.pk:
