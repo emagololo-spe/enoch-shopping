@@ -2381,3 +2381,16 @@ class CustomerRefundOrderPageTests(TestCase):
         self.assertContains(response, "awaiting provider-confirmed refund")
         self.assertContains(response, "customer-dispute-form")
         self.assertContains(response, "Open a dispute")
+
+
+class CustomerCheckoutPageActivationTests(TestCase):
+    def test_checkout_page_exposes_safe_cash_on_delivery_submission(self):
+        response = self.client.get("/checkout/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="placeOrderButton"')
+        self.assertContains(response, 'value="cash_on_delivery"')
+        self.assertContains(response, 'name="payment_method"')
+        self.assertContains(response, 'Only Cash on Delivery is currently available')
+        self.assertContains(response, '/api/orders/checkout/')
+        self.assertContains(response, 'localStorage.removeItem(cartKey)')
+        self.assertNotContains(response, 'id="placeOrderButton" class="primary checkout-button" disabled')

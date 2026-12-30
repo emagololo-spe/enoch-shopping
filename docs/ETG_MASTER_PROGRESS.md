@@ -5028,3 +5028,13 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Changed the Customer Care ticket status endpoint to return an explicit 403 for authenticated staff without Customer Care permission rather than redirecting them through a permission decorator.
 - Updated the order-detail regression assertion to match the actual static Buyer Protection panel heading and the refund form guidance injected by the page's existing JavaScript.
 - These are targeted regression fixes; the full CI suite must rerun before the branch can be considered green.
+
+
+## Enock Shopping checkout customer flow — 2026-12-30
+- Replaced the permanently disabled checkout preview button with a guarded customer submission flow for Cash on Delivery only.
+- Checkout now renders the browser cart summary, requires delivery address/town/district, sends product IDs and quantities to the server-owned checkout endpoint, and relies on server-side price, stock, currency and delivery-quote validation.
+- Cart contents are cleared only after the server returns a created order ID; failures retain the cart and show the server's safe validation message.
+- Order creation redirects to the customer's order detail page. COD is explicitly described as unpaid until collected and reconciled.
+- MTN MoMo and card options remain disabled; no provider collection or live payment was enabled.
+- Marketplace seller items still require their own valid customer-owned delivery quote/manual assessment. This page does not invent or bypass those quotes; the backend rejects checkout if required delivery pricing is missing.
+- Added a page regression test for the guarded COD flow. Browser/device QA and full CI remain required. No deployment or production migration was performed.
