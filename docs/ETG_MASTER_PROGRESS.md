@@ -4581,3 +4581,11 @@ reconciliation and owner approval are complete.
 - Added access and read-only behavior tests for anonymous, ordinary staff and Group Owner users.
 - The page does not issue API credentials, change permissions, enable providers or approve production integrations. Only the read-only public catalogue search is currently registered as callable.
 - Exact-commit CI must pass before this work is treated as verified.
+
+## Integration request and approval controls — 2026-12-30
+
+- Added `docs/ETG_INTEGRATION_REQUEST_AND_APPROVAL_WORKFLOW.md` defining product-owner submission, technical/security and finance/compliance review, Group Owner final approval, separation of duties, auditable state transitions and release acceptance.
+- Explicitly separated governance approval from technical activation: approval cannot add callable capabilities, enable provider connections, issue credentials or execute external actions.
+- The callable allowlist remains unchanged: only read-only public Enock Shopping catalogue search is registered.
+- This is a governance specification, not yet a persisted request/approval application workflow. A database-backed workflow, role-enforced screens/APIs, append-only transition events and automated tests remain implementation work.
+- No migration, production deployment, provider activation or real-money operation was performed.
