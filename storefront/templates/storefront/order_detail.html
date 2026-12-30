@@ -1506,7 +1506,7 @@ document.addEventListener("DOMContentLoaded", function () {
             });
         }
         try {
-            const response = await fetch("/api/orders/refund-requests/", {
+            const response = await fetch("/api/orders/refund-requests/?order_id=" + encodeURIComponent(String(orderNumber)), {
                 method: "GET",
                 credentials: "same-origin",
                 headers: { "Accept": "application/json" }
