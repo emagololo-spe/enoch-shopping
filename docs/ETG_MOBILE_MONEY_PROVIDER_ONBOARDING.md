@@ -90,3 +90,15 @@ Before production:
 Use a shared provider-neutral transaction orchestration layer, with separate MTN and Airtel adapters. Collections, seller settlements, courier settlements and payroll must remain distinct business liabilities/workflows even if they share a secure disbursement transport layer. Every outbound transfer needs a unique idempotency reference, independent approval, status verification and immutable audit events.
 
 Live money must remain disabled by default. No production deployment, migration, provider onboarding submission or real transfer is authorized by this document.
+
+
+## Payment integration implementation checkpoint — 2026-12-30
+
+- Stripe card PaymentIntent creation now uses currency-specific minor-unit conversion. UGX follows Stripe's documented two-decimal backwards-compatibility rule and rejects fractional shilling values.
+- Stripe server-side PaymentIntent retrieval now normalises status, amount, currency and the ETG metadata reference for the existing exact-match confirmation service.
+- Stripe live secret keys are rejected unless the separate `ETG_LIVE_MONEY_ENABLED=true` release switch is set. Keep this false throughout sandbox testing.
+- Provider payloads are not stored wholesale in payment metadata; the buyer receives only the card client secret needed for checkout.
+- Stripe webhook signature verification, replay protection and event deduplication are still not implemented; webhook endpoint remains fail-closed.
+- MTN collection remains dependent on approved Uganda sandbox credentials. Airtel remains disabled pending its exact merchant API contract.
+- CI must pass on the final branch head before this checkpoint is treated as verified.
+- Stripe currency reference: https://docs.stripe.com/currencies
