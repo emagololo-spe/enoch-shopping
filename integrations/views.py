@@ -6,7 +6,7 @@ from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import JsonResponse, HttpResponse, StreamingHttpResponse
@@ -32,7 +32,9 @@ def directory(request):
 @login_required
 @staff_member_required
 def management(request):
-    connections = IntegrationConnection.objects.select_related("provider", "updated_by")
+    if not request.user.is_superuser:
+        raise PermissionDenied("Only the ETG Group Owner may manage provider connections.")
+    connections = IntegrationConnection.objects.select_related("provider", "updated_by").prefetch_related("health_events")
     return render(request, "integrations/management.html", {"connections": connections})
 
 
@@ -40,6 +42,8 @@ def management(request):
 @staff_member_required
 @require_POST
 def update_connection(request, connection_id):
+    if not request.user.is_superuser:
+        raise PermissionDenied("Only the ETG Group Owner may manage provider connections.")
     connection = get_object_or_404(IntegrationConnection.objects.select_related("provider"), pk=connection_id)
     requested_status = request.POST.get("status", "")
     allowed = {
