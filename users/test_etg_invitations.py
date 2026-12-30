@@ -9,7 +9,7 @@ from users.etg_invitations import (
     issue_staff_invitation,
     revoke_staff_invitation,
 )
-from users.models import (User, ETGAccountProfile, ETGStaffInvitation, ETGStaffInvitationEvent, ETGStaffTask, ETGStaffTaskEvent, ETGStaffAttendance, ETGStaffLeaveRequest, ETGStaffLeaveEvent)
+from users.models import (User, ETGAccountProfile, ETGStaffInvitation, ETGStaffInvitationEvent, ETGStaffTask, ETGStaffTaskEvent, ETGStaffAttendance, ETGStaffLeaveRequest, ETGStaffLeaveEvent, ETGAccessControlEvent)
 
 
 class ETGStaffInvitationServiceTests(TestCase):
@@ -386,7 +386,7 @@ class ETGStaffOffboardingTests(TestCase):
         self.staff_customer.groups.add(self.etg_group, self.other_group)
 
     def test_owner_offboards_etg_access_but_preserves_marketplace_account(self):
-        from users.models import ETGAccessControlEvent
+        from django.contrib.admin.models import LogEntry
         self.client.force_login(self.owner)
         response = self.client.post(
             f"/business-os/staff/{self.staff_customer.pk}/offboard/",
@@ -768,7 +768,6 @@ class ETGHRAdministratorAppointmentTests(TestCase):
         self.hr_group, _ = Group.objects.get_or_create(name="ETG:GROUP:HR")
 
     def test_owner_can_appoint_and_remove_hr_administrator_with_audit(self):
-        from django.contrib.admin.models import LogEntry
         self.client.force_login(self.owner)
         response = self.client.post("/business-os/access-control/", {
             "action": "grant_hr_admin", "user_id": self.staff.pk,
@@ -814,5 +813,5 @@ class ETGHRAdministratorAppointmentTests(TestCase):
         response = self.client.post("/business-os/access-control/", {
             "action": "grant_hr_admin", "user_id": protected.pk,
         })
-        self.assertEqual(response.status_code, 404)
+        self.assertRedirects(response, "/business-os/access-control/")
         self.assertFalse(protected.groups.filter(pk=self.hr_group.pk).exists())
