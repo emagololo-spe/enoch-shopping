@@ -4980,3 +4980,13 @@ reconciliation and owner approval are complete.
 - Product API now includes a primary image URL only when a primary image record exists; the URL points to the existing public media delivery endpoint, which enforces the product-image malware scan, moderation and release gates. No unreleased/quarantined media is exposed.
 - Product cards now label platform-owned items as Enock Shopping rather than incorrectly calling them third-party seller products.
 - Added a serializer regression test for the image metadata field and category label. Browser/device QA and CI for the current branch remain pending.
+
+
+## Marketplace product card rendering (2026-12-30)
+
+- Replaced the catalogue loader's generic card markup with the marketplace page's actual design classes, so product cards now use the responsive product image, category, product name, seller identity, price and action styles.
+- Product image is loaded only from the existing released primary-image URL; the existing public image endpoint remains the security gate. Images use lazy loading and async decoding.
+- Product cards distinguish Enock Shopping platform-owned listings from third-party sellers, show verified seller status only when the API reports it, and disable Add to cart when stock is zero.
+- The catalogue view prefetches primary image associations to avoid a per-product image query while serializing search results.
+- Existing cart, wishlist, product-detail and seller-verification behavior remains the owning application/API responsibility.
+- Browser QA and CI remain pending.
