@@ -16,6 +16,7 @@ class SupportTicketWorkflowTests(TestCase):
         self.customer = User.objects.create_user(username="support-customer", email="support-customer@example.test", password="Strong-test-password-123")
         self.other = User.objects.create_user(username="support-other", email="support-other@example.test", password="Strong-test-password-123")
         self.staff = User.objects.create_user(username="support-agent", email="support-agent@example.test", password="Strong-test-password-123", is_staff=True)
+        grant_customer_care_access(self.staff, "staff")
         self.ticket = SupportTicket.objects.create(requester=self.customer, subject="Order has not arrived", category=SupportTicket.Category.ORDERS)
         from orders.models import Order
         self.own_order = Order.objects.create(user=self.customer, shipping_country="Uganda")
@@ -502,6 +503,21 @@ class StaffSupervisorControlCentreTests(TestCase):
         ).exists())
         notice = Notification.objects.get(user=self.agent, related_type="privacy_request", related_id=self.privacy.pk)
         self.assertNotIn("Highly confidential privacy description", notice.message)
+
+    def test_supervisor_cannot_assign_case_to_staff_outside_customer_care(self):
+        from django.contrib.auth import get_user_model
+        ordinary = get_user_model().objects.create_user(
+            username="unscoped-assignee", email="unscoped-assignee@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(self.supervisor)
+        response = self.client.post(
+            reverse("support:staff_supervisor_reassign_ticket", args=[self.ticket.pk]),
+            {"assignee_id": ordinary.pk},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.ticket.refresh_from_db()
+        self.assertIsNone(self.ticket.assigned_to_id)
 
     def test_reassignment_rejects_nonstaff_assignee_and_closed_cases(self):
         from django.contrib.auth import get_user_model
