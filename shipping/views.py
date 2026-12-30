@@ -162,13 +162,18 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
         challenge_id = request.data.get("challenge_id")
+        if isinstance(challenge_id, bool) or not str(challenge_id).isascii() or not str(challenge_id).isdigit():
+            return Response({"detail": "challenge_id must be a positive integer."}, status=status.HTTP_400_BAD_REQUEST)
+        challenge_id = int(challenge_id)
+        if challenge_id < 1:
+            return Response({"detail": "challenge_id must be a positive integer."}, status=status.HTTP_400_BAD_REQUEST)
         raw_code = request.data.get("code", "")
         raw_qr_token = request.data.get("qr_token", "")
         if not isinstance(raw_code, str) or not isinstance(raw_qr_token, str):
             return Response({"detail": "code and qr_token must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
         code = raw_code.strip()
         qr_token = raw_qr_token.strip()
-        if not code.isdigit() or len(code) != 6 or not qr_token or len(qr_token) > 200 or any(ord(char) < 32 for char in qr_token):
+        if not code.isascii() or not code.isdecimal() or len(code) != 6 or not qr_token or len(qr_token) > 200 or any(ord(char) < 32 for char in qr_token):
             return Response({"detail": "A six-digit OTP and customer QR token are required."}, status=status.HTTP_400_BAD_REQUEST)
         challenge = ShipmentVerificationChallenge.objects.select_for_update().filter(
             pk=challenge_id, shipment=shipment, consumed_at__isnull=True,
@@ -737,7 +742,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 "current_status": shipment.status, "allowed_next_status": next_status,
             }, status=status.HTTP_409_CONFLICT)
         note = request.data.get("note", "")
-        if not isinstance(note, str) or len(note.strip()) > 500:
+        if not isinstance(note, str) or len(note.strip()) > 500 or any(ord(char) < 32 and ord(char) != 9 for char in note):
             return Response({"detail": "note must be text no longer than 500 characters."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             shipment = transition_shipment(
@@ -981,6 +986,9 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if shipment is None:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
         event_id = request.data.get("event_id")
+        if isinstance(event_id, bool) or not str(event_id).isascii() or not str(event_id).isdigit() or int(event_id) < 1:
+            return Response({"detail": "event_id must be a positive integer."}, status=status.HTTP_400_BAD_REQUEST)
+        event_id = int(event_id)
         raw_decision = request.data.get("decision", "")
         decision = raw_decision.strip().lower() if isinstance(raw_decision, str) else None
         note = request.data.get("note", "")
