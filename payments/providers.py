@@ -121,14 +121,22 @@ class MTNMoMoProvider:
             raise ProviderError("MTN token response did not contain an access token.")
         return token
 
-    def collect(self, *, amount: Decimal, currency: str, phone: str, reference: str):
+    def collect(self, *, amount: Decimal, currency: str, phone: str, reference: str, external_id: str = ""):
         if not self.supports_currency(currency):
             raise ProviderError(
                 f"MTN MoMo {self.target_environment} expects {self.currency}; order currency does not match."
             )
+        try:
+            transaction_id = str(uuid.UUID(str(reference)))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ProviderError("MTN transaction reference must be a UUID v4.") from exc
+        if uuid.UUID(transaction_id).version != 4:
+            raise ProviderError("MTN transaction reference must be a UUID v4.")
+        external_id = str(external_id or "").strip()
+        if not external_id or len(external_id) > 160:
+            raise ProviderError("MTN external order reference is invalid.")
         phone = _normalize_mtn_msisdn(phone, production_uganda=not self.is_sandbox)
         token = self._token()
-        transaction_id = str(uuid.uuid5(uuid.NAMESPACE_URL, reference))
         status, data = _json_request(
             "POST",
             f"{self.base_url}/collection/v1_0/requesttopay",
@@ -141,7 +149,7 @@ class MTNMoMoProvider:
             payload={
                 "amount": str(amount),
                 "currency": self.currency,
-                "externalId": reference,
+                "externalId": external_id,
                 "payer": {"partyIdType": "MSISDN", "partyId": phone},
                 "payerMessage": f"Enock Shopping Center payment {reference}",
                 "payeeNote": f"Order payment {reference}",
