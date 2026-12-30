@@ -977,6 +977,42 @@ class ReturnStockDispositionTests(APITestCase):
         rows = response.data.get("results", response.data)
         self.assertFalse(any(item["id"] == self.return_request.pk for item in rows))
 
+    def test_customer_can_filter_return_history_to_one_order(self):
+        from decimal import Decimal
+        from orders.models import Order, OrderItem
+        from shipping.models import ReturnRequest
+
+        other_order = Order.objects.create(
+            user=self.customer,
+            status=Order.Status.DELIVERED,
+            payment_method="cash_on_delivery",
+        )
+        other_item = OrderItem.objects.create(
+            order=other_order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=Decimal("10000.00"),
+            quantity=1,
+        )
+        other_return = ReturnRequest.objects.create(
+            order=other_order,
+            order_item=other_item,
+            user=self.customer,
+            reason="A separate order item needs inspection.",
+            status=ReturnRequest.Status.RECEIVED,
+            reviewed_by=self.original_reviewer,
+            received_by=self.inspector,
+        )
+
+        self.client.force_authenticate(self.customer)
+        response = self.client.get(
+            f"/api/shipping/returns/?order_id={self.order.pk}"
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = response.data.get("results", response.data)
+        self.assertEqual([row["id"] for row in rows], [self.return_request.pk])
+        self.assertNotIn(other_return.pk, [row["id"] for row in rows])
+
     def _new_return(self, suffix):
         from shipping.models import ReturnRequest
         return ReturnRequest.objects.create(
