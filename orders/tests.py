@@ -1293,7 +1293,7 @@ class CustomerOrderShipmentSummaryTests(APITestCase):
         summary = response.data["shipment_summary"]
         self.assertEqual(summary["tracking_number"], self.shipment.tracking_number)
         self.assertEqual(summary["status"], "in_transit")
-        self.assertEqual(summary["last_event_title"], "Package departed sorting centre")
+        self.assertNotIn("last_event_title", summary)  # Free-text internal titles are not customer-safe.
         self.assertFalse(summary["delivery_confirmed"])
         self.assertNotIn("destination_address", summary)
         self.assertNotIn("destination_latitude", summary)
