@@ -93,6 +93,7 @@ class IntegrationHealthMonitoringTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+
     def test_provider_verification_is_required_to_restore_connected_status(self):
         record_successful_connection_check(
             self.connection.pk, verifier=lambda connection: True,
