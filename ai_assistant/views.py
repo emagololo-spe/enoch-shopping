@@ -170,19 +170,25 @@ def agent_capabilities_api(request):
 @require_POST
 def agent_invoke_api(request):
     """Invoke one explicitly allowlisted, read-only public catalogue capability."""
+    if len(request.body) > 4096:
+        return JsonResponse({"error": "Request body is too large."}, status=413)
     try:
         payload = json.loads(request.body.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
         return JsonResponse({"error": "Request body must be valid JSON."}, status=400)
     if not isinstance(payload, dict):
         return JsonResponse({"error": "Request body must be a JSON object."}, status=400)
+    if set(payload) != {"action", "query"}:
+        return JsonResponse({"error": "Only action and query fields are accepted."}, status=400)
+    if not isinstance(payload.get("query"), str):
+        return JsonResponse({"error": "Search query must be text."}, status=400)
 
     action = payload.get("action")
     if action != "marketplace.catalogue.search":
         return JsonResponse({"error": "This capability is not enabled."}, status=403)
 
     try:
-        results = search_public_catalogue(payload.get("query", ""))
+        results = search_public_catalogue(payload["query"])
     except (TypeError, ValueError):
         return JsonResponse({"error": "Search query must contain 2–120 characters."}, status=400)
 
