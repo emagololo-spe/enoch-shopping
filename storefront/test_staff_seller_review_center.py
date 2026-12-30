@@ -85,3 +85,16 @@ class StaffSellerReviewCentreTests(TestCase):
         self.assertEqual(self.pending_seller.status, SellerProfile.Status.PENDING)
         self.assertEqual(self.suspended_seller.status, SellerProfile.Status.SUSPENDED)
         self.assertEqual(self.appeal.status, SellerAppeal.Status.SUBMITTED)
+
+    def test_search_filters_seller_queues(self):
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url, {"q": "Pending Store"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Pending Store")
+        self.assertNotContains(response, "Suspended Store")
+
+    def test_search_input_is_bounded(self):
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url, {"q": "x" * 500})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["search_query"]), 100)
