@@ -34,7 +34,12 @@ def assign_seller_case_review(actor, seller_id, reviewer_id, note=""):
         raise ValidationError("Assignment note cannot exceed 1,000 characters.")
 
     with transaction.atomic():
-        seller = SellerProfile.objects.select_for_update().select_related("user").get(pk=seller_id)
+        try:
+            seller = SellerProfile.objects.select_for_update().select_related("user").get(pk=seller_id)
+        except (SellerProfile.DoesNotExist, ValueError, TypeError):
+            raise ValidationError("The seller case could not be found.")
+        if seller.status not in {SellerProfile.Status.PENDING, SellerProfile.Status.SUSPENDED}:
+            raise ValidationError("Only pending or suspended seller cases can be assigned for investigation.")
         from django.contrib.auth import get_user_model
         User = get_user_model()
         try:
