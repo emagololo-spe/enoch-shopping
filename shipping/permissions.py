@@ -28,3 +28,14 @@ class ETGLogisticsSupervisorPermission(BasePermission):
             request.user and request.user.is_authenticated and request.user.is_staff
             and has_division_access(request.user, "logistics", "supervisor")
         )
+
+class ETGShoppingSupervisorPermission(BasePermission):
+    """Require explicit Shopping supervisor access for return decisions."""
+
+    message = "ETG Shopping supervisor access is required for return decisions."
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user and request.user.is_authenticated and request.user.is_staff
+            and has_division_access(request.user, "shopping", "supervisor")
+        )
