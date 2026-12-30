@@ -126,6 +126,48 @@ class CustomerCommunicationCentreTests(TestCase):
         self.assertContains(response, own.reference)
         self.assertNotContains(response, other.subject)
 
+    def test_customer_hub_shows_only_own_refund_and_dispute_cases(self):
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem, RefundRequest, RefundDispute
+
+        category = Category.objects.create(name="Care Centre Test", slug="care-centre-test")
+        product = Product.objects.create(
+            name="Care Centre Item", slug="care-centre-item", category=category,
+            sku="CARE-CENTRE-001", price="25000.00", currency="UGX",
+            stock_quantity=3, status=Product.Status.ACTIVE,
+        )
+        own_order = Order.objects.create(user=self.customer, shipping_country="Uganda")
+        own_item = OrderItem.objects.create(
+            order=own_order, product=product, product_name=product.name,
+            unit_price="25000.00", quantity=1,
+        )
+        own_refund = RefundRequest.objects.create(
+            order_item=own_item, customer=self.customer,
+            requested_amount="10000.00", reason="Item arrived damaged",
+        )
+        own_dispute = RefundDispute.objects.create(
+            refund_request=own_refund, customer=self.customer,
+            reason="I disagree with the refund decision.",
+        )
+        other_order = Order.objects.create(user=self.agent, shipping_country="Uganda")
+        other_item = OrderItem.objects.create(
+            order=other_order, product=product, product_name=product.name,
+            unit_price="25000.00", quantity=1,
+        )
+        other_refund = RefundRequest.objects.create(
+            order_item=other_item, customer=self.agent,
+            requested_amount="5000.00", reason="Private other customer case",
+        )
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("support:communication_centre"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["refund_count"], 1)
+        self.assertEqual(response.context["dispute_count"], 1)
+        self.assertContains(response, f"Refund #{own_refund.pk}")
+        self.assertContains(response, f"Refund dispute #{own_dispute.pk}")
+        self.assertNotContains(response, f"Refund #{other_refund.pk}")
+        self.assertNotContains(response, "Private other customer case")
+
     def test_ticket_creation_notifies_only_requester(self):
         from notifications.models import Notification
         self.client.force_login(self.customer)
