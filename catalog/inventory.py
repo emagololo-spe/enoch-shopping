@@ -381,7 +381,23 @@ class SellerInventoryCountView(APIView):
         except Product.DoesNotExist:
             return Response({"detail": "Product not found."}, status=404)
         except IntegrityError:
-            return Response({"detail": "A count request is already pending or this idempotency key was used. Refresh and check count history."}, status=409)
+            # A concurrent retry may have committed the same UUID after the
+            # initial lookup. Return the original result only when the full
+            # actor/product/payload matches; otherwise preserve conflict safety.
+            existing = InventoryCountSubmission.objects.filter(idempotency_key=key).first()
+            if existing:
+                if (
+                    existing.actor_id == request.user.pk
+                    and existing.product_id == product_id
+                    and existing.counted_available_quantity == counted
+                    and existing.reason == reason.strip()
+                ):
+                    return Response(
+                        self._payload(existing),
+                        status=202 if existing.status == InventoryCountSubmission.Status.PENDING else 200,
+                    )
+                return Response({"detail": "This idempotency key was already used for different count evidence."}, status=409)
+            return Response({"detail": "A count is already awaiting review for this product. Refresh and check count history."}, status=409)
         return Response(self._payload(row), status=202)
 
     @staticmethod
