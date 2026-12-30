@@ -936,6 +936,15 @@ class ReturnStockDispositionTests(APITestCase):
             review_note="Confirmed damage; excluded from available stock.",
             idempotency_key=uuid.uuid4(),
         )
+        from shipping.models import ReturnRequestEvent
+        ReturnRequestEvent.objects.create(
+            return_request=self.return_request,
+            from_status=ReturnRequest.Status.RECEIVED,
+            to_status=ReturnRequest.Status.RECEIVED,
+            actor=self.supervisor,
+            action="stock_disposition",
+            note="Internal supervisor note: confirmed damage; excluded from stock.",
+        )
         self.client.force_authenticate(self.customer)
         response = self.client.get("/api/shipping/returns/")
         self.assertEqual(response.status_code, 200, response.data)
