@@ -4607,3 +4607,11 @@ reconciliation and owner approval are complete.
 - Added read-only Django admin registration and eight workflow tests for submission eligibility, customer/staff denial, owner decisions, separation of duties and append-only event behavior.
 - Governance approval does not activate capabilities, enable provider connections or execute external operations. The existing callable allowlist remains unchanged.
 - No user-facing request/review pages or API endpoints are connected yet. Delegated security/finance review queues are not implemented. Exact-commit CI, migration checks and browser QA remain outstanding.
+
+
+## Integration request workspace UI — 2026-12-30
+
+- Added `/business-os/integration-requests/` with product-owner submission and Group Owner review queue. Product owners are limited to appointed products and their own submitted requests; Group Owner can see all products and requests.
+- Added request form for scopes, risk flags, data classification, data fields, authentication, audit, failure behaviour and test evidence. The registry now links to the workspace.
+- Added view tests for login protection, customer denial, product-owner submission and Group Owner access. These tests and migrations are committed but exact-commit CI is still pending; do not mark as passed until GitHub reports success.
+- Delegated reviewer workflow and separate security/Finance attestations remain outstanding; Group Owner currently controls transitions and reviewer assignment. Approval does not activate capabilities.
