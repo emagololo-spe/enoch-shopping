@@ -132,10 +132,28 @@ class CustomerReturnStockDispositionSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class CustomerReturnRequestEventSerializer(serializers.ModelSerializer):
+    """Public timeline metadata; staff-only notes and usernames stay private."""
+
+    class Meta:
+        model = ReturnRequestEvent
+        fields = ["id", "from_status", "to_status", "action", "created_at"]
+        read_only_fields = fields
+
+
 class ReturnRequestSerializer(serializers.ModelSerializer):
-    events = ReturnRequestEventSerializer(many=True, read_only=True)
+    events = serializers.SerializerMethodField()
     stock_disposition = CustomerReturnStockDispositionSerializer(read_only=True)
     user_username = serializers.CharField(source="user.username", read_only=True)
+
+    def get_events(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user and user.is_authenticated and user.is_staff:
+            from users.access_control import has_division_access
+            if has_division_access(user, "shopping", "viewer"):
+                return ReturnRequestEventSerializer(obj.events.all(), many=True).data
+        return CustomerReturnRequestEventSerializer(obj.events.all(), many=True).data
 
     class Meta:
         model = ReturnRequest
