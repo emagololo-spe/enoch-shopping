@@ -28,6 +28,11 @@
 <input class="form-control form-control-sm" style="min-width:150px;max-width:220px" type="text" name="reason" minlength="5" maxlength="300" placeholder="Reason (required)" aria-label="Reason for {{ product.name }} adjustment" required>
 <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
 </form>
+<details class="seller-inventory-history mt-2" data-product-id="{{ product.id }}">
+<summary class="small">Recent stock movements</summary>
+<p class="small text-muted" data-history-status>Open to load movement history.</p>
+<ol class="small mb-0" data-history-list></ol>
+</details>
 </td>
 </tr>
 {% endfor %}
@@ -118,6 +123,35 @@
     const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
     return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
   }
+  document.querySelectorAll(".seller-inventory-history").forEach(details => {
+    let loaded = false;
+    details.addEventListener("toggle", async () => {
+      if (!details.open || loaded) return;
+      const statusNode = details.querySelector("[data-history-status]");
+      const list = details.querySelector("[data-history-list]");
+      statusNode.textContent = "Loading movement history…";
+      try {
+        const response = await fetch("/api/catalog/products/" + encodeURIComponent(details.dataset.productId) + "/inventory/", {
+          credentials: "same-origin",
+          headers: {"Accept": "application/json"}
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.detail || "Could not load movement history.");
+        list.replaceChildren();
+        payload.movements.forEach(movement => {
+          const item = document.createElement("li");
+          const sign = movement.quantity_delta > 0 ? "+" : "";
+          const when = movement.created_at ? new Date(movement.created_at).toLocaleString() : "Date unavailable";
+          item.textContent = when + " · " + sign + movement.quantity_delta + " units · " + movement.quantity_before + " → " + movement.quantity_after + " · " + movement.reason + " · " + movement.actor;
+          list.appendChild(item);
+        });
+        statusNode.textContent = payload.movements.length ? "Latest " + payload.movements.length + " recorded adjustments." : "No stock adjustments recorded yet.";
+        loaded = true;
+      } catch (error) {
+        statusNode.textContent = error.message || "Unable to load movement history.";
+      }
+    });
+  });
   forms.forEach(form => form.addEventListener("submit", async event => {
     event.preventDefault();
     if (!form.reportValidity()) return;
