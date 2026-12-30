@@ -3,7 +3,7 @@ from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
 
-from sellers.models import SellerAppeal, SellerProfile
+from sellers.models import SellerAppeal, SellerProfile, SellerVerificationEvent
 from users.access_control import division_group_name
 
 
@@ -33,6 +33,11 @@ class StaffSellerReviewCentreTests(TestCase):
             user=self.pending_seller_user, store_name="Pending Store",
             store_slug="pending-store", status=SellerProfile.Status.PENDING,
         )
+        SellerVerificationEvent.objects.create(
+            seller=self.pending_seller, actor=self.owner,
+            previous_status="", new_status=SellerProfile.Status.PENDING,
+            reason="Confidential internal verification note.",
+        )
         self.suspended_user = User.objects.create_user(
             username="suspended-seller", email="suspended@example.test", password="StrongPass!234"
         )
@@ -54,6 +59,7 @@ class StaffSellerReviewCentreTests(TestCase):
         self.assertContains(response, "Suspended Store")
         self.assertNotContains(response, "Please review the suspension decision.")
         self.assertNotContains(response, "CASE-123")
+        self.assertNotContains(response, "Confidential internal verification note.")
 
     def test_group_owner_can_see_open_appeal_details(self):
         self.client.force_login(self.owner)
