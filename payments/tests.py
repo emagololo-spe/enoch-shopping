@@ -1401,3 +1401,74 @@ class ProviderConfigurationSafetyTests(TestCase):
                     reference="ETG-AIRTEL-TEST-1",
                 )
             request.assert_not_called()
+
+
+class PaymentEndpointOwnershipTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(
+            username="payment-endpoint-owner",
+            email="payment-endpoint-owner@example.test",
+        )
+        self.other = User.objects.create_user(
+            username="payment-endpoint-outsider",
+            email="payment-endpoint-outsider@example.test",
+        )
+        self.order = Order.objects.create(
+            user=self.owner,
+            currency="UGX",
+            subtotal=Decimal("12000.00"),
+            total=Decimal("12000.00"),
+            shipping_address="Butaleja",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+        self.payment = Payment.objects.create(
+            order=self.order,
+            user=self.owner,
+            provider="mtn_momo",
+            reference="PRIVATE-PAYMENT-REFERENCE",
+            amount=Decimal("12000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "PRIVATE-EXTERNAL-ID"},
+        )
+        self.client.force_authenticate(self.other)
+
+    def test_unrelated_customer_cannot_refresh_another_users_payment(self):
+        with patch("payments.views.get_payment_provider") as get_provider:
+            response = self.client.post(
+                f"/api/payments/{self.payment.pk}/refresh-status/"
+            )
+        self.assertEqual(response.status_code, 404)
+        get_provider.assert_not_called()
+        self.payment.refresh_from_db()
+        self.assertEqual(self.payment.status, Payment.Status.PENDING)
+
+    def test_unrelated_customer_cannot_initialize_payment_for_another_users_order(self):
+        with patch("payments.views.get_payment_provider") as get_provider:
+            response = self.client.post(
+                "/api/payments/initialize/",
+                {
+                    "order_id": self.order.pk,
+                    "provider": "mtn_momo",
+                    "phone": "256700000000",
+                },
+                format="json",
+            )
+        self.assertEqual(response.status_code, 404)
+        get_provider.assert_not_called()
+        self.assertEqual(Payment.objects.filter(order=self.order).count(), 1)
+
+    def test_payment_webhook_routes_fail_closed_for_each_supported_provider(self):
+        for provider in ("mtn_momo", "airtel_money", "stripe", "card"):
+            with self.subTest(provider=provider):
+                response = self.client.post(
+                    f"/api/payments/webhooks/{provider}/",
+                    {"status": "SUCCESSFUL"},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 503)
+        self.payment.refresh_from_db()
+        self.order.refresh_from_db()
+        self.assertEqual(self.payment.status, Payment.Status.PENDING)
+        self.assertEqual(self.order.status, Order.Status.PENDING)
