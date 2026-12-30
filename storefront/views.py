@@ -1386,7 +1386,7 @@ def staff_seller_case_decision(request, seller_id):
                 appeal.status = outcome
                 appeal.reviewer = request.user
                 appeal.decision_note = reason
-                appeal.reviewed_at = timezone.now()
+                appeal.reviewed_at = None if outcome == SellerAppeal.Status.IN_REVIEW else timezone.now()
                 appeal.save(update_fields=[
                     "status", "reviewer", "decision_note", "reviewed_at",
                 ])
