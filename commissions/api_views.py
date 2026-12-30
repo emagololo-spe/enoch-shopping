@@ -23,11 +23,12 @@ from rest_framework.response import Response
 from .models import RefundAdjustment
 from orders.models import RefundRequest
 from .services import record_confirmed_refund
+from group_finance.permissions import ETGFinancePermission, ETGFinanceSupervisorPermission
 
 
 class ConfirmedRefundAdjustmentView(APIView):
     """Finance-only evidence recording; does not call a payment provider."""
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinanceSupervisorPermission]
 
     def post(self, request):
         try:
@@ -71,7 +72,7 @@ class ConfirmedRefundAdjustmentView(APIView):
 class FinanceRefundReconciliationView(APIView):
     """Staff-only read model for approved and provider-confirmed refunds."""
 
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [ETGFinancePermission]
 
     def get(self, request):
         from orders.models import RefundRequest
