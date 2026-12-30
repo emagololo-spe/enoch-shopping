@@ -670,3 +670,13 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Updated the ETG dashboard footer slogan.
 - [ ] Visual verification at desktop and mobile breakpoints, plus CI on the exact commit, remains pending.
 - [ ] Enock Shopping branding remains separate; the ETG logo is not substituted for the Shopping product logo.
+
+
+## ETG dashboard — Customer Care operational visibility (2026-12-30)
+
+- [x] The group dashboard now calculates active support-ticket totals only for staff with the Customer Care division staff role or higher.
+- [x] The dashboard summary separates active tickets, unassigned tickets, urgent tickets and overdue first-response targets; it does not expose ticket subjects, customer identities, messages or privacy-request details.
+- [x] Staff without Customer Care scope and public visitors do not receive the aggregate support queue context or management link.
+- [x] Dashboard regression tests cover authorised visibility and unscoped-staff denial.
+- [ ] CI verification on the latest branch head remains pending; the metrics are not marked release-verified until the full test and security workflows complete.
+- [ ] SLA automation, alert delivery, staffing capacity analytics and cross-division case routing remain outstanding.
