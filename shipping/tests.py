@@ -948,6 +948,13 @@ class ReturnStockDispositionTests(APITestCase):
         self.assertNotIn("review_note", row["stock_disposition"])
         self.assertNotIn("inspected_by", row["stock_disposition"])
         self.assertNotIn("reviewed_by", row["stock_disposition"])
+        self.assertNotIn("staff_note", row)
+        self.assertNotIn("reviewed_by", row)
+        self.assertNotIn("collected_by", row)
+        self.assertNotIn("received_by", row)
+        self.assertTrue(row["events"])
+        self.assertNotIn("note", row["events"][0])
+        self.assertNotIn("actor_username", row["events"][0])
 
     def test_other_customer_cannot_read_return_or_disposition(self):
         from django.contrib.auth import get_user_model
