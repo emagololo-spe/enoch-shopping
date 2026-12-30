@@ -1193,6 +1193,45 @@ class CODCashServiceFlowTests(TestCase):
             self.shipment.pk, actor=self.delivery_actor,
         )
 
+    def test_duplicate_cash_declaration_is_rejected_without_duplicate_audit(self):
+        from django.core.exceptions import ValidationError
+        from payments.cod_services import submit_cod_cash_declaration
+        from group_finance.models import FinanceAuditEvent
+
+        first = submit_cod_cash_declaration(
+            shipment_id=self.shipment.pk, courier=self.courier,
+            amount=Decimal("28000.00"), currency="UGX",
+            collected_at=timezone.now(),
+            evidence_reference="COD-DECLARATION-DUPLICATE-01",
+        )
+        self.assertIsNotNone(first.pk)
+        audit_count = FinanceAuditEvent.objects.filter(
+            entity_type="cod_cash_declaration", object_id=first.pk,
+            action="submitted",
+        ).count()
+
+        with self.assertRaisesRegex(ValidationError, "already been submitted"):
+            submit_cod_cash_declaration(
+                shipment_id=self.shipment.pk, courier=self.courier,
+                amount=Decimal("28000.00"), currency="UGX",
+                collected_at=timezone.now(),
+                evidence_reference="COD-DECLARATION-DUPLICATE-02",
+            )
+
+        self.assertEqual(
+            FinanceAuditEvent.objects.filter(
+                entity_type="cod_cash_declaration", object_id=first.pk,
+                action="submitted",
+            ).count(),
+            audit_count,
+        )
+        self.assertEqual(
+            FinanceAuditEvent.objects.filter(
+                entity_type="cod_cash_declaration", action="submitted",
+            ).count(),
+            1,
+        )
+
     def test_end_to_end_reconciliation_confirms_cod_payment_once(self):
         from django.test import override_settings
         from .cod_services import (
