@@ -72,6 +72,57 @@
       <div class="empty"><strong>No pending inventory requests.</strong><p class="muted">New exceptional seller stock changes will appear here for independent review.</p></div>
     {% endfor %}
   </section>
+  <section aria-label="Physical inventory count submissions">
+    <h2>Physical stock count submissions</h2>
+    <p class="muted">Seller counts are compared with the captured system quantity. Approval is blocked as stale if system stock changed after submission.</p>
+    {% for item in pending_counts %}
+      <article class="request" data-count-id="{{ item.pk }}">
+        <div>
+          <span class="pill">Awaiting count review</span>
+          <h3>{{ item.product.name }}</h3>
+          <div class="delta">{{ item.counted_available_quantity }} units counted</div>
+          <div class="meta">
+            <strong>Seller:</strong> {{ item.product.seller.store_name|default:"Enock Shopping" }}<br>
+            <strong>Submitted by:</strong> {{ item.actor.get_username }}<br>
+            <strong>System quantity at submission:</strong> {{ item.system_available_quantity }}<br>
+            <strong>Variance:</strong> {% if item.variance > 0 %}+{% endif %}{{ item.variance }} units<br>
+            <strong>Submitted:</strong> {{ item.created_at|date:"Y-m-d H:i" }}<br>
+            <strong>Evidence / reason:</strong> {{ item.reason }}
+          </div>
+        </div>
+        <form class="inventory-count-review-form">
+          {% csrf_token %}
+          <label for="count-decision-{{ item.pk }}">Decision</label>
+          <select id="count-decision-{{ item.pk }}" name="decision" required>
+            <option value="approve">Approve count and reconcile stock</option>
+            <option value="reject">Reject count</option>
+          </select>
+          <label for="count-note-{{ item.pk }}">Independent review note</label>
+          <textarea id="count-note-{{ item.pk }}" name="review_note" minlength="5" maxlength="500" required placeholder="Describe the evidence checked."></textarea>
+          <div class="actions"><button type="submit">Record count decision</button></div>
+          <p class="status" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+    {% empty %}
+      <div class="empty"><strong>No pending physical count submissions.</strong></div>
+    {% endfor %}
+  </section>
+  <section aria-label="Recent physical count decisions" class="empty">
+    <h2>Recent physical count decisions</h2>
+    <p class="muted">Latest 50 reviewed count submissions.</p>
+    {% for item in reviewed_counts %}
+      <article style="border-top:1px solid #e2e8f0;padding:14px 0">
+        <strong>{{ item.product.name }}</strong> · {{ item.get_status_display }}
+        <div class="meta">
+          Counted {{ item.counted_available_quantity }} · System snapshot {{ item.system_available_quantity }} · Variance {% if item.variance > 0 %}+{% endif %}{{ item.variance }}<br>
+          Submitted by {{ item.actor.get_username }} · Reviewed by {{ item.reviewed_by.get_username|default:"Unavailable" }}<br>
+          Review note: {{ item.review_note }}
+        </div>
+      </article>
+    {% empty %}
+      <p class="muted">No physical count decisions recorded yet.</p>
+    {% endfor %}
+  </section>
   <section aria-label="Recent inventory decisions" class="empty">
     <h2>Recent approval history</h2>
     <p class="muted">Latest 50 reviewed requests. Decisions are retained for accountability.</p>
@@ -99,6 +150,28 @@
     const row=document.cookie.split("; ").find(value=>value.startsWith(name+"="));
     return row?decodeURIComponent(row.split("=").slice(1).join("=")):"";
   }
+  document.querySelectorAll(".inventory-count-review-form").forEach(form=>{
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!form.reportValidity()) return;
+      const card=form.closest("[data-count-id]");
+      const button=form.querySelector("button");
+      const status=form.querySelector(".status");
+      const payload=Object.fromEntries(new FormData(form).entries());
+      button.disabled=true;status.textContent="Checking count snapshot and recording decision…";
+      try{
+        const response=await fetch("/api/catalog/inventory/count-submissions/"+encodeURIComponent(card.dataset.countId)+"/review/",{
+          method:"POST",credentials:"same-origin",
+          headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":cookie("csrftoken")},
+          body:JSON.stringify(payload)
+        });
+        const result=await response.json();
+        if(!response.ok) throw new Error(result.detail||"The count decision could not be recorded.");
+        status.textContent="Count decision recorded: "+result.status+". Refreshing queue…";
+        window.setTimeout(()=>window.location.reload(),900);
+      }catch(error){status.textContent=error.message||"Count review failed.";button.disabled=false;}
+    });
+  });
   document.querySelectorAll(".inventory-review-form").forEach(form=>{
     form.addEventListener("submit",async event=>{
       event.preventDefault();
