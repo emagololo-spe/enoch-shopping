@@ -195,6 +195,7 @@ class StockMovement(models.Model):
         COUNT_RECONCILIATION = "count_reconciliation", "Approved count reconciliation"
         ORDER_RESERVED = "order_reserved", "Order stock reserved"
         RESERVATION_RELEASED = "reservation_released", "Reservation released"
+        RETURN_RESTOCK = "return_restock", "Approved return restock"
 
     product = models.ForeignKey(
         Product, on_delete=models.PROTECT, related_name="stock_movements"
