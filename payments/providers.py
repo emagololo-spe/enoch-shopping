@@ -231,7 +231,7 @@ def _stripe_minor_units(amount, currency):
     if currency.upper() in {"UGX", "ISK"} and value != value.to_integral_value():
         raise ProviderError("Stripe requires UGX and ISK card amounts to be whole currency units.")
     minor_int = int(minor)
-    if minor_int > 99_999_999:
+    if minor_int > 999_999_999_999:
         raise ProviderError("Card payment amount exceeds the supported processor limit.")
     return minor_int
 
