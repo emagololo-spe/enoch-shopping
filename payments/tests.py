@@ -1689,3 +1689,32 @@ class CardPaymentStatusRefreshTests(APITestCase):
         self.assertEqual(order.status, Order.Status.PAID)
         self.assertNotIn("raw_secret", str(payment.metadata))
         self.assertEqual(payment.metadata["verified_provider_status"], {"status": "SUCCEEDED"})
+
+
+class StripeLiveMoneySafetyTests(TestCase):
+    def test_live_stripe_key_is_disabled_without_explicit_live_money_switch(self):
+        from payments.providers import CardProvider
+
+        with patch.dict("os.environ", {
+            "STRIPE_SECRET_KEY": "sk_live_example",
+            "ETG_LIVE_MONEY_ENABLED": "false",
+        }):
+            self.assertFalse(CardProvider().configured())
+
+    def test_live_stripe_key_requires_and_obeys_explicit_live_money_switch(self):
+        from payments.providers import CardProvider
+
+        with patch.dict("os.environ", {
+            "STRIPE_SECRET_KEY": "sk_live_example",
+            "ETG_LIVE_MONEY_ENABLED": "true",
+        }):
+            self.assertTrue(CardProvider().configured())
+
+    def test_stripe_test_key_remains_available_with_live_money_disabled(self):
+        from payments.providers import CardProvider
+
+        with patch.dict("os.environ", {
+            "STRIPE_SECRET_KEY": "sk_test_example",
+            "ETG_LIVE_MONEY_ENABLED": "false",
+        }):
+            self.assertTrue(CardProvider().configured())
