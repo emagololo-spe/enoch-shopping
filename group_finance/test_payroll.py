@@ -470,3 +470,72 @@ class ETGPayrollWorkflowTests(APITestCase):
             approve_staff_compensation(item.pk, self.creator)
         item.refresh_from_db()
         self.assertIsNone(item.approved_by_id)
+
+    def test_payroll_settlement_rejects_destination_verified_by_inactive_staff(self):
+        from .payroll import approve_payroll_run, settle_payroll_line
+
+        compensation = self._create_compensation()
+        self.client.force_authenticate(self.approver)
+        response = self.client.post(
+            f"/api/admin/group-finance/staff/compensation/{compensation.pk}/approve/",
+            {}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+
+        self.client.force_authenticate(self.creator)
+        response = self.client.post(
+            "/api/admin/group-finance/payroll/runs/",
+            {
+                "period_start": "2026-12-01",
+                "period_end": "2026-12-31",
+                "pay_date": "2027-01-05",
+                "currency": "UGX",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        run = PayrollRun.objects.get(pk=response.data["id"])
+
+        verifier = User.objects.create_user(
+            username="settlement-destination-verifier",
+            email="settlement-destination-verifier@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self._verified_payment_profile(verifier=verifier)
+        approve_payroll_run(run.pk, self.approver)
+        line = run.lines.get()
+
+        verifier.is_active = False
+        verifier.save(update_fields=["is_active"])
+        payroll_events_before = PayrollEvent.objects.filter(run=run).count()
+        audit_before = FinanceAuditEvent.objects.filter(
+            entity_type="payroll_line", object_id=line.pk
+        ).count()
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Employee payout destination is not verified.",
+        ):
+            settle_payroll_line(
+                line_id=line.pk,
+                actor=self.payer,
+                payment_reference="SALARY-INACTIVE-VERIFIER",
+                evidence_reference="BANK-EVIDENCE-INACTIVE-VERIFIER",
+            )
+
+        line.refresh_from_db()
+        run.refresh_from_db()
+        self.assertEqual(line.status, PayrollLine.Status.PENDING)
+        self.assertEqual(line.payment_reference, "")
+        self.assertEqual(line.evidence_reference, "")
+        self.assertIsNone(line.paid_by_id)
+        self.assertEqual(run.status, PayrollRun.Status.APPROVED)
+        self.assertEqual(PayrollEvent.objects.filter(run=run).count(), payroll_events_before)
+        self.assertEqual(
+            FinanceAuditEvent.objects.filter(
+                entity_type="payroll_line", object_id=line.pk
+            ).count(),
+            audit_before,
+        )
+
