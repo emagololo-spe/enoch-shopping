@@ -27,6 +27,18 @@
     {% empty %}<p class="text-secondary mb-0">No appeals have been submitted.</p>{% endfor %}
   </div></section>
   <section class="card border-0 shadow-sm mt-4"><div class="card-body">
+    <h2 class="h5 fw-bold">Private appeal evidence</h2>
+    {% for evidence in evidence_files %}
+      <div class="border rounded p-2 mb-2">
+        <strong>{{ evidence.get_evidence_type_display }}</strong>
+        <span class="small text-secondary"> · {{ evidence.asset.get_processing_status_display }} · {{ evidence.created_at|date:"Y-m-d H:i" }}</span>
+        {% if evidence.description %}<p class="small mb-1">{{ evidence.description }}</p>{% endif %}
+        {% if evidence.asset.processing_status == "clean" %}<a href="{% url 'storefront:seller_case_evidence_download' evidence.pk %}">Download securely</a>{% else %}<span class="small text-muted">Unavailable until clean scan is confirmed</span>{% endif %}
+      </div>
+    {% empty %}<p class="text-secondary mb-0">No supporting evidence has been uploaded.</p>{% endfor %}
+    <p class="small text-muted mb-0">Files remain private and are never published as product media.</p>
+  </div></section>
+  <section class="card border-0 shadow-sm mt-4"><div class="card-body">
     <h2 class="h5 fw-bold">Assigned investigation</h2>
     {% if case_review %}
       <p><strong>Investigator:</strong> {{ case_review.reviewer.get_username }} · <strong>Status:</strong> {{ case_review.get_status_display }}</p>
