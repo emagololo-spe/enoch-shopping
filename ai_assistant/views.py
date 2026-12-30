@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 import re
 from urllib.parse import urlsplit
 
-from .models import AI_DATA_CONSENT_VERSION, AIDataConsent, AIProviderConfig, Conversation, Message
+from .models import AI_DATA_CONSENT_VERSION, AIDataConsent, AIProviderConfig, AgentGatewayAuditEvent, Conversation, Message
 from .services import AIProviderUnavailable, generate_reply, has_current_ai_data_consent, provider_readiness
 from .agent_gateway import discover_capabilities, search_public_catalogue
 
@@ -148,22 +148,46 @@ def provider_status_api(request):
 
 
 
+def _agent_gateway_response(request, *, action, outcome, status, payload, result_count=0):
+    """Persist minimal audit metadata and attach a correlation ID to the response."""
+    from uuid import uuid4
+
+    request_id = uuid4()
+    AgentGatewayAuditEvent.objects.create(
+        actor=request.user if request.user.is_authenticated else None,
+        request_id=request_id,
+        action=str(action or "unknown")[:80],
+        outcome=outcome,
+        response_status=status,
+        result_count=min(max(int(result_count), 0), 65535),
+    )
+    response = JsonResponse(payload, status=status)
+    response["X-ETG-Request-ID"] = str(request_id)
+    return response
+
+
 @login_required
 def agent_capabilities_api(request):
     """Expose the currently enabled, read-only agent capability catalogue."""
     if request.method != "GET":
-        return JsonResponse({"error": "Use GET to discover capabilities."}, status=405)
-    return JsonResponse({
-        "gateway_version": "2026-12-30-v1",
-        "mode": "read_only",
-        "capabilities": discover_capabilities(),
-        "safety": {
-            "can_create_orders": False,
-            "can_charge_or_transfer_money": False,
-            "can_change_accounts_or_payout_destinations": False,
-            "can_approve_refunds_or_staff_decisions": False,
+        return _agent_gateway_response(
+            request, action="capabilities.discover", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
+            status=405, payload={"error": "Use GET to discover capabilities."},
+        )
+    return _agent_gateway_response(
+        request, action="capabilities.discover", outcome=AgentGatewayAuditEvent.Outcome.SUCCESS,
+        status=200, payload={
+            "gateway_version": "2026-12-30-v1",
+            "mode": "read_only",
+            "capabilities": discover_capabilities(),
+            "safety": {
+                "can_create_orders": False,
+                "can_charge_or_transfer_money": False,
+                "can_change_accounts_or_payout_destinations": False,
+                "can_approve_refunds_or_staff_decisions": False,
+            },
         },
-    })
+    )
 
 
 @login_required
@@ -171,31 +195,50 @@ def agent_capabilities_api(request):
 def agent_invoke_api(request):
     """Invoke one explicitly allowlisted, read-only public catalogue capability."""
     if len(request.body) > 4096:
-        return JsonResponse({"error": "Request body is too large."}, status=413)
+        return _agent_gateway_response(
+            request, action="request.validate", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
+            status=413, payload={"error": "Request body is too large."},
+        )
     try:
         payload = json.loads(request.body.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        return JsonResponse({"error": "Request body must be valid JSON."}, status=400)
+        return _agent_gateway_response(
+            request, action="request.validate", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
+            status=400, payload={"error": "Request body must be valid JSON."},
+        )
     if not isinstance(payload, dict):
-        return JsonResponse({"error": "Request body must be a JSON object."}, status=400)
-    if set(payload) != {"action", "query"}:
-        return JsonResponse({"error": "Only action and query fields are accepted."}, status=400)
-    if not isinstance(payload.get("query"), str):
-        return JsonResponse({"error": "Search query must be text."}, status=400)
+        return _agent_gateway_response(
+            request, action="request.validate", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
+            status=400, payload={"error": "Request body must be a JSON object."},
+        )
+    if set(payload) != {"action", "query"} or not isinstance(payload.get("query"), str):
+        return _agent_gateway_response(
+            request, action="request.validate", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
+            status=400, payload={"error": "Only action and text query fields are accepted."},
+        )
 
     action = payload.get("action")
     if action != "marketplace.catalogue.search":
-        return JsonResponse({"error": "This capability is not enabled."}, status=403)
+        return _agent_gateway_response(
+            request, action="capability.denied", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
+            status=403, payload={"error": "This capability is not enabled."},
+        )
 
     try:
         results = search_public_catalogue(payload["query"])
     except (TypeError, ValueError):
-        return JsonResponse({"error": "Search query must contain 2–120 characters."}, status=400)
+        return _agent_gateway_response(
+            request, action=action, outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
+            status=400, payload={"error": "Search query must contain 2–120 characters."},
+        )
 
-    return JsonResponse({
-        "action": action,
-        "read_only": True,
-        "results": results,
-        "count": len(results),
-        "notice": "Results are public catalogue information, not a stock reservation or delivery guarantee.",
-    })
+    return _agent_gateway_response(
+        request, action=action, outcome=AgentGatewayAuditEvent.Outcome.SUCCESS,
+        status=200, result_count=len(results), payload={
+            "action": action,
+            "read_only": True,
+            "results": results,
+            "count": len(results),
+            "notice": "Results are public catalogue information, not a stock reservation or delivery guarantee.",
+        },
+    )
