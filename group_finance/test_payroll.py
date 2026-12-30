@@ -156,6 +156,36 @@ class ETGPayrollWorkflowTests(APITestCase):
         self.assertEqual(run.status, PayrollRun.Status.PAID)
         self.assertEqual(run.lines.get().status, PayrollLine.Status.PAID)
 
+    def test_inactive_staff_cannot_be_added_to_new_payroll_line(self):
+        from .models import PayrollRun
+        inactive = User.objects.create_user(
+            username="inactive-payroll-employee",
+            email="inactive-payroll-employee@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+            is_active=False,
+        )
+        run = PayrollRun.objects.create(
+            period_start=date(2026, 11, 1),
+            period_end=date(2026, 11, 30),
+            pay_date=date(2026, 12, 5),
+            currency="UGX",
+            created_by=self.creator,
+        )
+        with self.assertRaisesMessage(
+            ValidationError,
+            "New payroll lines can only be created for active ETG staff.",
+        ):
+            PayrollLine.objects.create(
+                run=run,
+                employee=inactive,
+                gross_amount="500000.00",
+                deductions="0.00",
+                net_amount="500000.00",
+                currency="UGX",
+            )
+        self.assertFalse(run.lines.exists())
+
     def test_creator_cannot_approve_own_salary_terms(self):
         from .payroll import approve_staff_compensation
         item = self._create_compensation()
