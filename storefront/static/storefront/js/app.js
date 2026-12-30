@@ -1158,7 +1158,10 @@ async function loadOrdersPage() {
       <div class="empty-state">
         <h2>We couldn't load your orders</h2>
         <p>${esc(error.message || "Please sign in and try again.")}</p>
-        <a href="/account/">Go to your account</a>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+          <button class="primary" type="button" onclick="loadOrdersPage()">Try again</button>
+          <a href="/account/">Go to your account</a>
+        </div>
       </div>`;
   }
 }
