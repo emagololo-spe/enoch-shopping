@@ -1039,6 +1039,21 @@ class AccountingPeriodCloseTests(APITestCase):
                 description="Should be blocked", currency="UGX", created_by=self.staff,
             )
 
+    def test_draft_journal_cannot_be_moved_into_closed_period(self):
+        from django.core.exceptions import ValidationError
+        from .services import close_accounting_period
+        journal = JournalEntry.objects.create(
+            reference="PERIOD-MOVE-CLOSED", entry_date="2026-03-05",
+            description="Draft outside the period", currency="UGX", created_by=self.staff,
+        )
+        close_accounting_period(self.period.pk, self.staff, self.retained.pk)
+        journal.entry_date = "2026-02-20"
+        with self.assertRaises(ValidationError):
+            journal.save()
+        journal.refresh_from_db()
+        self.assertEqual(str(journal.entry_date), "2026-03-05")
+        self.assertEqual(journal.status, "draft")
+
     def test_close_is_blocked_when_period_contains_draft_journals(self):
         from django.core.exceptions import ValidationError
         from .services import close_accounting_period
