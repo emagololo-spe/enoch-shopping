@@ -18,7 +18,7 @@ from .permissions import (
 )
 from users.access_control import has_division_access
 
-from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
+from .models import CustomerDeliveryLocation, ShippingZone, Shipment, ShipmentLocation, ShipmentEvent, ReturnRequest, ReturnRequestEvent, ReturnStockDisposition, ShipmentVerificationChallenge, ShipmentVerificationEvent, DeliveryPartner, FleetDriver, FleetVehicle, ShipmentAssignment, ShipmentAssignmentEvent
 from .services import transition_shipment
 from .serializers import (
     ShippingZoneSerializer,
@@ -1347,16 +1347,17 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         product = Product.objects.select_for_update().get(pk=return_request.order_item.product_id)
         before = product.stock_quantity
         try:
-            row = ReturnStockDisposition.objects.create(
-                return_request=return_request,
-                decision=decision,
-                quantity=quantity,
-                condition_notes=condition_notes.strip(),
-                inspected_by=return_request.received_by,
-                reviewed_by=request.user,
-                review_note=review_note.strip(),
-                idempotency_key=key,
-            )
+            with transaction.atomic():
+                row = ReturnStockDisposition.objects.create(
+                    return_request=return_request,
+                    decision=decision,
+                    quantity=quantity,
+                    condition_notes=condition_notes.strip(),
+                    inspected_by=return_request.received_by,
+                    reviewed_by=request.user,
+                    review_note=review_note.strip(),
+                    idempotency_key=key,
+                )
         except IntegrityError:
             existing = ReturnStockDisposition.objects.filter(idempotency_key=key).first()
             if existing and (
