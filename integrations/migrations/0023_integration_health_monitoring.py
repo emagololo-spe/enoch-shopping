@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import migrations, models
 import django.db.models.deletion
 
@@ -5,6 +6,7 @@ import django.db.models.deletion
 class Migration(migrations.Migration):
     dependencies = [
         ("integrations", "0022_integration_release_gate"),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
@@ -36,7 +38,7 @@ class Migration(migrations.Migration):
                 ("source", models.CharField(choices=[("adapter", "Provider adapter"), ("manual", "Authorised manual check")], max_length=12)),
                 ("error_code", models.CharField(blank=True, max_length=48)),
                 ("checked_at", models.DateTimeField(auto_now_add=True)),
-                ("checked_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="integration_health_checks", to="users.user")),
+                ("checked_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="integration_health_checks", to=settings.AUTH_USER_MODEL)),
                 ("connection", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="health_events", to="integrations.integrationconnection")),
             ],
             options={"ordering": ("-checked_at", "-pk")},
