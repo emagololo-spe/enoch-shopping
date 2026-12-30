@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 
 from .access_control import HR_ADMIN_GROUP
@@ -111,3 +111,81 @@ class ETGDelegatedHRInvitationTests(TestCase):
         self.assertNotContains(response, "owner-private@example.test")
         self.assertNotContains(response, "ordinary-hr-staff")
         self.assertNotContains(response, "Assign or revoke division access")
+
+
+class ETGAccessControlAuditTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_superuser(
+            username="audit-owner", email="audit-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.other_owner = User.objects.create_superuser(
+            username="audit-other-owner", email="audit-other-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        self.staff = User.objects.create_user(
+            username="audit-staff", email="audit-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+
+    def test_owner_appointments_create_append_only_events(self):
+        from .etg_access_services import set_hr_administrator, set_division_access
+        from .models import ETGAccessControlEvent
+        _target, changed = set_hr_administrator(
+            actor=self.owner, target_user_id=self.staff.pk, enabled=True
+        )
+        self.assertTrue(changed)
+        _target, changed = set_division_access(
+            actor=self.owner, target_user_id=self.staff.pk,
+            division="finance", role="supervisor", enabled=True,
+        )
+        self.assertTrue(changed)
+        events = list(ETGAccessControlEvent.objects.order_by("pk"))
+        self.assertEqual([event.action for event in events], [
+            ETGAccessControlEvent.Action.HR_GRANTED,
+            ETGAccessControlEvent.Action.DIVISION_GRANTED,
+        ])
+        self.assertEqual(events[1].division, "finance")
+        self.assertEqual(events[1].role, "supervisor")
+        with self.assertRaises(ValidationError):
+            events[0].save()
+        with self.assertRaises(ValidationError):
+            events[0].delete()
+
+    def test_repeated_same_access_request_does_not_create_duplicate_audit_event(self):
+        from .etg_access_services import set_division_access
+        from .models import ETGAccessControlEvent
+        set_division_access(
+            actor=self.owner, target_user_id=self.staff.pk,
+            division="finance", role="staff", enabled=True,
+        )
+        _target, changed = set_division_access(
+            actor=self.owner, target_user_id=self.staff.pk,
+            division="finance", role="staff", enabled=True,
+        )
+        self.assertFalse(changed)
+        self.assertEqual(ETGAccessControlEvent.objects.count(), 1)
+
+    def test_non_owner_cannot_change_access_or_create_audit_event(self):
+        from .etg_access_services import set_division_access, set_hr_administrator
+        from .models import ETGAccessControlEvent
+        operations = (
+            lambda: set_division_access(
+                actor=self.staff, target_user_id=self.staff.pk,
+                division="finance", role="staff", enabled=True,
+            ),
+            lambda: set_hr_administrator(
+                actor=self.staff, target_user_id=self.staff.pk, enabled=True,
+            ),
+        )
+        for operation in operations:
+            with self.assertRaises(PermissionDenied):
+                operation()
+        self.assertEqual(ETGAccessControlEvent.objects.count(), 0)
+
+    def test_superuser_cannot_be_appointed_as_hr_administrator(self):
+        from .etg_access_services import set_hr_administrator
+        with self.assertRaises(ValidationError):
+            set_hr_administrator(
+                actor=self.owner, target_user_id=self.other_owner.pk, enabled=True,
+            )
