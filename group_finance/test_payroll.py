@@ -85,6 +85,33 @@ class ETGPayrollWorkflowTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_inactive_staff_cannot_verify_payroll_destination(self):
+        inactive_verifier = User.objects.create_user(
+            username="inactive-payroll-verifier",
+            email="inactive-payroll-verifier@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+            is_active=False,
+        )
+        with self.assertRaisesMessage(
+            ValidationError,
+            "Only an active ETG staff member can verify a payroll destination.",
+        ):
+            EmployeePaymentProfile.objects.create(
+                user=self.employee,
+                method=EmployeePaymentProfile.Method.MTN_MOMO,
+                masked_destination="+256 7XX XXX 123",
+                provider_recipient_reference="recipient-inactive-verifier",
+                is_verified=True,
+                verified_by=inactive_verifier,
+                verified_at=timezone.now(),
+            )
+        self.assertFalse(
+            EmployeePaymentProfile.objects.filter(
+                provider_recipient_reference="recipient-inactive-verifier"
+            ).exists()
+        )
+
     def test_salary_terms_require_independent_approval(self):
         item = self._create_compensation()
         self.client.force_authenticate(self.creator)
