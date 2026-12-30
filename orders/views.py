@@ -14,7 +14,7 @@ from shipping.models import Shipment, ShipmentEvent, SellerItemFulfilment, Selle
 from commissions.models import RefundAdjustment
 from group_finance.permissions import ETGFinanceSupervisorPermission
 from users.access_control import has_division_access
-from .models import Order, OrderItem, RefundRequest, RefundRequestEvent, OrderTaxSnapshot, StockReservation
+from .models import Order, OrderItem, RefundRequest, RefundRequestEvent, RefundDispute, RefundDisputeEvent, OrderTaxSnapshot, StockReservation
 from .serializers import OrderSerializer, RefundRequestSerializer
 from .stock import cancel_pending_order
 
@@ -311,7 +311,7 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = RefundRequest.objects.select_related(
             "order_item", "order_item__order", "customer", "reviewed_by"
-        ).prefetch_related("events")
+        ).prefetch_related("events", "dispute__events")
         if has_division_access(self.request.user, "finance", "viewer"):
             pass
         else:
@@ -418,5 +418,104 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
             notification_type="order",
             related_id=refund.pk,
             related_type="refund_request",
+        )
+        return Response(self.get_serializer(refund).data)
+
+    @action(detail=True, methods=["post"], url_path="dispute")
+    @transaction.atomic
+    def dispute_decision(self, request, pk=None):
+        refund = self.get_object()
+        if refund.customer_id != request.user.pk:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only the customer who requested this refund can dispute its decision.")
+        if refund.status not in {RefundRequest.Status.APPROVED, RefundRequest.Status.REJECTED}:
+            return Response(
+                {"detail": "A dispute can be opened only after Finance has approved or rejected the refund request."},
+                status=409,
+            )
+        if hasattr(refund, "dispute"):
+            return Response({"detail": "A dispute has already been opened for this refund request."}, status=409)
+        reason = str(request.data.get("reason", "")).strip()
+        if len(reason) < 5 or len(reason) > 1000:
+            return Response({"detail": "Dispute reason must contain 5–1,000 characters."}, status=400)
+        dispute = RefundDispute.objects.create(
+            refund_request=refund, customer=request.user, reason=reason
+        )
+        RefundDisputeEvent.objects.create(
+            dispute=dispute, from_status="", to_status=RefundDispute.Status.SUBMITTED,
+            action="customer_disputed", actor=request.user, note=reason,
+        )
+        from notifications.services import create_notification
+        create_notification(
+            refund.reviewed_by or request.user,
+            "Refund decision disputed",
+            f"Customer opened a dispute for refund request #{refund.pk}. An independent Finance supervisor review is required.",
+            notification_type="order", related_id=refund.pk, related_type="refund_dispute",
+        )
+        return Response(self.get_serializer(refund).data, status=201)
+
+    @action(
+        detail=True, methods=["post"], url_path="resolve-dispute",
+        permission_classes=[ETGFinanceSupervisorPermission],
+    )
+    @transaction.atomic
+    def resolve_dispute(self, request, pk=None):
+        refund = RefundRequest.objects.select_for_update().select_related(
+            "order_item", "order_item__order", "reviewed_by", "customer"
+        ).get(pk=pk)
+        try:
+            dispute = RefundDispute.objects.select_for_update().get(refund_request=refund)
+        except RefundDispute.DoesNotExist:
+            return Response({"detail": "No customer dispute exists for this refund request."}, status=404)
+        if dispute.status != RefundDispute.Status.SUBMITTED:
+            return Response({"detail": "This dispute has already been resolved."}, status=409)
+        if dispute.customer_id != refund.customer_id:
+            return Response({"detail": "Dispute ownership does not match the refund customer."}, status=409)
+        if refund.reviewed_by_id == request.user.pk:
+            return Response(
+                {"detail": "The original refund decision-maker cannot resolve the customer's dispute."},
+                status=403,
+            )
+        outcome = str(request.data.get("outcome", "")).strip().lower()
+        note = str(request.data.get("resolution_note", "")).strip()
+        if outcome not in {RefundDispute.Status.CUSTOMER_UPHELD, RefundDispute.Status.FINANCE_UPHELD}:
+            return Response({"detail": "outcome must be customer_upheld or finance_upheld."}, status=400)
+        if len(note) < 5 or len(note) > 1000:
+            return Response({"detail": "Resolution note must contain 5–1,000 characters."}, status=400)
+
+        previous_dispute_status = dispute.status
+        if outcome == RefundDispute.Status.CUSTOMER_UPHELD and refund.status == RefundRequest.Status.REJECTED:
+            item = OrderItem.objects.select_for_update().select_related("order").get(pk=refund.order_item_id)
+            if not order_is_refundable(item.order):
+                return Response({"detail": "The order is no longer eligible for refund approval."}, status=409)
+            if refund.requested_amount > refundable_amount(item):
+                return Response({"detail": "The remaining refundable amount has changed; Finance reconciliation is required."}, status=409)
+            previous_refund_status = refund.status
+            refund.status = RefundRequest.Status.APPROVED
+            refund.review_note = (refund.review_note + "\nIndependent dispute upheld: " + note).strip()
+            refund.reviewed_by = request.user
+            refund.reviewed_at = timezone.now()
+            refund.save(update_fields=["status", "review_note", "reviewed_by", "reviewed_at", "updated_at"])
+            RefundRequestEvent.objects.create(
+                refund_request=refund, from_status=previous_refund_status,
+                to_status=RefundRequest.Status.APPROVED, action="independent_dispute_resolution",
+                actor=request.user, note=note,
+            )
+
+        dispute.status = outcome
+        dispute.resolution_note = note
+        dispute.resolved_by = request.user
+        dispute.resolved_at = timezone.now()
+        dispute.save(update_fields=["status", "resolution_note", "resolved_by", "resolved_at", "updated_at"])
+        RefundDisputeEvent.objects.create(
+            dispute=dispute, from_status=previous_dispute_status, to_status=outcome,
+            action="independent_finance_resolution", actor=request.user, note=note,
+        )
+        from notifications.services import create_notification
+        create_notification(
+            refund.customer,
+            "Your refund dispute has been resolved",
+            f"Independent Finance review outcome: {outcome.replace('_', ' ')}. {note}",
+            notification_type="order", related_id=refund.pk, related_type="refund_dispute",
         )
         return Response(self.get_serializer(refund).data)
