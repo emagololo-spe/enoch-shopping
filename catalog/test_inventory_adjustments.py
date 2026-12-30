@@ -151,6 +151,16 @@ class SellerInventoryAdjustmentTests(APITestCase):
         self.assertEqual(readback.data["low_stock_threshold"], 12)
         self.assertTrue(readback.data["is_low_stock"])
 
+    def test_seller_cannot_change_another_sellers_threshold(self):
+        response = self.client.post(
+            f"/api/catalog/products/{self.other_product.pk}/inventory/",
+            {"low_stock_threshold": 20},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 404)
+        self.other_product.refresh_from_db()
+        self.assertEqual(self.other_product.low_stock_threshold, 5)
+
     def test_invalid_low_stock_threshold_is_rejected(self):
         for threshold in (-1, 100001, 1.5, True, "ten"):
             with self.subTest(threshold=threshold):
