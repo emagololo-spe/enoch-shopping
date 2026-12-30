@@ -51,6 +51,7 @@ urlpatterns = [
     path("payment/", views.page, {"template": "storefront/payment.html"}, name="payment"),
     path("tracking/", views.page, {"template": "storefront/tracking.html"}, name="tracking"),
     path("seller-center/status/", views.seller_account_status, name="seller_account_status"),
+    path("seller-center/evidence/<int:evidence_id>/download/", views.seller_case_evidence_download, name="seller_case_evidence_download"),
     path("seller-center/", views.seller_dashboard, name="seller_dashboard"),
     path("seller-center/products/", views.seller_product_management, name="seller_products"),
     path("seller-center/products/add/", views.seller_product_create, name="seller_product_create"),
