@@ -4602,7 +4602,7 @@ reconciliation and owner approval are complete.
 
 ## Database-backed integration governance foundation — 2026-12-30
 
-- Added `IntegrationRequest` and `IntegrationRequestEvent` models in `integrations/request_models.py`, registered through `integrations/models.py`, with migration `integrations.0002_integration_request_workflow`.
+- Added `IntegrationRequest` and `IntegrationRequestEvent` models in `integrations/request_models.py`, registered through `integrations/models.py`, with migration `integrations.0020_integration_request_workflow`.
 - Added transactional request services. Active appointed product owners (or Group Owner) may submit validated proposals. Only the Group Owner may progress requests through review and final governance decisions. Request creators cannot be assigned as their own reviewer; decision reasons are required for approval, rejection and changes requested.
 - Added read-only Django admin registration and eight workflow tests for submission eligibility, customer/staff denial, owner decisions, separation of duties and append-only event behavior.
 - Governance approval does not activate capabilities, enable provider connections or execute external operations. The existing callable allowlist remains unchanged.
