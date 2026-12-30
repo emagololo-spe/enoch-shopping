@@ -103,6 +103,8 @@ def submit_seller_case_findings(actor, seller_id, findings, recommendation):
         SellerCaseReviewEvent.objects.create(
             seller=review.seller, actor=actor, reviewer=actor,
             event_type=SellerCaseReviewEvent.EventType.SUBMITTED,
-            note=f"Investigation recommendation submitted: {recommendation}.",
+            note="Investigation findings submitted to the Group Owner.",
+            findings_snapshot=findings,
+            recommendation_snapshot=recommendation,
         )
         return review
