@@ -47,3 +47,4 @@ document.addEventListener("DOMContentLoaded",()=>{
   document.getElementById("markAllNotifications").addEventListener("click",async event=>{const button=event.currentTarget;button.disabled=true;try{await api(endpoint+"mark-all-read/",{method:"POST",body:"{}"});notifications.forEach(n=>{n.is_read=true;n.read=true;});render();}catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}finally{button.disabled=false;render();}});
   load();
 });
+{% endblock %}
