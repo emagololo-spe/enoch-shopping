@@ -101,7 +101,7 @@
         {% if can_view_group_financials %}<a class="side-link" href="/business-os/financial-control/">ETG Financial Control</a>
         <a class="side-link" href="/business-os/finance-operations/">Refund &amp; Payout Queues</a>
         <a class="side-link" href="/business-os/ledger-reconciliation/">Ledger Reconciliation</a>{% endif %}
-        <a class="side-link" href="/business-os/finance-reconciliation/">Refund Reconciliation</a>
+        {% if can_view_group_financials %}<a class="side-link" href="/business-os/finance-reconciliation/">Refund Reconciliation</a>{% endif %}
         <a class="side-link" href="/business-os/advertising/moderation/">Advertising Review</a>
         <a class="side-link" href="/business-os/advertising/billing/">Advertising Billing</a>
         <a class="side-link" href="/integrations/business-os/">Manage Integrations</a>
@@ -308,7 +308,7 @@
             <div class="empty-state" style="margin-top:12px">Sign in as a verified seller to view your private commission ledger.</div>
             <a class="section-link" href="/login/">Sign in →</a>
           {% endif %}
-          {% if request.user.is_staff %}
+          {% if can_view_group_financials %}
           <a class="section-link" href="/business-os/financial-control/">Open ETG Group Financial Control →</a>
           <a class="section-link" href="/business-os/ledger-reconciliation/">Open ledger reconciliation & audit →</a>
           <a class="section-link" href="/business-os/finance-reconciliation/">Open refund reconciliation →</a>
