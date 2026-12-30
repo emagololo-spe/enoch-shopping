@@ -187,3 +187,6 @@ class TradeEvidenceDeletionApprovalAdmin(admin.ModelAdmin):
             raise ValidationError("Only a superuser can authorise evidence deletion.")
         obj.approved_by = request.user
         super().save_model(request, obj, form, change)
+
+
+from . import request_admin  # noqa: F401
