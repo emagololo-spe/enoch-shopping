@@ -219,3 +219,34 @@ class IntegrationRequestWorkflowTests(TestCase):
                 outcome=IntegrationRequestReview.Status.APPROVED,
                 note="Attempted by unassigned user.",
             )
+
+
+    def test_group_owner_can_reassign_review_for_a_new_cycle(self):
+        request = submit_integration_request(
+            actor=self.product_owner,
+            payload=self.payload(risk_flags=["money_movement"]),
+        )
+        reviewer = User.objects.create_user(
+            username="finance-reviewer-cycle", email="finance-cycle@example.test",
+            password="Safe-pass-123!", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")
+        reviewer.groups.add(group)
+        review = assign_integration_request_review(
+            actor=self.owner, request_id=request.pk,
+            review_type=IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE,
+            reviewer_id=reviewer.pk,
+        )
+        submit_integration_review(
+            actor=reviewer, review_id=review.pk,
+            outcome=IntegrationRequestReview.Status.CHANGES_REQUESTED,
+            note="Please provide evidence of settlement reconciliation.",
+        )
+        reopened = assign_integration_request_review(
+            actor=self.owner, request_id=request.pk,
+            review_type=IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE,
+            reviewer_id=reviewer.pk,
+        )
+        self.assertEqual(reopened.status, IntegrationRequestReview.Status.PENDING)
+        self.assertIsNone(reopened.reviewed_at)
+        self.assertEqual(request.events.filter(action="finance_compliance_changes_requested").count(), 1)
