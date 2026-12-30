@@ -100,6 +100,49 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertNotContains(response, "Total paid sales")
         self.assertContains(response, "Enock Shopping")
 
+    def test_customer_care_dashboard_summary_is_visible_only_to_customer_care_staff(self):
+        from support.models import SupportTicket
+
+        staff = User.objects.create_user(
+            username="dashboard-customer-care-staff",
+            email="dashboard-customer-care-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        grant_division_access(staff, "customer-care", "staff")
+        customer = User.objects.create_user(
+            username="dashboard-support-requester",
+            email="dashboard-support-requester@example.test",
+            password="Strong-test-password-123",
+        )
+        SupportTicket.objects.create(
+            requester=customer, subject="Delivery help",
+            status=SupportTicket.Status.OPEN,
+            priority=SupportTicket.Priority.URGENT,
+        )
+        self.client.force_login(staff)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["can_view_customer_care"])
+        self.assertEqual(response.context["customer_care_metrics"]["open_tickets"], 1)
+        self.assertEqual(response.context["customer_care_metrics"]["unassigned_tickets"], 1)
+        self.assertContains(response, "Customer Care &amp; Privacy")
+        self.assertContains(response, "/support/business-os/customer-care/")
+
+    def test_staff_without_customer_care_scope_cannot_see_support_queue_metrics(self):
+        staff = User.objects.create_user(
+            username="dashboard-no-customer-care",
+            email="dashboard-no-customer-care@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(staff)
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["can_view_customer_care"])
+        self.assertIsNone(response.context["customer_care_metrics"])
+        self.assertNotContains(response, "/support/business-os/customer-care/")
+
     def test_marketplace_homepage_remains_available(self):
         response = self.client.get(reverse("storefront:home"))
 
