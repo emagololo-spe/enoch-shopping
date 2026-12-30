@@ -19,6 +19,7 @@ class ProductSerializer(serializers.ModelSerializer):
     )
     seller_verified = serializers.SerializerMethodField()
     category_name = serializers.CharField(source="category.name", read_only=True)
+    primary_image_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -32,6 +33,12 @@ class ProductSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_primary_image_url(self, obj):
+        image = obj.images.filter(is_primary=True).only("id").first()
+        if not image:
+            return None
+        return f"/api/catalog/products/{obj.pk}/images/{image.pk}/"
 
     def get_seller_verified(self, obj):
         return bool(
