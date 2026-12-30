@@ -29,7 +29,12 @@ def open_seller_case_evidence(evidence_id, *, actor, client=None):
     is_owner = bool(actor.is_staff and actor.is_superuser)
     review = getattr(evidence.seller, "case_review", None)
     is_assigned_reviewer = bool(
-        actor.is_staff and review and review.reviewer_id == actor.pk
+        actor.is_staff
+        and review
+        and review.reviewer_id == actor.pk
+        and evidence.appeal.status in {
+            "submitted", "in_review",
+        }
     )
     if not (is_seller or is_owner or is_assigned_reviewer):
         raise PermissionDenied("You are not authorised to access this seller evidence.")
