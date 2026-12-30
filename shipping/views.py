@@ -1136,7 +1136,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
-        queryset = ReturnRequest.objects.select_related("order", "user", "reviewed_by", "collected_by", "received_by")
+        queryset = ReturnRequest.objects.select_related("order", "user", "reviewed_by", "collected_by", "received_by").prefetch_related("events", "stock_disposition")
         if self.request.user.is_staff and has_division_access(self.request.user, "shopping", "viewer"):
             return queryset.order_by("-created_at")
         return queryset.filter(user=self.request.user).order_by("-created_at")
