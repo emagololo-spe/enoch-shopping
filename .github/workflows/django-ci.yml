@@ -36,8 +36,14 @@ jobs:
       - name: Django system check
         run: python manage.py check
 
+      - name: Verify installed dependency consistency
+        run: python -m pip check
+
       - name: Check migration files
         run: python manage.py makemigrations --check --dry-run
+
+      - name: Verify production static asset collection
+        run: python manage.py collectstatic --no-input
 
       - name: Run automated tests
         run: python manage.py test --verbosity 2
