@@ -3,6 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from sellers.models import SellerAppeal, SellerAppealEvent, SellerProfile, SellerVerificationEvent
+from notifications.models import Notification
 
 
 User = get_user_model()
@@ -54,9 +55,16 @@ class SellerAccountStatusPageTests(TestCase):
         self.assertEqual(appeal.submitted_by, self.user)
         self.assertEqual(appeal.status, SellerAppeal.Status.SUBMITTED)
         self.assertEqual(SellerAppealEvent.objects.filter(appeal=appeal).count(), 1)
+        Notification.objects.create(
+            user=self.user, title="Seller appeal update",
+            message="Your appeal is now in review.",
+            notification_type="account", kind="account",
+            related_id=appeal.pk, related_type="seller_appeal",
+        )
         page = self.client.get(self.url)
         self.assertContains(page, "You already have an open appeal")
         self.assertContains(page, "I have supplied clarification and request a review.")
+        self.assertContains(page, "Your appeal is now in review.")
 
     def test_verified_seller_can_open_seller_centre_from_status_page(self):
         self.seller.status = SellerProfile.Status.VERIFIED
