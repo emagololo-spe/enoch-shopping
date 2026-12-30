@@ -53,7 +53,10 @@ class SellerVerificationAndAppealApiTests(APITestCase):
         self.seller.refresh_from_db()
         self.assertEqual(self.seller.status, SellerProfile.Status.VERIFIED)
         event = SellerVerificationEvent.objects.get(seller=self.seller)
-        self.assertTrue(event.identity_checked and event.business_checked and event.contact_checked)
+        self.assertTrue(
+            event.identity_checked and event.business_checked
+            and event.contact_checked and event.location_checked
+        )
 
     def test_group_owner_can_suspend_verified_seller_with_reason_and_evidence(self):
         self.seller.status = SellerProfile.Status.VERIFIED
