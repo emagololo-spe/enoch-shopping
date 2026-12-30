@@ -410,6 +410,8 @@ def staff_escalate_privacy_request(request, request_id):
         raise PermissionDenied
     User = get_user_model()
     supervisor = get_object_or_404(User, pk=request.POST.get("supervisor_id"), is_staff=True, is_active=True)
+    if not _has_customer_care_access(supervisor, "supervisor"):
+        raise PermissionDenied
     with transaction.atomic():
         item = get_object_or_404(CustomerDataRightsRequest.objects.select_for_update(), pk=request_id)
         if item.status not in {"received", "reviewing", "needs_information", "approved"}:
@@ -542,6 +544,9 @@ def staff_supervisor_reassign_ticket(request, ticket_id):
         raise PermissionDenied
     User = get_user_model()
     assignee = get_object_or_404(User, pk=request.POST.get("assignee_id"), is_staff=True, is_active=True)
+    if not _has_customer_care_access(assignee, "staff"):
+        from django.http import Http404
+        raise Http404
     active = (SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS, SupportTicket.Status.WAITING_CUSTOMER)
     with transaction.atomic():
         ticket = get_object_or_404(SupportTicket.objects.select_for_update(), pk=ticket_id)
