@@ -2058,6 +2058,7 @@ class StripePaymentCurrencyAndStatusTests(TestCase):
         self.assertEqual(_stripe_minor_units(Decimal("5000"), "JPY"), 5000)
         self.assertEqual(_stripe_minor_units(Decimal("5.00"), "ISK"), 500)
         self.assertEqual(_stripe_minor_units(Decimal("12.34"), "USD"), 1234)
+        self.assertEqual(_stripe_minor_units(Decimal("1000000000.00"), "USD"), 100000000000)
 
     def test_stripe_minor_units_reject_fractional_ugx_and_non_finite_values(self):
         from payments.providers import ProviderError, _stripe_minor_units
