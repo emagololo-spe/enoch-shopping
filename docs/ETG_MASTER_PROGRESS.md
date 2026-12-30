@@ -5078,3 +5078,13 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Privacy boundary remains strict: no courier coordinates, customer address snapshots, event descriptions, free-text location notes or internal courier notes are exposed in the order summary. Public tracking remains separately coarse-grained.
 - Added regression assertions to CustomerOrderShipmentSummaryTests for event history and absence of private event fields. The order API already scopes orders to the authenticated customer.
 - Source changes are committed; CI and browser/device QA remain pending. No production deployment, migration or live courier-location feed was enabled.
+
+
+## Authenticated customer tracking page integration — 2026-12-30
+
+- Connected the tracking page's order-number search to the existing authenticated customer order-detail API. It accepts the numeric order ID and relies on server-side ownership scoping; a customer cannot retrieve another customer's shipment by guessing an order number.
+- Tracking results now use the API's customer-safe shipment summary for status, tracking number, estimated delivery and event history. Delivery method is derived from saved order delivery-leg types (GPS road route or manual address assessment).
+- The tracking page renders only event display labels and timestamps using DOM text nodes. It does not show courier GPS coordinates, internal notes, or private shipment-location records.
+- Fixed the generic storefront page initializer so it does not overwrite the dedicated tracking page's own renderer. Updated the order-number placeholder to match the numeric ID accepted by the API.
+- Event history is capped at the latest ten events. If no shipment exists yet, the page truthfully reports that fulfilment updates are not available.
+- Source implementation and regression tests for serializer privacy are committed. Full CI, JavaScript/browser tests, and Android/mobile QA are pending. No live courier map or background polling was enabled.
