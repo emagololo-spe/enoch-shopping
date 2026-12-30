@@ -101,6 +101,42 @@ class NotificationServiceTests(APITestCase):
         with self.assertRaises(ValueError):
             create_notification(self.user, "Title", "Message", notification_type="unknown")
 
+    def test_service_rejects_non_text_fields_without_coercion(self):
+        for title, message in (
+            (["Title"], "Message"),
+            ("Title", {"message": "Message"}),
+            ("Title", "Message" + chr(0)),
+        ):
+            with self.subTest(title=title, message=message):
+                with self.assertRaises(ValueError):
+                    create_notification(self.user, title, message)
+        self.assertFalse(Notification.objects.filter(user=self.user).exists())
+
+    def test_service_rejects_invalid_related_references(self):
+        for related_id, related_type in (
+            (True, "order"),
+            (0, "order"),
+            (-1, "order"),
+            ("72", "order"),
+            (72, ""),
+            (None, "order"),
+            (72, ["order"]),
+        ):
+            with self.subTest(related_id=related_id, related_type=related_type):
+                with self.assertRaises(ValueError):
+                    create_notification(
+                        self.user, "Title", "Message",
+                        related_id=related_id, related_type=related_type,
+                    )
+        self.assertFalse(Notification.objects.filter(user=self.user).exists())
+
+    def test_service_accepts_multiline_message_and_normalizes_whitespace(self):
+        notification = create_notification(
+            self.user, "  Order update  ", "  Your order\\n is ready.  ",
+        )
+        self.assertEqual(notification.title, "Order update")
+        self.assertEqual(notification.message, "Your order\\n is ready.")
+
     def test_service_ignores_anonymous_recipient(self):
         from django.contrib.auth.models import AnonymousUser
         self.assertIsNone(create_notification(AnonymousUser(), "Title", "Message"))
