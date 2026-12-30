@@ -36,6 +36,22 @@ class NotificationAPITests(APITestCase):
         self.assertEqual({row["id"] for row in results}, {self.first.pk, self.second.pk})
         self.assertNotIn(self.private.pk, {row["id"] for row in results})
 
+    def test_unread_count_is_scoped_to_authenticated_user(self):
+        response = self.client.get("/api/notifications/unread-count/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["unread_count"], 2)
+        self.first.is_read = True
+        self.first.save(update_fields=["is_read"])
+        response = self.client.get("/api/notifications/unread-count/")
+        self.assertEqual(response.data["unread_count"], 1)
+
+    def test_notification_serializer_has_no_target_for_unknown_related_record(self):
+        from .serializers import NotificationSerializer
+        serializer = NotificationSerializer(
+            self.first, context={"request": type("Request", (), {"user": self.owner})()}
+        )
+        self.assertIsNone(serializer.data["target_url"])
+
     def test_user_cannot_read_another_users_notification(self):
         response = self.client.get(f"/api/notifications/{self.private.pk}/")
         self.assertEqual(response.status_code, 404)
