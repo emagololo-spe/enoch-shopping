@@ -5,11 +5,12 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.utils import timezone
+from django.db import transaction
 
 from users.models import OneTimeCode
 from users.verification import deliver_code
 
-from .models import ShipmentVerificationChallenge
+from .models import Shipment, ShipmentVerificationChallenge
 
 
 def _digest(value):
@@ -20,7 +21,10 @@ def _digest(value):
     ).hexdigest()
 
 
+@transaction.atomic
 def issue_shipment_challenge(*, shipment, purpose, actor):
+    # Serialize issuance per shipment so concurrent requests cannot bypass the hourly cap.
+    shipment = Shipment.objects.select_for_update().get(pk=shipment.pk)
     now = timezone.now()
     recent = ShipmentVerificationChallenge.objects.filter(
         shipment=shipment, purpose=purpose, created_at__gte=now - timedelta(hours=1)
@@ -43,13 +47,18 @@ def issue_shipment_challenge(*, shipment, purpose, actor):
     )
 
 
+@transaction.atomic
 def consume_shipment_challenge(*, challenge, code):
-    if challenge.consumed_at or challenge.expires_at <= timezone.now() or challenge.attempts >= 5:
+    # Always re-read under a row lock: callers may hold a stale model instance,
+    # and simultaneous confirmations must not consume the same OTP twice.
+    challenge = ShipmentVerificationChallenge.objects.select_for_update().get(pk=challenge.pk)
+    now = timezone.now()
+    if challenge.consumed_at or challenge.expires_at <= now or challenge.attempts >= 5:
         return False
     challenge.attempts += 1
     if not hmac.compare_digest(challenge.code_hash, _digest(code)):
         challenge.save(update_fields=["attempts"])
         return False
-    challenge.consumed_at = timezone.now()
+    challenge.consumed_at = now
     challenge.save(update_fields=["attempts", "consumed_at"])
     return True
