@@ -5059,3 +5059,13 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - COD remains the only selectable payment method. Mobile money/card, manual assessment selection, pickup, and automatic routing fallback are not enabled by this cart modal. If browser GPS is unavailable/denied, the routing service is unconfigured, a seller is not verified/location-ready, or any quote fails, the customer cannot submit this seller order from this flow; no fabricated fee is shown.
 - Quote references are held in page memory only and are not persisted as trusted checkout state. A changed address or expired/used quote is rejected by the backend; the customer must request fresh quotes.
 - This is a frontend integration slice. JavaScript/browser tests, multi-seller end-to-end tests, GPS permission UX, routing-provider configuration and full CI remain outstanding. No live payment, production migration or deployment was performed.
+
+
+## Manual-address delivery assessment checkout path — 2026-12-30
+
+- Added a customer-facing manual-address alternative alongside GPS routing in the marketplace cart checkout. It creates a customer-owned address record without coordinates or GPS consent, then submits one manual delivery assessment request per marketplace seller.
+- Customers can refresh the status of those requests, see the Logistics decision and fee when approved, and explicitly accept each approved, unexpired fee through the existing customer-owned acceptance endpoint.
+- Checkout enables submission only when all seller assessments in the current checkout session are approved, accepted and not expired. The order request sends accepted assessment IDs and no GPS quote references for this path; the backend remains authoritative and rechecks ownership, seller coverage, acceptance, expiry, currency and address snapshots.
+- Address edits clear the in-memory accepted delivery state and require new quotes/assessments. The page separately tracks pending assessment request IDs and accepted assessment IDs so pending or rejected requests cannot be submitted by pressing Enter or bypassing the disabled button.
+- The manual path does not assert a road distance; Logistics must review and set the fee. No order or payment is created by requesting or accepting an assessment. COD remains the only enabled payment method.
+- This is source implementation only. JavaScript syntax/browser QA, tests for the complete customer-to-Logistics review-to-checkout journey, and full CI are still required. No production migration, deployment or real-money transfer was performed.
