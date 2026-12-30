@@ -806,7 +806,10 @@ def staff_manual_delivery_assessments(request):
 @staff_member_required
 @ensure_csrf_cookie
 def staff_fulfilment_center(request):
-    """Staff-only shipment and seller-handover operations workspace."""
+    """Logistics division workspace; staff status alone does not grant access."""
+    from users.access_control import has_division_access
+    if not has_division_access(request.user, "logistics", "viewer"):
+        raise PermissionDenied("ETG Logistics viewer access is required.")
     return render(
         request,
         "storefront/staff_fulfilment.html",
@@ -817,7 +820,10 @@ def staff_fulfilment_center(request):
 @staff_member_required
 @ensure_csrf_cookie
 def staff_returns_refunds_center(request):
-    """Staff-only operational console for return inspection and refund review."""
+    """Shopping supervisor workspace for returns and refund operations."""
+    from users.access_control import has_division_access
+    if not has_division_access(request.user, "shopping", "supervisor"):
+        raise PermissionDenied("ETG Shopping supervisor access is required.")
     return render(
         request,
         "storefront/staff_returns_refunds.html",
@@ -828,7 +834,10 @@ def staff_returns_refunds_center(request):
 @staff_member_required
 @ensure_csrf_cookie
 def staff_finance_reconciliation_center(request):
-    """Staff-only view for reconciling externally confirmed customer refunds."""
+    """Finance supervisor workspace for reconciling externally confirmed refunds."""
+    from users.access_control import has_division_access
+    if not has_division_access(request.user, "finance", "supervisor"):
+        raise PermissionDenied("ETG Finance supervisor access is required.")
     return render(
         request,
         "storefront/staff_finance_reconciliation.html",
@@ -839,7 +848,10 @@ def staff_finance_reconciliation_center(request):
 @staff_member_required
 @ensure_csrf_cookie
 def staff_financial_control_center(request):
-    """Staff-only ETG group financial reporting and workflow workspace."""
+    """Finance viewer workspace; write actions remain separately supervisor-gated."""
+    from users.access_control import has_division_access
+    if not has_division_access(request.user, "finance", "viewer"):
+        raise PermissionDenied("ETG Finance viewer access is required.")
     return render(
         request,
         "storefront/staff_financial_control.html",
@@ -871,7 +883,10 @@ def staff_finance_operations_center(request):
 @staff_member_required
 @ensure_csrf_cookie
 def staff_ledger_reconciliation_center(request):
-    """Staff-only read-only ledger and marketplace source reconciliation."""
+    """Finance viewer workspace for read-only ledger and source reconciliation."""
+    from users.access_control import has_division_access
+    if not has_division_access(request.user, "finance", "viewer"):
+        raise PermissionDenied("ETG Finance viewer access is required.")
     return render(
         request,
         "storefront/staff_ledger_reconciliation.html",
