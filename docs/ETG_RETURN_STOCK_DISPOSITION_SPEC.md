@@ -1,7 +1,7 @@
 # ETG Return Stock Disposition — Implementation Contract
 
 Date: 2026-12-30
-Status: design contract; not an enabled stock workflow.
+Status: backend workflow implemented on `solid-invention`; pending CI, PostgreSQL concurrency and browser verification before release.
 
 ## Purpose
 
@@ -56,6 +56,21 @@ Extend StockMovement with explicit movement types for return restock and damaged
 - customer and seller cannot access another party's return evidence;
 - non-supervisor and unscoped staff are denied;
 - audit events and notifications are recorded without leaking private data.
+
+## Implemented backend slice
+
+The branch now includes:
+
+- Immutable `ReturnStockDisposition` evidence, one disposition per return request, unique idempotency key, positive quantity constraint, recorded inspector and separate supervisor reviewer.
+- Supervisor endpoint: `POST /api/shipping/returns/<return_id>/stock-disposition/`.
+- Required `Idempotency-Key` UUID header and decision, quantity, condition notes and review note in the request.
+- Server checks that the return is received, has a specific order item, has a recorded receiving inspector, is reviewed by someone other than the inspector and original request reviewer, and does not exceed the ordered item quantity.
+- Resalable decisions update product available stock and create a `return_restock` StockMovement in the same transaction.
+- Damaged and not-restockable decisions create immutable disposition evidence but do not change available stock.
+- Customer notification and append-only return event for the decision.
+- Read-only Django admin view and automated tests for resalable/idempotent retry, damaged/non-restockable decisions, reviewer separation, itemless returns, over-quantity and conflicting idempotency reuse.
+
+This is an API/backend implementation, not a completed supervisor dashboard workflow. It has not been declared production-ready until the release gates below pass.
 
 ## Release gates
 
