@@ -1,6 +1,6 @@
 from django.contrib import admin
 from .models import (
-    IntegrationConnection, IntegrationProvider, PartnerOrganisation,
+    IntegrationConnection, IntegrationProvider, IntegrationHealthEvent, PartnerOrganisation,
     PartnershipEnquiry, TradeEnquiry, TradeOpportunity, TradePartyProfile, TradeComplianceReview, TradeEvidenceRecord, TradeEvidenceScanEvent, TradeEvidenceAccessEvent, TradeEvidenceDeletionEvent, TradeEvidenceDeletionApproval,
 )
 
@@ -190,3 +190,20 @@ class TradeEvidenceDeletionApprovalAdmin(admin.ModelAdmin):
 
 
 from . import request_admin  # noqa: F401
+
+
+@admin.register(IntegrationHealthEvent)
+class IntegrationHealthEventAdmin(admin.ModelAdmin):
+    list_display = ("connection", "outcome", "source", "error_code", "checked_by", "checked_at")
+    list_filter = ("outcome", "source", "error_code", "checked_at")
+    search_fields = ("connection__provider__name", "error_code", "checked_by__username")
+    readonly_fields = tuple(field.name for field in IntegrationHealthEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
