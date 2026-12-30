@@ -700,6 +700,32 @@ class GroupFinanceGeneralLedgerTests(APITestCase):
             journal.lines.first().delete()
         self.assertEqual(JournalLine.objects.filter(journal=journal).count(), 2)
 
+    def test_manual_journal_requires_a_different_finance_poster(self):
+        from .models import JournalEntry
+        self.client.force_authenticate(self.staff)
+        created = self.client.post(
+            "/api/admin/group-finance/ledger/journals/",
+            self.journal_payload(), format="json",
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        endpoint = f"/api/admin/group-finance/ledger/journals/{created.data['id']}/post/"
+        self_post = self.client.post(endpoint, {}, format="json")
+        self.assertEqual(self_post.status_code, 400, self_post.data)
+        self.assertEqual(
+            JournalEntry.objects.get(pk=created.data["id"]).status,
+            JournalEntry.Status.DRAFT,
+        )
+        independent_poster = get_user_model().objects.create_superuser(
+            username="ledger-independent-poster",
+            email="ledger-independent-poster@example.test",
+            password="strong-test-password",
+        )
+        self.client.force_authenticate(independent_poster)
+        approved_post = self.client.post(endpoint, {}, format="json")
+        self.assertEqual(approved_post.status_code, 200, approved_post.data)
+        self.assertEqual(approved_post.data["status"], "posted")
+        self.assertEqual(approved_post.data["posted_by"], independent_poster.username)
+
     def test_unbalanced_journal_stays_draft_and_cannot_be_posted(self):
         from .models import JournalEntry
         self.client.force_authenticate(self.staff)
