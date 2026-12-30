@@ -60,11 +60,7 @@ class SellerProfileAdmin(admin.ModelAdmin):
         if change:
             previous_status = SellerProfile.objects.only("status").get(pk=obj.pk).status
             if previous_status != obj.status:
-                self.message_user(
-                    request,
-                    "Seller status must be changed through the audited seller verification workflow.",
-                    level=messages.ERROR,
-                )
+                # Preserve the existing status; audited API workflow owns decisions.
                 obj.status = previous_status
                 return
         super().save_model(request, obj, form, change)
