@@ -443,6 +443,14 @@ class StaffSupervisorControlCentreTests(TestCase):
             {"assignee_id": self.agent.pk},
         ).status_code, 403)
 
+    def test_customer_care_staff_cannot_access_supervisor_controls(self):
+        self.client.force_login(self.agent)
+        self.assertEqual(self.client.get(reverse("support:staff_supervisor_control_centre")).status_code, 403)
+        self.assertEqual(self.client.post(
+            reverse("support:staff_supervisor_reassign_ticket", args=[self.ticket.pk]),
+            {"assignee_id": self.agent.pk},
+        ).status_code, 403)
+
     def test_supervisor_centre_shows_workload_and_hides_private_descriptions(self):
         self.ticket.assigned_to = self.agent
         self.ticket.save(update_fields=("assigned_to",))
