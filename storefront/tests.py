@@ -530,6 +530,9 @@ class StaffFinancialControlCenterTests(TestCase):
             username="financial-control-staff", email="financial-control-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        from django.contrib.auth.models import Group
+        finance_viewer, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:viewer")
+        staff.groups.add(finance_viewer)
         self.client.force_login(staff)
         response = self.client.get("/business-os/financial-control/")
         self.assertEqual(response.status_code, 200)
@@ -572,6 +575,9 @@ class StaffLedgerReconciliationCenterTests(TestCase):
             email="ledger-reconciliation-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        from django.contrib.auth.models import Group
+        finance_viewer, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:viewer")
+        staff.groups.add(finance_viewer)
         self.client.force_login(staff)
         response = self.client.get("/business-os/ledger-reconciliation/")
         self.assertEqual(response.status_code, 200)
