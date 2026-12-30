@@ -1284,6 +1284,138 @@ def staff_seller_case_detail(request, seller_id):
 
 @login_required
 @staff_member_required
+@require_POST
+def staff_seller_case_decision(request, seller_id):
+    """Group Owner final seller decisions with mandatory reasons and audit events."""
+    if not request.user.is_superuser:
+        raise PermissionDenied("Only the Group Owner can make final seller decisions.")
+
+    from sellers.models import (
+        SellerAppeal, SellerAppealEvent, SellerProfile, SellerVerificationEvent,
+    )
+
+    action = request.POST.get("action", "")
+    reason = request.POST.get("reason", "").strip()
+    evidence_reference = request.POST.get("evidence_reference", "").strip()
+    if len(reason) > 1000 or len(evidence_reference) > 180:
+        messages.error(request, "The decision reason or evidence reference is too long.")
+        return redirect("storefront:staff_seller_case_detail", seller_id=seller_id)
+
+    checks = {
+        "identity_checked": request.POST.get("identity_checked") == "on",
+        "business_checked": request.POST.get("business_checked") == "on",
+        "contact_checked": request.POST.get("contact_checked") == "on",
+        "location_checked": request.POST.get("location_checked") == "on",
+    }
+
+    try:
+        with transaction.atomic():
+            seller = get_object_or_404(
+                SellerProfile.objects.select_for_update().select_related("user"),
+                pk=seller_id,
+            )
+            if action in {"verify", "suspend"}:
+                if not reason or not evidence_reference:
+                    raise ValidationError("A written reason and non-sensitive evidence reference are required.")
+                if action == "verify":
+                    if seller.status != SellerProfile.Status.PENDING:
+                        raise ValidationError("Only a pending seller can be verified.")
+                    if not all(checks.values()):
+                        raise ValidationError("Identity, business, contact and location checks must all be confirmed.")
+                    previous = seller.status
+                    seller.status = SellerProfile.Status.VERIFIED
+                    seller.save(update_fields=["status", "updated_at"])
+                    SellerVerificationEvent.objects.create(
+                        seller=seller, actor=request.user,
+                        previous_status=previous, new_status=seller.status,
+                        reason=reason, evidence_reference=evidence_reference,
+                        **checks,
+                    )
+                    notification_title = "Seller account verified"
+                    notification_message = f"Your seller account {seller.store_name} has been verified."
+                else:
+                    if seller.status != SellerProfile.Status.VERIFIED:
+                        raise ValidationError("Only a verified seller can be suspended.")
+                    previous = seller.status
+                    seller.status = SellerProfile.Status.SUSPENDED
+                    seller.save(update_fields=["status", "updated_at"])
+                    SellerVerificationEvent.objects.create(
+                        seller=seller, actor=request.user,
+                        previous_status=previous, new_status=seller.status,
+                        reason=reason, evidence_reference=evidence_reference,
+                    )
+                    notification_title = "Seller account suspended"
+                    notification_message = f"Your seller account {seller.store_name} has been suspended. Reason: {reason}"
+                from notifications.services import create_notification
+                create_notification(
+                    seller.user, notification_title, notification_message,
+                    notification_type="account", related_id=seller.pk,
+                    related_type="seller_profile",
+                )
+            elif action == "appeal":
+                appeal_id = request.POST.get("appeal_id")
+                outcome = request.POST.get("outcome", "")
+                allowed = {
+                    SellerAppeal.Status.IN_REVIEW, SellerAppeal.Status.UPHELD,
+                    SellerAppeal.Status.REINSTATED, SellerAppeal.Status.CLOSED,
+                }
+                if outcome not in allowed:
+                    raise ValidationError("Choose a valid appeal decision.")
+                if not reason:
+                    raise ValidationError("A written appeal finding is required.")
+                appeal = get_object_or_404(
+                    SellerAppeal.objects.select_for_update(),
+                    pk=appeal_id, seller=seller,
+                )
+                if appeal.status not in {
+                    SellerAppeal.Status.SUBMITTED, SellerAppeal.Status.IN_REVIEW,
+                }:
+                    raise ValidationError("This appeal has already been decided.")
+                if outcome == SellerAppeal.Status.REINSTATED:
+                    if seller.status != SellerProfile.Status.SUSPENDED:
+                        raise ValidationError("Only a suspended seller can be reinstated through an appeal.")
+                    if not evidence_reference or not all(checks.values()):
+                        raise ValidationError("Reinstatement requires fresh evidence and all four verification checks.")
+                    seller.status = SellerProfile.Status.VERIFIED
+                    seller.save(update_fields=["status", "updated_at"])
+                    SellerVerificationEvent.objects.create(
+                        seller=seller, actor=request.user,
+                        previous_status=SellerProfile.Status.SUSPENDED,
+                        new_status=SellerProfile.Status.VERIFIED,
+                        reason=reason, evidence_reference=evidence_reference,
+                        **checks,
+                    )
+                previous = appeal.status
+                appeal.status = outcome
+                appeal.reviewer = request.user
+                appeal.decision_note = reason
+                appeal.reviewed_at = timezone.now()
+                appeal.save(update_fields=[
+                    "status", "reviewer", "decision_note", "reviewed_at",
+                ])
+                SellerAppealEvent.objects.create(
+                    appeal=appeal, actor=request.user,
+                    previous_status=previous, new_status=outcome, note=reason,
+                )
+                from notifications.services import create_notification
+                create_notification(
+                    seller.user, "Seller appeal update",
+                    f"Your appeal for {seller.store_name} is now {appeal.get_status_display()}. {reason}",
+                    notification_type="account", related_id=appeal.pk,
+                    related_type="seller_appeal",
+                )
+            else:
+                raise ValidationError("Unsupported seller decision action.")
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("storefront:staff_seller_case_detail", seller_id=seller_id)
+
+    messages.success(request, "Seller decision and audit history were saved.")
+    return redirect("storefront:staff_seller_case_detail", seller_id=seller_id)
+
+
+@login_required
+@staff_member_required
 def staff_product_moderation(request):
     """Review pending listings; Shopping viewers read and supervisors decide."""
     from users.access_control import has_division_access
