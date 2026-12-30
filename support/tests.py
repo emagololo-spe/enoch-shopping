@@ -171,11 +171,18 @@ class CustomerCommunicationCentreTests(TestCase):
 
     def test_customer_hub_shows_only_own_shipments_and_returns(self):
         from orders.models import Order
-        from shipping.models import Shipment, ReturnRequest
+        from shipping.models import Shipment, ShipmentEvent, ReturnRequest
 
         own_order = Order.objects.create(user=self.customer, shipping_country="Uganda")
         own_shipment = Shipment.objects.create(
             order=own_order, carrier="ETG Delivery", status=Shipment.Status.IN_TRANSIT,
+        )
+        ShipmentEvent.objects.create(
+            shipment=own_shipment,
+            event_type=ShipmentEvent.EventType.DEPARTURE,
+            title="Internal-only free text title",
+            description="Private courier note must not be displayed.",
+            location="Private warehouse address",
         )
         own_return = ReturnRequest.objects.create(
             order=own_order, user=self.customer,
@@ -197,6 +204,10 @@ class CustomerCommunicationCentreTests(TestCase):
         self.assertEqual(response.context["shipment_count"], 1)
         self.assertEqual(response.context["return_count"], 1)
         self.assertContains(response, own_shipment.tracking_number)
+        self.assertContains(response, "Latest event: Departed")
+        self.assertNotContains(response, "Internal-only free text title")
+        self.assertNotContains(response, "Private courier note must not be displayed.")
+        self.assertNotContains(response, "Private warehouse address")
         self.assertContains(response, f"Return #{own_return.pk}")
         self.assertNotContains(response, other_shipment.tracking_number)
         self.assertNotContains(response, f"Return #{other_return.pk}")
