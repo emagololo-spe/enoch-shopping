@@ -1,10 +1,10 @@
 {% extends 'storefront/base.html' %}
 {% load static %}
-{% block title %}Notifications — Enock Technologies Group{% endblock %}
+{% block title %}Notifications — Enock Shopping{% endblock %}
 {% block content %}
 <section class="container py-4" style="max-width:980px">
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <div><div class="small fw-bold text-primary text-uppercase" style="letter-spacing:.12em">ENOCK TECHNOLOGIES GROUP</div><h1 class="h2 fw-bold mb-1">Notifications</h1><p class="text-secondary mb-0">Order and account updates for your signed-in account.</p></div>
+    <div><div class="small fw-bold text-primary text-uppercase" style="letter-spacing:.12em">ENOCK SHOPPING</div><h1 class="h2 fw-bold mb-1">Notifications <span class="badge rounded-pill text-bg-primary" id="unreadNotificationTotal">0 unread</span></h1><p class="text-secondary mb-0">Your order, delivery and account updates.</p></div>
     <button class="btn btn-outline-primary" id="markAllNotifications" type="button">Mark all as read</button>
   </div>
   <div id="notificationMessage" class="alert alert-info" role="status">Loading notifications…</div>
@@ -16,7 +16,7 @@
 .notification-card.unread{border-color:#bfdbfe;background:#f8fbff}
 .notification-kind{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#2563eb}
 .notification-message{white-space:pre-wrap;color:#475569}
-.notification-date{font-size:.78rem;color:#64748b}
+.notification-date{font-size:.78rem;color:#64748b}\n.notification-target{color:inherit;text-decoration:none}\n.notification-target:hover{color:#2563eb;text-decoration:underline}
 </style>
 {% endblock %}
 {% block extra_js %}
@@ -29,7 +29,11 @@ document.addEventListener("DOMContentLoaded",()=>{
   const safe=value=>window.esc?window.esc(value):String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
   async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":csrf()}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Unable to complete this request.");return data;}
   function render(){
-    list.innerHTML=notifications.map(n=>'<article class="notification-card '+(n.is_read?"":"unread")+'"><div class="d-flex justify-content-between align-items-start gap-2"><div><div class="notification-kind">'+safe(n.notification_type||"system")+'</div><h2 class="h6 fw-bold mt-1 mb-2">'+safe(n.title)+'</h2></div>'+(n.is_read?'':'<span class="badge text-bg-primary">New</span>')+'</div><p class="notification-message mb-2">'+safe(n.message)+'</p><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><span class="notification-date">'+safe(new Date(n.created_at).toLocaleString())+'</span>'+(n.is_read?'':'<button class="btn btn-sm btn-outline-primary" data-read="'+Number(n.id)+'">Mark as read</button>')+'</div></article>').join("");
+    const unread=notifications.filter(n=>!n.is_read).length;
+    document.getElementById("unreadNotificationTotal").textContent=unread+" unread";
+    const markAll=document.getElementById("markAllNotifications");
+    markAll.disabled=unread===0;
+    list.innerHTML=notifications.map(n=>'<article class="notification-card '+(n.is_read?"":"unread")+'"><div class="d-flex justify-content-between align-items-start gap-2"><div><div class="notification-kind">'+safe(n.notification_type||"system")+'</div><h2 class="h6 fw-bold mt-1 mb-2">'+(n.target_url?'<a class="notification-target" href="'+safe(n.target_url)+'">'+safe(n.title)+'</a>':safe(n.title))+'</h2></div>'+(n.is_read?'':'<span class="badge text-bg-primary">New</span>')+'</div><p class="notification-message mb-2">'+safe(n.message)+'</p><div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><span class="notification-date">'+safe(new Date(n.created_at).toLocaleString())+'</span><span class="d-flex gap-2">'+(n.target_url?'<a class="btn btn-sm btn-outline-secondary" href="'+safe(n.target_url)+'">View order</a>':'')+(n.is_read?'':'<button class="btn btn-sm btn-outline-primary" data-read="'+Number(n.id)+'">Mark as read</button>')+'</span></div></article>').join("");
     empty.hidden=notifications.length>0;
     if(notifications.length){message.hidden=true;}else{message.hidden=false;message.className="alert alert-info";message.textContent="No notifications yet.";}
   }
