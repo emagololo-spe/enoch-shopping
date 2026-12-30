@@ -263,6 +263,44 @@ class MarketplaceCheckoutTests(APITestCase):
         self.assertEqual(order.status, Order.Status.PENDING)
 
 
+    def test_customer_cannot_list_retrieve_or_cancel_another_customers_order(self):
+        from decimal import Decimal
+
+        other_user = User.objects.create_user(
+            username="private-order-owner",
+            email="private-order-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        private_order = Order.objects.create(
+            user=other_user,
+            status=Order.Status.PENDING,
+            currency="UGX",
+            subtotal=Decimal("10000.00"),
+            total=Decimal("10000.00"),
+            shipping_address="Private customer address",
+            shipping_country="Uganda",
+            payment_method="cash_on_delivery",
+        )
+
+        listing = self.client.get(reverse("orders-list"))
+        detail = self.client.get(
+            reverse("orders-detail", kwargs={"pk": private_order.pk})
+        )
+        cancel = self.client.post(
+            reverse("orders-cancel", kwargs={"pk": private_order.pk})
+        )
+
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(detail.status_code, 404)
+        self.assertEqual(cancel.status_code, 404)
+        self.assertNotIn(
+            private_order.pk,
+            [row["id"] for row in listing.data.get("results", listing.data)],
+        )
+        private_order.refresh_from_db()
+        self.assertEqual(private_order.status, Order.Status.PENDING)
+
+
 class MarketplaceCartTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(
