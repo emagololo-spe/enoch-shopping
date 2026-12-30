@@ -650,6 +650,36 @@ def etg_service_hub(request):
 
 
 @login_required
+@login_required
+def etg_integration_registry(request):
+    """Group Owner-only view of registered product capabilities and readiness."""
+    if not request.user.is_superuser:
+        raise PermissionDenied("Only the Group Owner can view the integration registry.")
+
+    from integrations.product_registry import product_integration_registry
+    from users.models import ETGProductOwnerAppointment
+
+    active_appointments = {
+        item.product_slug: item
+        for item in ETGProductOwnerAppointment.objects.filter(
+            is_active=True
+        ).select_related("owner")
+    }
+    products = product_integration_registry()
+    for product in products:
+        appointment = active_appointments.get(product["slug"])
+        product["owner"] = (
+            appointment.owner.get_full_name() or appointment.owner.username
+            if appointment else "Not yet appointed"
+        )
+        product["capability_count"] = len(product["capabilities"])
+    return render(request, "storefront/etg_integration_registry.html", {
+        "products": products,
+        "registered_capability_count": sum(p["capability_count"] for p in products),
+        "integrated_product_count": sum(bool(p["capabilities"]) for p in products),
+    })
+
+
 def etg_product_governance(request):
     """Group Owner control for product accountability and appointments."""
     if not request.user.is_superuser:
