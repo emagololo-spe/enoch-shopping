@@ -691,3 +691,18 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Marketing & Growth command-centre shortcut is restricted to Advertising division staff; public advertiser access remains separate.
 - [x] Regression tests cover scoped Finance/Logistics metrics and unscoped staff visibility.
 - [ ] Full CI and CodeQL validation on the latest branch head remain pending.
+
+
+## Cybersecurity and Digital Trust division — additional implementation status
+
+| Capability | Current implementation | Status |
+|---|---|---|
+| Scoped Cybersecurity Operations Centre | New read-only `/business-os/cybersecurity/` view protected by Cybersecurity division viewer access | Implemented in code; exact-head CI validation pending |
+| Privileged access oversight | Aggregates active staff, superusers/global administrators, division owners and elevated grants | Implemented in code; database-backed tests added, CI pending |
+| Invitation exposure monitoring | Counts pending invitations and those expiring within seven days without displaying email addresses or bearer tokens | Implemented in code; tests added, CI pending |
+| Detailed access event review | Latest 50 append-only access-control events visible only to Cybersecurity supervisors/owners; viewer role receives aggregates only | Implemented in code; tests added, CI pending |
+| Intrusion detection and alert ingestion | No automated login-anomaly, network, endpoint or provider alert ingestion is claimed by this dashboard | Planned / external security tooling |
+| Vulnerability and penetration testing | Dependency audit and CodeQL workflows exist; independent penetration test and remediation evidence remain outstanding | Partial |
+| Incident response and recovery | Existing infrastructure incident register, backup/recovery procedures and provider logs remain separate; cyber incident orchestration and tested recovery drills remain outstanding | Partial |
+
+**Security boundary:** this dashboard reads ETG access-governance records only. It does not scan external systems, run commands, change staff permissions, revoke invitations, or claim that a clean metric means the platform is attack-free. Detailed event access is restricted to Cybersecurity supervisors and owners.
