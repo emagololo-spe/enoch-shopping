@@ -357,12 +357,12 @@ class MTNProviderIdempotencyTests(TestCase):
         provider.subscription_key = "test-subscription"
         provider.api_user = "test-user"
         provider.api_key = "test-key"
-        provider.currency = "UGX"
+        provider.currency = "EUR"
         with patch.object(provider, "_token", return_value="test-token"):
             json_request.return_value = (202, {})
             first = provider.collect(
                 amount=Decimal("1000.00"),
-                currency="UGX",
+                currency="EUR",
                 phone="256700000000",
                 reference="ENOCK-ORDER-123",
             )
@@ -1522,24 +1522,49 @@ class ProviderConfigurationSafetyTests(TestCase):
         self.assertEqual(kwargs["headers"]["X-Target-Environment"], "sandbox")
         self.assertEqual(kwargs["headers"]["Ocp-Apim-Subscription-Key"], "sandbox-subscription")
 
-    def test_mtn_non_sandbox_host_requires_explicit_live_money_switch(self):
+    def test_mtn_new_uganda_platform_requires_explicit_live_money_switch_and_new_credentials(self):
         from payments.providers import MTNMoMoProvider
 
-        with patch.dict("os.environ", {"ETG_LIVE_MONEY_ENABLED": "false"}):
-            provider = MTNMoMoProvider()
-        provider.base_url = "https://api.mtn.com"
-        provider.subscription_key = "subscription"
-        provider.api_user = "user"
-        provider.api_key = "credential"
-        self.assertFalse(provider.configured())
+        production_env = {
+            "MTN_MOMO_BASE_URL": MTNMoMoProvider.PRODUCTION_BASE_URL,
+            "MTN_MOMO_SUBSCRIPTION_KEY": "production-subscription",
+            "MTN_MOMO_USER_ID": "production-user-id",
+            "MTN_MOMO_CREDENTIAL_TOKEN": "production-credential-token",
+            "MTN_MOMO_TARGET_ENVIRONMENT": "mtnuganda",
+            "MTN_MOMO_CURRENCY": "UGX",
+        }
+        with patch.dict("os.environ", {**production_env, "ETG_LIVE_MONEY_ENABLED": "false"}):
+            disabled = MTNMoMoProvider()
+        self.assertFalse(disabled.configured())
 
-        with patch.dict("os.environ", {"ETG_LIVE_MONEY_ENABLED": "true"}):
-            live_provider = MTNMoMoProvider()
-        live_provider.base_url = "https://api.mtn.com"
-        live_provider.subscription_key = "subscription"
-        live_provider.api_user = "user"
-        live_provider.api_key = "credential"
-        self.assertTrue(live_provider.configured())
+        with patch.dict("os.environ", {**production_env, "ETG_LIVE_MONEY_ENABLED": "true"}):
+            enabled = MTNMoMoProvider()
+        self.assertTrue(enabled.configured())
+
+        with patch.dict("os.environ", {
+            **production_env,
+            "MTN_MOMO_BASE_URL": "https://unverified.example",
+            "ETG_LIVE_MONEY_ENABLED": "true",
+        }):
+            wrong_host = MTNMoMoProvider()
+        self.assertFalse(wrong_host.configured())
+
+    def test_mtn_sandbox_rejects_ugx_before_contacting_provider(self):
+        from payments.providers import MTNMoMoProvider, ProviderError
+
+        provider = MTNMoMoProvider()
+        self.assertEqual(provider.currency, "EUR")
+        self.assertTrue(provider.supports_currency("EUR"))
+        self.assertFalse(provider.supports_currency("UGX"))
+        with patch.object(provider, "_token") as token:
+            with self.assertRaises(ProviderError):
+                provider.collect(
+                    amount=Decimal("1000.00"),
+                    currency="UGX",
+                    phone="256700000000",
+                    reference="SANDBOX-UGX-BLOCKED",
+                )
+            token.assert_not_called()
 
     def test_airtel_adapter_fails_closed_until_merchant_api_contract_is_verified(self):
         from payments.providers import AirtelMoneyProvider, ProviderError
