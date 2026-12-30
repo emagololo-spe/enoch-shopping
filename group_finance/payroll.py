@@ -144,16 +144,26 @@ def approve_payroll_run(run_id, actor):
 def settle_payroll_line(*, line_id, actor, payment_reference, evidence_reference):
     line = PayrollLine.objects.select_for_update().select_related("run").get(pk=line_id)
     run = PayrollRun.objects.select_for_update().get(pk=line.run_id)
-    payment_reference = str(payment_reference or "").strip()
-    evidence_reference = str(evidence_reference or "").strip()
+    if not isinstance(payment_reference, str) or not isinstance(evidence_reference, str):
+        raise ValidationError("Payment and evidence references must be text.")
+    payment_reference = payment_reference.strip()
+    evidence_reference = evidence_reference.strip()
+    for label, value in (
+        ("Payment provider reference", payment_reference),
+        ("Settlement evidence reference", evidence_reference),
+    ):
+        if not value:
+            raise ValidationError("Payment provider reference and settlement evidence are required.")
+        if len(value) > 180:
+            raise ValidationError(f"{label} cannot exceed 180 characters.")
+        if any(ord(character) < 32 or ord(character) == 127 for character in value):
+            raise ValidationError(f"{label} cannot contain control characters.")
     if run.status not in {PayrollRun.Status.APPROVED, PayrollRun.Status.PROCESSING}:
         raise ValidationError("Only approved or processing payroll can be settled.")
     if run.approved_by_id == actor.pk or run.created_by_id == actor.pk:
         raise ValidationError("The payroll creator or approver cannot settle its payments.")
     if line.status != PayrollLine.Status.PENDING:
         raise ValidationError("This payroll line has already been settled.")
-    if not payment_reference or not evidence_reference:
-        raise ValidationError("Payment provider reference and settlement evidence are required.")
     if PayrollLine.objects.filter(payment_reference=payment_reference).exclude(pk=line.pk).exists():
         raise ValidationError("This payment reference has already been used.")
     profile = EmployeePaymentProfile.objects.filter(
