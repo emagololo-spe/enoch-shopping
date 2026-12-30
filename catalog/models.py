@@ -224,3 +224,44 @@ class StockMovement(models.Model):
 
     def __str__(self):
         return f"Stock movement for product #{self.product_id}: {self.quantity_delta:+d}"
+
+
+class InventoryAdjustmentRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, related_name="inventory_adjustment_requests"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="inventory_adjustment_requests",
+    )
+    quantity_delta = models.IntegerField()
+    reason = models.CharField(max_length=300)
+    idempotency_key = models.UUIDField(unique=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="reviewed_inventory_adjustments",
+    )
+    review_note = models.CharField(max_length=500, blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(quantity_delta=0),
+                name="catalog_inventory_request_nonzero",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("status", "created_at"), name="catalog_invreq_status_created_idx"),
+        ]
+
+    def __str__(self):
+        return f"Inventory adjustment request #{self.pk} ({self.status})"
