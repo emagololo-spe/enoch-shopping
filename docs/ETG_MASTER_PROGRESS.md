@@ -4839,3 +4839,4 @@ reconciliation and owner approval are complete.
 - Added regression tests for missing/too-short notes, oversized notes, and ensuring rejected invalid attempts leave the refund pending with no extra event.
 - Finance approval still means approved/awaiting external refund; it does not mean the customer has been paid. The separate provider-confirmed reconciliation workflow remains required.
 - Exact-head CI is pending; no production migration, deployment, or provider refund was performed.
+- Follow-up input hardening: customer-submitted refund reasons are now trimmed, require at least five characters, and are limited to 1,000 characters. Added a regression test confirming oversized reasons are rejected without creating a refund request.
