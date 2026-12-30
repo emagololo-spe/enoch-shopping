@@ -216,8 +216,8 @@ class ETGPayrollWorkflowTests(APITestCase):
             ("PAYMENT-001", None),
             ("P" * 181, "EVIDENCE-001"),
             ("PAYMENT-001", "E" * 181),
-            ("PAYMENT\\n001", "EVIDENCE-001"),
-            ("PAYMENT-001", "EVIDENCE\\x7f001"),
+            ("PAYMENT\n001", "EVIDENCE-001"),
+            ("PAYMENT-001", "EVIDENCE\x7f001"),
         ]
         payroll_events_before = PayrollEvent.objects.count()
         audit_events_before = FinanceAuditEvent.objects.count()
