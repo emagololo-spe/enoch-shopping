@@ -402,7 +402,8 @@ class StaffCustomerCareDashboardTests(TestCase):
         payload.appendlist("status", SupportTicket.Status.CLOSED)
         response = self.client.post(
             reverse("support:ticket_update_status", args=[self.ticket.pk]),
-            payload,
+            payload.urlencode(),
+            content_type="application/x-www-form-urlencoded",
         )
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.status, SupportTicket.Status.OPEN)
