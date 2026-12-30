@@ -452,6 +452,7 @@ function renderProducts() {
           <h3 class="product-name">${esc(product.name)}</h3>
           <div class="seller-line">${esc(sellerLabel)}${product.seller_verified ? '<span class="verified">✓ Verified seller</span>' : ""}</div>
           <div class="product-price">${money(product.price, product.currency || "UGX")}</div>
+          <div class="product-rating">${Number(product.review_count || 0) > 0 ? "★ " + Number(product.average_rating).toFixed(1) + " / 5 · " + Number(product.review_count) + " verified reviews" : "No verified reviews yet"}</div>
           <p class="modal-note">${stock > 0 ? stock + " available" : "Currently out of stock"}</p>
           <div class="product-actions">
             <button type="button" onclick="openProduct(${id})">View details</button>
@@ -524,6 +525,7 @@ function openProduct(id) {
       </div>
 
       <h2>${esc(product.name)}</h2>
+      <p class="product-rating">${Number(product.review_count || 0) > 0 ? "★ " + Number(product.average_rating).toFixed(1) + " / 5 · " + Number(product.review_count) + " verified reviews" : "No verified reviews yet"}</p>
 
       <div class="seller-line">
         ${esc(product.seller_name || "Enock Shopping")}
