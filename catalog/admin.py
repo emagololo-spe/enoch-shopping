@@ -74,11 +74,12 @@ class ProductAdmin(admin.ModelAdmin):
 @admin.register(StockMovement)
 class StockMovementAdmin(admin.ModelAdmin):
     list_display = (
-        "product", "actor", "quantity_delta", "quantity_before",
-        "quantity_after", "reason", "created_at",
+        "product", "actor", "movement_type", "quantity_delta", "quantity_before",
+        "quantity_after", "source_reference", "reason", "created_at",
     )
     list_filter = ("created_at",)
-    search_fields = ("product__name", "product__sku", "actor__username", "reason")
+    list_filter = ("movement_type", "created_at")
+    search_fields = ("product__name", "product__sku", "actor__username", "reason", "source_reference")
     readonly_fields = (
         "product", "actor", "quantity_delta", "quantity_before",
         "quantity_after", "reason", "idempotency_key", "created_at",
