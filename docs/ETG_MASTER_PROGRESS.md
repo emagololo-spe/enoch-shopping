@@ -4701,3 +4701,15 @@ reconciliation and owner approval are complete.
 - Added `sellers/test_status_governance.py` covering supervisor read-only access, Group Owner verification and audit logging, and attempted non-owner bypass.
 - Current lifecycle remains intentionally conservative: sellers can submit a profile and see their status, while verification/suspension/reinstatement is Group Owner-controlled. A structured seller evidence checklist, documented reason/appeal workflow, independent reviewer assignment and seller-facing decision notices remain to be built.
 - No production deployment, migration or payment activation was performed. Latest branch CI must pass before this work is considered verified.
+
+
+## Seller verification evidence and appeals workflow (2026-12-30)
+- Added `SellerVerificationEvent` to preserve seller verification/suspension decision history, reviewer, reason, four checklist flags and a non-sensitive evidence reference. Event records reject ordinary updates/deletes at model level.
+- Added Group Owner-only `verify-seller` API action. Verification requires identity, business, contact and location checks, a written reason and evidence reference.
+- Added Group Owner-only `suspend-seller` API action. Suspension requires a verified seller, written reason and evidence reference.
+- Added seller-owned `submit-appeal` and `appeals` endpoints. A seller can have only one open appeal at a time. Appeal records are protected from deletion.
+- Added Group Owner-only `review-appeal` action with required written findings. Reinstatement changes the seller to verified; each appeal state change is preserved in append-only `SellerAppealEvent` records.
+- Seller verification and appeal history is available to authorised Shopping viewers in read-only Django admin. Group Owner bypass is explicit in the seller object permission class.
+- Added migration `sellers.0010_seller_verification_and_appeals` and API tests for verification checklist enforcement, suspension, appeal privacy, single-open-appeal constraint and reinstatement.
+- Important limitation: evidence references point to externally managed evidence; this change does not upload, scan or retain identity documents. Seller notifications are not yet connected. The model-level append-only protections are not cryptographic tamper-proofing.
+- No production migration, deployment or payment activation was performed. Run migration checks and the full automated suite in isolated development/CI before any release.
