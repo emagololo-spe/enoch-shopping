@@ -1259,7 +1259,7 @@ def etg_integration_requests(request):
         requests = IntegrationRequest.objects.filter(Q(pk__in=own.values_list("pk", flat=True)) | Q(pk__in=assigned_ids)).distinct()
         staff = []
     requests = requests.select_related("created_by", "assigned_reviewer", "decision_by").prefetch_related("events", "reviews", "reviews__reviewer")
-    if not is_group_owner and not requests.exists():
+    if not is_group_owner and not requests.exists() and not owned_slugs:
         raise PermissionDenied("An active product-owner appointment or assigned integration review is required.")
     return render(request, "storefront/etg_integration_requests.html", {
         "requests": requests,
