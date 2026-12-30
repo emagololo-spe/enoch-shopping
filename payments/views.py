@@ -158,6 +158,9 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"], url_path="refresh-status")
     @transaction.atomic
     def refresh_status(self, request, pk=None):
+        if not request.user.is_active:
+            return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
+
         payment = Payment.objects.select_for_update().select_related("order").filter(
             user=request.user
         ).filter(pk=pk).first()
