@@ -273,7 +273,7 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
         endpoint = f"/api/shipping/shipments/{self.shipment.pk}/update-location/"
         base = {"latitude": "0.3476", "longitude": "32.5825"}
         invalid_payloads = (
-            {**base, "address": "Gate\\x00 address"},
+            {**base, "address": "Gate\x00 address"},
             {**base, "status_note": "x" * 256},
             {**base, "address": "x" * 501},
         )
