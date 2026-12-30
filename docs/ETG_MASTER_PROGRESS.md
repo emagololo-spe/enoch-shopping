@@ -4828,3 +4828,5 @@ reconciliation and owner approval are complete.
 
 - Appeal lifecycle hardening: entering “in review” is now recorded as an intermediate state, not a completed review timestamp. Repeating the same in-review transition is rejected with a controlled response rather than attempting an invalid no-op append-only event. Both the Group Owner web workflow and seller API apply the same rule; final outcomes set the review timestamp. Added regression coverage for entering review once, rejecting a repeated transition, and then recording a final outcome.
 - Exact-head CI is pending for these follow-up commits. Earlier system checks and migration-file consistency checks passed, but the full suite has not yet been confirmed green.
+
+- Timestamp consistency correction: both Group Owner web decisions and the seller API now leave `reviewed_at` empty while an appeal is merely moved into `in_review`, and set it only for a final outcome. Added API regression coverage for the first transition, duplicate transition rejection, and final outcome timestamp. Exact-head CI is pending; do not treat the change as verified until the full suite completes.
