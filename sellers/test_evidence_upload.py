@@ -210,7 +210,9 @@ class SellerCaseEvidenceTests(TestCase):
             "ETag": '"reviewer-private-etag"',
         }
         self.client_s3.get_object.return_value = {"Body": BytesIO(self.pdf)}
-        with patch("sellers.evidence._build_s3_client", return_value=self.client_s3):
+        with patch("sellers.evidence._build_s3_client", return_value=self.client_s3), patch(
+            "sellers.evidence.verify_general_media_storage", return_value={"ready": True}
+        ):
             returned, body = open_seller_case_evidence(evidence.pk, actor=reviewer)
         self.assertEqual(returned.pk, evidence.pk)
         self.assertEqual(body.read(), self.pdf)
