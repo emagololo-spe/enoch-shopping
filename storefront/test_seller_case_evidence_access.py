@@ -36,6 +36,7 @@ class SellerCaseEvidenceDownloadViewTests(TestCase):
             processing_status=GeneralMediaAsset.ProcessingStatus.CLEAN,
             owner=self.seller_user,
             created_by=self.seller_user,
+            parent_type="seller_appeal", parent_id=self.appeal.pk,
         )
         self.evidence = SellerCaseEvidence.objects.create(
             seller=self.seller, appeal=self.appeal, asset=self.asset,
