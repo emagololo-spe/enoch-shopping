@@ -259,18 +259,129 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
+@transaction.atomic
 def provider_webhook(request, provider):
-    """Fail closed until official provider-specific authentication is implemented."""
+    """Verify Stripe signatures and reconcile signed PaymentIntent success events.
+
+    MTN and Airtel callbacks remain disabled until their provider-specific
+    authentication and replay-protection contracts are implemented.
+    """
     supported = {"mtn_momo", "airtel_money", "stripe", "card"}
     if provider not in supported:
         return Response({"detail": "Unsupported provider."}, status=status.HTTP_404_NOT_FOUND)
-    return Response(
-        {
-            "received": False,
-            "detail": (
-                "Webhook signature verification is not configured. "
-                "Payment status was not changed."
-            ),
-        },
-        status=status.HTTP_503_SERVICE_UNAVAILABLE,
-    )
+    if provider not in {"stripe", "card"}:
+        return Response(
+            {"received": False, "detail": "Provider callback authentication is not configured; payment state was not changed."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    import os
+    webhook_secret = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
+    signature = request.headers.get("Stripe-Signature", "")
+    if not webhook_secret or not signature:
+        return Response(
+            {"received": False, "detail": "Stripe webhook verification is not configured; payment state was not changed."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    payload = request.body
+    if len(payload) > 1_048_576:
+        return Response({"detail": "Webhook payload exceeds the allowed size."}, status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+
+    try:
+        import stripe
+    except ImportError:
+        return Response({"detail": "Stripe verification dependency is unavailable."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    try:
+        event = stripe.Webhook.construct_event(
+            payload=payload,
+            sig_header=signature,
+            secret=webhook_secret,
+            tolerance=300,
+        )
+    except Exception:
+        # Do not expose signature, payload or provider verification internals.
+        return Response({"detail": "Stripe webhook signature or payload is invalid."}, status=status.HTTP_400_BAD_REQUEST)
+
+    event_data = event.to_dict_recursive() if hasattr(event, "to_dict_recursive") else event
+    if not isinstance(event_data, dict):
+        return Response({"detail": "Stripe webhook event is malformed."}, status=status.HTTP_400_BAD_REQUEST)
+    event_id = str(event_data.get("id") or "")
+    event_type = str(event_data.get("type") or "")
+    intent = ((event_data.get("data") or {}).get("object") or {})
+    if not event_id or not isinstance(intent, dict):
+        return Response({"detail": "Stripe webhook event is incomplete."}, status=status.HTTP_400_BAD_REQUEST)
+
+    # Non-success events cannot make an order paid. The buyer can refresh the
+    # intent status or retry an eligible payment using the existing flow.
+    if event_type != "payment_intent.succeeded":
+        return Response({"received": True, "processed": False, "reason": "event_type_not_actionable"})
+
+    intent_id = str(intent.get("id") or "")
+    if not intent_id or str(intent.get("status") or "").lower() != "succeeded":
+        return Response({"detail": "Stripe success event does not contain a succeeded PaymentIntent."}, status=status.HTTP_400_BAD_REQUEST)
+
+    payment = Payment.objects.select_for_update().select_related("order", "user").filter(
+        provider="card", reference=intent_id
+    ).first()
+    if payment is None:
+        # A valid event for another Stripe account/application is acknowledged
+        # without disclosing whether a local order exists.
+        return Response({"received": True, "processed": False, "reason": "unmatched_payment"})
+    if payment.status == Payment.Status.SUCCEEDED:
+        return Response({"received": True, "processed": True, "duplicate": True})
+    if payment.status != Payment.Status.PENDING:
+        return Response({"received": True, "processed": False, "reason": "payment_not_pending"})
+
+    metadata = intent.get("metadata") or {}
+    expected_external_id = (payment.metadata or {}).get("external_id")
+    actual_external_id = metadata.get("enock_reference") if isinstance(metadata, dict) else None
+    currency = str(intent.get("currency") or "").upper()
+    try:
+        from .providers import _stripe_major_units
+        confirmed_amount = Decimal(_stripe_major_units(intent.get("amount"), currency))
+        if not confirmed_amount.is_finite():
+            raise InvalidOperation
+    except (InvalidOperation, TypeError, ValueError, ArithmeticError):
+        confirmed_amount = None
+
+    if (
+        not expected_external_id
+        or str(actual_external_id or "") != str(expected_external_id)
+        or confirmed_amount != payment.amount
+        or currency != payment.currency.upper()
+    ):
+        PaymentEvent.objects.create(
+            payment=payment,
+            event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+            previous_status=payment.status,
+            current_status=payment.status,
+            provider_reference=event_id[:160],
+            note="Signed Stripe event did not match the stored payment reference, amount or currency.",
+            safe_metadata={"verification_result": "mismatch"},
+        )
+        return Response({"received": True, "processed": False, "reason": "payment_mismatch"})
+
+    order = Order.objects.select_for_update().get(pk=payment.order_id)
+    if order.status not in {Order.Status.PENDING, Order.Status.PAID}:
+        PaymentEvent.objects.create(
+            payment=payment,
+            event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
+            previous_status=payment.status,
+            current_status=payment.status,
+            provider_reference=event_id[:160],
+            note="Signed Stripe success arrived after the order left a payable state.",
+            safe_metadata={"verification_result": "order_not_payable"},
+        )
+        return Response({"received": True, "processed": False, "reason": "order_not_payable"})
+
+    from .services import confirm_verified_order_payment
+    try:
+        confirm_verified_order_payment(
+            payment=payment,
+            order=order,
+            actor=payment.user,
+            provider_result={"provider_status": "SUCCEEDED"},
+        )
+    except DjangoValidationError:
+        return Response({"received": True, "processed": False, "reason": "confirmation_requires_review"})
+    return Response({"received": True, "processed": True})
