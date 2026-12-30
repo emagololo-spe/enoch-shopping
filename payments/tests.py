@@ -379,6 +379,21 @@ class MTNProviderIdempotencyTests(TestCase):
             json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
         )
 
+    def test_uganda_msisdn_accepts_local_and_international_formats(self):
+        from payments.providers import _normalize_mtn_msisdn
+
+        self.assertEqual(_normalize_mtn_msisdn("0772 123 456", production_uganda=True), "256772123456")
+        self.assertEqual(_normalize_mtn_msisdn("+256 772-123-456", production_uganda=True), "256772123456")
+        self.assertEqual(_normalize_mtn_msisdn("772123456", production_uganda=True), "256772123456")
+
+    def test_uganda_msisdn_rejects_non_uganda_or_malformed_numbers(self):
+        from payments.providers import ProviderError, _normalize_mtn_msisdn
+
+        for value in ("077", "447700900123", "256ABC123456"):
+            with self.subTest(value=value), self.assertRaises(ProviderError):
+                _normalize_mtn_msisdn(value, production_uganda=True)
+
+
 
     @patch.dict("os.environ", {
         "MTN_MOMO_BASE_URL": "https://momoapi.momo.africa",
