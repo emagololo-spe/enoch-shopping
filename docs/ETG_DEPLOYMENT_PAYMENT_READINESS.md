@@ -12,7 +12,7 @@ This checklist is the handover point for completing payment onboarding and deplo
 - Stripe PaymentIntent amounts are converted using Stripe currency minor-unit rules. UGX uses Stripe's documented two-decimal backwards-compatibility representation and only whole-shilling amounts are accepted.
 - Stripe status can be retrieved server-to-server and is matched against the stored ETG reference, exact amount and currency before an order is marked paid.
 - Stripe live API keys are disabled unless `ETG_LIVE_MONEY_ENABLED=true`; test keys remain available for sandbox work.
-- Provider payloads are no longer copied wholesale into the Payment metadata during initialisation or terminal status updates. Only the card checkout client secret needed by the authenticated buyer is retained for card payments.
+- New payment attempts no longer copy provider payloads wholesale into Payment metadata. Terminal success/failure updates also discard legacy raw provider payloads, tokens and the no-longer-needed card client secret. While a card payment is pending, only its checkout client secret is retained for the authenticated buyer.
 - MTN collection results retain only a transaction reference and a short status label; the raw collection response is not saved.
 - Airtel Money remains fail-closed until the current approved Uganda merchant API contract and webhook/status verification are available.
 - All provider webhooks remain fail-closed. Do not configure a webhook endpoint as a successful payment source until provider-specific signature validation, replay protection and idempotent event storage are implemented.
