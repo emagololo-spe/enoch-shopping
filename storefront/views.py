@@ -4,7 +4,7 @@ from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.core.paginator import Paginator
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.contrib import messages
 from django.utils.text import slugify
 from django.utils import timezone
@@ -999,7 +999,6 @@ def etg_service_hub(request):
     })
 
 
-@login_required
 @login_required
 def etg_integration_registry(request):
     """Group Owner-only view of registered product capabilities and readiness."""
