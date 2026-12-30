@@ -2,6 +2,13 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 
+def grant_division_access(user, division, role="supervisor"):
+    from django.contrib.auth.models import Group
+    from users.access_control import division_group_name
+    group, _created = Group.objects.get_or_create(name=division_group_name(division, role))
+    user.groups.add(group)
+
+
 class ShippingEndpointPermissionTests(APITestCase):
     def test_shipping_zones_remain_public_read_only_data(self):
         response = self.client.get("/api/shipping/zones/")
@@ -86,6 +93,7 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
         User = get_user_model()
         self.customer = User.objects.create_user(username="fulfilment-customer", email="fulfilment-customer@example.test")
         self.staff = User.objects.create_user(username="fulfilment-staff", email="fulfilment-staff@example.test", is_staff=True)
+        grant_division_access(self.staff, "logistics", "supervisor")
         self.order = Order.objects.create(
             user=self.customer,
             payment_method="cash_on_delivery",
@@ -450,6 +458,7 @@ class DeliveryProofWorkflowTests(APITestCase):
         User = get_user_model()
         self.customer = User.objects.create_user(username="pod-customer", email="pod-customer@example.test")
         self.staff = User.objects.create_user(username="pod-staff", email="pod-staff@example.test", is_staff=True)
+        grant_division_access(self.staff, "logistics", "supervisor")
         self.order = Order.objects.create(
             user=self.customer, payment_method="cash_on_delivery",
             status=Order.Status.PENDING, shipping_address="Private delivery address",
@@ -739,6 +748,7 @@ class ShipmentLocationAuditActorTests(APITestCase):
         staff = User.objects.create_user(
             username="location-audit-staff", email="location-audit-staff@example.test", is_staff=True
         )
+        grant_division_access(staff, "logistics", "supervisor")
         order = Order.objects.create(
             user=customer, payment_method="cash_on_delivery",
             status=Order.Status.PENDING,
@@ -779,6 +789,7 @@ class LogisticsOperationsSummaryTests(APITestCase):
         self.staff = User.objects.create_user(
             username="logistics-report-staff", email="logistics-report-staff@example.test", is_staff=True
         )
+        grant_division_access(self.staff, "logistics", "viewer")
         today = timezone.localdate()
         overdue_order = Order.objects.create(
             user=self.customer, payment_method="cash_on_delivery",
@@ -1091,6 +1102,7 @@ class DeliveryExceptionReviewTests(APITestCase):
         self.staff = User.objects.create_user(
             username="exception-staff", email="exception-staff@example.test", is_staff=True
         )
+        grant_division_access(self.staff, "logistics", "supervisor")
         order = Order.objects.create(
             user=self.customer, payment_method="cash_on_delivery",
             status=Order.Status.PENDING, shipping_address="Private customer address",
@@ -1229,6 +1241,7 @@ class ShipmentBoundQrOtpVerificationTests(APITestCase):
         self.staff = User.objects.create_user(
             username="shipment-verify-staff", is_staff=True, password="staff-password",
         )
+        grant_division_access(self.staff, "logistics", "supervisor")
         self.order = Order.objects.create(
             user=self.customer, status=Order.Status.PAID, payment_method="card",
         )
@@ -1360,6 +1373,7 @@ class StaffFulfilmentExceptionPanelTests(APITestCase):
         user = get_user_model().objects.create_user(
             username="fulfilment-exception-staff", password="pass12345", is_staff=True
         )
+        grant_division_access(user, "logistics", "viewer")
         self.client.force_login(user)
         response = self.client.get("/business-os/fulfilment/")
         self.assertEqual(response.status_code, 200)
@@ -1379,6 +1393,7 @@ class ShipmentVerificationConsoleAccessTests(APITestCase):
     def test_staff_can_access_shipment_scanner_console(self):
         from django.contrib.auth import get_user_model
         user = get_user_model().objects.create_user(username="scanner-staff", password="pass12345", is_staff=True)
+        grant_division_access(user, "logistics", "supervisor")
         self.client.force_login(user)
         response = self.client.get("/business-os/shipment-verification/")
         self.assertEqual(response.status_code, 200)
