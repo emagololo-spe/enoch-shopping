@@ -4652,3 +4652,11 @@ reconciliation and owner approval are complete.
 - Identified and corrected escaped quote syntax in the integration health management template in commit `e6fa3ccde4dde5d7e8d46e4bc47027ee4861f574`. The correction requires a fresh exact-head CI run.
 - Many other failures arise because older tests still assume generic staff access while the current system correctly requires explicit division scopes or Group Owner authority. Update fixtures to use least-privilege roles; do not weaken production authorization. Recheck shipment scoping, QR/OTP, fulfilment state transitions, scanner access and delivery exception response tests after role fixtures are corrected.
 - Production database recovery, provider sandbox access, live disbursement, GPS routing configuration, complete browser/mobile QA and deployment approval remain release blockers. No production operation was performed.
+
+
+## Additional release-safety regression coverage — 2026-12-30
+
+- Added a regression test proving Group Owner cannot manually set an integration connection to CONNECTED; only successful provider verification may activate it.
+- Added a recovery test proving a successful health observation does not automatically reconnect an integration after the failure threshold; explicit provider verification remains required.
+- Updated the system-wide audit report with these safeguards.
+- Latest changes are committed on `solid-invention`; GitHub Actions remains queued/in progress and the exact latest head has not yet passed. No provider adapters or production activation were introduced.
