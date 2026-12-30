@@ -676,11 +676,6 @@ def etg_dashboard(request):
                 or has_division_access(request.user, "infrastructure", "supervisor")
                 or has_division_access(request.user, "business-os", "owner")
             ),
-            "can_review_seller_cases": (
-                request.user.is_authenticated
-                and has_explicit_shopping_supervisor_scope(request.user)
-                and not request.user.is_superuser
-            ),
             "can_review_seller_cases": request.user.is_authenticated and (
                 not request.user.is_superuser
                 and has_explicit_shopping_supervisor_scope(request.user)
