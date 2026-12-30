@@ -120,3 +120,25 @@ Treat 30 December as the candidate-preparation target. A New Year pilot should e
 - The dependency audit also flagged Pillow 13.0.0 (CVE-2026-137940). The reviewed GitHub advisory currently lists no patched PyPI version, while Pillow's own release notes identify 13.1.0 as unreleased. I have not falsely pinned an unreleased version or suppressed the finding. Keep this as an open dependency-security release gate; avoid invoking Pillow ImageMath integer division/modulo on untrusted images, and continue normal image validation and size limits.
 - CodeQL source analysis passed. Python dependency audit failed on the Pillow advisory. Django CI's migration check failed before tests ran.
 - Sources: GitHub Advisory Database [GHSA-rr9w-vmjp-9cg9](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9); Pillow release notes [13.1.0 status](https://pillow.readthedocs.io/en/latest/releasenotes/).
+
+
+## Full-suite CI triage — 30 December 2026
+
+- Latest exact-head Django CI run: `52833549151`; job `test` completed **failure** after running 1,436 tests (33 failures, 67 errors). This is not a passing release candidate.
+- The migration consistency check, Django system check, dependency consistency check and static collection completed successfully before the test stage.
+- Triage identified repeated/root-cause clusters rather than 100 independent defects:
+  - Inventory adjustment endpoints call a missing `SellerInventoryView._movement_payload` helper; this accounts for repeated errors across adjustment/count test classes.
+  - ETG dashboard query attempts to aggregate `Sum("total")` where `total` is already an aggregate annotation; this breaks a large set of dashboard/role/navigation tests.
+  - Payment view paths raise `NameError: status is not defined` in status-refresh/initialization handling.
+  - Notification and seller fulfilment templates have unclosed `block` tags.
+  - Seller fulfilment and customer dashboard paths have request/user/queryset assumptions that fail under unauthenticated or scoped test cases.
+  - Additional independent issues include refund approval prerequisites, integration verification test setup, shipment summary serializer key mismatch, duplicate test-group creation, malformed-input validation, and outdated expectation assertions.
+  - Production security tests expect HTTPS/HSTS and secure cookies when DEBUG is false; the current settings do not set those values in the tested configuration. This requires a deliberate secure-default fix and proxy/health-check review, not weakening the tests.
+- Dependency manifest alignment: `pyproject.toml` has been aligned to `requirements.txt` for Django REST Framework, Pillow and the qrcode/S3 dependencies. This does **not** clear the outstanding Pillow advisory; the security workflow must be rerun and the advisory reviewed against a patched stable release when one exists.
+- No production database, customer data, payment credentials, live payment collection, payout or Render deployment was changed.
+- Next engineering sequence:
+  1. Fix high-fanout runtime errors first (dashboard aggregate, payment status import, inventory helper and broken templates).
+  2. Fix authorization and test-fixture isolation without weakening access controls.
+  3. Fix validation and domain-workflow failures (refund, shipment, payout and courier inputs).
+  4. Rerun the complete exact-commit suite and inspect every remaining failure; do not infer success from partial tests.
+  5. Rerun dependency/security workflows and stage only after the full suite is green.
