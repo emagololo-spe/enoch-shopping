@@ -75,7 +75,7 @@
 
   <section aria-label="Returned item stock disposition">
     <h2>Returned items awaiting stock disposition</h2>
-    <p class="muted">Only a supervisor other than the original reviewer and receiving inspector may approve the final stock condition. Resalable items return to available stock; damaged and non-restockable items do not.</p>
+    <p class="muted">Only a supervisor other than the original reviewer and receiving inspector may approve the final stock condition. Enter the actual inspected quantity. Resalable items return to available stock; damaged and non-restockable items do not. Cumulative returns cannot exceed the original order quantity.</p>
     <div class="summary"><div class="metric"><strong>{{ pending_return_disposition_count }}</strong><span class="muted">Awaiting independent disposition (maximum 100)</span></div></div>
     {% for item in pending_return_dispositions %}
       <article class="request" data-return-id="{{ item.pk }}">
@@ -95,12 +95,13 @@
           {% csrf_token %}
           <label for="return-decision-{{ item.pk }}">Inspection outcome</label>
           <select id="return-decision-{{ item.pk }}" name="decision" required>
+            <option value="" disabled selected>Choose the inspected condition</option>
             <option value="resalable">Resalable — add to available stock</option>
             <option value="damaged">Damaged — do not restock</option>
             <option value="not_restockable">Not restockable — do not restock</option>
           </select>
           <label for="return-quantity-{{ item.pk }}">Quantity physically inspected</label>
-          <input id="return-quantity-{{ item.pk }}" name="quantity" type="number" min="1" max="{{ item.order_item.quantity }}" value="{{ item.order_item.quantity }}" required>
+          <input id="return-quantity-{{ item.pk }}" name="quantity" type="number" min="1" max="{{ item.order_item.quantity }}" value="" placeholder="Enter inspected quantity" required>
           <label for="return-condition-{{ item.pk }}">Inspection evidence</label>
           <textarea id="return-condition-{{ item.pk }}" name="condition_notes" minlength="5" maxlength="2000" required placeholder="Describe packaging, condition and quantity checked."></textarea>
           <label for="return-review-{{ item.pk }}">Independent supervisor decision note</label>
