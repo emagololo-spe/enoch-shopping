@@ -1366,6 +1366,8 @@ def staff_seller_case_decision(request, seller_id):
                     SellerAppeal.Status.SUBMITTED, SellerAppeal.Status.IN_REVIEW,
                 }:
                     raise ValidationError("This appeal has already been decided.")
+                if outcome == SellerAppeal.Status.IN_REVIEW and appeal.status == SellerAppeal.Status.IN_REVIEW:
+                    raise ValidationError("This appeal is already in review. Choose a final outcome when the review is complete.")
                 if outcome == SellerAppeal.Status.REINSTATED:
                     if seller.status != SellerProfile.Status.SUSPENDED:
                         raise ValidationError("Only a suspended seller can be reinstated through an appeal.")
