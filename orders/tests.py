@@ -362,6 +362,38 @@ class CustomerRefundRequestTests(APITestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_finance_review_requires_customer_visible_note_for_approval_and_rejection(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.staff)
+        url = reverse("refund-requests-review", kwargs={"pk": created.data["id"]})
+        empty_approval = self.client.post(url, {"decision": "approve", "review_note": "  "}, format="json")
+        self.assertEqual(empty_approval.status_code, 400)
+        short_rejection = self.client.post(url, {"decision": "reject", "review_note": "No"}, format="json")
+        self.assertEqual(short_rejection.status_code, 400)
+        refund = RefundRequest.objects.get(pk=created.data["id"])
+        self.assertEqual(refund.status, RefundRequest.Status.PENDING)
+        self.assertEqual(refund.events.count(), 1)
+
+    def test_finance_review_note_is_bounded(self):
+        created = self.client.post(
+            reverse("refund-requests-list"),
+            {"order_item": self.item.pk, "requested_amount": "1000.00", "reason": "Item not as described"},
+            format="json",
+        )
+        self.client.force_authenticate(self.staff)
+        response = self.client.post(
+            reverse("refund-requests-review", kwargs={"pk": created.data["id"]}),
+            {"decision": "approve", "review_note": "x" * 1001},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        refund = RefundRequest.objects.get(pk=created.data["id"])
+        self.assertEqual(refund.status, RefundRequest.Status.PENDING)
+
     def test_staff_approval_does_not_mark_refund_as_paid(self):
         created = self.client.post(
             reverse("refund-requests-list"),
