@@ -54,6 +54,28 @@ class ETGAgentGatewayAPITests(TestCase):
         )
         self.assertEqual(short_query.status_code, 400)
 
+    def test_invoke_rejects_extra_fields_non_text_and_oversized_body(self):
+        self.client.force_login(self.customer)
+        url = reverse("ai_assistant:agent_invoke_api")
+        extra = self.client.post(
+            url,
+            data=json.dumps({"action": "marketplace.catalogue.search", "query": "solar panel", "user_id": 1}),
+            content_type="application/json",
+        )
+        self.assertEqual(extra.status_code, 400)
+        non_text = self.client.post(
+            url,
+            data=json.dumps({"action": "marketplace.catalogue.search", "query": ["solar", "panel"]}),
+            content_type="application/json",
+        )
+        self.assertEqual(non_text.status_code, 400)
+        oversized = self.client.post(
+            url,
+            data=json.dumps({"action": "marketplace.catalogue.search", "query": "a" * 5000}),
+            content_type="application/json",
+        )
+        self.assertEqual(oversized.status_code, 413)
+
     def test_invoke_returns_public_catalogue_results_without_private_fields(self):
         self.client.force_login(self.customer)
         response = self.client.post(
