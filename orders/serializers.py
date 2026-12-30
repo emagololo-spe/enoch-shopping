@@ -99,6 +99,8 @@ class RefundRequestSerializer(serializers.ModelSerializer):
         value = value.strip()
         if len(value) < 5:
             raise serializers.ValidationError("Please explain the refund reason in at least five characters.")
+        if len(value) > 1000:
+            raise serializers.ValidationError("Refund reason cannot exceed 1,000 characters.")
         return value
 
     def validate_requested_amount(self, value):
