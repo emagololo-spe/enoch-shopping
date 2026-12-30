@@ -1,0 +1,94 @@
+"""Scoped seller case investigation assignment and submission services.
+
+Investigators can recommend actions but cannot change SellerProfile.status.
+Only the Group Owner's existing audited verification/appeal workflows make final decisions.
+"""
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from users.access_control import has_division_access
+from .models import SellerCaseReview, SellerCaseReviewEvent, SellerProfile
+
+
+def _require_group_owner(actor):
+    if not getattr(actor, "is_authenticated", False) or not actor.is_active or not actor.is_superuser:
+        raise PermissionDenied("Only the Group Owner can assign or reassign seller investigations.")
+
+
+def assign_seller_case_review(actor, seller_id, reviewer_id, note=""):
+    """Assign or reassign a seller investigation to an active Shopping supervisor."""
+    _require_group_owner(actor)
+    note = (note or "").strip()
+    if len(note) > 1000:
+        raise ValidationError("Assignment note cannot exceed 1,000 characters.")
+
+    with transaction.atomic():
+        seller = SellerProfile.objects.select_for_update().select_related("user").get(pk=seller_id)
+        from django.contrib.auth import get_user_model
+        reviewer = get_user_model().objects.select_for_update().get(pk=reviewer_id)
+        if not reviewer.is_active or not reviewer.is_staff:
+            raise ValidationError("The investigator must be an active ETG staff member.")
+        if reviewer.pk == seller.user_id:
+            raise ValidationError("A seller cannot investigate their own seller case.")
+        if not has_division_access(reviewer, "shopping", "supervisor") or reviewer.is_superuser:
+            raise PermissionDenied("The investigator must hold explicit Shopping supervisor access.")
+
+        review = SellerCaseReview.objects.select_for_update().filter(seller=seller).first()
+        if review:
+            previous_reviewer = review.reviewer
+            review.reviewer = reviewer
+            review.assigned_by = actor
+            review.status = SellerCaseReview.Status.ASSIGNED
+            review.findings = ""
+            review.recommendation = ""
+            review.submitted_at = None
+            review.save()
+            event_type = SellerCaseReviewEvent.EventType.REASSIGNED
+            event_note = note or f"Reassigned from {previous_reviewer.get_username()}."
+        else:
+            review = SellerCaseReview.objects.create(
+                seller=seller, reviewer=reviewer, assigned_by=actor,
+            )
+            event_type = SellerCaseReviewEvent.EventType.ASSIGNED
+            event_note = note
+
+        SellerCaseReviewEvent.objects.create(
+            seller=seller, actor=actor, reviewer=reviewer,
+            event_type=event_type, note=event_note,
+        )
+        return review
+
+
+def submit_seller_case_findings(actor, seller_id, findings, recommendation):
+    """Submit one investigation recommendation; never changes the seller's status."""
+    if not getattr(actor, "is_authenticated", False) or not actor.is_active or not actor.is_staff:
+        raise PermissionDenied("An active ETG staff account is required.")
+    if not has_division_access(actor, "shopping", "supervisor") or actor.is_superuser:
+        raise PermissionDenied("Explicit Shopping supervisor access is required.")
+    findings = (findings or "").strip()
+    if not findings or len(findings) > 3000:
+        raise ValidationError("Findings must contain 1 to 3,000 characters.")
+    valid_recommendations = {choice[0] for choice in SellerCaseReview._meta.get_field("recommendation").choices}
+    if recommendation not in valid_recommendations:
+        raise ValidationError("Choose a valid recommendation.")
+
+    with transaction.atomic():
+        review = SellerCaseReview.objects.select_for_update().select_related("seller").get(seller_id=seller_id)
+        if review.reviewer_id != actor.pk:
+            raise PermissionDenied("Only the currently assigned investigator can submit findings.")
+        if review.status != SellerCaseReview.Status.ASSIGNED:
+            raise ValidationError("These findings have already been submitted or the case was reassigned.")
+        if review.seller.user_id == actor.pk:
+            raise PermissionDenied("A seller cannot investigate their own seller case.")
+        review.findings = findings
+        review.recommendation = recommendation
+        review.status = SellerCaseReview.Status.SUBMITTED
+        review.submitted_at = timezone.now()
+        review.save()
+        SellerCaseReviewEvent.objects.create(
+            seller=review.seller, actor=actor, reviewer=actor,
+            event_type=SellerCaseReviewEvent.EventType.SUBMITTED,
+            note=f"Investigation recommendation submitted: {recommendation}.",
+        )
+        return review
