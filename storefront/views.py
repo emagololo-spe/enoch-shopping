@@ -777,6 +777,15 @@ def etg_dashboard(request):
             ).order_by("currency")
         )
 
+    can_view_group_financials = bool(
+        request.user.is_authenticated
+        and request.user.is_staff
+        and (
+            request.user.is_superuser
+            or has_division_access(request.user, "finance", "viewer")
+        )
+    )
+
     return render(
         request,
         "storefront/etg_dashboard.html",
@@ -792,6 +801,7 @@ def etg_dashboard(request):
                 and has_explicit_shopping_supervisor_scope(request.user)
             ),
             "currency": "UGX",
+            "can_view_group_financials": can_view_group_financials,
             "paid_sales_rows": paid_sales_rows,
             "paid_order_customers": paid_order_customers,
             "current_month_customers": current_month_customers,
