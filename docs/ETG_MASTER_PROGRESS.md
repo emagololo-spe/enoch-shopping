@@ -4933,3 +4933,5 @@ reconciliation and owner approval are complete.
 - Tests were updated to provision explicit division groups and cover generic staff denial, customer-care staff access and supervisor-only controls.
 - This change uses existing Django Groups and requires no database migration. Group Owner must grant the appropriate Customer Care roles before staff can use these workspaces.
 - CI for the latest changes is running; no full-suite pass is claimed until it completes.
+
+- Additional assignment hardening: supervisor reassignment now accepts only active staff with Customer Care staff-level access; overdue privacy escalation requires a Customer Care supervisor as its destination. Unscoped ETG staff cannot be assigned customer cases. Tests cover this boundary.
