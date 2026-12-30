@@ -189,6 +189,8 @@ class SellerProfileViewSet(viewsets.ModelViewSet):
                 return Response({"detail": "Appeal not found."}, status=404)
             if appeal.status not in {SellerAppeal.Status.SUBMITTED, SellerAppeal.Status.IN_REVIEW}:
                 return Response({"detail": "This appeal has already been decided."}, status=409)
+            if outcome == SellerAppeal.Status.IN_REVIEW and appeal.status == SellerAppeal.Status.IN_REVIEW:
+                return Response({"detail": "This appeal is already in review. Choose a final outcome when the review is complete."}, status=409)
             previous = appeal.status
             appeal.status = outcome
             appeal.reviewer = request.user
