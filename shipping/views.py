@@ -1801,6 +1801,8 @@ class ManualDeliveryAssessmentCancelView(APIView):
     @transaction.atomic
     def post(self, request, assessment_id):
         from .models import ManualDeliveryAssessment, ManualDeliveryAssessmentEvent
+        if not request.user.is_active:
+            return Response({"detail": "An active account is required."}, status=status.HTTP_403_FORBIDDEN)
         assessment = ManualDeliveryAssessment.objects.select_for_update().filter(
             pk=assessment_id, customer=request.user
         ).first()
