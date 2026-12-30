@@ -846,6 +846,11 @@ def etg_dashboard(request):
         and request.user.is_staff
         and has_division_access(request.user, "logistics", "viewer")
     )
+    can_view_cybersecurity = bool(
+        request.user.is_authenticated
+        and request.user.is_staff
+        and has_division_access(request.user, "cybersecurity", "viewer")
+    )
     logistics_metrics = None
     if can_view_logistics:
         from shipping.models import Shipment, ShipmentEvent
@@ -886,6 +891,7 @@ def etg_dashboard(request):
             "can_view_group_financials": can_view_group_financials,
             "finance_metrics": finance_metrics,
             "can_view_logistics": can_view_logistics,
+            "can_view_cybersecurity": can_view_cybersecurity,
             "can_view_advertising": can_view_advertising,
             "logistics_metrics": logistics_metrics,
             "can_view_customer_care": can_view_customer_care,
