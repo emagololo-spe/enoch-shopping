@@ -181,6 +181,8 @@ class SellerInventoryView(APIView):
                         quantity_before=before,
                         quantity_after=after,
                         reason=reason.strip(),
+                        movement_type=StockMovement.MovementType.SELLER_ADJUSTMENT,
+                        source_reference=f"seller_adjustment:{key}",
                         idempotency_key=key,
                     )
                     if before > product.low_stock_threshold and after <= product.low_stock_threshold:
@@ -290,6 +292,8 @@ class InventoryAdjustmentReviewView(APIView):
                         quantity_before=before,
                         quantity_after=after,
                         reason=f"Supervisor-approved: {row.reason}",
+                        movement_type=StockMovement.MovementType.SELLER_ADJUSTMENT,
+                        source_reference=f"adjustment_request:{row.pk}",
                         idempotency_key=row.idempotency_key,
                     )
                     row.status = InventoryAdjustmentRequest.Status.APPROVED
@@ -449,6 +453,8 @@ class InventoryCountReviewView(APIView):
                                 quantity_delta=row.variance,
                                 quantity_before=before, quantity_after=after,
                                 reason=f"Approved inventory count #{row.pk}: {row.reason}",
+                                movement_type=StockMovement.MovementType.COUNT_RECONCILIATION,
+                                source_reference=f"inventory_count:{row.pk}",
                                 idempotency_key=row.idempotency_key,
                             )
                             row.status = InventoryCountSubmission.Status.APPROVED
