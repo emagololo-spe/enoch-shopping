@@ -1351,6 +1351,30 @@ async function loadOrderDetail(orderId) {
   return api(`${CONFIG.ordersUrl}${id}/`);
 }
 
+async function loadTrackingOrder(orderNumber) {
+  const raw = String(orderNumber || "").trim();
+  if (!/^\\d{1,12}$/.test(raw)) {
+    throw new Error("Enter the numeric order number shown in your Enock Shopping account.");
+  }
+  const order = await api(`${CONFIG.ordersUrl}${encodeURIComponent(raw)}/`);
+  if (!order || !order.id) throw new Error("That order could not be found in your account.");
+  const shipment = order.shipment_summary || null;
+  const legs = Array.isArray(order.delivery_legs) ? order.delivery_legs : [];
+  const methods = [...new Set(legs.map(leg =>
+    leg.delivery_method === "manual_address_assessment" ? "Manual-address delivery" :
+    leg.delivery_method === "gps_road_route" ? "GPS road-route delivery" : "Seller delivery"
+  ))];
+  return {
+    ...order,
+    status: shipment?.status || order.status || "pending",
+    destination: order.shipping_country || "Not provided",
+    delivery_address: order.shipping_address || "Address unavailable",
+    estimated_delivery: shipment?.estimated_delivery || "",
+    shipment_summary: shipment,
+    delivery_method: methods.join(", ") || "Platform fulfilment",
+  };
+}
+
 async function openOrders() {
   if (!state.user) {
     openAccount("login");
@@ -1684,6 +1708,7 @@ Object.assign(window, {
   doLogout,
   openOrders,
   loadOrderDetail,
+  loadTracking: loadTrackingOrder,
   loadOrdersPage,
   openSellerDashboard,
   openSell,
