@@ -7,7 +7,8 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from .models import (
-    EmployeePaymentProfile, PayrollLine, PayrollRun, StaffCompensation,
+    EmployeePaymentProfile, FinanceAuditEvent, PayrollEvent, PayrollLine,
+    PayrollRun, StaffCompensation,
 )
 
 User = get_user_model()
@@ -185,6 +186,63 @@ class ETGPayrollWorkflowTests(APITestCase):
                 currency="UGX",
             )
         self.assertFalse(run.lines.exists())
+
+    def test_payroll_settlement_rejects_malformed_evidence_without_side_effects(self):
+        from decimal import Decimal
+        from .payroll import settle_payroll_line
+
+        run = PayrollRun.objects.create(
+            period_start=date(2026, 12, 1),
+            period_end=date(2026, 12, 31),
+            pay_date=date(2027, 1, 5),
+            currency="UGX",
+            created_by=self.creator,
+            approved_by=self.approver,
+            approved_at=timezone.now(),
+            status=PayrollRun.Status.APPROVED,
+            total_amount=Decimal("500000.00"),
+        )
+        line = PayrollLine.objects.create(
+            run=run,
+            employee=self.employee,
+            gross_amount=Decimal("500000.00"),
+            deductions=Decimal("0.00"),
+            net_amount=Decimal("500000.00"),
+            currency="UGX",
+        )
+        self._verified_payment_profile()
+        invalid_pairs = [
+            (["not", "text"], "EVIDENCE-001"),
+            ("PAYMENT-001", None),
+            ("P" * 181, "EVIDENCE-001"),
+            ("PAYMENT-001", "E" * 181),
+            ("PAYMENT\\n001", "EVIDENCE-001"),
+            ("PAYMENT-001", "EVIDENCE\\x7f001"),
+        ]
+        payroll_events_before = PayrollEvent.objects.count()
+        audit_events_before = FinanceAuditEvent.objects.count()
+
+        for payment_reference, evidence_reference in invalid_pairs:
+            with self.subTest(
+                payment_reference=repr(payment_reference),
+                evidence_reference=repr(evidence_reference),
+            ):
+                with self.assertRaises(ValidationError):
+                    settle_payroll_line(
+                        line_id=line.pk,
+                        actor=self.payer,
+                        payment_reference=payment_reference,
+                        evidence_reference=evidence_reference,
+                    )
+                line.refresh_from_db()
+                self.assertEqual(line.status, PayrollLine.Status.PENDING)
+                self.assertEqual(line.payment_reference, "")
+                self.assertEqual(line.evidence_reference, "")
+
+        self.assertEqual(PayrollEvent.objects.count(), payroll_events_before)
+        self.assertEqual(FinanceAuditEvent.objects.count(), audit_events_before)
+        run.refresh_from_db()
+        self.assertEqual(run.status, PayrollRun.Status.APPROVED)
 
     def test_creator_cannot_approve_own_salary_terms(self):
         from .payroll import approve_staff_compensation
