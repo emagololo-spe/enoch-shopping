@@ -383,10 +383,14 @@ class ConfirmedRefundAuditTests(TestCase):
             idempotency_key=f"refund-audit-entry:{item.pk}",
         )
         post_marketplace_commission_entry(self.entry, self.finance_user)
+        self.refund_reviewer = User.objects.create_user(
+            username="refund-audit-approver", email="refund-audit-approver@example.test", is_staff=True
+        )
+        self.refund_reviewer.groups.add(finance_supervisors)
         self.refund = RefundRequest.objects.create(
             order_item=item, customer=self.customer,
             requested_amount=Decimal("40.00"), reason="Item arrived damaged.",
-            status=RefundRequest.Status.APPROVED, reviewed_by=self.finance_user,
+            status=RefundRequest.Status.APPROVED, reviewed_by=self.refund_reviewer,
         )
 
     def settle(self):
