@@ -1,0 +1,75 @@
+# ETG deployment and payment readiness checklist
+
+**Status:** preparation only — 2026-12-30  
+**Target branch:** `solid-invention`  
+**Production deployment:** not authorised or performed  
+**Live-money processing:** disabled by default
+
+This checklist is the handover point for completing payment onboarding and deployment. A code change or a green CI run does not mean that a provider account is activated or that production is safe to launch.
+
+## Payment code changes in this pass
+
+- Stripe PaymentIntent amounts are converted using Stripe currency minor-unit rules. UGX uses Stripe's documented two-decimal backwards-compatibility representation and only whole-shilling amounts are accepted.
+- Stripe status can be retrieved server-to-server and is matched against the stored ETG reference, exact amount and currency before an order is marked paid.
+- Stripe live API keys are disabled unless `ETG_LIVE_MONEY_ENABLED=true`; test keys remain available for sandbox work.
+- Provider payloads are no longer copied wholesale into the Payment metadata during initialisation or terminal status updates. Only the card checkout client secret needed by the authenticated buyer is retained for card payments.
+- MTN collection results retain only a transaction reference and a short status label; the raw collection response is not saved.
+- Airtel Money remains fail-closed until the current approved Uganda merchant API contract and webhook/status verification are available.
+- All provider webhooks remain fail-closed. Do not configure a webhook endpoint as a successful payment source until provider-specific signature validation, replay protection and idempotent event storage are implemented.
+- Seller, courier and payroll disbursements remain evidence-based/manual. No real payout API is enabled.
+
+## Secrets and environment configuration
+
+Never commit credentials or paste them into source code, chat, screenshots or logs. Add secrets only in the hosting provider's private environment settings.
+
+### Shared production configuration
+
+- `SECRET_KEY`: unique, private production Django secret.
+- `DEBUG=False`.
+- `DATABASE_URL`: the intended persistent PostgreSQL database connection.
+- `ALLOWED_HOSTS`: exact production hostname(s), comma-separated.
+- `CSRF_TRUSTED_ORIGINS`: exact HTTPS origin(s), comma-separated.
+- `ETG_RUN_MIGRATIONS=false` by default. Review and back up the database before any controlled migration.
+- `ETG_LIVE_MONEY_ENABLED=false` until the Group Owner separately authorises live processing after provider and security approval.
+
+### Stripe card testing
+
+- `STRIPE_SECRET_KEY`: test-mode key only during sandbox validation.
+- Stripe test mode must be used to verify create-intent, buyer confirmation, server-side status lookup, exact amount/currency matching, duplicate requests, cancelled/failed payments and delayed status.
+- A signed Stripe webhook is not yet implemented; do not treat a browser redirect as payment confirmation.
+- Live Stripe keys must remain disabled unless the formal production release gate is passed and the live-money switch is explicitly approved.
+
+### MTN MoMo Uganda
+
+The repository currently has a collection adapter, not a complete production-ready collection-and-disbursement integration. Obtain the Uganda sandbox subscription key, API user and API key from the official developer portal. Keep the sandbox host and target environment aligned. Test request-to-pay, transaction status, rejection, delayed status, timeout, duplicate request and mismatch cases.
+
+### Airtel Money Uganda
+
+Do not add guessed endpoints, payloads or callback signatures. Obtain the approved Uganda API contract, sandbox credentials, status semantics, callback signing details, idempotency and reversal process first. The adapter intentionally remains disabled.
+
+## Hosting and release sequence
+
+1. Confirm the intended Render web service and persistent PostgreSQL database in the Render dashboard; do not assume an old service name or URL is still the active target.
+2. Confirm production hostname, HTTPS, allowed hosts, CSRF origins, persistent media/storage strategy, secret configuration and health-check response.
+3. Build from the reviewed `solid-invention` pull request only after the latest exact-head Django CI, dependency audit and CodeQL checks are complete and green.
+4. Review `python manage.py makemigrations --check --dry-run` and `python manage.py migrate --plan` against a safe staging database.
+5. Take and verify a production database backup before any production migration. Preserve the legacy SQLite database and its checksum; do not overwrite or migrate it as a shortcut.
+6. Apply migrations only through a reviewed, one-time controlled release procedure. Do not leave automatic migrations enabled by default.
+7. Deploy to staging first; verify login, customer/seller separation, marketplace checkout, order ownership, support privacy, role permissions, QR/OTP delivery checks, finance ledger integrity, refund controls and rollback.
+8. Complete provider sandbox tests with the actual approved merchant credentials. Reconcile test transactions against provider statements.
+9. Run a security review and backup/restore exercise. Confirm logs do not expose secrets, raw provider payloads, full phone/account numbers or customer-private data.
+10. Obtain explicit Group Owner approval before merging to `main`, production deployment, production migration, provider production activation or any live-money switch.
+
+## Current blockers before payment can be completed
+
+- No MTN MoMo sandbox API credentials have been provided to the development environment.
+- Airtel Uganda's approved sandbox API contract and credentials are still required.
+- Stripe test credentials and a verified Stripe merchant setup are required for end-to-end card testing.
+- Provider-specific signed webhook handling and replay protection remain unfinished.
+- Automated seller, courier and payroll disbursement adapters are not enabled.
+- The exact target Render service, production domain, database backup state and current production environment variables must be verified before deployment.
+- Latest CI and security results must be checked on the final commit, not an earlier commit.
+
+## Safety boundary
+
+This branch contains development changes only. No production database has been migrated, no production deployment has been performed, no provider credentials have been inserted, and no live payment or payout has been sent by this work.
