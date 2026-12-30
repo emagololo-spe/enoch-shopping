@@ -141,6 +141,8 @@ def approve_payroll_run(run_id, actor):
         if not EmployeePaymentProfile.objects.filter(
             user_id=line.employee_id, is_verified=True,
             provider_recipient_reference__gt="",
+            verified_by__is_active=True, verified_by__is_staff=True,
+            verified_by__is_superuser=False,
         ).exists()
     ]
     if missing:
@@ -195,6 +197,8 @@ def settle_payroll_line(*, line_id, actor, payment_reference, evidence_reference
     profile = EmployeePaymentProfile.objects.filter(
         user=line.employee, is_verified=True,
         provider_recipient_reference__gt="",
+        verified_by__is_active=True, verified_by__is_staff=True,
+        verified_by__is_superuser=False,
     ).first()
     if not profile:
         raise ValidationError("Employee payout destination is not verified.")
