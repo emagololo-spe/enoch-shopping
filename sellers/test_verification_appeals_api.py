@@ -124,6 +124,42 @@ class SellerVerificationAndAppealApiTests(APITestCase):
         notice = Notification.objects.get(user=self.seller_user, related_type="seller_appeal")
         self.assertIn("reinstated", notice.message.lower())
 
+    def test_api_marks_review_timestamp_only_for_final_appeal_outcome(self):
+        self.seller.status = SellerProfile.Status.SUSPENDED
+        self.seller.save(update_fields=["status"])
+        appeal = SellerAppeal.objects.create(
+            seller=self.seller, submitted_by=self.seller_user,
+            reason="Please reconsider the suspension.",
+        )
+        self.client.force_authenticate(self.owner)
+        url = f"/api/sellers/{self.seller.pk}/review-appeal/"
+        first = self.client.post(url, {
+            "appeal_id": appeal.pk, "outcome": SellerAppeal.Status.IN_REVIEW,
+            "note": "The appeal is assigned for further review.",
+        }, format="json")
+        self.assertEqual(first.status_code, 200, first.data)
+        appeal.refresh_from_db()
+        self.assertEqual(appeal.status, SellerAppeal.Status.IN_REVIEW)
+        self.assertIsNone(appeal.reviewed_at)
+        self.assertEqual(appeal.events.count(), 1)
+
+        repeated = self.client.post(url, {
+            "appeal_id": appeal.pk, "outcome": SellerAppeal.Status.IN_REVIEW,
+            "note": "Continue the review.",
+        }, format="json")
+        self.assertEqual(repeated.status_code, 409, repeated.data)
+        self.assertEqual(appeal.events.count(), 1)
+
+        final = self.client.post(url, {
+            "appeal_id": appeal.pk, "outcome": SellerAppeal.Status.UPHELD,
+            "note": "The original suspension is supported by the evidence.",
+        }, format="json")
+        self.assertEqual(final.status_code, 200, final.data)
+        appeal.refresh_from_db()
+        self.assertEqual(appeal.status, SellerAppeal.Status.UPHELD)
+        self.assertIsNotNone(appeal.reviewed_at)
+        self.assertEqual(appeal.events.count(), 2)
+
     def test_seller_cannot_read_another_sellers_appeal(self):
         self.seller.status = SellerProfile.Status.SUSPENDED
         self.seller.save(update_fields=["status"])
