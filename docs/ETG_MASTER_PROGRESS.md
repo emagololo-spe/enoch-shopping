@@ -4772,3 +4772,4 @@ reconciliation and owner approval are complete.
 
 - Follow-up hardening: private case detail is explicitly protected by login and staff decorators and accepts GET only; non-Group-Owner case links are hidden in the suspended queue. Added tests for anonymous login redirect and POST rejection without changing seller or appeal state.
 - Privacy follow-up: the Shopping viewer queue now displays only the latest verification status/date, not internal verification reasons. A regression test confirms internal notes stay out of the viewer queue; the Group Owner-only case file retains the full decision record.
+- Seller review read-only enforcement: both the review centre and private case detail now explicitly accept GET requests only. Tests assert POST requests return 405 without changing seller or appeal state, and Shopping viewers do not receive private case-file links.
