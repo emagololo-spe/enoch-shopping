@@ -232,6 +232,14 @@ else:
 
 AUTH_USER_MODEL = "users.User"
 
+# Enforce a baseline password policy for public registration and password resets.
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 12}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
 # Explicit allowlist of non-secret aliases for ETG central COD deposit accounts.
 ETG_COD_APPROVED_DESTINATION_CODES = tuple(
     code.strip() for code in os.getenv("ETG_COD_APPROVED_DESTINATION_CODES", "").split(",") if code.strip()
