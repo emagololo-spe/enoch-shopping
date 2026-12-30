@@ -351,6 +351,8 @@ class PaymentSecurityTests(APITestCase):
     @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
     @patch("stripe.Webhook.construct_event")
     def test_signed_stripe_success_confirms_matching_order(self, construct_event):
+        self.order.payment_method = "card"
+        self.order.save(update_fields=["payment_method", "updated_at"])
         payment = Payment.objects.create(
             order=self.order, user=self.user, provider="card",
             reference="pi_signed_success", amount=Decimal("50000.00"),
@@ -382,6 +384,8 @@ class PaymentSecurityTests(APITestCase):
     @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
     @patch("stripe.Webhook.construct_event")
     def test_stripe_webhook_rejects_amount_mismatch_without_paying_order(self, construct_event):
+        self.order.payment_method = "card"
+        self.order.save(update_fields=["payment_method", "updated_at"])
         payment = Payment.objects.create(
             order=self.order, user=self.user, provider="card",
             reference="pi_bad_amount", amount=Decimal("50000.00"),
@@ -413,6 +417,8 @@ class PaymentSecurityTests(APITestCase):
     @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
     @patch("stripe.Webhook.construct_event")
     def test_duplicate_stripe_success_webhook_is_idempotent(self, construct_event):
+        self.order.payment_method = "card"
+        self.order.save(update_fields=["payment_method", "updated_at"])
         payment = Payment.objects.create(
             order=self.order, user=self.user, provider="card",
             reference="pi_duplicate", amount=Decimal("50000.00"),
