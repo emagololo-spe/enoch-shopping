@@ -20,6 +20,8 @@ class ProductSerializer(serializers.ModelSerializer):
     seller_verified = serializers.SerializerMethodField()
     category_name = serializers.CharField(source="category.name", read_only=True)
     primary_image_url = serializers.SerializerMethodField()
+    average_rating = serializers.SerializerMethodField()
+    review_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -39,6 +41,13 @@ class ProductSerializer(serializers.ModelSerializer):
         if not image:
             return None
         return f"/api/catalog/products/{obj.pk}/images/{image.pk}/"
+
+    def get_average_rating(self, obj):
+        # Values are annotated by ProductViewSet to avoid per-product queries.
+        return getattr(obj, "average_rating", None)
+
+    def get_review_count(self, obj):
+        return getattr(obj, "review_count", 0)
 
     def get_seller_verified(self, obj):
         return bool(
