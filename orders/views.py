@@ -421,7 +421,7 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(refund).data)
 
-    @action(detail=True, methods=["post"], url_path="dispute")
+    @action(detail=True, methods=["post"], url_path="dispute", url_name="dispute")
     @transaction.atomic
     def dispute_decision(self, request, pk=None):
         refund = self.get_object()
