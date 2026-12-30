@@ -2,7 +2,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.contrib import messages
 from django.utils.text import slugify
 from django.utils import timezone
@@ -1088,6 +1088,81 @@ def staff_seller_review_center(request):
         "search_query": search_query,
     })
 
+
+
+@login_required
+@staff_member_required
+@require_GET
+def staff_assigned_seller_cases(request):
+    """Shopping supervisors see only investigations currently assigned to them."""
+    from users.access_control import has_division_access
+    from sellers.models import SellerCaseReview
+    if request.user.is_superuser or not has_division_access(request.user, "shopping", "supervisor"):
+        raise PermissionDenied
+    reviews = SellerCaseReview.objects.filter(
+        reviewer=request.user
+    ).select_related("seller", "seller__user").order_by("-updated_at", "-pk")
+    return render(request, "storefront/staff_assigned_seller_cases.html", {
+        "site_name": "My assigned seller investigations",
+        "reviews": reviews,
+    })
+
+
+@login_required
+@staff_member_required
+def staff_assigned_seller_case_detail(request, seller_id):
+    """Assigned Shopping supervisor submits findings, never final seller decisions."""
+    from users.access_control import has_division_access
+    from sellers.models import SellerCaseReview
+    from sellers.case_reviews import submit_seller_case_findings
+    if request.user.is_superuser or not has_division_access(request.user, "shopping", "supervisor"):
+        raise PermissionDenied
+    review = get_object_or_404(
+        SellerCaseReview.objects.select_related("seller", "seller__user"),
+        seller_id=seller_id, reviewer=request.user,
+    )
+    if request.method == "POST":
+        try:
+            submit_seller_case_findings(
+                request.user, seller_id,
+                request.POST.get("findings", ""),
+                request.POST.get("recommendation", ""),
+            )
+        except (ValidationError, PermissionDenied) as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Investigation findings submitted to the Group Owner. The seller's status was not changed.")
+        return redirect("storefront:staff_assigned_seller_case_detail", seller_id=seller_id)
+    return render(request, "storefront/staff_assigned_seller_case_detail.html", {
+        "site_name": "Assigned seller investigation",
+        "review": review,
+    })
+
+
+@login_required
+@staff_member_required
+@require_POST
+def staff_assign_seller_case_review(request, seller_id):
+    """Group Owner assigns or reassigns a Shopping supervisor investigator."""
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    from sellers.case_reviews import assign_seller_case_review
+    try:
+        assign_seller_case_review(
+            request.user, seller_id, request.POST.get("reviewer_id"),
+            request.POST.get("note", ""),
+        )
+    except (ValidationError, PermissionDenied, ValueError) as exc:
+        messages.error(request, str(exc))
+    except Exception as exc:
+        from django.contrib.auth import get_user_model
+        if isinstance(exc, get_user_model().DoesNotExist):
+            messages.error(request, "The selected investigator account was not found.")
+        else:
+            raise
+    else:
+        messages.success(request, "Seller investigation assigned. The investigator can submit findings but cannot change seller status.")
+    return redirect("storefront:staff_seller_case_detail", seller_id=seller_id)
 
 @login_required
 @staff_member_required
