@@ -161,12 +161,69 @@ def _incident_health_status():
 def _configuration_status():
     email_backend = getattr(settings, "EMAIL_BACKEND", "")
     console_email = email_backend.endswith("console.EmailBackend")
+    email_host = bool(getattr(settings, "EMAIL_HOST", "").strip())
+    email_sender = bool(getattr(settings, "DEFAULT_FROM_EMAIL", "").strip())
+    email_ready = bool(email_backend and not console_email and email_host and email_sender)
     media_enabled = bool(getattr(settings, "ETG_MEDIA_STORAGE_ENABLED", False))
+    media_bucket = bool(getattr(settings, "ETG_MEDIA_STORAGE_BUCKET", ""))
+    media_region = bool(getattr(settings, "ETG_MEDIA_STORAGE_REGION", ""))
+    media_scanner_enabled = bool(getattr(settings, "ETG_MEDIA_SCAN_ENABLED", False))
+    media_scanner_host = bool(getattr(settings, "ETG_MEDIA_SCAN_CLAMAV_HOST", ""))
+    trade_storage_enabled = bool(getattr(settings, "ETG_TRADE_STORAGE_ENABLED", False))
+    trade_bucket = bool(getattr(settings, "ETG_TRADE_STORAGE_BUCKET", ""))
+    trade_scanner_enabled = bool(getattr(settings, "ETG_TRADE_SCAN_ENABLED", False))
+    sms_backend = bool(getattr(settings, "ETG_SMS_BACKEND", "").strip())
+    live_money_enabled = bool(__import__("os").getenv("ETG_LIVE_MONEY_ENABLED", "false").strip().lower() in {"1", "true", "yes"})
     cache_backend = settings.CACHES.get("default", {}).get("BACKEND", "")
+    media_ready = media_enabled and media_bucket and media_region and media_scanner_enabled and media_scanner_host
+    trade_ready = trade_storage_enabled and trade_bucket and trade_scanner_enabled
     return [
         *_payment_provider_status(),
-        {"label": "Email delivery", "status": "attention" if not email_backend or console_email else "configured", "detail": "Console-only email is not external delivery." if console_email else ("An email backend is configured; delivery has not been tested." if email_backend else "No email backend is configured.")},
-        {"label": "Private media storage", "status": "configured" if media_enabled else "attention", "detail": "Storage is enabled; bucket access and malware scanning still require independent verification." if media_enabled else "Private object storage is disabled; local storage is not production-persistent."},
+        {
+            "label": "Email delivery",
+            "status": "configured" if email_ready else "attention",
+            "detail": (
+                "An external email backend, host and sender are configured; actual delivery, domain verification and bounce handling still need testing."
+                if email_ready else
+                "External email is not ready: configure a real delivery backend, SMTP/API host and verified sender. Console output or an SMTP backend with no host is not customer email delivery."
+            ),
+        },
+        {
+            "label": "SMS verification delivery",
+            "status": "configured" if sms_backend else "attention",
+            "detail": (
+                "An SMS backend is named; provider credentials, sender approval, delivery, throttling and OTP abuse controls still require verification."
+                if sms_backend else
+                "No SMS delivery backend is configured. Phone OTP cannot be treated as delivered until an approved provider is configured and tested."
+            ),
+        },
+        {
+            "label": "Customer media storage and scanning",
+            "status": "configured" if media_ready else "attention",
+            "detail": (
+                "Object-storage settings and a malware-scanner endpoint are configured; bucket permissions, encryption, quarantine and scan enforcement still need end-to-end verification."
+                if media_ready else
+                "Customer media is not production-ready. A private bucket, region and malware-scanner endpoint must all be configured before enabling uploads."
+            ),
+        },
+        {
+            "label": "Private trade evidence storage",
+            "status": "configured" if trade_ready else "attention",
+            "detail": (
+                "Private trade storage and scanner settings are present; private access, encryption, quarantine and retention still need verification."
+                if trade_ready else
+                "Private trade-document storage and scanning are not fully configured; keep evidence uploads disabled until both controls are verified."
+            ),
+        },
+        {
+            "label": "Live money safety switch",
+            "status": "attention" if live_money_enabled else "ok",
+            "detail": (
+                "The live-money switch is enabled. This health check does not verify merchant approval, payment certification or production authorisation; confirm the formal release approval before processing funds."
+                if live_money_enabled else
+                "Live money processing is disabled. Keep it disabled until provider onboarding, sandbox certification, reconciliation and explicit production approval are complete."
+            ),
+        },
         {"label": "Cache backend", "status": "configured" if cache_backend else "attention", "detail": "A cache backend is declared; runtime connectivity has not been tested." if cache_backend else "No default cache backend is configured."},
         _worker_health_status(),
         _integration_health_status(),
