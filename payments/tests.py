@@ -505,7 +505,9 @@ class MTNProviderIdempotencyTests(TestCase):
                 external_id="ENOCK-ORDER-123",
             )
 
+        import uuid
         self.assertEqual(first["reference"], second["reference"])
+        self.assertEqual(uuid.UUID(first["reference"]).version, 4)
         self.assertEqual(
             json_request.call_args_list[0].kwargs["headers"]["X-Reference-Id"],
             json_request.call_args_list[1].kwargs["headers"]["X-Reference-Id"],
