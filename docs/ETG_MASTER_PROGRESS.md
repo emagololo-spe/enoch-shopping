@@ -4615,3 +4615,5 @@ reconciliation and owner approval are complete.
 - Added request form for scopes, risk flags, data classification, data fields, authentication, audit, failure behaviour and test evidence. The registry now links to the workspace.
 - Added view tests for login protection, customer denial, product-owner submission and Group Owner access. These tests and migrations are committed but exact-commit CI is still pending; do not mark as passed until GitHub reports success.
 - Delegated reviewer workflow and separate security/Finance attestations remain outstanding; Group Owner currently controls transitions and reviewer assignment. Approval does not activate capabilities.
+
+- Added a direct Integration Requests shortcut to the ETG staff sidebar and Group Command Centre so staff can reach the workspace from the dashboard. Access and data visibility remain enforced by the server-side view and request services.
