@@ -307,6 +307,43 @@ class PaymentSecurityTests(APITestCase):
         self.assertIn("Automatic retry is blocked", response.data["detail"])
 
 
+    def test_customer_cannot_enumerate_or_retrieve_another_customers_payment(self):
+        other_user = User.objects.create_user(
+            username="private-payment-owner",
+            email="private-payment-owner@example.test",
+            password="Strong-test-password-123",
+        )
+        other_order = Order.objects.create(
+            user=other_user,
+            currency="UGX",
+            subtotal=Decimal("12000.00"),
+            total=Decimal("12000.00"),
+            shipping_address="Private payment address",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+        private_payment = Payment.objects.create(
+            order=other_order,
+            user=other_user,
+            provider="mtn_momo",
+            reference="PRIVATE-PAYMENT-REF",
+            amount=Decimal("12000.00"),
+            currency="UGX",
+            status=Payment.Status.PENDING,
+            metadata={"secret": "must-not-be-disclosed"},
+        )
+
+        listing = self.client.get("/api/payments/")
+        detail = self.client.get(f"/api/payments/{private_payment.pk}/")
+
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(detail.status_code, 404)
+        self.assertNotIn(
+            private_payment.pk,
+            [row["id"] for row in listing.data.get("results", listing.data)],
+        )
+
+
 class MTNProviderIdempotencyTests(TestCase):
     @patch("payments.providers._json_request")
     def test_same_payment_reference_reuses_same_mtn_transaction_id(self, json_request):
