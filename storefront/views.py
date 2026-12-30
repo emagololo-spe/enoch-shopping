@@ -1269,8 +1269,26 @@ def etg_integration_requests(request):
         assigned_ids = IntegrationRequestReview.objects.filter(reviewer=request.user).values_list("request_id", flat=True)
         requests = IntegrationRequest.objects.filter(Q(pk__in=own.values_list("pk", flat=True)) | Q(pk__in=assigned_ids)).distinct()
         staff = []
-    requests = requests.select_related("created_by", "assigned_reviewer", "decision_by").prefetch_related("events", "reviews", "reviews__reviewer")
-    if not is_group_owner and not requests.exists() and not owned_slugs:
+    requests = list(requests.select_related("created_by", "assigned_reviewer", "decision_by").prefetch_related("events", "reviews", "reviews__reviewer", "release_gate"))
+    release_labels = [
+        ("sandbox_tested", "Sandbox tests completed"),
+        ("contract_tests_passed", "Contract tests passed"),
+        ("credentials_in_secret_manager", "Credentials stored in secret manager"),
+        ("callback_authentication_verified", "Callback authentication verified"),
+        ("replay_protection_verified", "Replay protection verified"),
+        ("least_privilege_verified", "Least-privilege permissions verified"),
+        ("privacy_review_completed", "Privacy review completed"),
+        ("monitoring_and_alerts_configured", "Monitoring and alerts configured"),
+        ("rollback_plan_tested", "Rollback plan tested"),
+        ("reconciliation_plan_verified", "Reconciliation plan verified"),
+    ]
+    for item in requests:
+        gate = getattr(item, "release_gate", None)
+        item.release_check_options = [
+            {"field": field, "label": label, "checked": bool(gate and getattr(gate, field))}
+            for field, label in release_labels
+        ]
+    if not is_group_owner and not requests and not owned_slugs:
         raise PermissionDenied("An active product-owner appointment or assigned integration review is required.")
     return render(request, "storefront/etg_integration_requests.html", {
         "requests": requests,
@@ -1278,19 +1296,6 @@ def etg_integration_requests(request):
         "is_group_owner": is_group_owner,
         "staff": staff,
         "statuses": IntegrationRequest.Status.choices,
-        "release_check_fields": RELEASE_CHECK_FIELDS,
-        "release_check_options": [
-            ("sandbox_tested", "Sandbox tests completed"),
-            ("contract_tests_passed", "Contract tests passed"),
-            ("credentials_in_secret_manager", "Credentials stored in secret manager"),
-            ("callback_authentication_verified", "Callback authentication verified"),
-            ("replay_protection_verified", "Replay protection verified"),
-            ("least_privilege_verified", "Least-privilege permissions verified"),
-            ("privacy_review_completed", "Privacy review completed"),
-            ("monitoring_and_alerts_configured", "Monitoring and alerts configured"),
-            ("rollback_plan_tested", "Rollback plan tested"),
-            ("reconciliation_plan_verified", "Reconciliation plan verified"),
-        ],
         "risk_options": [
             ("money_movement", "Money movement"), ("payroll", "Payroll"),
             ("lending", "Lending"), ("identity", "Identity"),
