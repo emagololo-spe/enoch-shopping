@@ -69,3 +69,34 @@ class CourierPayoutDestinationTests(APITestCase):
         destination.refresh_from_db()
         self.assertEqual(destination.status, CourierPayoutDestination.Status.PENDING)
         self.assertFalse(destination.provider_recipient_reference)
+
+    
+    def test_courier_payout_verification_rejects_malformed_references(self):
+        destination = CourierPayoutDestination.objects.create(
+            user=self.courier, method="mobile_money", provider_name="Airtel Money",
+            masked_destination="+256 7** *** 4321",
+        )
+        finance = User.objects.create_user(
+            username="invalid-courier-finance", email="invalid-courier-finance@example.test", is_staff=True,
+        )
+        finance.groups.add(Group.objects.create(name=division_group_name("finance", "supervisor")))
+        self.client.force_authenticate(finance)
+        audit_before = __import__("group_finance.models", fromlist=["FinanceAuditEvent"]).FinanceAuditEvent.objects.count()
+        invalid_values = [None, ["not", "text"], "", "R" * 181, "REF\\n001", "REF\\x7f001"]
+        for reference in invalid_values:
+            with self.subTest(reference=repr(reference)):
+                response = self.client.post(
+                    f"/api/admin/group-finance/payout-destinations/couriers/{self.courier.pk}/verify/",
+                    {
+                        "provider_recipient_reference": reference,
+                        "verification_evidence_reference": "EVIDENCE-001",
+                    }, format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+                destination.refresh_from_db()
+                self.assertEqual(destination.status, destination.Status.PENDING)
+                self.assertFalse(destination.provider_recipient_reference)
+        self.assertEqual(
+            __import__("group_finance.models", fromlist=["FinanceAuditEvent"]).FinanceAuditEvent.objects.count(),
+            audit_before,
+        )
