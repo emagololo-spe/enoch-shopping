@@ -4959,3 +4959,12 @@ reconciliation and owner approval are complete.
 - This is a read-only status view. Existing Logistics QR/OTP verification, delivery proof, return review and Finance refund workflows remain authoritative and unchanged.
 - Added a regression test proving the communication centre lists only the signed-in customer's shipments and returns.
 - No schema migration, production deployment, payment or payout action was performed. CI verification is pending.
+
+
+## Customer order self-service usability (2026-12-30)
+
+- Added retry controls when the customer order list or individual order detail cannot be loaded, so users can recover from temporary connectivity/API errors without navigating away or refreshing the whole app.
+- Added accessible live loading status and `aria-busy` updates to the order list for assistive technology.
+- Retry actions reuse the existing authenticated order API and do not bypass ownership checks or alter order, shipment, payment, QR/OTP, refund or dispute state.
+- This is a lightweight mobile-friendly reliability improvement; it does not claim offline order access or change the existing authentication flow.
+- Browser/device QA and CI verification remain pending.
