@@ -4727,3 +4727,13 @@ reconciliation and owner approval are complete.
 - This page does not upload evidence files or send email/SMS notifications. Evidence is a reference string only; notification delivery still requires configured and tested providers.
 - GitHub Actions for the latest branch changes is queued/in progress; no passing result has yet been verified. No production migration, deployment or real-money activation was performed.
 
+
+## Seller account notifications (2026-12-30)
+
+- Seller verification, suspension and appeal decisions now create private in-app account notifications for the affected seller using the existing notification service.
+- Seller status page shows the seller's own account notifications, newest first, alongside verification and appeal history.
+- API and page tests assert notification creation and seller-only visibility.
+- Notifications are in-app only. Email/SMS/push delivery is not claimed and still requires provider configuration, consent, delivery retries and operational monitoring.
+- Notification creation occurs within the same transaction as the seller status/appeal decision so a decision is not committed without its corresponding in-app notice.
+- No provider credentials, external messages, production migrations or deployments were used.
+
