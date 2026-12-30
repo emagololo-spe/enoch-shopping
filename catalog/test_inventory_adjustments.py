@@ -142,6 +142,39 @@ class SellerInventoryAdjustmentTests(APITestCase):
         self.assertEqual(second.status_code, 201)
         self.assertEqual(notice.count(), 1)
 
+    def test_seller_can_configure_low_stock_threshold_for_own_product(self):
+        response = self.client.post(self.url, {"low_stock_threshold": 12}, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.low_stock_threshold, 12)
+        readback = self.client.get(self.url)
+        self.assertEqual(readback.data["low_stock_threshold"], 12)
+        self.assertTrue(readback.data["is_low_stock"])
+
+    def test_invalid_low_stock_threshold_is_rejected(self):
+        for threshold in (-1, 100001, 1.5, True, "ten"):
+            with self.subTest(threshold=threshold):
+                response = self.client.post(
+                    self.url, {"low_stock_threshold": threshold}, format="json"
+                )
+                self.assertEqual(response.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.low_stock_threshold, 5)
+
+    def test_low_stock_notification_uses_configured_threshold(self):
+        from notifications.models import Notification
+        self.product.stock_quantity = 12
+        self.product.save(update_fields=["stock_quantity"])
+        response = self.client.post(self.url, {"low_stock_threshold": 10}, format="json")
+        self.assertEqual(response.status_code, 200)
+        adjusted = self._adjust(-2, reason="Physical stock count")
+        self.assertEqual(adjusted.status_code, 201, adjusted.data)
+        notice = Notification.objects.filter(
+            user=self.user, kind="inventory", related_id=self.product.pk
+        )
+        self.assertEqual(notice.count(), 1)
+        self.assertIn("10 available", notice.first().message)
+
     def test_adjustment_below_exceptional_threshold_applies_immediately(self):
         response = self._adjust(49, reason="Verified stock count")
         self.assertEqual(response.status_code, 201, response.data)
@@ -225,6 +258,12 @@ class SellerInventoryAdjustmentTests(APITestCase):
         movement = StockMovement.objects.get(product=self.product)
         self.assertEqual(movement.quantity_delta, 50)
         self.assertEqual(movement.actor, self.user)
+        from django.urls import reverse
+        page = self.client.get(reverse("storefront:staff_inventory_approval_center"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Recent approval history")
+        self.assertContains(page, "Supplier delivery checked")
+        self.assertContains(page, "Approved")
 
     def test_generic_staff_cannot_review_inventory_requests(self):
         from catalog.models import InventoryAdjustmentRequest
