@@ -7,8 +7,18 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from users.access_control import has_division_access
+from users.access_control import division_group_name
 from .models import SellerCaseReview, SellerCaseReviewEvent, SellerProfile
+
+
+def has_explicit_shopping_supervisor_scope(user):
+    if not getattr(user, "is_authenticated", False) or not user.is_active or not user.is_staff:
+        return False
+    allowed = [
+        division_group_name("shopping", "supervisor"),
+        division_group_name("shopping", "owner"),
+    ]
+    return user.groups.filter(name__in=allowed).exists()
 
 
 def _require_group_owner(actor):
@@ -35,7 +45,7 @@ def assign_seller_case_review(actor, seller_id, reviewer_id, note=""):
             raise ValidationError("The investigator must be an active ETG staff member.")
         if reviewer.pk == seller.user_id:
             raise ValidationError("A seller cannot investigate their own seller case.")
-        if not has_division_access(reviewer, "shopping", "supervisor") or reviewer.is_superuser:
+        if not has_explicit_shopping_supervisor_scope(reviewer) or reviewer.is_superuser:
             raise PermissionDenied("The investigator must hold explicit Shopping supervisor access.")
 
         review = SellerCaseReview.objects.select_for_update().filter(seller=seller).first()
@@ -68,7 +78,7 @@ def submit_seller_case_findings(actor, seller_id, findings, recommendation):
     """Submit one investigation recommendation; never changes the seller's status."""
     if not getattr(actor, "is_authenticated", False) or not actor.is_active or not actor.is_staff:
         raise PermissionDenied("An active ETG staff account is required.")
-    if not has_division_access(actor, "shopping", "supervisor") or actor.is_superuser:
+    if not has_explicit_shopping_supervisor_scope(actor) or actor.is_superuser:
         raise PermissionDenied("Explicit Shopping supervisor access is required.")
     findings = (findings or "").strip()
     if not findings or len(findings) > 3000:
