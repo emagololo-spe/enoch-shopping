@@ -63,7 +63,7 @@ def record_connection_health_result(
         connection.last_health_error_code = ""
     else:
         connection.health_status = "degraded"
-        connection.consecutive_health_failures = min(connection.consecutive_health_failures + 1, 65535)
+        connection.consecutive_health_failures = min(connection.consecutive_health_failures + 1, 32767)
         connection.last_health_error_code = code
         if connection.consecutive_health_failures >= 3 and connection.status == IntegrationConnection.Status.CONNECTED:
             connection.status = IntegrationConnection.Status.ERROR
