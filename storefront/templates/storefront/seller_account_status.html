@@ -66,6 +66,27 @@
 
   <section class="card shadow-sm mb-4">
     <div class="card-body">
+      <h2 class="h5">Account notifications</h2>
+      {% if account_notifications %}
+        <ul class="list-group list-group-flush">
+          {% for notification in account_notifications %}
+            <li class="list-group-item px-0">
+              <div class="d-flex justify-content-between flex-wrap gap-2">
+                <strong>{{ notification.title }}</strong>
+                <time class="text-muted small">{{ notification.created_at|date:"j M Y, H:i" }}</time>
+              </div>
+              <p class="mb-0 mt-1">{{ notification.message }}</p>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-muted mb-0">No seller account notifications yet.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card shadow-sm mb-4">
+    <div class="card-body">
       <h2 class="h5">Verification and account decisions</h2>
       {% if verification_events %}
         <ol class="list-group list-group-numbered list-group-flush">
