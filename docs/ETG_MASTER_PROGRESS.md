@@ -4598,3 +4598,12 @@ reconciliation and owner approval are complete.
 - Sensitive risk flags derive required security and finance/compliance review indicators. Validation never authorises activation; `activation_allowed` remains false and the callable capability allowlist is unchanged.
 - Added `integrations/test_request_policy.py` with eight policy tests. These tests are committed but have not yet been run in the user's Codespace or confirmed by completed GitHub Actions.
 - This remains a validation foundation, not the database-backed request/approval workflow. Persistent requests, reviewer assignments, append-only transition events and Group Owner approval screens/APIs remain outstanding.
+
+
+## Database-backed integration governance foundation — 2026-12-30
+
+- Added `IntegrationRequest` and `IntegrationRequestEvent` models in `integrations/request_models.py`, registered through `integrations/models.py`, with migration `integrations.0002_integration_request_workflow`.
+- Added transactional request services. Active appointed product owners (or Group Owner) may submit validated proposals. Only the Group Owner may progress requests through review and final governance decisions. Request creators cannot be assigned as their own reviewer; decision reasons are required for approval, rejection and changes requested.
+- Added read-only Django admin registration and eight workflow tests for submission eligibility, customer/staff denial, owner decisions, separation of duties and append-only event behavior.
+- Governance approval does not activate capabilities, enable provider connections or execute external operations. The existing callable allowlist remains unchanged.
+- No user-facing request/review pages or API endpoints are connected yet. Delegated security/finance review queues are not implemented. Exact-commit CI, migration checks and browser QA remain outstanding.
