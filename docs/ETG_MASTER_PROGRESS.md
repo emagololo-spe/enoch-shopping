@@ -5106,3 +5106,5 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Shipment events are prefetched with a narrow field selection to avoid an event-query-per-shipment pattern. The template deliberately displays the event category label, not free-text event titles, descriptions, location strings or coordinates.
 - Added regression coverage that verifies the customer's own shipment appears while another customer's tracking number and return remain hidden, and private courier note/location text is not rendered.
 - This is event-based tracking, not a live courier map or real-time polling. All customer shipment and return querysets remain scoped to the authenticated customer.
+
+- Checkout evidence-state hardening: starting a new GPS or manual assessment request now disables order submission and clears stale evidence from the alternative delivery path; pending assessment IDs are distinct from accepted IDs. This prevents an earlier accepted manual assessment from being accidentally combined with a fresh GPS quote set (or reused after a failed request).
