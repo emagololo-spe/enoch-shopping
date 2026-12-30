@@ -1095,9 +1095,9 @@ def staff_seller_review_center(request):
 @require_GET
 def staff_assigned_seller_cases(request):
     """Shopping supervisors see only investigations currently assigned to them."""
-    from users.access_control import has_division_access
+    from sellers.case_reviews import has_explicit_shopping_supervisor_scope
     from sellers.models import SellerCaseReview
-    if request.user.is_superuser or not has_division_access(request.user, "shopping", "supervisor"):
+    if request.user.is_superuser or not has_explicit_shopping_supervisor_scope(request.user):
         raise PermissionDenied
     reviews = SellerCaseReview.objects.filter(
         reviewer=request.user
@@ -1112,10 +1112,11 @@ def staff_assigned_seller_cases(request):
 @staff_member_required
 def staff_assigned_seller_case_detail(request, seller_id):
     """Assigned Shopping supervisor submits findings, never final seller decisions."""
-    from users.access_control import has_division_access
     from sellers.models import SellerCaseReview
-    from sellers.case_reviews import submit_seller_case_findings
-    if request.user.is_superuser or not has_division_access(request.user, "shopping", "supervisor"):
+    from sellers.case_reviews import (
+        has_explicit_shopping_supervisor_scope, submit_seller_case_findings,
+    )
+    if request.user.is_superuser or not has_explicit_shopping_supervisor_scope(request.user):
         raise PermissionDenied
     review = get_object_or_404(
         SellerCaseReview.objects.select_related("seller", "seller__user"),
