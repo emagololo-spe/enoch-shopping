@@ -4913,3 +4913,12 @@ reconciliation and owner approval are complete.
 - Existing support ticket privacy, status and notification behaviour remains otherwise unchanged. No attachments or sensitive evidence uploads were added; secure evidence storage still requires verified private storage and malware scanning.
 - CI for the prior refund-deadline commit had passed Django system check and migration consistency; automated tests were still running at last check. The complaint association migration and tests require a new full CI run.
 - No migration has been applied to any database and no deployment or payment activity was performed.
+
+
+## Customer complaint intake improvement — 2026-12-30
+
+- Improved the existing support request form so customers submit the initial issue description at the same time as the ticket, rather than creating an empty ticket and having to add a second message.
+- Initial description is required (minimum 10 characters, maximum 5,000), whitespace-trimmed and saved as the first TicketReply in the same database transaction as the ticket.
+- Form guidance warns customers never to submit passwords, PINs or one-time codes.
+- Updated tests to verify the first message is created with the ticket and existing order ownership restrictions remain covered.
+- No new table or migration is required for this improvement. CI for the latest branch head is pending; this is not yet verified by a completed full test run.
