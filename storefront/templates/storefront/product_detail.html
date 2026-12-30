@@ -46,6 +46,21 @@
   <p class="muted">This is a platform-owned listing. Seller messaging is not available.</p>
 {% endif %}
 <div class="description"><strong>Product description</strong><br>{{ product.description|default:"The seller has not added a description yet." }}</div>
+{% if request.user.is_authenticated %}
+<section class="description" aria-labelledby="write-review-heading">
+<strong id="write-review-heading">Share your experience</strong>
+<p class="muted">Reviews are accepted only after a delivered order with confirmed payment. The server checks eligibility.</p>
+<form id="verifiedReviewForm" data-product-id="{{ product.pk }}">
+  {% csrf_token %}
+  <label for="reviewRating">Your rating</label>
+  <select id="reviewRating" name="rating" required><option value="">Choose a rating</option><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Average</option><option value="2">2 — Poor</option><option value="1">1 — Very poor</option></select>
+  <label for="reviewTitle">Review title (optional)</label><input id="reviewTitle" name="title" maxlength="160">
+  <label for="reviewComment">Your review</label><textarea id="reviewComment" name="comment" maxlength="3000" rows="4"></textarea>
+  <button class="action" id="submitReview" type="submit">Submit review</button><p class="notice" id="reviewFormStatus" role="status" aria-live="polite"></p>
+</form></section>
+{% else %}
+<section class="description"><strong>Want to review this product?</strong><p class="muted"><a class="login" href="/login/">Sign in</a> to submit feedback after a delivered and paid order.</p></section>
+{% endif %}
 <section class="description" aria-labelledby="verified-reviews-heading">
 <strong id="verified-reviews-heading">Verified customer reviews</strong>
 <p class="muted">{% if verified_review_count %}★ {{ verified_average_rating|floatformat:1 }} / 5 from {{ verified_review_count }} verified purchase{{ verified_review_count|pluralize }}{% else %}No verified customer reviews yet.{% endif %}</p>
@@ -87,6 +102,25 @@
    if(!response.ok)throw new Error(data.detail||data.product||"Unable to start this conversation.");
    window.location.href="/messages/?conversation="+encodeURIComponent(data.id);
   }catch(error){status.textContent=error.message||"Unable to start this conversation.";status.classList.add("error");button.disabled=false;}
+ });
+})();
+</script>
+{% endif %}
+{% if request.user.is_authenticated %}
+<script>
+(function(){
+ const form=document.getElementById("verifiedReviewForm");if(!form)return;
+ const button=document.getElementById("submitReview"),status=document.getElementById("reviewFormStatus");
+ function csrf(){const field=form.querySelector('input[name="csrfmiddlewaretoken"]');const match=document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);return field?field.value:(match?decodeURIComponent(match[1]):"");}
+ form.addEventListener("submit",async function(event){
+  event.preventDefault();button.disabled=true;status.textContent="Submitting your review…";status.classList.remove("error");
+  const payload={product:Number(form.dataset.productId),rating:Number(form.elements.rating.value),title:form.elements.title.value,comment:form.elements.comment.value};
+  try{
+   const response=await fetch("/api/reviews/",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":csrf()},body:JSON.stringify(payload)});
+   const data=await response.json().catch(function(){return {};});
+   if(!response.ok){const detail=data.detail||data.product||data.non_field_errors;throw new Error(Array.isArray(detail)?detail.join(" "):(detail||"Your review could not be submitted."));}
+   status.textContent="Your verified-purchase review was submitted successfully.";form.reset();window.location.reload();
+  }catch(error){status.textContent=error.message||"Unable to submit your review.";status.classList.add("error");button.disabled=false;}
  });
 })();
 </script>
