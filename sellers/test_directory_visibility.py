@@ -35,7 +35,8 @@ class SellerDirectoryVisibilityTests(TestCase):
     def test_public_directory_only_lists_verified_sellers(self):
         response = self.public_client.get("/api/sellers/")
         self.assertEqual(response.status_code, 200)
-        ids = {row["id"] for row in response.data}
+        rows = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
+        ids = {row["id"] for row in rows}
         self.assertEqual(ids, {self.verified.pk})
 
     def test_public_user_cannot_open_pending_seller_profile(self):
