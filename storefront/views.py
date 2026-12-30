@@ -1196,7 +1196,8 @@ def staff_assigned_seller_case_detail(request, seller_id):
             messages.success(request, "Investigation findings submitted to the Group Owner. The seller's status was not changed.")
         return redirect("storefront:staff_assigned_seller_case_detail", seller_id=seller_id)
     evidence_files = SellerCaseEvidence.objects.filter(
-        seller=review.seller
+        seller=review.seller,
+        appeal__status__in=["submitted", "in_review"],
     ).select_related("asset", "appeal").order_by("-created_at", "-pk")
     return render(request, "storefront/staff_assigned_seller_case_detail.html", {
         "site_name": "Assigned seller investigation",
