@@ -4617,3 +4617,11 @@ reconciliation and owner approval are complete.
 - Delegated reviewer workflow and separate security/Finance attestations remain outstanding; Group Owner currently controls transitions and reviewer assignment. Approval does not activate capabilities.
 
 - Added a direct Integration Requests shortcut to the ETG staff sidebar and Group Command Centre so staff can reach the workspace from the dashboard. Access and data visibility remain enforced by the server-side view and request services.
+
+
+## Independent integration reviews — 2026-12-30
+
+- Added specialist review records and assignment/submission services for Cybersecurity and Finance/compliance. Assignments require the relevant division supervisor scope and cannot be assigned to the request creator.
+- Assigned reviewers can record findings only while their staff account and division supervisor access remain active. Review decisions are included in the request event history.
+- Final Group Owner approval is now blocked until all policy-required specialist reviews are approved. Integration approval remains governance-only and does not activate APIs or provider connections.
+- Added tests for Finance review gating, unqualified reviewer rejection and reviewer identity checks. Exact-commit CI and migration checks remain pending; no claim of test success is made yet.
