@@ -426,6 +426,116 @@ class SellerAppealEvent(models.Model):
         raise ValueError("Seller appeal events cannot be deleted.")
 
 
+class SellerCaseEvidence(models.Model):
+    """Private malware-scanned evidence attached to a seller appeal."""
+
+    class EvidenceType(models.TextChoices):
+        IDENTITY = "identity", "Identity evidence"
+        BUSINESS = "business", "Business evidence"
+        CONTACT = "contact", "Contact evidence"
+        LOCATION = "location", "Location evidence"
+        OTHER = "other", "Other supporting evidence"
+
+    seller = models.ForeignKey(
+        SellerProfile, on_delete=models.PROTECT, related_name="case_evidence"
+    )
+    appeal = models.ForeignKey(
+        SellerAppeal, on_delete=models.PROTECT, related_name="evidence_files"
+    )
+    asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset", on_delete=models.PROTECT,
+        related_name="seller_case_evidence",
+    )
+    evidence_type = models.CharField(max_length=16, choices=EvidenceType.choices)
+    description = models.CharField(max_length=500, blank=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="uploaded_seller_case_evidence",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        indexes = [
+            models.Index(fields=("seller", "created_at"), name="seller_evidence_owner_idx"),
+            models.Index(fields=("appeal", "created_at"), name="seller_evidence_appeal_idx"),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.appeal_id and self.seller_id and self.appeal.seller_id != self.seller_id:
+            raise ValidationError("Evidence must belong to the same seller as its appeal.")
+        if self.asset_id:
+            if self.asset.asset_type != "seller_evidence":
+                raise ValidationError("The media asset is not registered as seller evidence.")
+            if self.asset.owner_id != self.seller.user_id:
+                raise ValidationError("The private evidence asset owner does not match the seller.")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller evidence records are immutable; upload a new version instead.")
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller evidence records cannot be deleted.")
+
+
+class SellerCaseEvidenceEvent(models.Model):
+    """Append-only evidence upload audit; never stores file contents or private keys."""
+
+    evidence = models.ForeignKey(
+        SellerCaseEvidence, on_delete=models.PROTECT, related_name="events"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="seller_case_evidence_events",
+    )
+    action = models.CharField(max_length=16, default="uploaded")
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller evidence events are immutable.")
+        if self.action != "uploaded":
+            raise ValueError("Unsupported seller evidence event.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller evidence events cannot be deleted.")
+
+
+class SellerCaseEvidenceAccessEvent(models.Model):
+    """Append-only record of an authorised private evidence download."""
+
+    evidence = models.ForeignKey(
+        SellerCaseEvidence, on_delete=models.PROTECT, related_name="access_events"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="seller_case_evidence_access_events",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        indexes = [
+            models.Index(fields=("evidence", "created_at"), name="seller_evidence_access_idx"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Seller evidence access events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Seller evidence access events cannot be deleted.")
+
+
 class SellerCaseReview(models.Model):
     """One current assigned investigation per seller; Group Owner retains final authority."""
 
