@@ -6,10 +6,15 @@ from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import permissions, viewsets
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
 from rest_framework import status
 from .serializers import UserSerializer
+from .throttles import (
+    LoginRateThrottle,
+    VerificationConfirmRateThrottle,
+    VerificationRequestRateThrottle,
+)
 
 User = get_user_model()
 
@@ -105,6 +110,7 @@ def register(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([LoginRateThrottle])
 def login_view(request):
     identifier = (request.data.get("identifier") or request.data.get("email") or "").strip()
     password = request.data.get("password") or ""
@@ -131,6 +137,7 @@ def me(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
+@throttle_classes([VerificationRequestRateThrottle])
 def request_verification_code(request):
     from .models import OneTimeCode
     from .verification import issue_code
@@ -163,6 +170,7 @@ def request_verification_code(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
+@throttle_classes([VerificationConfirmRateThrottle])
 def confirm_verification_code(request):
     from .models import OneTimeCode
     from .verification import consume_code, create_qr_credential
