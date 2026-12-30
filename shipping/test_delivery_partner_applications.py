@@ -108,3 +108,33 @@ class DeliveryPartnerApplicationTests(TestCase):
         self.client.force_authenticate(self.owner)
         response = self.client.post(f"{self.url}{application.pk}/review/", {"decision": "reject", "note": "no"}, format="json")
         self.assertEqual(response.status_code, 400)
+
+    def test_application_rejects_control_characters_in_personal_details(self):
+        for field, value in (
+            ("full_name", "Test\\nPartner"),
+            ("service_area", "Kampala\\x00"),
+            ("licence_number", "LIC\\t123"),
+            ("vehicle_registration", "UXX\\x7f123A"),
+        ):
+            with self.subTest(field=field):
+                response = self.client.post(self.url, {**self.payload, field: value}, format="json")
+                self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(DeliveryPartnerApplication.objects.count(), 0)
+
+    def test_application_phone_requires_ascii_digits_and_standard_punctuation(self):
+        for phone in ("+٢٥٦٧٠٠٠٠٠٠٠١", "+25670000000\\n1", "+25670000000X"):
+            with self.subTest(phone=phone):
+                response = self.client.post(self.url, {**self.payload, "phone": phone}, format="json")
+                self.assertEqual(response.status_code, 400, response.data)
+        self.assertEqual(DeliveryPartnerApplication.objects.count(), 0)
+
+    def test_application_normalizes_name_and_service_area_whitespace(self):
+        response = self.client.post(
+            self.url,
+            {**self.payload, "full_name": "  Test   Delivery Partner  ", "service_area": "  Kampala   Central "},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        application = DeliveryPartnerApplication.objects.get(user=self.user)
+        self.assertEqual(application.full_name, "Test Delivery Partner")
+        self.assertEqual(application.service_area, "Kampala Central")
