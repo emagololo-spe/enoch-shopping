@@ -11,24 +11,13 @@ from django.db.models import Q
 
 GATEWAY_VERSION = "2026-12-30-v1"
 
-CAPABILITIES = (
-    {
-        "name": "marketplace.catalogue.search",
-        "product": "enock-shopping",
-        "description": "Search active platform and verified-seller product listings.",
-        "method": "POST",
-        "path": "/ai/api/agent/invoke/",
-        "input": {"action": "marketplace.catalogue.search", "query": "string (2-120 characters)"},
-        "output": "Public product name, category, price, currency, seller display name and in-stock flag.",
-        "risk": "read_only_public_data",
-        "requires_user_confirmation": False,
-        "enabled": True,
-    },
-)
+from integrations.product_registry import registered_capabilities
+
+CAPABILITIES = tuple(registered_capabilities())
 
 
 def discover_capabilities():
-    """Return a copy so callers cannot mutate the module-level registry."""
+    """Return a defensive copy of capabilities approved in the shared registry."""
     return [dict(item, input=dict(item["input"])) for item in CAPABILITIES]
 
 
