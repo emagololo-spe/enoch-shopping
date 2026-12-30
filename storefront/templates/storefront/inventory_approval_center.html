@@ -35,6 +35,8 @@
     <h1>Inventory Approval Centre</h1>
     <p>Review exceptional seller stock changes before they affect available inventory.</p>
     <a href="{% url 'storefront:business_os' %}">← Return to Business OS</a>
+    <p><a class="btn" href="{% url 'storefront:shopping_inventory_snapshot_csv' %}">Download group inventory snapshot (CSV)</a></p>
+    <small>Snapshot reports system-recorded available stock, not a physical stock count.</small>
   </header>
   <section class="summary" aria-label="Pending inventory summary">
     <div class="metric"><strong>{{ pending_request_count }}</strong><span class="muted">Pending requests shown (maximum 100)</span></div>
