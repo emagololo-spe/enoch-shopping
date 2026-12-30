@@ -313,8 +313,23 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
             "order_item", "order_item__order", "customer", "reviewed_by"
         ).prefetch_related("events")
         if has_division_access(self.request.user, "finance", "viewer"):
-            return queryset
-        return queryset.filter(customer=self.request.user)
+            pass
+        else:
+            queryset = queryset.filter(customer=self.request.user)
+
+        # Order detail pages request only the refund history for that order.
+        # Ownership filtering is applied first, so a supplied order ID never
+        # grants access to another customer's refund records.
+        order_id = self.request.query_params.get("order_id")
+        if order_id is not None:
+            try:
+                order_id = int(order_id)
+            except (TypeError, ValueError):
+                return queryset.none()
+            if order_id < 1:
+                return queryset.none()
+            queryset = queryset.filter(order_item__order_id=order_id)
+        return queryset
 
     @transaction.atomic
     def perform_create(self, serializer):
