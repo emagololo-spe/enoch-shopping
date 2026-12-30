@@ -392,6 +392,9 @@ def seller_account_status(request):
         "verification_events": seller.verification_events.all(),
         "appeals": appeals,
         "open_appeal": open_appeal,
+        "account_notifications": Notification.objects.filter(
+            user=request.user, notification_type="account"
+        ).order_by("-created_at")[:20],
     })
 
 
