@@ -144,6 +144,35 @@ class CourierFinanceSettlementTests(APITestCase):
         self.earning.refresh_from_db()
         self.assertEqual(self.earning.status, CourierEarning.Status.APPROVED)
 
+    def test_malformed_settlement_evidence_types_do_not_pay_or_post_journal(self):
+        self.verify_destination()
+        review_courier_earning(self.earning.pk, self.finance_approver, "approve")
+        endpoint_args = {
+            "provider_reference": "PROVIDER-TRANSFER-MALFORMED-001",
+            "evidence_reference": "BANK-STATEMENT-MALFORMED-001",
+            "reconciliation_reference": "FINANCE-RECON-MALFORMED-001",
+        }
+        malformed_payloads = (
+            {"provider_reference": [], "evidence_reference": endpoint_args["evidence_reference"],
+             "reconciliation_reference": endpoint_args["reconciliation_reference"]},
+            {"provider_reference": endpoint_args["provider_reference"], "evidence_reference": None,
+             "reconciliation_reference": endpoint_args["reconciliation_reference"]},
+            {"provider_reference": endpoint_args["provider_reference"],
+             "evidence_reference": endpoint_args["evidence_reference"], "reconciliation_reference": ["bad"]},
+        )
+        for payload in malformed_payloads:
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValidationError):
+                    settle_courier_earning_with_evidence(
+                        self.earning.pk, self.finance_payer, **payload,
+                    )
+                self.earning.refresh_from_db()
+                self.assertEqual(self.earning.status, CourierEarning.Status.APPROVED)
+                self.assertFalse(self.earning.events.filter(action="paid").exists())
+                self.assertFalse(JournalEntry.objects.filter(
+                    reference=f"AUTO-COURIER-EARNING-{self.earning.pk}-SETTLEMENT"
+                ).exists())
+
     def test_settlement_clears_payable_only_with_evidence_and_distinct_actor(self):
         self.verify_destination()
         review_courier_earning(self.earning.pk, self.finance_approver, "approve")
