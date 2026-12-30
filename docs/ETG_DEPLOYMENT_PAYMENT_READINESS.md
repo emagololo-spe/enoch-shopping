@@ -104,3 +104,12 @@ Official MTN migration notice: https://momodevelopercommunity.mtn.com/product-up
 - The Render build script now runs `python -m pip check` after dependency installation to catch incompatible installed packages before startup.
 - Django CI now runs the same dependency-consistency check and collects static assets with `python manage.py collectstatic --no-input`, matching the deployment build path more closely.
 - These checks are newly added and remain unverified until the latest exact branch-head workflows complete successfully.
+
+
+## Container build and operational health improvements — 2026-12-30
+
+- The Docker image no longer runs `makemigrations` during image creation. Migration files must be reviewed and committed as source code, not generated inside a deployment image.
+- Static collection uses a disposable build-only Django key; the running service must still receive its own private `SECRET_KEY` from the host secret store.
+- The protected Health Centre now reports recent worker heartbeats, recent recorded integration health observations and aggregate active incident counts. It does not probe external providers or expose instance IDs, credentials or incident descriptions.
+- Database migrations remain disabled by default in the Render Blueprint. No production migration or deployment was performed in this pass.
+- Latest Django CI and security workflows for the exact final branch commit must complete successfully before any release decision.
