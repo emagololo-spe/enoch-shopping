@@ -47,6 +47,8 @@ class SellerInventoryView(APIView):
                     "quantity_before": row.quantity_before,
                     "quantity_after": row.quantity_after,
                     "reason": row.reason,
+                    "movement_type": row.movement_type,
+                    "source_reference": row.source_reference,
                     "actor": row.actor.get_username(),
                     "created_at": row.created_at,
                 }
