@@ -499,3 +499,37 @@ class ETGAccessControlEvent(models.Model):
 
     def __str__(self):
         return f"{self.action}: user #{self.target_id} by user #{self.actor_id}"
+
+
+class ETGProductOwnerAppointment(models.Model):
+    """Current product-owner appointment; historical changes remain in access events."""
+    product_slug = models.SlugField(max_length=80)
+    owner = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_product_owner_appointments"
+    )
+    appointed_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="etg_product_appointments_made"
+    )
+    appointed_at = models.DateTimeField(auto_now_add=True)
+    is_active = models.BooleanField(default=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.PROTECT,
+        related_name="etg_product_appointments_revoked"
+    )
+    note = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ("product_slug", "-appointed_at", "-pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("product_slug",), condition=models.Q(is_active=True),
+                name="etg_one_active_product_owner",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("product_slug", "is_active"), name="etg_prod_owner_active_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.product_slug}: {self.owner.username}"
