@@ -1,4 +1,6 @@
 from django.contrib import admin, messages
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
 from users.access_control import has_division_access
@@ -60,7 +62,18 @@ class SellerProfileAdmin(admin.ModelAdmin):
             return
         eligible = queryset.exclude(commission_agreement_reference="")
         skipped = queryset.filter(commission_agreement_reference="").exists()
-        eligible.update(commission_agreement_approved=True, updated_at=timezone.now())
+        content_type = ContentType.objects.get_for_model(SellerProfile)
+        for seller in eligible:
+            seller.commission_agreement_approved = True
+            seller.save(update_fields=["commission_agreement_approved", "updated_at"])
+            LogEntry.objects.create(
+                user=request.user,
+                content_type=content_type,
+                object_id=str(seller.pk),
+                object_repr=str(seller),
+                action_flag=CHANGE,
+                change_message="Group Owner approved the recorded seller commission agreement.",
+            )
         if skipped:
             self.message_user(
                 request,
@@ -73,7 +86,18 @@ class SellerProfileAdmin(admin.ModelAdmin):
         if not request.user.is_superuser:
             self.message_user(request, "Only the Group Owner can approve or revoke seller commission agreements.", level=messages.ERROR)
             return
-        queryset.update(commission_agreement_approved=False, updated_at=timezone.now())
+        content_type = ContentType.objects.get_for_model(SellerProfile)
+        for seller in queryset:
+            seller.commission_agreement_approved = False
+            seller.save(update_fields=["commission_agreement_approved", "updated_at"])
+            LogEntry.objects.create(
+                user=request.user,
+                content_type=content_type,
+                object_id=str(seller.pk),
+                object_repr=str(seller),
+                action_flag=CHANGE,
+                change_message="Group Owner revoked seller commission agreement approval.",
+            )
 
 
 @admin.register(SellerPayout)
