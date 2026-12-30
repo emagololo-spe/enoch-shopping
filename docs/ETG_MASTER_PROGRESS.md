@@ -4668,3 +4668,10 @@ reconciliation and owner approval are complete.
 - The create operation is transactional and catches unique-email race conflicts so concurrent duplicate registrations return a controlled client error.
 - Added regression tests for valid registration/login, malformed email, weak password, case-insensitive duplicate email, non-text input and attempted privilege escalation.
 - This hardening does not yet provide verified-email activation, SMS delivery, production abuse/rate-limit controls or end-to-end browser testing. Those remain release requirements.
+
+## Seller directory trust boundary (2026-12-30)
+
+- Public seller-directory API responses now include only verified seller profiles. Pending and suspended seller profiles are not exposed through public list or detail lookups.
+- A seller can still view their own pending profile, and authorised Shopping viewers or the Group Owner can access the wider directory for review.
+- Added regression tests for anonymous listing, pending-profile detail denial, seller self-access and authorised Shopping review.
+- This change does not approve sellers automatically. Seller verification remains an explicit ETG review decision, and seller-owned product creation/publication permissions require separate end-to-end audit.
