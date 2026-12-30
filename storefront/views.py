@@ -777,6 +777,33 @@ def etg_dashboard(request):
             ).order_by("currency")
         )
 
+    can_view_customer_care = bool(
+        request.user.is_authenticated
+        and request.user.is_staff
+        and has_division_access(request.user, "customer-care", "staff")
+    )
+    customer_care_metrics = None
+    if can_view_customer_care:
+        from support.models import SupportTicket
+        from support.sla import ticket_response_sla
+        active_support_statuses = (
+            SupportTicket.Status.OPEN,
+            SupportTicket.Status.IN_PROGRESS,
+            SupportTicket.Status.WAITING_CUSTOMER,
+        )
+        active_support_tickets = SupportTicket.objects.filter(status__in=active_support_statuses)
+        support_now = timezone.now()
+        customer_care_metrics = {
+            "open_tickets": active_support_tickets.count(),
+            "unassigned_tickets": active_support_tickets.filter(assigned_to__isnull=True).count(),
+            "urgent_tickets": active_support_tickets.filter(priority=SupportTicket.Priority.URGENT).count(),
+            "overdue_response_tickets": sum(
+                1 for ticket in active_support_tickets.only(
+                    "created_at", "priority", "status", "requester_id", "assigned_to_id"
+                ) if ticket_response_sla(ticket, support_now)["overdue"]
+            ),
+        }
+
     can_view_group_financials = bool(
         request.user.is_authenticated
         and request.user.is_staff
@@ -802,6 +829,8 @@ def etg_dashboard(request):
             ),
             "currency": "UGX",
             "can_view_group_financials": can_view_group_financials,
+            "can_view_customer_care": can_view_customer_care,
+            "customer_care_metrics": customer_care_metrics,
             "paid_sales_rows": paid_sales_rows,
             "paid_order_customers": paid_order_customers,
             "current_month_customers": current_month_customers,
