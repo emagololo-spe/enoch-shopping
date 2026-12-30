@@ -348,7 +348,7 @@ class PaymentSecurityTests(APITestCase):
         )
 
 
-    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test", "STRIPE_SECRET_KEY": "sk_test_placeholder"}, clear=False)
     @patch("stripe.Webhook.construct_event")
     def test_signed_stripe_success_confirms_matching_order(self, construct_event):
         self.order.payment_method = "card"
@@ -360,7 +360,7 @@ class PaymentSecurityTests(APITestCase):
             metadata={"external_id": "ENOCK-STRIPE-ORDER-1"},
         )
         construct_event.return_value = {
-            "id": "evt_signed_success",
+            "id": "evt_signed_success", "livemode": False,
             "type": "payment_intent.succeeded",
             "data": {"object": {
                 "id": "pi_signed_success", "status": "succeeded",
@@ -381,7 +381,7 @@ class PaymentSecurityTests(APITestCase):
         self.assertEqual(self.order.status, Order.Status.PAID)
         construct_event.assert_called_once()
 
-    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test", "STRIPE_SECRET_KEY": "sk_test_placeholder"}, clear=False)
     @patch("stripe.Webhook.construct_event")
     def test_stripe_webhook_rejects_amount_mismatch_without_paying_order(self, construct_event):
         self.order.payment_method = "card"
@@ -393,7 +393,7 @@ class PaymentSecurityTests(APITestCase):
             metadata={"external_id": "ENOCK-STRIPE-ORDER-2"},
         )
         construct_event.return_value = {
-            "id": "evt_bad_amount", "type": "payment_intent.succeeded",
+            "id": "evt_bad_amount", "livemode": False, "type": "payment_intent.succeeded",
             "data": {"object": {
                 "id": "pi_bad_amount", "status": "succeeded",
                 "amount": 100, "currency": "ugx",
@@ -414,7 +414,7 @@ class PaymentSecurityTests(APITestCase):
             event_type=PaymentEvent.EventType.VERIFICATION_MISMATCH,
         ).exists())
 
-    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test", "STRIPE_SECRET_KEY": "sk_test_placeholder"}, clear=False)
     @patch("stripe.Webhook.construct_event")
     def test_duplicate_stripe_success_webhook_is_idempotent(self, construct_event):
         self.order.payment_method = "card"
@@ -426,7 +426,7 @@ class PaymentSecurityTests(APITestCase):
             metadata={"external_id": "ENOCK-STRIPE-ORDER-3"},
         )
         construct_event.return_value = {
-            "id": "evt_duplicate", "type": "payment_intent.succeeded",
+            "id": "evt_duplicate", "livemode": False, "type": "payment_intent.succeeded",
             "data": {"object": {
                 "id": "pi_duplicate", "status": "succeeded",
                 "amount": 5000000, "currency": "ugx",
@@ -443,7 +443,35 @@ class PaymentSecurityTests(APITestCase):
             payment=payment, event_type=PaymentEvent.EventType.SUCCEEDED,
         ).count(), 1)
 
-    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test"}, clear=False)
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test", "STRIPE_SECRET_KEY": "sk_test_placeholder"}, clear=False)
+    @patch("stripe.Webhook.construct_event")
+    def test_stripe_webhook_rejects_live_event_in_test_mode(self, construct_event):
+        self.order.payment_method = "card"
+        self.order.save(update_fields=["payment_method", "updated_at"])
+        payment = Payment.objects.create(
+            order=self.order, user=self.user, provider="card",
+            reference="pi_wrong_mode", amount=Decimal("50000.00"),
+            currency="UGX", status=Payment.Status.PENDING,
+            metadata={"external_id": "ENOCK-STRIPE-ORDER-MODE"},
+        )
+        construct_event.return_value = {
+            "id": "evt_wrong_mode", "livemode": True,
+            "type": "payment_intent.succeeded",
+            "data": {"object": {
+                "id": "pi_wrong_mode", "status": "succeeded",
+                "amount": 5000000, "currency": "ugx",
+                "metadata": {"enock_reference": "ENOCK-STRIPE-ORDER-MODE"},
+            }},
+        }
+        response = self.client.post(
+            "/api/payments/webhooks/stripe/", data=b"{}",
+            content_type="application/json", HTTP_STRIPE_SIGNATURE="t=123,v1=valid",
+        )
+        self.assertEqual(response.status_code, 400)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+
+    @patch.dict("os.environ", {"STRIPE_WEBHOOK_SECRET": "whsec_test", "STRIPE_SECRET_KEY": "sk_test_placeholder"}, clear=False)
     @patch("stripe.Webhook.construct_event", side_effect=ValueError("signature mismatch"))
     def test_stripe_webhook_rejects_invalid_signature_without_changing_payment(self, construct_event):
         self.order.payment_method = "card"
