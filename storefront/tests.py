@@ -1349,7 +1349,13 @@ class SellerDashboardTests(TestCase):
         self.assertNotIn("DASH-002", body)
 
     def test_group_inventory_csv_requires_shopping_supervisor(self):
-        self.client.force_login(self.owner)
+        generic_staff = get_user_model().objects.create_user(
+            username="inventory-csv-unscoped-staff",
+            email="inventory-csv-unscoped-staff@example.test",
+            password="Strong-test-password-123",
+            is_staff=True,
+        )
+        self.client.force_login(generic_staff)
         denied = self.client.get(reverse("storefront:shopping_inventory_snapshot_csv"))
         self.assertEqual(denied.status_code, 403)
 
