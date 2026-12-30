@@ -1130,6 +1130,7 @@ async function loadOrdersPage() {
           <p>Your Enock Shopping purchases and delivery updates will appear here.</p>
           <a class="primary" href="/marketplace/">Explore the marketplace</a>
         </div>`;
+      container.setAttribute("aria-busy", "false");
       return;
     }
 
