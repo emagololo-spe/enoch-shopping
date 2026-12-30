@@ -222,3 +222,84 @@ def submit_integration_review(*, actor, review_id, outcome, note):
         note=note,
     )
     return review
+
+
+RELEASE_CHECK_FIELDS = (
+    "sandbox_tested",
+    "contract_tests_passed",
+    "credentials_in_secret_manager",
+    "callback_authentication_verified",
+    "replay_protection_verified",
+    "least_privilege_verified",
+    "privacy_review_completed",
+    "monitoring_and_alerts_configured",
+    "rollback_plan_tested",
+    "reconciliation_plan_verified",
+)
+
+
+@transaction.atomic
+def save_integration_release_assessment(*, actor, request_id, checks, evidence_summary, evidence_url="", ready_for_staging=False):
+    """Record release evidence; Group Owner alone may mark isolated staging ready."""
+    from urllib.parse import urlparse
+    from .request_models import IntegrationReleaseGate, IntegrationReleaseGateEvent
+
+    if not (
+        getattr(actor, "is_authenticated", False)
+        and getattr(actor, "is_active", False)
+        and getattr(actor, "is_staff", False)
+    ):
+        raise PermissionDenied("Active ETG staff access is required.")
+    try:
+        request = IntegrationRequest.objects.select_for_update().get(pk=request_id)
+    except (IntegrationRequest.DoesNotExist, TypeError, ValueError):
+        raise ValidationError("Integration request was not found.")
+    if request.status != IntegrationRequest.Status.APPROVED:
+        raise ValidationError("Only Group Owner-approved requests can enter release assessment.")
+    if not _is_group_owner(actor):
+        appointment = ETGProductOwnerAppointment.objects.filter(
+            product_slug=request.product_slug, owner=actor, is_active=True,
+        ).exists()
+        if not appointment:
+            raise PermissionDenied("Only the appointed product owner or Group Owner may submit release evidence.")
+    if not isinstance(checks, dict) or set(checks) != set(RELEASE_CHECK_FIELDS):
+        raise ValidationError("Provide every required release checklist item.")
+    if any(type(checks[field]) is not bool for field in RELEASE_CHECK_FIELDS):
+        raise ValidationError("Release checklist values must be true or false.")
+    summary = str(evidence_summary or "").strip()
+    if not summary or len(summary) > 2000:
+        raise ValidationError("Provide a concise evidence summary (maximum 2,000 characters).")
+    evidence_url = str(evidence_url or "").strip()
+    if evidence_url:
+        parsed = urlparse(evidence_url)
+        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+            raise ValidationError("Evidence links must be public HTTPS references.")
+    if ready_for_staging:
+        _require_group_owner(actor)
+        if not all(checks.values()):
+            raise ValidationError("Every release gate must pass before isolated staging readiness can be approved.")
+        required_reviews = []
+        if request.requires_security_review:
+            required_reviews.append(IntegrationRequestReview.ReviewType.SECURITY)
+        if request.requires_finance_compliance_review:
+            required_reviews.append(IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE)
+        approved = set(request.reviews.filter(status=IntegrationRequestReview.Status.APPROVED).values_list("review_type", flat=True))
+        if any(item not in approved for item in required_reviews):
+            raise ValidationError("All required specialist reviews must remain approved.")
+    gate, created = IntegrationReleaseGate.objects.get_or_create(
+        request=request,
+        defaults={"assessed_by": actor},
+    )
+    for field, value in checks.items():
+        setattr(gate, field, value)
+    gate.evidence_summary = summary
+    gate.evidence_url = evidence_url
+    gate.assessed_by = actor
+    gate.status = IntegrationReleaseGate.Status.READY_FOR_STAGING if ready_for_staging else IntegrationReleaseGate.Status.DRAFT
+    gate.save()
+    IntegrationReleaseGateEvent.objects.create(
+        gate=gate, actor=actor,
+        action="ready_for_staging" if ready_for_staging else "assessment_saved",
+        note=summary[:1000],
+    )
+    return gate
