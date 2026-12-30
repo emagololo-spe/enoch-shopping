@@ -156,6 +156,37 @@ class GroupFinanceAPITests(APITestCase):
         row = next(item for item in dashboard.data["division_balances"] if item["division_code"] == self.division.code)
         self.assertEqual(row["approved_budget"], "1000000.00")
 
+    def test_refund_queue_distinguishes_finance_approval_from_provider_confirmation(self):
+        from orders.models import Order, OrderItem, RefundRequest
+        customer = get_user_model().objects.create_user(
+            username="refund-queue-customer", email="refund-queue-customer@example.test"
+        )
+        order = Order.objects.create(
+            user=customer, status=Order.Status.DELIVERED,
+            payment_method="cash_on_delivery", currency="UGX",
+        )
+        item = OrderItem.objects.create(
+            order=order, product_id=1, product_name="Refund queue item",
+            unit_price=Decimal("10000.00"), quantity=1,
+        )
+        pending = RefundRequest.objects.create(
+            order_item=item, customer=customer, requested_amount=Decimal("3000.00"),
+            reason="Item was damaged.",
+        )
+        approved = RefundRequest.objects.create(
+            order_item=item, customer=customer, requested_amount=Decimal("2000.00"),
+            reason="Partial refund approved.", status=RefundRequest.Status.APPROVED,
+        )
+        self.client.force_authenticate(self.reviewer)
+        response = self.client.get("/api/admin/group-finance/operations-queue/?limit=20")
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = {row["id"]: row for row in response.data["refunds"]}
+        self.assertEqual(rows[pending.pk]["settlement_stage"], "finance_review_required")
+        self.assertFalse(rows[pending.pk]["provider_refund_confirmed"])
+        self.assertEqual(rows[approved.pk]["settlement_stage"], "awaiting_provider_refund")
+        self.assertFalse(rows[approved.pk]["provider_refund_confirmed"])
+        self.assertTrue(any("cannot perform a refund" in note for note in response.data["safety_notes"]))
+
     def test_audit_events_are_read_only(self):
         response = self.create_expense()
         self.client.force_authenticate(self.reviewer)
