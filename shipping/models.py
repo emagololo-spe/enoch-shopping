@@ -245,6 +245,57 @@ class ReturnRequest(models.Model):
         return f"Return request for order {self.order_id}"
 
 
+class ReturnStockDisposition(models.Model):
+    """Immutable supervisor decision for the final stock state of a received return."""
+
+    class Decision(models.TextChoices):
+        RESALABLE = "resalable", "Resalable — return to available stock"
+        DAMAGED = "damaged", "Damaged — do not restock"
+        NOT_RESTOCKABLE = "not_restockable", "Not restockable"
+
+    return_request = models.OneToOneField(
+        ReturnRequest, on_delete=models.PROTECT, related_name="stock_disposition"
+    )
+    decision = models.CharField(max_length=20, choices=Decision.choices)
+    quantity = models.PositiveIntegerField()
+    condition_notes = models.TextField()
+    inspected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="return_stock_inspections",
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="reviewed_return_stock_dispositions",
+    )
+    review_note = models.CharField(max_length=500)
+    idempotency_key = models.UUIDField(default=uuid.uuid4, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0),
+                name="shipping_return_disposition_qty_positive",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError("Return stock dispositions are immutable.")
+        if self.return_request_id and self.return_request.order_item_id is None:
+            raise ValidationError("A return without a specific order item cannot receive a stock disposition.")
+        if self.inspected_by_id == self.reviewed_by_id:
+            raise ValidationError("The inspector cannot approve their own stock disposition.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Return stock dispositions cannot be deleted.")
+
+    def __str__(self):
+        return f"Return #{self.return_request_id}: {self.decision} ({self.quantity})"
+
+
 class SellerItemFulfilment(models.Model):
     """Seller-scoped preparation record; it never controls the whole shipment."""
 
