@@ -16,7 +16,7 @@ The ai_assistant.agent_gateway module exposes a deliberately small capability re
 - GET /ai/api/agent/capabilities/ — authenticated capability discovery.
 - POST /ai/api/agent/invoke/ — authenticated invocation of the allowlisted read-only catalogue search.
 
-The first gateway returns public product name, description, category, price, currency, seller display name and an in-stock boolean. It does not expose customer records, seller-private records, contact details, exact inventory counts, payment credentials or internal finance information.
+The first gateway returns public product name, description, category, price, currency, seller display name and an in-stock boolean. The ETG Service Hub now exposes the limited AI Assistant workspace at `/ai/` without changing existing login arrangements. It does not expose customer records, seller-private records, contact details, exact inventory counts, payment credentials or internal finance information.
 
 ## Explicitly not enabled
 
