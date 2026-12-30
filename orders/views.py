@@ -395,8 +395,12 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
         refund = RefundRequest.objects.select_for_update().select_related(
             "order_item", "order_item__order"
         ).get(pk=pk)
-        decision = str(request.data.get("decision", "")).strip().lower()
-        note = str(request.data.get("review_note", "")).strip()
+        raw_decision = request.data.get("decision", "")
+        raw_note = request.data.get("review_note", "")
+        if not isinstance(raw_decision, str) or not isinstance(raw_note, str):
+            return Response({"detail": "decision and review_note must be plain text."}, status=400)
+        decision = raw_decision.strip().lower()
+        note = raw_note.strip()
         if decision not in {"approve", "reject"}:
             return Response({"detail": "decision must be approve or reject."}, status=400)
         if len(note) < 5:
@@ -456,7 +460,10 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
             )
         if hasattr(refund, "dispute"):
             return Response({"detail": "A dispute has already been opened for this refund request."}, status=409)
-        reason = str(request.data.get("reason", "")).strip()
+        raw_reason = request.data.get("reason", "")
+        if not isinstance(raw_reason, str):
+            return Response({"detail": "Dispute reason must be plain text."}, status=400)
+        reason = raw_reason.strip()
         if len(reason) < 5 or len(reason) > 1000:
             return Response({"detail": "Dispute reason must contain 5–1,000 characters."}, status=400)
         from datetime import timedelta
