@@ -425,6 +425,7 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def dispute_decision(self, request, pk=None):
         refund = self.get_object()
+        refund = RefundRequest.objects.select_for_update().get(pk=refund.pk)
         if refund.customer_id != request.user.pk:
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Only the customer who requested this refund can dispute its decision.")
@@ -445,13 +446,14 @@ class RefundRequestViewSet(viewsets.ModelViewSet):
             dispute=dispute, from_status="", to_status=RefundDispute.Status.SUBMITTED,
             action="customer_disputed", actor=request.user, note=reason,
         )
-        from notifications.services import create_notification
-        create_notification(
-            refund.reviewed_by or request.user,
-            "Refund decision disputed",
-            f"Customer opened a dispute for refund request #{refund.pk}. An independent Finance supervisor review is required.",
-            notification_type="order", related_id=refund.pk, related_type="refund_dispute",
-        )
+        if refund.reviewed_by_id:
+            from notifications.services import create_notification
+            create_notification(
+                refund.reviewed_by,
+                "Refund decision disputed",
+                f"Customer opened a dispute for refund request #{refund.pk}. An independent Finance supervisor review is required.",
+                notification_type="order", related_id=refund.pk, related_type="refund_dispute",
+            )
         return Response(self.get_serializer(refund).data, status=201)
 
     @action(
