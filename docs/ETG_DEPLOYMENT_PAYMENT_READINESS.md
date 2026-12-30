@@ -37,6 +37,7 @@ Never commit credentials or paste them into source code, chat, screenshots or lo
 ### Stripe card testing
 
 - `STRIPE_SECRET_KEY`: test-mode key only during sandbox validation.
+- `STRIPE_PUBLISHABLE_KEY`: publishable test key for the customer-side Stripe.js confirmation flow; that checkout flow still needs implementation and must remain disabled until tested.
 - `STRIPE_WEBHOOK_SECRET`: the endpoint-specific signing secret from the Stripe test-mode webhook configuration.
 - Stripe test mode must be used to verify create-intent, buyer confirmation, server-side status lookup, exact amount/currency matching, duplicate requests, cancelled/failed payments and delayed status.
 - The customer checkout UI still does not confirm a Stripe PaymentIntent with Stripe.js; online card/mobile-money checkout remains unavailable/disabled until the publishable key, approved UI flow and end-to-end sandbox tests are completed.
