@@ -4968,3 +4968,15 @@ reconciliation and owner approval are complete.
 - Retry actions reuse the existing authenticated order API and do not bypass ownership checks or alter order, shipment, payment, QR/OTP, refund or dispute state.
 - This is a lightweight mobile-friendly reliability improvement; it does not claim offline order access or change the existing authentication flow.
 - Browser/device QA and CI verification remain pending.
+
+
+## Marketplace catalogue API and discovery wiring (2026-12-30)
+
+- Corrected the marketplace page so its product container matches the catalogue loader's `#productGrid` target; the page now renders active products from the authenticated/public catalogue API instead of leaving a separate static/empty container.
+- Connected search submission and popular-search shortcuts to the existing server-side search endpoint; an empty search resets the catalogue.
+- Category options are populated from active API categories and use real numeric category IDs. Category shortcuts resolve their slug/name to the API category ID.
+- Sort controls now use the backend-supported ordering fields (`price`, `-price`, `-created_at`).
+- Added accessible loading/result states and a retry message if the catalogue API is temporarily unavailable.
+- Product API now includes a primary image URL only when a primary image record exists; the URL points to the existing public media delivery endpoint, which enforces the product-image malware scan, moderation and release gates. No unreleased/quarantined media is exposed.
+- Product cards now label platform-owned items as Enock Shopping rather than incorrectly calling them third-party seller products.
+- Added a serializer regression test for the image metadata field and category label. Browser/device QA and CI for the current branch remain pending.
