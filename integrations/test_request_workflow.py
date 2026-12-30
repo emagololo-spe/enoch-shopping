@@ -1,9 +1,10 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
+from django.contrib.auth.models import Group
 
 from users.models import User, ETGProductOwnerAppointment
-from .request_models import IntegrationRequest, IntegrationRequestEvent
-from .request_services import submit_integration_request, transition_integration_request
+from .request_models import IntegrationRequest, IntegrationRequestEvent, IntegrationRequestReview
+from .request_services import (submit_integration_request, transition_integration_request, assign_integration_request_review, submit_integration_review)
 
 
 class IntegrationRequestWorkflowTests(TestCase):
@@ -121,3 +122,84 @@ class IntegrationRequestWorkflowTests(TestCase):
             event.save()
         with self.assertRaises(ValidationError):
             event.delete()
+
+
+    def test_finance_flag_requires_independent_finance_supervisor_review(self):
+        request = submit_integration_request(
+            actor=self.product_owner,
+            payload=self.payload(risk_flags=["money_movement"]),
+        )
+        finance_reviewer = User.objects.create_user(
+            username="finance-reviewer", email="finance-reviewer@example.test",
+            password="Safe-pass-123!", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")
+        finance_reviewer.groups.add(group)
+        review = assign_integration_request_review(
+            actor=self.owner, request_id=request.pk,
+            review_type=IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE,
+            reviewer_id=finance_reviewer.pk,
+        )
+        self.assertEqual(review.status, IntegrationRequestReview.Status.PENDING)
+        transition_integration_request(
+            actor=self.owner, request_id=request.pk,
+            new_status=IntegrationRequest.Status.IN_REVIEW,
+        )
+        transition_integration_request(
+            actor=self.owner, request_id=request.pk,
+            new_status=IntegrationRequest.Status.RECOMMENDED,
+        )
+        with self.assertRaises(ValidationError):
+            transition_integration_request(
+                actor=self.owner, request_id=request.pk,
+                new_status=IntegrationRequest.Status.APPROVED,
+                note="Not ready until independent review.",
+            )
+        self.client.force_login(finance_reviewer)
+        submitted = submit_integration_review(
+            actor=finance_reviewer, review_id=review.pk,
+            outcome=IntegrationRequestReview.Status.APPROVED,
+            note="Provider settlement and compliance controls reviewed.",
+        )
+        self.assertEqual(submitted.status, IntegrationRequestReview.Status.APPROVED)
+        approved = transition_integration_request(
+            actor=self.owner, request_id=request.pk,
+            new_status=IntegrationRequest.Status.APPROVED,
+            note="Finance review completed; governance approval only.",
+        )
+        self.assertEqual(approved.status, IntegrationRequest.Status.APPROVED)
+
+    def test_reviewer_without_required_division_scope_cannot_be_assigned(self):
+        request = submit_integration_request(
+            actor=self.product_owner,
+            payload=self.payload(risk_flags=["money_movement"]),
+        )
+        with self.assertRaises(ValidationError):
+            assign_integration_request_review(
+                actor=self.owner, request_id=request.pk,
+                review_type=IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE,
+                reviewer_id=self.other_staff.pk,
+            )
+
+    def test_only_assigned_reviewer_can_submit_review(self):
+        request = submit_integration_request(
+            actor=self.product_owner,
+            payload=self.payload(risk_flags=["money_movement"]),
+        )
+        finance_reviewer = User.objects.create_user(
+            username="finance-reviewer-two", email="finance-reviewer-two@example.test",
+            password="Safe-pass-123!", is_staff=True,
+        )
+        group, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")
+        finance_reviewer.groups.add(group)
+        review = assign_integration_request_review(
+            actor=self.owner, request_id=request.pk,
+            review_type=IntegrationRequestReview.ReviewType.FINANCE_COMPLIANCE,
+            reviewer_id=finance_reviewer.pk,
+        )
+        with self.assertRaises(PermissionDenied):
+            submit_integration_review(
+                actor=self.other_staff, review_id=review.pk,
+                outcome=IntegrationRequestReview.Status.APPROVED,
+                note="Attempted by unassigned user.",
+            )
