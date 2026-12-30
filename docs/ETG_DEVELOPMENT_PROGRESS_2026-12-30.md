@@ -100,3 +100,13 @@ Treat 30 December as the candidate-preparation target. A New Year pilot should e
 - Added a regression test confirming that revoking a station's verification automatically clears its public-listing flag and verification timestamp, and removes it from the public directory.
 - Commit: `b8c4b288eaf0287d54e82484e65808bba62b5ac8`.
 - These tests are authored but have **not** been executed in a Django environment. The migration and full release gates remain outstanding.
+
+## Additional product consistency pass — media governance workspace
+
+- Updated the staff media governance page to use the current **ELEVATE TECHNOLOGIES GROUP** brand rather than the legacy company name.
+- Corrected the 24-hour metric label to **Public delivery events** and clarified that it represents audit events only; public media delivery remains disabled. This avoids presenting audit records as proof that a live streaming/delivery feature is operational.
+- Updated the related regression test assertions for the branding and status wording.
+- Commits:
+  - UI wording and branding: `df59000c61689c877d247689395d0a08a62e62dc`
+  - Regression assertions: `01bb9e6e5d6bdb030ad5f6f37c88092a3ffa4e8c`
+- Tests have been authored but not executed. This change does not enable media delivery, streaming, storage providers or malware scanning.
