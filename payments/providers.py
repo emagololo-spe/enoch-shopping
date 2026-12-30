@@ -98,10 +98,14 @@ class MTNMoMoProvider:
             return self.api_user, self.api_key
         return self.user_id, self.credential_token
 
+    def supports_currency(self, currency):
+        return str(currency or "").strip().upper() == self.currency
+
     def _token(self):
         if not self.configured():
             raise ProviderError("MTN MoMo credentials are not configured.")
-        username, password = self._authorization_credentials()\n        raw = f"{username}:{password}".encode()
+        username, password = self._authorization_credentials()
+        raw = f"{username}:{password}".encode()
         auth = base64.b64encode(raw).decode()
         status, data = _json_request(
             "POST",
@@ -118,7 +122,7 @@ class MTNMoMoProvider:
         return token
 
     def collect(self, *, amount: Decimal, currency: str, phone: str, reference: str):
-        if str(currency or "").upper() != self.currency:
+        if not self.supports_currency(currency):
             raise ProviderError(
                 f"MTN MoMo {self.target_environment} expects {self.currency}; order currency does not match."
             )
