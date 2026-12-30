@@ -166,6 +166,31 @@ class ShipmentFulfilmentStateMachineTests(APITestCase):
             ).count(), 1
         )
 
+    def test_customer_receives_safe_notification_for_each_shipping_milestone(self):
+        from .models import Shipment
+        from notifications.models import Notification
+
+        for new_status in (
+            Shipment.Status.PROCESSING,
+            Shipment.Status.PICKED_UP,
+            Shipment.Status.IN_TRANSIT,
+            Shipment.Status.OUT_FOR_DELIVERY,
+        ):
+            response = self.transition(new_status)
+            self.assertEqual(response.status_code, 200, response.data)
+
+        updates = Notification.objects.filter(
+            user=self.customer,
+            notification_type="shipment",
+            related_type="shipment",
+            related_id=self.shipment.pk,
+        ).order_by("created_at")
+        self.assertEqual(updates.count(), 4)
+        self.assertIn("being prepared", updates[0].message)
+        self.assertIn("on the way", updates[2].message)
+        self.assertNotIn("Private customer address", " ".join(item.message for item in updates))
+        self.assertNotIn("Operational handoff", " ".join(item.message for item in updates))
+
     def test_stale_delivery_verification_cannot_complete_shipment(self):
         from datetime import timedelta
         from django.utils import timezone
