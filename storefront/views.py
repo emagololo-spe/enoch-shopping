@@ -15,7 +15,8 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Sum, Q, Prefetch
 from django.shortcuts import get_object_or_404, redirect, render
-from django.http import FileResponse
+import csv
+from django.http import FileResponse, HttpResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
@@ -495,6 +496,68 @@ def seller_case_evidence_download(request, evidence_id):
 
 
 @login_required
+def _inventory_snapshot_response(products, filename):
+    """Export system-recorded available stock, not a physical stock count."""
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    writer = csv.writer(response)
+    writer.writerow([
+        "Product ID", "Product", "SKU", "Seller", "Product status",
+        "Available stock (system)", "Low-stock threshold", "Low stock",
+        "Pending adjustment requests", "Latest recorded stock movement",
+    ])
+    rows = products.select_related("seller").annotate(
+        pending_adjustment_count=Count(
+            "inventory_adjustment_requests",
+            filter=Q(inventory_adjustment_requests__status="pending"),
+            distinct=True,
+        ),
+        latest_stock_movement=Max("stock_movements__created_at"),
+    ).order_by("seller_id", "name", "pk")
+    def safe_cell(value):
+        value = "" if value is None else str(value)
+        if value.startswith(("=", "+", "-", "@", "\t", "\r")):
+            return "'" + value
+        return value
+    for product in rows:
+        seller_name = product.seller.store_name if product.seller_id else "Enock Shopping"
+        writer.writerow([
+            product.pk,
+            safe_cell(product.name),
+            safe_cell(product.sku),
+            safe_cell(seller_name),
+            product.status,
+            product.stock_quantity,
+            product.low_stock_threshold,
+            "YES" if product.stock_quantity <= product.low_stock_threshold else "NO",
+            product.pending_adjustment_count,
+            product.latest_stock_movement.isoformat() if product.latest_stock_movement else "",
+        ])
+    return response
+
+
+@login_required
+def seller_inventory_snapshot_csv(request):
+    try:
+        seller = request.user.seller_profile
+    except (AttributeError, SellerProfile.DoesNotExist):
+        raise PermissionDenied("A seller profile is required.")
+    if seller.status != SellerProfile.Status.VERIFIED:
+        raise PermissionDenied("Only verified sellers can export inventory.")
+    products = Product.objects.filter(seller=seller)
+    return _inventory_snapshot_response(products, "my-enock-shopping-inventory.csv")
+
+
+@staff_member_required(login_url="/etg/login/")
+def shopping_inventory_snapshot_csv(request):
+    from users.access_control import has_division_access
+    if not has_division_access(request.user, "shopping", "supervisor"):
+        raise PermissionDenied("Shopping supervisor access is required.")
+    return _inventory_snapshot_response(
+        Product.objects.all(), "etg-shopping-inventory-snapshot.csv"
+    )
+
+
 def seller_dashboard(request):
     """Seller-only overview backed by this seller's verified commerce ledgers."""
     from django.db.models import Count, F, Sum
