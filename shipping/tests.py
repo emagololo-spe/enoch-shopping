@@ -802,6 +802,44 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_return_review_rejects_non_text_decision_or_note_without_state_change(self):
+        self.assertEqual(self.submit().status_code, 201)
+        return_request = self.ReturnRequest.objects.get(order=self.order)
+        self.client.force_authenticate(self.staff)
+        invalid_payloads = [
+            {"decision": ["approve"], "staff_note": "Valid note."},
+            {"decision": "approve", "staff_note": ["not", "text"]},
+            {"decision": None, "staff_note": "Valid note."},
+            {"decision": "approve", "staff_note": None},
+        ]
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                response = self.client.post(
+                    f"/api/shipping/returns/{return_request.pk}/review/",
+                    payload, format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+                return_request.refresh_from_db()
+                self.assertEqual(return_request.status, self.ReturnRequest.Status.REQUESTED)
+                self.assertIsNone(return_request.reviewed_by_id)
+        self.assertEqual(return_request.events.count(), 1)
+
+    def test_return_review_rejects_control_characters_without_state_change(self):
+        self.assertEqual(self.submit().status_code, 201)
+        return_request = self.ReturnRequest.objects.get(order=self.order)
+        self.client.force_authenticate(self.staff)
+        for note in ("Approved\\nwithout a clean line.", "Approved\\x7f note."):
+            with self.subTest(note=repr(note)):
+                response = self.client.post(
+                    f"/api/shipping/returns/{return_request.pk}/review/",
+                    {"decision": "approve", "staff_note": note},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+                return_request.refresh_from_db()
+                self.assertEqual(return_request.status, self.ReturnRequest.Status.REQUESTED)
+        self.assertEqual(return_request.events.count(), 1)
+
     def test_customer_cannot_review_return_and_rejection_requires_explanation(self):
         self.assertEqual(self.submit().status_code, 201)
         return_request = self.ReturnRequest.objects.get(order=self.order)
