@@ -2441,3 +2441,40 @@ class PaymentSerializerSensitiveMetadataTests(TestCase):
         self.assertNotIn("mobile-token", str(serialized))
         self.assertNotIn("private-mobile-id", str(serialized))
 
+class PaymentStatusRefreshOwnershipTests(PaymentSecurityTests):
+    @patch("payments.views.get_payment_provider")
+    def test_customer_cannot_refresh_another_customers_payment(self, get_provider):
+        other_user = User.objects.create_user(
+            username="other-payment-owner",
+            email="other-payment-owner@example.test",
+            password="Another-strong-password-123",
+        )
+        other_order = Order.objects.create(
+            user=other_user,
+            currency="UGX",
+            subtotal=Decimal("12000.00"),
+            total=Decimal("12000.00"),
+            shipping_address="Other customer address",
+            shipping_country="Uganda",
+            payment_method="mtn_momo",
+        )
+        other_payment = Payment.objects.create(
+            order=other_order,
+            user=other_user,
+            provider="mtn_momo",
+            reference="other-customer-private-reference",
+            amount=other_order.total,
+            currency=other_order.currency,
+            status=Payment.Status.PENDING,
+            metadata={"external_id": "OTHER-CUSTOMER-PRIVATE-ID"},
+        )
+
+        response = self.client.post(
+            f"/api/payments/{other_payment.pk}/refresh-status/"
+        )
+
+        self.assertEqual(response.status_code, 404)
+        get_provider.assert_not_called()
+        other_payment.refresh_from_db()
+        self.assertEqual(other_payment.status, Payment.Status.PENDING)
+
