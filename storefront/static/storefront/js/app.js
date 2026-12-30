@@ -1323,7 +1323,10 @@ async function loadOrdersPage() {
           </div>
           <p class="modal-note">${esc(created)} · ${money(order.total, order.currency || "UGX")}</p>
           ${shipmentLine}
-          <a class="primary" href="/orders/${id}/">View order and delivery progress</a>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <a class="primary" href="/orders/${id}/">View order details</a>
+            ${shipment?.tracking_number ? '<a class="secondary" href="/tracking/?order=' + id + '">Track delivery</a>' : ""}
+          </div>
         </article>`;
     }).join("");
     container.setAttribute("aria-busy", "false");
