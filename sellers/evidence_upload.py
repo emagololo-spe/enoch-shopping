@@ -1,10 +1,11 @@
 """Seller-owned private evidence upload into ETG's scan-gated media quarantine."""
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
 from integrations.general_media_storage import (
-    GeneralMediaStorageError, _build_s3_client, store_quarantined_general_media_upload,
+    _build_s3_client, store_quarantined_general_media_upload,
 )
 from integrations.models import GeneralMediaAsset
 
@@ -78,7 +79,7 @@ def store_seller_case_evidence(
         if asset is not None:
             try:
                 client.delete_object(
-                    Bucket=__import__("django.conf", fromlist=["settings"]).settings.ETG_MEDIA_STORAGE_BUCKET,
+                    Bucket=settings.ETG_MEDIA_STORAGE_BUCKET,
                     Key=asset.private_object_key,
                 )
             except Exception:
