@@ -33,8 +33,8 @@ class BudgetSerializer(serializers.ModelSerializer):
 
     def validate_currency(self, value):
         value = value.strip().upper()
-        if len(value) != 3 or not value.isalpha():
-            raise serializers.ValidationError("Use a three-letter currency code.")
+        if len(value) != 3 or not value.isascii() or not value.isalpha():
+            raise serializers.ValidationError("Use a three-letter ASCII currency code.")
         return value
 
     def validate(self, attrs):
