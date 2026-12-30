@@ -34,9 +34,13 @@ def review_expense(expense_id, actor, decision, note=""):
         raise ValidationError("Only submitted expenses can be reviewed.")
     if expense.submitted_by_id == actor.pk:
         raise ValidationError("The expense submitter cannot review their own expense.")
-    if decision not in {"approve", "reject"}:
+    if not isinstance(decision, str) or decision not in {"approve", "reject"}:
         raise ValidationError("Decision must be approve or reject.")
-    note = (note or "").strip()
+    if note is None:
+        note = ""
+    if not isinstance(note, str):
+        raise ValidationError("Review note must be plain text.")
+    note = note.strip()
     if decision == "reject" and not note:
         raise ValidationError("A reason is required when rejecting an expense.")
     expense.status = Expense.Status.APPROVED if decision == "approve" else Expense.Status.REJECTED
