@@ -916,6 +916,13 @@ def settle_courier_earning_with_evidence(
     provider_reference = provider_reference.strip()
     evidence_reference = evidence_reference.strip()
     reconciliation_reference = reconciliation_reference.strip()
+    if any(len(value) > 180 for value in (
+        provider_reference, evidence_reference, reconciliation_reference,
+    )):
+        raise ValidationError("Courier payout references must not exceed 180 characters.")
+    if any(any(ord(character) < 32 or ord(character) == 127 for character in value)
+           for value in (provider_reference, evidence_reference, reconciliation_reference)):
+        raise ValidationError("Courier payout references cannot contain control characters.")
     if not all((provider_reference, evidence_reference, reconciliation_reference)):
         raise ValidationError("Provider reference, settlement evidence and reconciliation reference are required.")
     if earning.events.filter(metadata__provider_reference=provider_reference).exists():
