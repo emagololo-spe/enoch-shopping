@@ -517,16 +517,16 @@ function openProduct(id) {
     <div class="product-detail">
       <div class="product-img"
            style="height:260px;border-radius:15px">
-        ${product.image
-          ? `<img src="${esc(product.image)}"
-                  alt="${esc(product.name)}">`
+        ${(product.primary_image_url || product.image)
+          ? `<img src="${esc(product.primary_image_url || product.image)}"
+                  alt="${esc(product.name)}" loading="lazy" decoding="async">`
           : "🛍️"}
       </div>
 
       <h2>${esc(product.name)}</h2>
 
       <div class="seller-line">
-        ${esc(product.seller_name || "Enock seller")}
+        ${esc(product.seller_name || "Enock Shopping")}
         ${product.seller_verified
           ? '<span class="verified">✓ Verified seller</span>'
           : ""}
