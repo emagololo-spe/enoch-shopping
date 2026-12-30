@@ -795,9 +795,11 @@ def review_courier_earning(earning_id, actor, decision, note=""):
     if decision == "reject":
         if not note:
             raise ValidationError("A reason is required when rejecting a courier earning.")
-        CourierEarning.objects.filter(pk=earning.pk, status=earning.Status.PENDING_REVIEW).update(
-            status=earning.Status.CANCELLED, hold_reason=note[:240],
-        )
+        updated = CourierEarning.objects.filter(
+            pk=earning.pk, status=earning.Status.PENDING_REVIEW
+        ).update(status=earning.Status.CANCELLED, hold_reason=note[:240])
+        if updated != 1:
+            raise ValidationError("This courier earning has already been reviewed; refresh the register.")
         CourierEarningEvent.objects.create(
             earning=earning, action="rejected", actor=actor, detail=note[:500],
         )
@@ -854,9 +856,11 @@ def review_courier_earning(earning_id, actor, decision, note=""):
     if journal.status != JournalEntry.Status.POSTED:
         post_journal_entry(journal.pk, actor)
 
-    CourierEarning.objects.filter(pk=earning.pk, status=CourierEarning.Status.PENDING_REVIEW).update(
-        status=CourierEarning.Status.APPROVED, hold_reason="",
-    )
+    updated = CourierEarning.objects.filter(
+        pk=earning.pk, status=CourierEarning.Status.PENDING_REVIEW
+    ).update(status=CourierEarning.Status.APPROVED, hold_reason="")
+    if updated != 1:
+        raise ValidationError("This courier earning has already been reviewed; refresh the register.")
     CourierEarningEvent.objects.create(
         earning=earning, action="approved", actor=actor,
         detail=note[:500] or "Courier earning approved and courier payable recognised.",
@@ -975,9 +979,11 @@ def settle_courier_earning_with_evidence(
     if journal.status != JournalEntry.Status.POSTED:
         post_journal_entry(journal.pk, actor)
 
-    CourierEarning.objects.filter(pk=earning.pk, status=CourierEarning.Status.APPROVED).update(
-        status=CourierEarning.Status.PAID,
-    )
+    updated = CourierEarning.objects.filter(
+        pk=earning.pk, status=CourierEarning.Status.APPROVED
+    ).update(status=CourierEarning.Status.PAID)
+    if updated != 1:
+        raise ValidationError("This courier earning is no longer awaiting settlement; refresh the register.")
     EarningEvent.objects.create(
         earning=earning, action="paid", actor=actor,
         detail="External courier payout recorded with provider and reconciliation evidence.",
@@ -1063,7 +1069,7 @@ def resolve_courier_earning_hold(earning_id, actor, note=""):
         raise ValidationError("An active, independently approved courier rate for this transport mode and currency is required.")
     if actor.pk in {rate.created_by_id, rate.approved_by_id}:
         raise ValidationError("The courier rate creator or approver cannot resolve this earning hold.")
-    CourierEarning.objects.filter(
+    updated = CourierEarning.objects.filter(
         pk=earning.pk, status=CourierEarning.Status.ON_HOLD
     ).update(
         rate=rate,
@@ -1074,6 +1080,8 @@ def resolve_courier_earning_hold(earning_id, actor, note=""):
         status=CourierEarning.Status.PENDING_REVIEW,
         hold_reason="",
     )
+    if updated != 1:
+        raise ValidationError("This courier earning hold has already been resolved; refresh the register.")
     CourierEarningEvent.objects.create(
         earning=earning,
         action="hold_resolved",
