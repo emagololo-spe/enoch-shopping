@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import AIProviderConfig, Conversation, Message
+from .models import AIProviderConfig, AgentGatewayAuditEvent, Conversation, Message
 
 
 class MessageInline(admin.TabularInline):
@@ -32,5 +32,22 @@ class AIProviderConfigAdmin(admin.ModelAdmin):
         return False
     def has_change_permission(self, request, obj=None):
         return False
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AgentGatewayAuditEvent)
+class AgentGatewayAuditEventAdmin(admin.ModelAdmin):
+    list_display = ("occurred_at", "actor", "action", "outcome", "response_status", "result_count", "request_id")
+    list_filter = ("outcome", "action", "response_status")
+    readonly_fields = ("actor", "request_id", "action", "outcome", "response_status", "result_count", "occurred_at")
+    ordering = ("-occurred_at",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
     def has_delete_permission(self, request, obj=None):
         return False
