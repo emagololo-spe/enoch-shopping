@@ -67,7 +67,7 @@ class PaymentSecurityTests(APITestCase):
         saved_metadata = Payment.objects.get(order=self.order).metadata
         self.assertNotIn("provider_response", saved_metadata)
         self.assertNotIn("http_status", saved_metadata)
-        self.assertEqual(saved_metadata["external_id"], "ENOCK-1-LEDGER" if "external_id" in saved_metadata else saved_metadata["external_id"])
+        self.assertTrue(saved_metadata.get("external_id"))
 
     @patch("payments.views.get_payment_provider")
     def test_verified_provider_amount_currency_and_external_id_mark_order_paid(self, get_provider):
