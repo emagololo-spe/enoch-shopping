@@ -1074,6 +1074,10 @@
                             <p id="shipmentStatus" style="margin:6px 0;color:#667085;font-size:12px;">Shipment status pending.</p>
                             <p id="shipmentEta" style="margin:0;color:#667085;font-size:12px;"></p>
                             <p id="shipmentLastUpdate" style="margin:6px 0 0;color:#667085;font-size:12px;"></p>
+                            <button type="button" id="refreshShipmentButton" class="btn btn-outline" style="margin-top:12px;min-height:36px;" aria-controls="shipmentEventHistory">
+                                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Refresh delivery updates
+                            </button>
+                            <p id="shipmentRefreshStatus" class="modal-note" role="status" aria-live="polite" style="margin:6px 0 0;"></p>
                             <div style="margin-top:14px;padding-top:12px;border-top:1px solid #e7eaf2;">
                                 <strong style="display:block;font-size:12px;color:#172033;">Delivery event history</strong>
                                 <div id="shipmentEventHistory" aria-live="polite" style="margin-top:8px;">
@@ -1293,6 +1297,37 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     const orderId = getOrderId();
+
+    const refreshShipmentButton = document.getElementById("refreshShipmentButton");
+    if (refreshShipmentButton) {
+        refreshShipmentButton.addEventListener("click", async function () {
+            if (!orderId || typeof window.loadOrderDetail !== "function") {
+                setRefreshStatus("Delivery updates are not available right now.");
+                return;
+            }
+            refreshShipmentButton.disabled = true;
+            refreshShipmentButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Refreshing…';
+            setRefreshStatus("Checking the latest order and shipment record…");
+            try {
+                const latestOrder = await window.loadOrderDetail(orderId);
+                if (!latestOrder || String(latestOrder.id) !== String(orderId)) {
+                    throw new Error("The order response did not match this order.");
+                }
+                window.renderOrderDetail(latestOrder);
+                setRefreshStatus("Delivery information refreshed at " + formatDate(new Date().toISOString()) + ".");
+            } catch (error) {
+                setRefreshStatus(error.message || "Could not refresh delivery updates. Please try again.");
+            } finally {
+                refreshShipmentButton.disabled = false;
+                refreshShipmentButton.innerHTML = '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Refresh delivery updates';
+            }
+        });
+    }
+
+    function setRefreshStatus(message) {
+        const status = document.getElementById("shipmentRefreshStatus");
+        if (status) status.textContent = message;
+    }
 
     const retryOrderButton = document.getElementById("retryOrderButton");
     if (retryOrderButton) {
