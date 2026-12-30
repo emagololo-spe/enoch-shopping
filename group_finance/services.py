@@ -15,6 +15,10 @@ def approve_budget(budget_id, actor):
         raise ValidationError("Only draft budgets can be approved.")
     if budget.created_by_id == actor.pk:
         raise ValidationError("The budget creator cannot approve their own budget.")
+    if not budget.division.is_active:
+        raise ValidationError("A budget for an inactive division cannot be approved.")
+    if budget.category_id and not budget.category.is_active:
+        raise ValidationError("A budget with an inactive expense category cannot be approved.")
     budget.status = Budget.Status.APPROVED
     budget.approved_by = actor
     budget.approved_at = timezone.now()
