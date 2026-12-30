@@ -37,7 +37,7 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertContains(response, "ETG Products")
         self.assertContains(response, "/learn/")
         self.assertContains(response, "/digital-services/")
-        for action in ("Create Store", "Post Content", "Start Live", "Join Meeting", "Check Orders", "View Reports"):
+        for action in ("Create Store", "Create Campaign", "Start Live", "Join Meeting", "Check Orders", "View Reports"):
             self.assertContains(response, action)
         self.assertContains(response, 'aria-disabled="true"')
         self.assertNotContains(response, r"\n            <a class=")
