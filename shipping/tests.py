@@ -121,6 +121,22 @@ class ShipmentVerificationInputValidationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(ShipmentVerificationChallenge.objects.filter(shipment=self.shipment).exists())
 
+    def test_verification_confirmation_rejects_malformed_challenge_id(self):
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/verification/confirm/",
+            {"challenge_id": ["1"], "code": "123456", "qr_token": "opaque-token"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_verification_confirmation_rejects_non_ascii_otp_digits(self):
+        response = self.client.post(
+            f"/api/shipping/shipments/{self.shipment.pk}/verification/confirm/",
+            {"challenge_id": 1, "code": "１２３４５６", "qr_token": "opaque-token"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_verification_confirmation_rejects_non_text_credentials(self):
         response = self.client.post(
             f"/api/shipping/shipments/{self.shipment.pk}/verification/confirm/",
