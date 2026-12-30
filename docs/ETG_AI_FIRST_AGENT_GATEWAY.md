@@ -16,7 +16,7 @@ The ai_assistant.agent_gateway module exposes a deliberately small capability re
 - GET /ai/api/agent/capabilities/ — authenticated capability discovery.
 - POST /ai/api/agent/invoke/ — authenticated invocation of the allowlisted read-only catalogue search.
 
-The first gateway returns public product name, description, category, price, currency, seller display name and an in-stock boolean. The ETG Service Hub now exposes the limited AI Assistant workspace at `/ai/` without changing existing login arrangements. It does not expose customer records, seller-private records, contact details, exact inventory counts, payment credentials or internal finance information.
+The first gateway returns public product name, description, category, price, currency, seller display name and an in-stock boolean. Requests now receive an `X-ETG-Request-ID` correlation header and create a minimal audit record containing actor, action, outcome, HTTP status, result count and timestamp. Search text is not copied into the audit record. The audit model rejects normal application-level updates and deletes, and Django admin exposes it read-only; privileged database access or bulk SQL can still bypass model guards. The ETG Service Hub now exposes the limited AI Assistant workspace at `/ai/` without changing existing login arrangements. It does not expose customer records, seller-private records, contact details, exact inventory counts, payment credentials or internal finance information.
 
 ## Explicitly not enabled
 
@@ -39,7 +39,7 @@ The AI assistant's external provider still requires a separately configured HTTP
 
 ## Required next stages
 
-- Add per-user and per-capability rate limits, structured audit events and request correlation IDs.
+- Add shared-cache per-user and per-capability rate limits with concurrency-safe enforcement; the first audit/correlation foundation is now implemented.
 - Add service-level authorization checks and object-level ownership checks to every capability.
 - Add structured catalogue filters, pagination and product-detail links.
 - Add cart drafting as a non-purchasing action; customer must review and confirm all order details.
