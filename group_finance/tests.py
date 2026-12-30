@@ -192,6 +192,33 @@ class GroupFinanceAPITests(APITestCase):
         row = next(item for item in dashboard.data["division_balances"] if item["division_code"] == self.division.code)
         self.assertEqual(row["approved_budget"], "1000000.00")
 
+    def test_budget_cannot_be_approved_for_inactive_division_or_category(self):
+        self.client.force_authenticate(self.staff)
+        response = self.client.post("/api/admin/group-finance/budgets/", {
+            "division": self.division.pk,
+            "category": self.category.pk,
+            "period_start": "2027-01-01",
+            "period_end": "2027-01-31",
+            "amount": "500000.00",
+            "currency": "UGX",
+        }, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        budget_id = response.data["id"]
+        self.division.is_active = False
+        self.division.save(update_fields=["is_active"])
+        self.client.force_authenticate(self.reviewer)
+        denied = self.client.post(
+            f"/api/admin/group-finance/budgets/{budget_id}/approve/", {}, format="json"
+        )
+        self.assertEqual(denied.status_code, 400, denied.data)
+        from .models import Budget
+        budget = Budget.objects.get(pk=budget_id)
+        self.assertEqual(budget.status, Budget.Status.DRAFT)
+        self.assertIsNone(budget.approved_by_id)
+        self.assertFalse(FinanceAuditEvent.objects.filter(
+            entity_type="budget", object_id=budget_id
+        ).exists())
+
     def test_refund_queue_distinguishes_finance_approval_from_provider_confirmation(self):
         from orders.models import Order, OrderItem, RefundRequest
         from catalog.models import Category, Product
