@@ -1089,6 +1089,34 @@ def staff_seller_review_center(request):
 
 @login_required
 @staff_member_required
+def staff_seller_case_detail(request, seller_id):
+    """Private Group Owner case file with complete seller decision timeline."""
+    if not request.user.is_superuser:
+        raise PermissionDenied("Only the Group Owner can open a private seller case file.")
+
+    from sellers.models import SellerAppeal, SellerProfile, SellerVerificationEvent
+
+    seller = get_object_or_404(
+        SellerProfile.objects.select_related("user"), pk=seller_id
+    )
+    verification_events = SellerVerificationEvent.objects.filter(
+        seller=seller
+    ).select_related("actor").order_by("-created_at", "-pk")
+    appeals = SellerAppeal.objects.filter(
+        seller=seller
+    ).select_related("submitted_by", "reviewer").prefetch_related(
+        "events__actor"
+    ).order_by("-created_at", "-pk")
+    return render(request, "storefront/staff_seller_case_detail.html", {
+        "site_name": "Private seller case file",
+        "seller": seller,
+        "verification_events": verification_events,
+        "appeals": appeals,
+    })
+
+
+@login_required
+@staff_member_required
 def staff_product_moderation(request):
     """Review pending listings; Shopping viewers read and supervisors decide."""
     from users.access_control import has_division_access
