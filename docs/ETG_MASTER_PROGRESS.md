@@ -4542,3 +4542,14 @@ reconciliation and owner approval are complete.
 - This is future-readiness preparation, not a claim that ETG has a complete autonomous agent, voice assistant, generated-media platform or device operating system. Only the read-only public catalogue search capability is enabled.
 - Rate limiting, durable gateway audit/correlation, external agent protocol interoperability, provider integration and broader product capabilities remain future engineering and release gates.
 - Latest branch CI remains pending; do not mark this stage fully verified until the exact latest commit's workflows pass.
+
+
+## ETG Agent Gateway audit foundation — 2026-12-30
+
+- Added AgentGatewayAuditEvent and migration ai_assistant.0003_agentgatewayauditevent.
+- Gateway discovery and invocation responses now carry X-ETG-Request-ID correlation headers.
+- Minimal audit metadata records actor, action category, success/rejected outcome, HTTP status, result count and timestamp. Search text and raw request bodies are deliberately excluded.
+- Gateway audit events are read-only in Django admin and reject ordinary model-level updates/deletes. This is application-level protection, not cryptographic or database-owner-proof immutability.
+- Added tests for audit creation, correlation IDs, rejected action evidence, result counts and model-level append-only behaviour.
+- No production migration has been run. The new migration must be reviewed and applied only in an isolated development database until the established production backup/rehearsal and approval gates are satisfied.
+- Shared-cache rate limiting, concurrency-safe abuse controls, external protocol interoperability and provider integration remain future work.
