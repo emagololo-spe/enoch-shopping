@@ -1318,9 +1318,9 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         raw_note = request.data.get("inspection_note", "")
         if not isinstance(raw_note, str):
             return Response({"detail": "inspection_note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
-        note = raw_note.strip()
-        if any(ord(char) < 32 and ord(char) != 9 for char in note) or any(ord(char) == 127 for char in note):
+        if any(ord(char) < 32 and ord(char) != 9 for char in raw_note) or any(ord(char) == 127 for char in raw_note):
             return Response({"detail": "inspection_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
+        note = raw_note.strip()
         if return_request.status != ReturnRequest.Status.COLLECTED:
             return Response({"detail": "Only collected returns can be received and inspected."}, status=status.HTTP_409_CONFLICT)
         if len(note) < 5 or len(note) > 3000:
@@ -1363,6 +1363,8 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         raw_decision = request.data.get("decision", "")
         if not isinstance(raw_decision, str):
             return Response({"detail": "decision must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        if any(ord(char) < 32 and ord(char) != 9 for char in raw_decision) or any(ord(char) == 127 for char in raw_decision):
+            return Response({"detail": "decision cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         decision = raw_decision.strip().lower()
         quantity = request.data.get("quantity")
         condition_notes = request.data.get("condition_notes")
@@ -1645,10 +1647,10 @@ class DeliveryPartnerApplicationReviewView(APIView):
         raw_note = request.data.get("note", "")
         if not isinstance(raw_decision, str) or not isinstance(raw_note, str):
             return Response({"detail": "decision and note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        if any(ord(char) < 32 and ord(char) != 9 for value in (raw_decision, raw_note) for char in value) or any(ord(char) == 127 for value in (raw_decision, raw_note) for char in value):
+            return Response({"detail": "decision and note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         decision = raw_decision.strip().lower()
         note = raw_note.strip()
-        if any(ord(char) < 32 and ord(char) != 9 for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
-            return Response({"detail": "decision and note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if len(note) > 1000:
             return Response({"detail": "note cannot exceed 1000 characters."}, status=status.HTTP_400_BAD_REQUEST)
         if decision not in {"approve", "reject"}:
