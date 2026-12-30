@@ -71,6 +71,27 @@ def assign_seller_case_review(actor, seller_id, reviewer_id, note=""):
             seller=seller, actor=actor, reviewer=reviewer,
             event_type=event_type, note=event_note,
         )
+        from notifications.services import create_notification
+        if review.reviewer_id == reviewer.pk and event_type == SellerCaseReviewEvent.EventType.REASSIGNED:
+            # Reassignment to the same reviewer is a fresh review cycle; the recipient still needs notice.
+            pass
+        create_notification(
+            reviewer,
+            "Seller investigation assigned",
+            f"The Group Owner assigned seller case #{seller.pk} ({seller.store_name}) to you. Review it in your ETG assigned investigations workspace.",
+            notification_type="account",
+            related_id=seller.pk,
+            related_type="seller_case_review",
+        )
+        if event_type == SellerCaseReviewEvent.EventType.REASSIGNED and previous_reviewer.pk != reviewer.pk:
+            create_notification(
+                previous_reviewer,
+                "Seller investigation reassigned",
+                f"Seller case #{seller.pk} ({seller.store_name}) has been reassigned. It is no longer in your active investigation queue.",
+                notification_type="account",
+                related_id=seller.pk,
+                related_type="seller_case_review",
+            )
         return review
 
 
