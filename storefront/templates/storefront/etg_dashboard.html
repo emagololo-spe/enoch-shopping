@@ -111,6 +111,7 @@
         <div><div class="eyebrow">Partner · Invest · Innovate · Grow</div><h1>Welcome to ETG Global Workspace</h1><p>One connected platform for business, technology, innovation and opportunity.</p></div>
         <div class="date-chip" title="Application business timezone"><i class="fa-regular fa-calendar"></i> Uganda · {{ dashboard_local_time|date:"D, d M Y · H:i" }}</div>
       </section>
+      {% if request.user.is_staff %}
       <section class="stats" aria-label="ETG performance indicators">
         <article class="stat">
           <div class="stat-head"><span>Total paid sales</span><span class="stat-icon"><i class="fa-solid fa-chart-line"></i></span></div>
@@ -155,6 +156,7 @@
           {% endif %}
         </article>
       </section>
+      {% endif %}
       <section class="banner">
         <div><div class="banner-tag">ELEVATE TECHNOLOGIES GROUP</div><h2>A Global Digital Ecosystem</h2><p>Building Technology. Connecting Africa. Empowering the World. Explore connected ETG products and independent service workspaces.</p></div>
         <a class="banner-link" href="/services/">Explore all ETG services <i class="fa-solid fa-arrow-right"></i></a>
@@ -167,6 +169,7 @@
         <a class="shortcut shortcut-purple" href="{% if request.user.is_authenticated %}/support/{% else %}/login/{% endif %}"><span class="shortcut-icon"><i class="fa-solid fa-headset"></i></span><strong>Customer Care</strong><small>Help, support and customer protection</small><span>Get support →</span></a>
         <a class="shortcut shortcut-cyan" href="/integrations/"><span class="shortcut-icon"><i class="fa-solid fa-globe"></i></span><strong>Global Connect</strong><small>Connect platforms and partners</small><span>Open hub →</span></a>
       </section>
+      {% if request.user.is_staff %}
       <section class="group-overview" aria-label="ETG group overview">
         <article class="panel">
           <div class="panel-title"><div><h3><i class="fa-solid fa-chart-column" style="color:var(--blue);margin-right:7px"></i>ETG Group Overview</h3><small>Live database totals, not illustrative figures</small></div><a class="section-link" href="/business-os/">View details →</a></div>
@@ -188,6 +191,7 @@
           <p class="overview-note">Figures are not converted between currencies and are not the same as available cash, seller balances or ETG profit.</p>
         </article>
       </section>
+      {% endif %}
       {% if request.user.is_staff %}
       <section aria-label="ETG management command centre">
         <div class="command-kicker">ETG Group Management</div>
