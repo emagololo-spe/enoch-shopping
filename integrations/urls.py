@@ -3,6 +3,7 @@ from . import views
 
 app_name = "integrations"
 urlpatterns = [
+    path("broadcast/", views.broadcast_directory, name="broadcast_directory"),
     path("", views.directory, name="directory"),
     path("partners/", views.partner_network, name="partner_network"),
     path("business-os/partnership-enquiries/", views.partnership_enquiries, name="partnership_enquiries"),
