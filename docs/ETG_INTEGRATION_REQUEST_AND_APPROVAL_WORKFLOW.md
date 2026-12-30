@@ -1,0 +1,86 @@
+# ETG Integration Request and Approval Workflow
+
+**Status: governance design; no new integration is enabled by an approval record.**
+
+## Purpose
+
+Provide a controlled path for product teams to request product-to-product, AI-agent, social, messaging, commerce, logistics and payment integrations without bypassing the owning product's authorization or ETG's security controls.
+
+## Roles and authority
+
+- **Product owner:** may prepare and submit a request only for a product with a current Group Owner appointment. The owner is accountable for the product's data and API contract.
+- **Technical/security reviewer:** assesses architecture, data classification, authentication, authorization, threat model, rate limits, audit, failure behavior and test evidence within delegated scope.
+- **Finance/compliance reviewer:** reviews integrations involving money, payroll, lending, customer identity, regulated activity or financial records.
+- **Group Owner:** retains final ETG approval, rejection and revocation authority. No reviewer or product owner can approve their own request.
+- **System:** enforces permissions and state transitions server-side. A submitted form or client-supplied role is never proof of authority.
+
+## Request information
+
+Every request should capture:
+1. Owning product and appointed product owner.
+2. Capability name, business purpose and intended users.
+3. Provider/system identity and official documentation reference.
+4. Data classification and exact fields exchanged.
+5. Requested scopes and read/write actions.
+6. Authentication and credential storage design.
+7. Product-side authorization and object-ownership checks.
+8. Idempotency, replay protection, concurrency and transaction behavior.
+9. Audit fields, retention period and privacy/consent basis.
+10. Rate limits, timeouts, retry rules and unknown-outcome handling.
+11. Threat model, test evidence, sandbox results and rollback plan.
+12. Whether the integration could affect money, identity, staff access or customer rights.
+
+Do not store provider passwords, API secrets, private keys, OTPs or full payout destinations in the request. Store only secret-manager reference names where necessary. Documentation URLs are references only; the system must never fetch or execute arbitrary user-supplied URLs.
+
+## State machine
+
+- **Draft:** editable by its creator.
+- **Submitted:** locked for initial triage.
+- **In review:** assigned reviewers assess evidence.
+- **Changes requested:** returned to the product owner with recorded reasons.
+- **Recommended:** required reviewers have completed their assessments; this is not permission to activate.
+- **Approved:** Group Owner has approved the proposal subject to explicit conditions.
+- **Rejected:** Group Owner has rejected the proposal.
+- **Withdrawn:** creator or Group Owner withdraws it before activation.
+- **Revoked:** Group Owner disables a previously approved integration after an incident, policy change or loss of assurance.
+
+All transitions must be validated in a transaction. Every transition appends an audit event with actor, prior state, new state, reason, request ID and timestamp. Existing events must not be edited or deleted through application interfaces.
+
+## Separation of duties
+
+- Request creator cannot perform the final review or approve the same request.
+- A reviewer cannot approve their own request.
+- Group Owner final approval is mandatory, including for low-risk integrations.
+- Finance and compliance review is mandatory when the integration handles payments, payouts, payroll, lending, financial records or regulated identity data.
+- Security review is mandatory for external providers, inbound webhooks, AI tools, write scopes and sensitive data.
+- Changes to scope, data fields, provider, endpoint contract or credential model require a new review or a formal re-approval.
+
+## Approval is not activation
+
+Approval records governance intent only. It must not:
+- add a capability to `REGISTERED_CAPABILITIES`;
+- enable a provider connection;
+- issue or expose credentials;
+- allow a new endpoint or webhook;
+- perform external requests;
+- initiate payments, payouts, refunds, payroll or purchases.
+
+Activation is a separate release step requiring product-owner sign-off, security evidence, contract tests, sandbox verification, feature-flag configuration, monitoring and rollback readiness. The allowlist remains code-controlled and must be changed through reviewed code and CI.
+
+## Release acceptance checklist
+
+- [ ] Product owner appointment is active.
+- [ ] API contract and data map are versioned.
+- [ ] Product-side authentication and object-level authorization are tested.
+- [ ] Least-privilege scopes are documented.
+- [ ] Threat model and privacy/consent review are complete.
+- [ ] Idempotency, replay, concurrency and unknown-outcome tests pass.
+- [ ] Audit and retention behavior are verified.
+- [ ] Sandbox tests pass using non-production credentials.
+- [ ] Failure, timeout, rollback and incident response are documented.
+- [ ] Group Owner approval and conditions are recorded.
+- [ ] Separate code review and CI pass before capability activation.
+
+## Current boundary
+
+The current callable registry still contains only the read-only public Enock Shopping catalogue search. No payment, payout, payroll, refund, staff administration or external social/messaging integration is enabled by this document. No production migration, deployment or provider activation is authorized.
