@@ -1117,7 +1117,8 @@ async function doLogout() {
 async function loadOrdersPage() {
   const container = $("pageContent");
   if (!container) return;
-  container.innerHTML = '<p class="loading">Loading your orders…</p>';
+  container.setAttribute("aria-busy", "true");
+  container.innerHTML = '<p class="loading" role="status">Loading your orders…</p>';
 
   try {
     const data = await api(CONFIG.ordersUrl);
@@ -1153,7 +1154,9 @@ async function loadOrdersPage() {
           <a class="primary" href="/orders/${id}/">View order and delivery progress</a>
         </article>`;
     }).join("");
+    container.setAttribute("aria-busy", "false");
   } catch (error) {
+    container.setAttribute("aria-busy", "false");
     container.innerHTML = `
       <div class="empty-state">
         <h2>We couldn't load your orders</h2>
