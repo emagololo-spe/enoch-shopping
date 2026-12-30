@@ -755,6 +755,28 @@ class GroupFinanceGeneralLedgerTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_journal_model_rejects_non_ascii_currency_and_control_characters(self):
+        from django.core.exceptions import ValidationError
+        from .models import JournalEntry
+        invalid_values = (
+            {"currency": "UGÜ"},
+            {"reference": "ETG\nJOURNAL"},
+            {"description": "Service receipt\x7f"},
+            {"description": "   "},
+        )
+        for index, changes in enumerate(invalid_values):
+            with self.subTest(changes=changes):
+                payload = {
+                    "reference": f"ETG-INVALID-JOURNAL-{index}",
+                    "entry_date": "2026-12-25",
+                    "description": "Valid journal description",
+                    "currency": "UGX",
+                    "created_by": self.staff,
+                    **changes,
+                }
+                with self.assertRaises(ValidationError):
+                    JournalEntry.objects.create(**payload)
+
     def test_account_normal_balance_must_match_account_type(self):
         self.client.force_authenticate(self.staff)
         response = self.client.post("/api/admin/group-finance/ledger/accounts/", {
