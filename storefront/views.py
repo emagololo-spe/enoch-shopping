@@ -13,7 +13,7 @@ import uuid
 from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Sum, Q, Prefetch
+from django.db.models import Count, Sum, Q, Prefetch, Max
 from django.shortcuts import get_object_or_404, redirect, render
 import csv
 from django.http import FileResponse, HttpResponse
