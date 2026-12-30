@@ -89,6 +89,12 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertFalse(response.context["can_view_group_financials"])
         self.assertNotContains(response, "Total paid sales")
         self.assertNotContains(response, "Confirmed Sales Revenue")
+        self.assertIsNone(response.context["finance_metrics"])
+        self.assertFalse(response.context["can_view_logistics"])
+        self.assertFalse(response.context["can_view_advertising"])
+        self.assertNotContains(response, "ETG Financial Control")
+        self.assertNotContains(response, "Refund &amp; Payout Queues")
+        self.assertNotContains(response, "Logistics Operations")
         self.assertContains(response, "ETG Group Overview")
 
     def test_public_dashboard_hides_internal_group_financial_kpis(self):
