@@ -71,9 +71,11 @@ An advisory is not proof that ETG is affected. Match each alert to the actual pa
 ## Current implementation status
 
 - This repository now has a dedicated GitHub Actions security workflow for Python dependency auditing and CodeQL source analysis.
+- Authentication endpoints now apply endpoint-specific throttles: anonymous login attempts are limited to 5 per minute per client IP; authenticated OTP requests are limited to 3 per hour per account; OTP confirmation attempts are limited to 10 per hour per account. Automated tests cover the login lockout response.
 - The existing Django CI workflow remains separate.
 - The security workflow does not deploy, access production data or transfer money.
 - Workflow results must be reviewed after GitHub executes them; adding a workflow is not evidence that a scan passed.
+- Throttles use Django REST Framework's cache backend. Before operating multiple web workers/instances, configure and verify a shared Redis/Valkey cache; per-process local memory does not provide a fleet-wide limit. Proxy/IP forwarding must also be configured so client IPs cannot be spoofed.
 - No always-on threat-intelligence feed, SOC, 24/7 monitoring, MFA/WebAuthn rollout, provider-signed webhook verification or independent penetration test is claimed by this document.
 
 ## Release checklist
