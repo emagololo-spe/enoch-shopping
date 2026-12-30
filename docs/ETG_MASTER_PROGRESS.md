@@ -4788,3 +4788,5 @@ reconciliation and owner approval are complete.
 - No production migration, deployment, provider activation or money movement was performed. Exact-head CI and migration checks must pass before this work is considered verified.
 
 - Follow-up audit hardening: each submitted investigation report now snapshots its full findings and recommendation into an append-only event record, so a later reassignment does not erase the earlier investigation report. Migration sellers.0012_seller_case_review_snapshots adds these snapshots; the Group Owner case file displays the retained history. Investigator eligibility requires an explicit Shopping supervisor/owner division group rather than relying on broad global-admin inheritance.
+
+- Seller case notification follow-up: assignment/reassignment now creates an in-app notification for the investigator; report submission notifies the Group Owner. Notifications contain no appeal narrative, evidence reference or sensitive investigation content. Added tests for notification creation and invalid seller-case assignment. External email/SMS/push delivery remains unconfigured.
