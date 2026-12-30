@@ -9,6 +9,7 @@ from .models import (
     SellerAppeal, SellerAppealEvent, SellerProfile, SellerPayout,
     SellerPayoutEvent, SellerVerificationEvent,
     SellerCaseReview, SellerCaseReviewEvent,
+    SellerCaseEvidence, SellerCaseEvidenceEvent, SellerCaseEvidenceAccessEvent,
 )
 
 
@@ -377,6 +378,72 @@ class SellerCaseReviewEventAdmin(admin.ModelAdmin):
     list_filter = ("event_type", "created_at")
     search_fields = ("seller__store_name", "actor__username", "reviewer__username", "note", "findings_snapshot")
     readonly_fields = tuple(field.name for field in SellerCaseReviewEvent._meta.fields)
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+
+@admin.register(SellerCaseEvidence)
+class SellerCaseEvidenceAdmin(admin.ModelAdmin):
+    list_display = ("seller", "appeal", "evidence_type", "asset", "uploaded_by", "created_at")
+    list_filter = ("evidence_type", "created_at")
+    search_fields = ("seller__store_name", "uploaded_by__username", "description")
+    readonly_fields = tuple(field.name for field in SellerCaseEvidence._meta.fields)
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SellerCaseEvidenceEvent)
+class SellerCaseEvidenceEventAdmin(admin.ModelAdmin):
+    list_display = ("evidence", "actor", "action", "created_at")
+    readonly_fields = tuple(field.name for field in SellerCaseEvidenceEvent._meta.fields)
+
+    def has_module_permission(self, request):
+        return bool(request.user.is_superuser)
+
+    def has_view_permission(self, request, obj=None):
+        return bool(request.user.is_superuser)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SellerCaseEvidenceAccessEvent)
+class SellerCaseEvidenceAccessEventAdmin(admin.ModelAdmin):
+    list_display = ("evidence", "actor", "created_at")
+    readonly_fields = tuple(field.name for field in SellerCaseEvidenceAccessEvent._meta.fields)
 
     def has_module_permission(self, request):
         return bool(request.user.is_superuser)
