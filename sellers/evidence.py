@@ -8,7 +8,7 @@ from integrations.general_media_storage import (
 from integrations.models import GeneralMediaAsset
 
 from .case_reviews import has_explicit_shopping_supervisor_scope
-from .models import SellerCaseEvidence, SellerCaseEvidenceAccessEvent
+from .models import SellerCaseEvidence, SellerCaseEvidenceAccessEvent, SellerCaseReview
 
 
 class SellerCaseEvidenceError(Exception):
@@ -28,7 +28,7 @@ def open_seller_case_evidence(evidence_id, *, actor, client=None):
 
     is_seller = evidence.seller.user_id == actor.pk
     is_owner = bool(actor.is_staff and actor.is_superuser)
-    review = getattr(evidence.seller, "case_review", None)
+    review = SellerCaseReview.objects.filter(seller_id=evidence.seller_id).only("reviewer_id").first()
     is_assigned_reviewer = bool(
         actor.is_staff
         and review
