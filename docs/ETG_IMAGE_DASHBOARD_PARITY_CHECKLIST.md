@@ -680,3 +680,14 @@ This checklist describes the target product, not a claim that every pictured cap
 - [x] Dashboard regression tests cover authorised visibility and unscoped-staff denial.
 - [ ] CI verification on the latest branch head remains pending; the metrics are not marked release-verified until the full test and security workflows complete.
 - [ ] SLA automation, alert delivery, staffing capacity analytics and cross-division case routing remain outstanding.
+
+
+## ETG dashboard — division-scoped operational summaries (2026-12-30)
+
+- [x] Finance dashboard cards show aggregate pending refunds, disbursements awaiting approval and unresolved provider outcomes only to Finance viewers/supervisors and the Group Owner.
+- [x] Logistics dashboard cards show active shipment and distinct delivery-exception counts only to Logistics viewers/supervisors and the Group Owner.
+- [x] Finance control, refund/payout queue and ledger navigation is hidden from staff without Finance division access.
+- [x] Staff fulfilment navigation is hidden from staff without Logistics division access; their ordinary customer tracking route remains available.
+- [x] Marketing & Growth command-centre shortcut is restricted to Advertising division staff; public advertiser access remains separate.
+- [x] Regression tests cover scoped Finance/Logistics metrics and unscoped staff visibility.
+- [ ] Full CI and CodeQL validation on the latest branch head remain pending.
