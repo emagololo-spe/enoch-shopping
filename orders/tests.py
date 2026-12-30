@@ -574,6 +574,7 @@ class CustomerRefundRequestTests(APITestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], "approved")
+        self.assertEqual(response.data["reviewed_by"], self.finance_reviewer.pk)
         self.assertEqual(response.data["dispute"]["status"], "customer_upheld")
         self.assertEqual(response.data["dispute"]["resolved_by_username"], "refund-finance-independent")
         self.assertEqual(response.data["dispute"]["events"][-1]["action"], "independent_finance_resolution")
