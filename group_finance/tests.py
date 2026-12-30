@@ -599,6 +599,22 @@ class GroupFinanceAssetLifecycleTests(APITestCase):
             entity_type="asset_event", object_id=created.data["id"], action="approved"
         ).count(), 1)
 
+    def test_asset_event_cannot_be_reviewed_twice_or_create_duplicate_audit(self):
+        created = self.create_event()
+        self.client.force_authenticate(self.reviewer)
+        url = f"/api/admin/group-finance/asset-events/{created.data['id']}/review/"
+        first = self.client.post(url, {"decision": "approve"}, format="json")
+        self.assertEqual(first.status_code, 200, first.data)
+        second = self.client.post(url, {"decision": "reject", "review_note": "Late change."}, format="json")
+        self.assertEqual(second.status_code, 400, second.data)
+        from .models import AssetEvent
+        event = AssetEvent.objects.get(pk=created.data["id"])
+        self.assertEqual(event.status, AssetEvent.Status.APPROVED)
+        self.assertEqual(event.reviewed_by_id, self.reviewer.pk)
+        self.assertEqual(FinanceAuditEvent.objects.filter(
+            entity_type="asset_event", object_id=event.pk
+        ).count(), 1)
+
     def test_asset_event_rejection_requires_reason_and_transfer_fields(self):
         missing_transfer = self.create_event(new_location="")
         self.assertEqual(missing_transfer.status_code, 400)
