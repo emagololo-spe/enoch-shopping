@@ -1099,7 +1099,7 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         if not isinstance(address, str) or not isinstance(status_note, str):
             return Response({"detail": "Address and status note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
         if len(address) > 500 or len(status_note) > 255 or any(
-            ord(char) < 32 and char not in "\\t" or ord(char) == 127
+            ord(char) < 32 and ord(char) != 9 or ord(char) == 127
             for value in (address, status_note) for char in value
         ):
             return Response({"detail": "Address or status note contains invalid characters or exceeds its length limit."}, status=status.HTTP_400_BAD_REQUEST)
@@ -1223,7 +1223,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
             return Response({"detail": "decision and staff_note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
         decision = raw_decision.strip().lower()
         note = raw_note.strip()
-        if any(ord(char) < 32 and char not in "\\t" for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
+        if any(ord(char) < 32 and ord(char) != 9 for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
             return Response({"detail": "decision and staff_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if return_request.status != ReturnRequest.Status.REQUESTED:
             return Response({"detail": "Only requested returns can be reviewed."}, status=status.HTTP_409_CONFLICT)
@@ -1263,7 +1263,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         if not isinstance(raw_note, str):
             return Response({"detail": "staff_note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
         note = raw_note.strip()
-        if any(ord(char) < 32 and char not in "\\t" for char in note) or any(ord(char) == 127 for char in note):
+        if any(ord(char) < 32 and ord(char) != 9 for char in note) or any(ord(char) == 127 for char in note):
             return Response({"detail": "staff_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if return_request.status != ReturnRequest.Status.APPROVED:
             return Response({"detail": "Only approved returns can be marked collected."}, status=status.HTTP_409_CONFLICT)
@@ -1298,7 +1298,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         if not isinstance(raw_note, str):
             return Response({"detail": "inspection_note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
         note = raw_note.strip()
-        if any(ord(char) < 32 and char not in "\\t" for char in note) or any(ord(char) == 127 for char in note):
+        if any(ord(char) < 32 and ord(char) != 9 for char in note) or any(ord(char) == 127 for char in note):
             return Response({"detail": "inspection_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if return_request.status != ReturnRequest.Status.COLLECTED:
             return Response({"detail": "Only collected returns can be received and inspected."}, status=status.HTTP_409_CONFLICT)
@@ -1355,7 +1355,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         if not isinstance(review_note, str) or not 5 <= len(review_note.strip()) <= 500:
             return Response({"detail": "review_note must contain 5 to 500 characters of plain text."}, status=status.HTTP_400_BAD_REQUEST)
         for value in (condition_notes, review_note):
-            if any(ord(char) < 32 and char not in "\\t" for char in value) or any(ord(char) == 127 for char in value):
+            if any(ord(char) < 32 and ord(char) != 9 for char in value) or any(ord(char) == 127 for char in value):
                 return Response({"detail": "condition_notes and review_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             key = uuid.UUID(request.headers.get("Idempotency-Key", ""))
@@ -1624,7 +1624,7 @@ class DeliveryPartnerApplicationReviewView(APIView):
             return Response({"detail": "decision and note must be plain text."}, status=status.HTTP_400_BAD_REQUEST)
         decision = raw_decision.strip().lower()
         note = raw_note.strip()
-        if any(ord(char) < 32 and char not in "\\t" for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
+        if any(ord(char) < 32 and ord(char) != 9 for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
             return Response({"detail": "decision and note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         if len(note) > 1000:
             return Response({"detail": "note cannot exceed 1000 characters."}, status=status.HTTP_400_BAD_REQUEST)
@@ -1752,7 +1752,7 @@ class ManualDeliveryAssessmentReviewView(APIView):
         note = raw_note.strip()
         if len(note) > 1000:
             return Response({"detail": "note cannot exceed 1000 characters."}, status=400)
-        if any(ord(char) < 32 and char not in "\\t" for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
+        if any(ord(char) < 32 and ord(char) != 9 for value in (decision, note) for char in value) or any(ord(char) == 127 for value in (decision, note) for char in value):
             return Response({"detail": "decision and note cannot contain control characters."}, status=400)
         if decision not in {"approve", "reject"}:
             return Response({"detail": "decision must be approve or reject."}, status=400)
