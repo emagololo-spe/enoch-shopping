@@ -5247,3 +5247,15 @@ Marketplace product cards and the product-detail modal now display the catalogue
 - Added tests for threshold update/readback, invalid thresholds, notification behavior using a configured threshold, and the approval-history display after a supervisor decision.
 - Threshold settings are seller-managed alert preferences only; they do not change stock or authorise an adjustment. The exceptional-adjustment threshold of 50 units remains a separate fixed policy pending governance review.
 - Browser QA, latest branch-head CI, PostgreSQL concurrency validation and review of all migration dependencies remain required. No production migration or deployment was performed.
+
+
+## Seller and supervisor inventory snapshot reports — 2026-12-30
+
+- Added CSV inventory snapshot exports for verified sellers and Shopping supervisors.
+- Seller export is restricted to the authenticated verified seller's own products. Group-wide export is restricted to the Shopping supervisor division; generic ETG staff and ordinary sellers cannot use it.
+- Reports include product ID/name/SKU, seller, product status, system-recorded available stock, configured low-stock threshold, low-stock indicator, count of pending adjustment requests and latest recorded stock-movement timestamp.
+- CSV text fields beginning with spreadsheet formula/control prefixes are escaped to reduce CSV formula-injection risk.
+- Report labels explicitly say system-recorded available stock. This is not a physical stocktake or full stock reconciliation: checkout reservations reduce sellable stock, and the stock movement ledger does not yet record every checkout/reservation lifecycle event. Do not treat this export as an accounting inventory valuation or physical on-hand report.
+- Added tests for seller product isolation and supervisor-only group export. Browser download and cross-browser QA remain pending.
+- Latest CI must be checked against the final branch head; earlier workflows were failing the migration consistency check due to a catalog index-name state mismatch. The model and migration index names have been aligned, but a successful exact-head run is required before validation.
+- No production migration, deployment, stock write or payment action was performed by the report export.
