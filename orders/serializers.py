@@ -64,7 +64,6 @@ class OrderSerializer(serializers.ModelSerializer):
             "status_display": shipment.get_status_display(),
             "estimated_delivery": shipment.estimated_delivery,
             "actual_delivery_date": shipment.actual_delivery_date,
-            "last_event_title": latest_event.title if latest_event else "",
             "last_event_at": latest_event.timestamp if latest_event else None,
             "events": [
                 {
