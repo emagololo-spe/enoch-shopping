@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 
 from sellers.case_reviews import assign_seller_case_review, submit_seller_case_findings
+from notifications.models import Notification
 from sellers.models import SellerCaseReview, SellerCaseReviewEvent, SellerProfile
 from users.access_control import division_group_name
 
@@ -57,6 +58,23 @@ class SellerCaseReviewServiceTests(TestCase):
     def test_non_owner_cannot_assign_case(self):
         with self.assertRaises(PermissionDenied):
             assign_seller_case_review(self.reviewer, self.seller.pk, self.other_reviewer.pk)
+
+    def test_assignment_notifies_investigator(self):
+        assign_seller_case_review(self.owner, self.seller.pk, self.reviewer.pk)
+        notification = Notification.objects.get(user=self.reviewer, kind="seller_case_review")
+        self.assertIn("assigned", notification.title.lower())
+
+    def test_submission_notifies_group_owner(self):
+        assign_seller_case_review(self.owner, self.seller.pk, self.reviewer.pk)
+        submit_seller_case_findings(
+            self.reviewer, self.seller.pk, "Reviewed the supplied information.", "reassess"
+        )
+        notification = Notification.objects.get(user=self.owner, kind="seller_case_review")
+        self.assertIn("submitted", notification.title.lower())
+
+    def test_assignment_for_unknown_seller_returns_validation_error(self):
+        with self.assertRaises(ValidationError):
+            assign_seller_case_review(self.owner, 999999, self.reviewer.pk)
 
     def test_reviewer_requires_explicit_shopping_supervisor_scope(self):
         with self.assertRaises(PermissionDenied):
