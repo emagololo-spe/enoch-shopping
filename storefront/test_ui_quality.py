@@ -27,15 +27,15 @@ class StorefrontTemplateQualityTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, "```")
 
-    def test_checkout_is_truthfully_disabled_until_order_creation_exists(self):
+    def test_checkout_exposes_cash_on_delivery_and_keeps_online_payments_gated(self):
         response = self.client.get(reverse("storefront:checkout"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="placeOrderButton"')
-        self.assertContains(response, "Checkout is not available yet")
-        self.assertContains(response, "Orders cannot be placed")
-        self.assertContains(response, "disabled")
-        self.assertNotContains(response, "window.location.href =")
+        self.assertContains(response, 'value="cash_on_delivery"')
+        self.assertContains(response, "/api/orders/checkout/")
+        self.assertContains(response, "Only Cash on Delivery is currently available")
+        self.assertContains(response, "sandbox and security checks")
         self.assertNotContains(response, "Continue to Payment")
 
     def test_account_page_does_not_link_profile_management_to_itself(self):
