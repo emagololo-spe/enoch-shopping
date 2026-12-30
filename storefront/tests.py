@@ -1,5 +1,12 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+
+
+def grant_division_access(user, division, role="viewer"):
+    from django.contrib.auth.models import Group
+    from users.access_control import division_group_name
+    group, _created = Group.objects.get_or_create(name=division_group_name(division, role))
+    user.groups.add(group)
 from django.urls import reverse
 
 
@@ -456,6 +463,7 @@ class StaffFulfilmentCenterTests(TestCase):
             username="fulfilment-centre-staff", email="fulfilment-centre-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_division_access(staff, "logistics", "viewer")
         self.client.force_login(staff)
         response = self.client.get("/business-os/fulfilment/")
         self.assertEqual(response.status_code, 200)
@@ -480,6 +488,7 @@ class StaffReturnsRefundsCenterTests(TestCase):
             username="returns-refunds-staff", email="returns-refunds-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_division_access(staff, "shopping", "supervisor")
         self.client.force_login(staff)
         response = self.client.get("/business-os/returns-refunds/")
         self.assertEqual(response.status_code, 200)
@@ -506,6 +515,7 @@ class StaffFinanceReconciliationCenterTests(TestCase):
             username="finance-reconciliation-staff", email="finance-reconciliation-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_division_access(staff, "finance", "supervisor")
         self.client.force_login(staff)
         response = self.client.get("/business-os/finance-reconciliation/")
         self.assertEqual(response.status_code, 200)
