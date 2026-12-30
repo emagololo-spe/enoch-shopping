@@ -13,7 +13,12 @@ class CatalogWritePermission(BasePermission):
             return False
         if user.is_staff:
             return has_division_access(user, "shopping", "staff")
-        return hasattr(user, "seller_profile")
+        try:
+            from sellers.models import SellerProfile
+            seller = user.seller_profile
+        except (AttributeError, SellerProfile.DoesNotExist):
+            return False
+        return seller.status == SellerProfile.Status.VERIFIED
 
     def has_object_permission(self, request, view, obj):
         if request.method in SAFE_METHODS:
