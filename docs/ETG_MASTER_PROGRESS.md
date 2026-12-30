@@ -4532,3 +4532,13 @@ reconciliation and owner approval are complete.
 - Existing login arrangements and product-specific permission boundaries are preserved. The gateway is a starting point, not a complete multi-product AI agent.
 - CI baseline warning: GitHub Actions for prior commit 1e1ea284930b92ea1f4b0900de91dc8bdd2fe032 failed. The run executed 1,003 tests and reported 25 failures and 2 errors, mainly because older Shipping/Business OS fixtures still assume generic is_staff access after division-scoped permissions were tightened. These failures must be repaired without weakening the new access controls. The new gateway commit must not be treated as CI-verified until its own workflows pass.
 - No production deployment, production migration, provider activation or real-money operation was performed.
+
+
+## AI-first readiness continuation — 2026-12-30
+
+- The ETG Service Hub now links to the existing authenticated AI Assistant workspace at /ai/ and accurately labels it as a limited foundation. Existing authentication and product workspaces remain unchanged.
+- Agent invocation now rejects request bodies over 4 KB, malformed/non-object JSON, extra fields and non-text search queries before capability execution.
+- Added regression tests for the strict request boundaries and for the AI Assistant service-hub link.
+- This is future-readiness preparation, not a claim that ETG has a complete autonomous agent, voice assistant, generated-media platform or device operating system. Only the read-only public catalogue search capability is enabled.
+- Rate limiting, durable gateway audit/correlation, external agent protocol interoperability, provider integration and broader product capabilities remain future engineering and release gates.
+- Latest branch CI remains pending; do not mark this stage fully verified until the exact latest commit's workflows pass.
