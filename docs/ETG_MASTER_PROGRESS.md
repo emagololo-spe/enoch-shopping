@@ -4735,5 +4735,7 @@ reconciliation and owner approval are complete.
 - API and page tests assert notification creation and seller-only visibility.
 - Notifications are in-app only. Email/SMS/push delivery is not claimed and still requires provider configuration, consent, delivery retries and operational monitoring.
 - Notification creation occurs within the same transaction as the seller status/appeal decision so a decision is not committed without its corresponding in-app notice.
+
+- Appeal reinstatement now requires a fresh four-part verification checklist and a new evidence reference; it creates a corresponding SellerVerificationEvent so the seller's verified status is never restored without a matching verification audit record. The API test covers this requirement.
 - No provider credentials, external messages, production migrations or deployments were used.
 
