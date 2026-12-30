@@ -760,6 +760,154 @@ class ReturnCollectionInspectionWorkflowTests(APITestCase):
         self.assertEqual(return_request.status, self.ReturnRequest.Status.REJECTED)
 
 
+class ReturnStockDispositionTests(APITestCase):
+    def setUp(self):
+        import uuid
+        from decimal import Decimal
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem
+        from shipping.models import ReturnRequest
+
+        User = get_user_model()
+        self.customer = User.objects.create_user(
+            username="disposition-customer", email="disposition-customer@example.test"
+        )
+        self.original_reviewer = User.objects.create_user(
+            username="disposition-original-reviewer",
+            email="disposition-original-reviewer@example.test", is_staff=True,
+        )
+        self.inspector = User.objects.create_user(
+            username="disposition-inspector",
+            email="disposition-inspector@example.test", is_staff=True,
+        )
+        self.supervisor = User.objects.create_user(
+            username="disposition-supervisor",
+            email="disposition-supervisor@example.test", is_staff=True,
+        )
+        supervisor_group = Group.objects.create(name="ETG:DIVISION:shopping:supervisor")
+        self.original_reviewer.groups.add(supervisor_group)
+        self.inspector.groups.add(supervisor_group)
+        self.supervisor.groups.add(supervisor_group)
+
+        category = Category.objects.create(name="Disposition test", slug="disposition-test")
+        self.product = Product.objects.create(
+            name="Return test item", slug="return-test-item", category=category,
+            sku="RETURN-TEST-001", price=Decimal("10000.00"), stock_quantity=4,
+            status=Product.Status.ACTIVE,
+        )
+        self.order = Order.objects.create(
+            user=self.customer, status=Order.Status.DELIVERED,
+            payment_method="cash_on_delivery",
+        )
+        self.item = OrderItem.objects.create(
+            order=self.order, product=self.product, product_name=self.product.name,
+            unit_price=Decimal("10000.00"), quantity=3,
+        )
+        self.return_request = ReturnRequest.objects.create(
+            order=self.order, order_item=self.item, user=self.customer,
+            reason="Item returned for inspection.",
+            status=ReturnRequest.Status.RECEIVED,
+            reviewed_by=self.original_reviewer,
+            received_by=self.inspector,
+        )
+        self.url = f"/api/shipping/returns/{self.return_request.pk}/stock-disposition/"
+        self.payload = {
+            "decision": "resalable",
+            "quantity": 2,
+            "condition_notes": "Both units are sealed and pass inspection.",
+            "review_note": "Approved for resale after inspection.",
+        }
+
+    def submit_disposition(self, key=None, payload=None, user=None):
+        import uuid
+        self.client.force_authenticate(user or self.supervisor)
+        return self.client.post(
+            self.url, payload or self.payload, format="json",
+            HTTP_IDEMPOTENCY_KEY=str(key or uuid.uuid4()),
+        )
+
+    def test_resalable_disposition_restock_is_atomic_and_idempotent(self):
+        from catalog.models import StockMovement
+        from shipping.models import ReturnStockDisposition
+        import uuid
+        key = uuid.uuid4()
+        response = self.submit_disposition(key=key)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 6)
+        movement = StockMovement.objects.get(source_reference__startswith="return_disposition:")
+        self.assertEqual(movement.quantity_delta, 2)
+        self.assertEqual(movement.quantity_before, 4)
+        self.assertEqual(movement.quantity_after, 6)
+        self.assertEqual(movement.movement_type, StockMovement.MovementType.RETURN_RESTOCK)
+        retry = self.submit_disposition(key=key)
+        self.assertEqual(retry.status_code, 200, retry.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 6)
+        self.assertEqual(ReturnStockDisposition.objects.filter(return_request=self.return_request).count(), 1)
+
+    def test_damaged_and_not_restockable_dispositions_never_increase_stock(self):
+        from shipping.models import ReturnStockDisposition
+        for decision in ["damaged", "not_restockable"]:
+            with self.subTest(decision=decision):
+                return_request = ReturnStockDispositionTests._new_return(
+                    self, suffix=decision
+                )
+                self.url = f"/api/shipping/returns/{return_request.pk}/stock-disposition/"
+                payload = dict(self.payload, decision=decision, quantity=1)
+                response = self.submit_disposition(payload=payload)
+                self.assertEqual(response.status_code, 201, response.data)
+                self.product.refresh_from_db()
+                self.assertEqual(self.product.stock_quantity, 4)
+                self.assertEqual(response.data["stock_changed"], False)
+
+    def test_inspector_and_original_reviewer_cannot_approve_disposition(self):
+        response = self.submit_disposition(user=self.inspector)
+        self.assertEqual(response.status_code, 403)
+        response = self.submit_disposition(user=self.original_reviewer)
+        self.assertEqual(response.status_code, 403)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+    def test_itemless_return_and_over_quantity_are_rejected(self):
+        from shipping.models import ReturnRequest
+        itemless = ReturnRequest.objects.create(
+            order=self.order, user=self.customer, reason="Itemless return.",
+            status=ReturnRequest.Status.RECEIVED,
+            reviewed_by=self.original_reviewer, received_by=self.inspector,
+        )
+        self.url = f"/api/shipping/returns/{itemless.pk}/stock-disposition/"
+        response = self.submit_disposition()
+        self.assertEqual(response.status_code, 409)
+        self.url = f"/api/shipping/returns/{self.return_request.pk}/stock-disposition/"
+        response = self.submit_disposition(payload=dict(self.payload, quantity=4))
+        self.assertEqual(response.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
+    def test_idempotency_key_reuse_with_changed_evidence_conflicts(self):
+        import uuid
+        key = uuid.uuid4()
+        response = self.submit_disposition(key=key)
+        self.assertEqual(response.status_code, 201, response.data)
+        retry = self.submit_disposition(
+            key=key, payload=dict(self.payload, quantity=1)
+        )
+        self.assertEqual(retry.status_code, 409)
+
+    def _new_return(self, suffix):
+        from shipping.models import ReturnRequest
+        return ReturnRequest.objects.create(
+            order=self.order, order_item=self.item, user=self.customer,
+            reason=f"Additional {suffix} return.",
+            status=ReturnRequest.Status.RECEIVED,
+            reviewed_by=self.original_reviewer,
+            received_by=self.inspector,
+        )
+
+
 class ShipmentLocationAuditActorTests(APITestCase):
     def test_location_updates_record_the_authenticated_staff_actor(self):
         from django.contrib.auth import get_user_model
