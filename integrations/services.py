@@ -7,7 +7,12 @@ from .models import IntegrationConnection
 def record_successful_connection_check(connection_id, *, verifier):
     """Mark connected only after a real provider adapter reports success."""
     connection = IntegrationConnection.objects.select_for_update().get(pk=connection_id)
-    if not callable(verifier) or verifier(connection) is not True:
+    try:
+        verified = callable(verifier) and verifier(connection) is True
+    except Exception:
+        # Never expose provider exception text, which may contain credentials or payloads.
+        verified = False
+    if not verified:
         connection.status = IntegrationConnection.Status.ERROR
         connection.last_verified_at = None
         connection.save(update_fields=("status", "last_verified_at", "updated_at"))
@@ -34,9 +39,9 @@ def record_connection_health_result(
     from django.core.exceptions import PermissionDenied, ValidationError
     from .models import IntegrationHealthEvent
 
-    if outcome not in {IntegrationHealthEvent.Outcome.SUCCESS, IntegrationHealthEvent.Outcome.FAILURE}:
+    if not isinstance(outcome, str) or outcome not in {IntegrationHealthEvent.Outcome.SUCCESS, IntegrationHealthEvent.Outcome.FAILURE}:
         raise ValidationError("Unknown health-check outcome.")
-    if source not in {IntegrationHealthEvent.Source.ADAPTER, IntegrationHealthEvent.Source.MANUAL}:
+    if not isinstance(source, str) or source not in {IntegrationHealthEvent.Source.ADAPTER, IntegrationHealthEvent.Source.MANUAL}:
         raise ValidationError("Unknown health-check source.")
     if source == IntegrationHealthEvent.Source.MANUAL:
         if not (
@@ -48,7 +53,9 @@ def record_connection_health_result(
     elif checked_by is not None:
         raise ValidationError("Automated adapter checks cannot impersonate a staff actor.")
 
-    code = str(error_code or "").strip().lower()
+    if not isinstance(error_code, str):
+        raise ValidationError("error_code must be plain text.")
+    code = error_code.strip().lower()
     if outcome == IntegrationHealthEvent.Outcome.SUCCESS:
         if code:
             raise ValidationError("Successful checks cannot include an error code.")
