@@ -265,7 +265,7 @@ class InventoryAdjustmentRequest(models.Model):
             ),
         ]
         indexes = [
-            models.Index(fields=("status", "created_at"), name="cat_invreq_status_idx"),
+            models.Index(fields=("status", "created_at"), name="cat_invreq_status_created_idx"),
         ]
 
     def __str__(self):
