@@ -141,3 +141,16 @@ class ETGHealthCentreTests(TestCase):
         integration_check = next(item for item in response.context["checks"] if item["label"] == "External integrations")
         self.assertEqual(integration_check["status"], "unknown")
         self.assertIn("recent result(s) are unknown", integration_check["detail"])
+
+    def test_health_centre_reports_delivery_and_storage_gates_without_secrets(self):
+        from config.health import _configuration_status
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"ETG_LIVE_MONEY_ENABLED": "false"}, clear=False):
+            checks = {item["label"]: item for item in _configuration_status()}
+        self.assertEqual(checks["Live money safety switch"]["status"], "ok")
+        self.assertEqual(checks["SMS verification delivery"]["status"], "attention")
+        self.assertEqual(checks["Customer media storage and scanning"]["status"], "attention")
+        self.assertEqual(checks["Private trade evidence storage"]["status"], "attention")
+        self.assertEqual(checks["Email delivery"]["status"], "attention")
+        self.assertNotIn("SECRET", str(checks))
+        self.assertNotIn("PASSWORD", str(checks))
