@@ -47,6 +47,10 @@ class IntegrationConnection(models.Model):
     credential_reference = models.CharField(max_length=120, blank=True, help_text="Environment-variable or secrets-manager key name only. Never paste a secret here.")
     configuration_note = models.CharField(max_length=500, blank=True)
     last_verified_at = models.DateTimeField(null=True, blank=True)
+    health_status = models.CharField(max_length=16, choices=(("unknown", "Not yet checked"), ("healthy", "Healthy"), ("degraded", "Degraded")), default="unknown")
+    last_health_check_at = models.DateTimeField(null=True, blank=True)
+    consecutive_health_failures = models.PositiveSmallIntegerField(default=0)
+    last_health_error_code = models.CharField(max_length=48, blank=True)
     updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="updated_integrations")
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -820,3 +824,32 @@ class ETGOperationalIncidentEvent(models.Model):
 
 # Keep governed integration request models in Django's model registry.
 from .request_models import IntegrationRequest, IntegrationRequestEvent, IntegrationRequestReview, IntegrationReleaseGate, IntegrationReleaseGateEvent  # noqa: E402,F401
+
+
+class IntegrationHealthEvent(models.Model):
+    class Outcome(models.TextChoices):
+        SUCCESS = "success", "Successful check"
+        FAILURE = "failure", "Failed check"
+
+    class Source(models.TextChoices):
+        ADAPTER = "adapter", "Provider adapter"
+        MANUAL = "manual", "Authorised manual check"
+
+    connection = models.ForeignKey(IntegrationConnection, on_delete=models.PROTECT, related_name="health_events")
+    outcome = models.CharField(max_length=12, choices=Outcome.choices)
+    source = models.CharField(max_length=12, choices=Source.choices)
+    error_code = models.CharField(max_length=48, blank=True)
+    checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="integration_health_checks")
+    checked_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-checked_at", "-pk")
+        indexes = [models.Index(fields=("connection", "checked_at"), name="int_health_conn_date_idx")]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Integration health events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Integration health events cannot be deleted.")
