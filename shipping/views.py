@@ -1351,9 +1351,12 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
             return Response({"detail": "quantity must be a positive whole number."}, status=status.HTTP_400_BAD_REQUEST)
         if not isinstance(condition_notes, str) or not 5 <= len(condition_notes.strip()) <= 2000:
-            return Response({"detail": "condition_notes must contain 5 to 2000 characters."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "condition_notes must contain 5 to 2000 characters of plain text."}, status=status.HTTP_400_BAD_REQUEST)
         if not isinstance(review_note, str) or not 5 <= len(review_note.strip()) <= 500:
-            return Response({"detail": "review_note must contain 5 to 500 characters."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "review_note must contain 5 to 500 characters of plain text."}, status=status.HTTP_400_BAD_REQUEST)
+        for value in (condition_notes, review_note):
+            if any(ord(char) < 32 and char not in "\\t" for char in value) or any(ord(char) == 127 for char in value):
+                return Response({"detail": "condition_notes and review_note cannot contain control characters."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             key = uuid.UUID(request.headers.get("Idempotency-Key", ""))
         except (TypeError, ValueError, AttributeError):
