@@ -7,7 +7,7 @@
 - Render Blueprint uses a managed PostgreSQL connection, DEBUG=False, generated SECRET_KEY, HTTPS host configuration and ETG_RUN_MIGRATIONS=false by default.
 - build.sh installs requirements, checks migration drift and collects static files. Production migrations remain disabled until a separately backed-up and rehearsed release is approved.
 - Health endpoints are split: /health/ is minimal public liveness; /business-os/health/ is private, read-only and owner/Infrastructure-supervisor scoped.
-- Payment initialization is idempotent per order and blocks uncertain retries. MTN status refresh requires matching provider external reference, exact amount and currency. Payment webhooks fail closed.
+- Payment initialization is idempotent per order and blocks uncertain retries. MTN status refresh requires matching provider external reference, exact amount and currency. Stripe signed webhooks now validate the signature and match PaymentIntent reference, ETG metadata, amount and currency before confirmation; sandbox validation is still pending. MTN and Airtel callbacks remain fail-closed.
 - Airtel Money remains disabled pending a verified merchant-specific Uganda API contract. Card intent creation is not a complete live card-payment lifecycle while signed webhook verification is unavailable.
 - COD claims require delivery proof, a central-account deposit record and independent Finance reconciliation before payment confirmation.
 - Seller payouts/refunds and courier/payroll transfers are not automatic bank/mobile-money disbursements. Finance evidence and approved controls remain required.
@@ -33,7 +33,7 @@ Set secrets only in the hosting provider's encrypted environment settings, never
 - SECRET_KEY, DATABASE_URL, DEBUG=False, ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS.
 - MTN MoMo sandbox: `MTN_MOMO_BASE_URL=https://sandbox.momodeveloper.mtn.com`, legacy sandbox `MTN_MOMO_API_USER` / `MTN_MOMO_API_KEY`, `MTN_MOMO_TARGET_ENVIRONMENT=sandbox`, EUR-only sandbox currency.\n- MTN MoMo Uganda production migration: `MTN_MOMO_BASE_URL=https://momoapi.momo.africa`, `MTN_MOMO_USER_ID`, `MTN_MOMO_CREDENTIAL_TOKEN`, `MTN_MOMO_SUBSCRIPTION_KEY`, `MTN_MOMO_TARGET_ENVIRONMENT=mtnuganda`, `MTN_MOMO_CURRENCY=UGX`; `ETG_LIVE_MONEY_ENABLED=false` until the live release gate is signed off.
 - Airtel client credentials only after the Uganda adapter and callback/status verification are implemented; current adapter intentionally remains disabled.
-- Stripe secret only if card processing is selected and signed webhooks plus full confirmation tests are complete.
+- Stripe test secret and webhook signing secret for sandbox validation; live secret remains disabled until merchant approval, full confirmation tests and release approval.
 - SMTP credentials and DEFAULT_FROM_EMAIL after domain authentication.
 - Private object-storage credentials and scanner settings only after private bucket and malware-scan verification.
 
@@ -55,7 +55,7 @@ Do not put actual account numbers, mobile-money PINs, OTPs, personal payment cre
 
 - Live MTN collection: requires approved production merchant credentials and end-to-end verification.
 - Airtel Money collection: adapter is intentionally disabled pending official Uganda contract implementation and tests.
-- Live card confirmation: signed webhook verification is not implemented; an intent alone must not mark an order paid.
+- Live card confirmation: signed webhook verification is implemented in code but not yet verified end-to-end with Stripe sandbox credentials; an intent alone must not mark an order paid.
 - Automated refunds, seller payouts, courier payouts and payroll transfers: no live provider disbursement engine is enabled.
 - Public live TV/radio, external social publishing and paid advertising: require content rights, provider access and separate approval.
 
@@ -68,3 +68,8 @@ The owner will be given a short, itemised list with the vendor, purpose, require
 MTN's official developer community announced the One API migration on 12 October 2026. For Uganda production, use `https://momoapi.momo.africa`, the Partner Portal User ID and Credential Token, the subscription key, and `X-Target-Environment: mtnuganda` on token and payment requests. Production currency is UGX. The previous API User/API Key pair is retained in this code only for EUR sandbox testing; the legacy production proxy endpoint is rejected. Do not enable live collection until MTN confirms merchant approval and credentials, callback authentication, reconciliation and sandbox-to-production certification are complete.
 
 Official migration notice: https://momodevelopercommunity.mtn.com/product-updates.
+
+
+## Stripe signed webhook checkpoint — 2026-12-30
+
+The card webhook endpoint now checks Stripe's signature and timestamp tolerance, accepts only succeeded PaymentIntent events, and verifies the exact PaymentIntent ID, ETG external reference, amount and currency before invoking the shared idempotent payment-confirmation service. Duplicate success events do not repeat order/commission effects. Configure `STRIPE_WEBHOOK_SECRET` only in the private host environment. This remains a code implementation checkpoint until Stripe sandbox delivery, exact-head CI and reconciliation tests are green.
