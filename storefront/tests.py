@@ -41,6 +41,39 @@ class ETGDashboardRoutingTests(TestCase):
         self.assertContains(response, 'aria-disabled="true"')
         self.assertNotContains(response, r"\n            <a class=")
 
+    def test_dashboard_shows_primary_product_shortcuts_and_group_overview(self):
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        for label in (
+            "Enock Shopping", "Global TV &amp; Radio", "ETG Finance",
+            "ETG Logistics", "Customer Care", "Global Connect",
+            "ETG Group Overview", "Confirmed Sales Revenue",
+            "Live database totals, not illustrative figures",
+        ):
+            self.assertContains(response, label)
+        self.assertContains(response, "/marketplace/")
+        self.assertContains(response, "/integrations/")
+
+    def test_group_overview_counts_all_orders_separately_from_paid_orders(self):
+        from decimal import Decimal
+        from orders.models import Order
+
+        owner = User.objects.get(username="etg-dashboard-routing-staff")
+        Order.objects.create(
+            user=owner, status=Order.Status.PAID, currency="UGX",
+            subtotal=Decimal("1200.00"), total=Decimal("1200.00"),
+        )
+        Order.objects.create(
+            user=owner, status=Order.Status.PENDING, currency="UGX",
+            subtotal=Decimal("800.00"), total=Decimal("800.00"),
+        )
+        response = self.client.get(reverse("storefront:etg_dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_order_count"], 2)
+        self.assertEqual(response.context["paid_order_count"], 1)
+        self.assertContains(response, "UGX 1,200.00")
+        self.assertNotContains(response, "UGX 2,000.00")
+
     def test_marketplace_homepage_remains_available(self):
         response = self.client.get(reverse("storefront:home"))
 
