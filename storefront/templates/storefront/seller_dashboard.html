@@ -1,6 +1,5 @@
 {% extends 'storefront/base.html' %}
 {% block title %}Seller Centre — Enock Shopping{% endblock %}
-{% endblock %}
 {% block content %}
 <section class="seller-dashboard-page">
 <header class="seller-dashboard-hero"><div><span class="eyebrow">ENOCK SHOPPING SELLER CENTRE</span><h1>{{ seller.store_name }}</h1><p>Private store overview. Financial figures come from commission snapshots and recorded payout entries.</p><div class="seller-hero-actions"><a class="btn-primary" href="{% url 'storefront:seller_products' %}">Manage products</a><a class="btn-secondary" href="{% url 'storefront:seller_orders' %}">View orders</a><a class="btn-secondary" href="{% url 'storefront:seller_account_status' %}">Account status &amp; appeals</a></div></div></header>
