@@ -887,6 +887,31 @@ class ReturnStockDispositionTests(APITestCase):
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock_quantity, 4)
 
+    def test_cumulative_dispositions_cannot_exceed_ordered_quantity(self):
+        import uuid
+        from shipping.models import ReturnRequest, ReturnStockDisposition
+        prior = ReturnRequest.objects.create(
+            order=self.order, order_item=self.item, user=self.customer,
+            reason="Earlier partial return.",
+            status=ReturnRequest.Status.RECEIVED,
+            reviewed_by=self.original_reviewer,
+            received_by=self.inspector,
+        )
+        ReturnStockDisposition.objects.create(
+            return_request=prior,
+            decision=ReturnStockDisposition.Decision.DAMAGED,
+            quantity=2,
+            condition_notes="Two units were damaged on inspection.",
+            inspected_by=self.inspector,
+            reviewed_by=self.supervisor,
+            review_note="Damage confirmed; do not restock.",
+            idempotency_key=uuid.uuid4(),
+        )
+        response = self.submit_disposition(payload=dict(self.payload, quantity=2))
+        self.assertEqual(response.status_code, 400)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 4)
+
     def test_idempotency_key_reuse_with_changed_evidence_conflicts(self):
         import uuid
         key = uuid.uuid4()
