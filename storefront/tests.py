@@ -2505,6 +2505,46 @@ class ETGInventoryApprovalCentreTests(TestCase):
         self.assertContains(response, "Inventory Approval Centre")
         self.assertContains(response, "No pending inventory requests")
 
+    def test_supervisor_sees_received_return_in_stock_disposition_queue(self):
+        from decimal import Decimal
+        from catalog.models import Category, Product
+        from orders.models import Order, OrderItem
+        from shipping.models import ReturnRequest
+
+        supervisor = self._staff("return-disposition-ui-supervisor", "supervisor")
+        inspector = self._staff("return-disposition-ui-inspector", "supervisor")
+        original_reviewer = self._staff("return-disposition-ui-original", "supervisor")
+        customer = get_user_model().objects.create_user(
+            username="return-disposition-ui-customer",
+            email="return-disposition-ui-customer@example.test",
+        )
+        category = Category.objects.create(name="Return UI category", slug="return-ui-category")
+        product = Product.objects.create(
+            name="Return UI product", slug="return-ui-product", category=category,
+            sku="RETURN-UI-001", price=Decimal("2500.00"), stock_quantity=3,
+        )
+        order = Order.objects.create(
+            user=customer, status=Order.Status.DELIVERED,
+            payment_method="cash_on_delivery",
+        )
+        item = OrderItem.objects.create(
+            order=order, product=product, product_name=product.name,
+            unit_price=Decimal("2500.00"), quantity=2,
+        )
+        ReturnRequest.objects.create(
+            order=order, order_item=item, user=customer,
+            reason="Customer returned item for condition inspection.",
+            status=ReturnRequest.Status.RECEIVED,
+            received_by=inspector, reviewed_by=original_reviewer,
+        )
+        self.client.force_login(supervisor)
+        response = self.client.get(reverse("storefront:staff_inventory_approval_center"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Returned items awaiting stock disposition")
+        self.assertContains(response, "Return UI product")
+        self.assertContains(response, "return-disposition-form")
+        self.assertContains(response, "Idempotency-Key")
+
     def test_generic_staff_cannot_open_inventory_approval_centre(self):
         staff = self._staff("inventory-approval-unscoped")
         self.client.force_login(staff)
