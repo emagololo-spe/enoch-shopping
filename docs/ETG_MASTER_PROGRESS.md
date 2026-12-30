@@ -4813,3 +4813,14 @@ reconciliation and owner approval are complete.
 - Feature remains disabled until private S3-compatible storage and ClamAV worker are configured and verified. No bucket, scanner, production environment or feature switch was changed. Retention/legal-hold policy, real-bucket tests, malware-positive testing, restore testing and independent security review remain outstanding. See `docs/ETG_SELLER_CASE_EVIDENCE_SECURITY.md`.
 
 - Additional safeguards/tests: investigator division scope is rechecked at each download and access to closed-appeal evidence is denied; Seller Centre hides upload controls until both storage and scanning switches are enabled. Added private download response tests for login, attachment/no-store/nosniff headers and POST rejection. See the evidence security document for operational gates.
+
+
+## Group Owner seller decision centre — 2026-12-30
+
+- Added a separate POST-only Group Owner decision endpoint and forms inside the private seller case file. The existing case-detail route remains GET-only.
+- Group Owner can verify pending sellers only after recording a reason, non-sensitive evidence reference and all four identity/business/contact/location checks; can suspend verified sellers with a reason and evidence reference; and can decide submitted/in-review appeals.
+- Reinstatement requires a suspended seller, fresh evidence reference and all four verification checks. Seller status, verification history, appeal status and append-only appeal events are updated in a transaction; in-app seller notifications are sent.
+- Shopping investigators remain advisory: their reports do not change seller status. Non-owner staff cannot access or submit final decisions.
+- Added decision workflow tests for owner-only access, incomplete verification rejection, successful verification/suspension, reinstatement checks, closed appeal protection and POST-only endpoint.
+- Follow-up CI audit identified and corrected additional pre-existing test/fixture issues: non-staff seller review requests now return explicit 403; password validators are configured; seller profile privacy tests reflect deliberate 404 hiding; Logistics supervisors can reach only seller collection-point actions; notification assertions use the actual related-case field; paginated seller directory tests read `results`; and anonymous Seller Centre requests now redirect to login.
+- CI on the latest branch is still running. No production deployment, migration, provider activation or seller decision has been performed against live accounts.
