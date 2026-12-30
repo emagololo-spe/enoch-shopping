@@ -1517,3 +1517,29 @@ class PaymentInitializationInputHardeningTests(APITestCase):
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.data)
         get_provider.assert_not_called()
         self.assertFalse(Payment.objects.filter(order=self.order).exists())
+
+
+class InactiveCustomerPaymentRefreshTests(APITestCase):
+    @patch("payments.views.get_payment_provider")
+    def test_inactive_customer_cannot_refresh_payment_or_contact_provider(self, get_provider):
+        user = User.objects.create_user(
+            username="inactive-payment-refresh",
+            email="inactive-payment-refresh@example.test",
+            is_active=False,
+        )
+        order = Order.objects.create(
+            user=user, currency="UGX", subtotal=Decimal("9000.00"),
+            total=Decimal("9000.00"), shipping_address="Butaleja",
+            shipping_country="Uganda", payment_method="mtn_momo",
+        )
+        payment = Payment.objects.create(
+            order=order, user=user, provider="mtn_momo",
+            reference="INACTIVE-REFRESH-REF", amount=order.total,
+            currency="UGX", status=Payment.Status.PENDING,
+        )
+        self.client.force_authenticate(user)
+        response = self.client.post(f"/api/payments/{payment.pk}/refresh-status/")
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        get_provider.assert_not_called()
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
