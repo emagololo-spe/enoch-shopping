@@ -992,6 +992,7 @@ def business_os(request):
             "pending_asset_event_count": AssetEvent.objects.filter(status=AssetEvent.Status.PENDING).count() if can_view_finance else 0,
             "can_view_storage": has_division_access(request.user, "infrastructure", "viewer"),
             "can_review_delivery_assessments": has_division_access(request.user, "logistics", "supervisor"),
+            "can_review_inventory": has_division_access(request.user, "shopping", "supervisor"),
             "draft_budget_count": Budget.objects.filter(status=Budget.Status.DRAFT).count() if can_view_finance else 0,
         },
     )
