@@ -35,6 +35,8 @@ def submit_cod_cash_declaration(*, shipment_id, courier, amount, currency, colle
         raise ValidationError("Only the courier assigned to this delivered shipment may declare its cash.")
     if Payment.objects.filter(order=order, status=Payment.Status.SUCCEEDED).exists():
         raise ValidationError("This order already has a confirmed payment.")
+    if CODCashDeclaration.objects.filter(order=order).exists():
+        raise ValidationError("A cash declaration has already been submitted for this order; contact Finance if it needs correction.")
     amount = Decimal(str(amount))
     currency = str(currency or "").strip().upper()
     evidence_reference = str(evidence_reference or "").strip()
