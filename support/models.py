@@ -26,6 +26,7 @@ class SupportTicket(models.Model):
 
     requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="support_tickets")
     assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="assigned_support_tickets")
+    related_order = models.ForeignKey("orders.Order", null=True, blank=True, on_delete=models.PROTECT, related_name="support_tickets")
     subject = models.CharField(max_length=160)
     category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER)
     priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.NORMAL)
