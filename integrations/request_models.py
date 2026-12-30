@@ -104,3 +104,54 @@ class IntegrationRequestReview(models.Model):
 
     def __str__(self):
         return f"{self.request_id}: {self.review_type} ({self.status})"
+
+
+class IntegrationReleaseGate(models.Model):
+    """Evidence-backed pre-staging checklist; never enables production traffic."""
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        READY_FOR_STAGING = "ready_for_staging", "Ready for isolated staging"
+        BLOCKED = "blocked", "Blocked"
+
+    request = models.OneToOneField(IntegrationRequest, on_delete=models.PROTECT, related_name="release_gate")
+    status = models.CharField(max_length=24, choices=Status.choices, default=Status.DRAFT)
+    sandbox_tested = models.BooleanField(default=False)
+    contract_tests_passed = models.BooleanField(default=False)
+    credentials_in_secret_manager = models.BooleanField(default=False)
+    callback_authentication_verified = models.BooleanField(default=False)
+    replay_protection_verified = models.BooleanField(default=False)
+    least_privilege_verified = models.BooleanField(default=False)
+    privacy_review_completed = models.BooleanField(default=False)
+    monitoring_and_alerts_configured = models.BooleanField(default=False)
+    rollback_plan_tested = models.BooleanField(default=False)
+    reconciliation_plan_verified = models.BooleanField(default=False)
+    evidence_summary = models.CharField(max_length=2000, blank=True)
+    evidence_url = models.URLField(blank=True)
+    assessed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="etg_integration_release_assessments")
+    assessed_at = models.DateTimeField(auto_now=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-assessed_at", "-pk")
+
+    def __str__(self):
+        return f"{self.request_id}: {self.status}"
+
+
+class IntegrationReleaseGateEvent(models.Model):
+    gate = models.ForeignKey(IntegrationReleaseGate, on_delete=models.PROTECT, related_name="events")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="etg_integration_release_events")
+    action = models.CharField(max_length=32)
+    note = models.CharField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "pk")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValidationError("Integration release gate events are append-only.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Integration release gate events cannot be deleted.")
