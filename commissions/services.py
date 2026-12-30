@@ -142,6 +142,8 @@ def record_confirmed_refund(
 
     if refund_request is not None and refund_request.status != RefundRequest.Status.APPROVED:
         raise ValueError("Only an approved customer refund request can be settled through this workflow.")
+    if refund_request is not None and refund_request.reviewed_by_id == processed_by.pk:
+        raise ValueError("The person who approved the customer refund cannot record its provider confirmation.")
     if refund_request is not None and refund_request.return_request_id is not None:
         from shipping.models import ReturnRequest
         linked_return = ReturnRequest.objects.select_for_update().get(pk=refund_request.return_request_id)
