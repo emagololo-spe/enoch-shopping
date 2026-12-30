@@ -100,6 +100,7 @@ class RefundDispute(models.Model):
         related_name="resolved_refund_disputes",
     )
     resolved_at = models.DateTimeField(null=True, blank=True)
+    response_due_at = models.DateTimeField(null=True, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
