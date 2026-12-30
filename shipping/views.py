@@ -1231,7 +1231,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(return_request).data)
 
-    @action(detail=True, methods=["post"], url_path="mark-collected", permission_classes=[permissions.IsAdminUser])
+    @action(detail=True, methods=["post"], url_path="mark-collected", permission_classes=[ETGReturnOperationsPermission])
     @transaction.atomic
     def mark_collected(self, request, pk=None):
         from django.utils import timezone
@@ -1261,7 +1261,7 @@ class ReturnRequestViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(return_request).data)
 
-    @action(detail=True, methods=["post"], url_path="mark-received", permission_classes=[permissions.IsAdminUser])
+    @action(detail=True, methods=["post"], url_path="mark-received", permission_classes=[ETGReturnOperationsPermission])
     @transaction.atomic
     def mark_received(self, request, pk=None):
         from django.utils import timezone
