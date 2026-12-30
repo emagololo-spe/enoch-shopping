@@ -100,3 +100,7 @@ These are test-fixture and expectation corrections, not permission relaxations i
 - Added a regression test proving even the Group Owner cannot manually set a provider connection to `connected`; only the successful provider verification service can do so.
 - Added a recovery test proving a successful health observation does not automatically reconnect a provider after three consecutive failures have moved its connection state to `error`. A separate authenticated provider verification is required.
 - These tests reinforce the distinction between an operational health observation and a verified provider connection. They do not create provider adapters or activate integrations.
+
+## Follow-up: provider reconnection regression coverage
+
+The provider-health tests now explicitly distinguish a successful health observation from authenticated provider verification. After three failures move a previously connected provider to ERROR, a subsequent green health check leaves the connection in ERROR; only the separate provider-verification service can restore CONNECTED. This protects against treating basic reachability as proof that credentials and provider identity are valid.
