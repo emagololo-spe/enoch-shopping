@@ -35,12 +35,16 @@ PR #1 remains open and unmerged. Its current metadata reports:
 - 43,436 changed files.
 - 3,946 commits ahead of `main`.
 - 89,357 additions and 6,875,343 deletions.
-- The first 3,000 returned changed paths include 2,384 paths under `venv/`.
-- `db.sqlite3` is marked **removed** in the pull request.
+- The first 3,000 returned changed paths include 2,384 paths under `venv/`; inspection of an exact file patch confirms these are **deletions from `main`**, not virtual-environment files being added by the new branch.
+- `db.sqlite3` is marked **removed** in PR #1; `django.log` and the tracked virtual environment are also present on the `main` base tree and absent from the `solid-invention` snapshot.
 
-The virtual-environment files should not be versioned. The database deletion must be reviewed against the legacy-data retention and backup plan before any merge; this report does not inspect or alter database contents. A `.gitignore` rule does not untrack files already committed.
+This is largely a large cleanup diff against legacy artifacts, but the PR's 43,436-file size and 3,946-commit history make review unnecessarily difficult. The database deletion must still be checked against the legacy-data retention and backup plan before merge; this report does not inspect or alter database contents. A `.gitignore` rule does not untrack files already committed.
 
-Recommended remediation is a separate, clean review branch based on `main`, with only intended application source, migrations, tests, documentation, and deployment configuration copied across. Exclude virtual environments and runtime databases from that review branch. Preserve the existing `solid-invention` branch and PR until the clean branch is verified; do not force-push or rewrite the existing history as a shortcut.
+### Clean draft review branch created
+
+A new branch, `etg-release-review-2026-12-31`, was created directly from `main` with the current application source snapshot as a single commit. It deliberately preserves the legacy `db.sqlite3`, `django.log`, and `venv/` entries inherited from `main`, so this feature-review PR does not delete them. Its draft PR is #2, currently reporting one commit and 615 changed files. The existing PR #1 and `solid-invention` branch were left untouched.
+
+PR #2 CI is running on its exact head (`6b0fe3fe94952527466797dab2354ba07a58046f`): Django CI run `52895044990` and security run `52895044950`. Wait for these results before treating the new branch as validated. Keep legacy artifact cleanup as a separate, backed-up change. Do not merge either PR until the database retention decision and Pillow audit blocker are resolved.
 
 ## 4. Production safeguards
 
@@ -48,7 +52,7 @@ No merge, Render deployment, production migration, database deletion, live payme
 
 Before release, the owner must verify:
 1. A restorable backup and retention location for the legacy SQLite data, and the authoritative production database.
-2. A clean, reviewable PR with no virtual-environment or runtime database artifacts.
+2. A clean, reviewable application PR; the current draft #2 preserves legacy runtime artifacts, and any later removal of them must be a separate, backed-up change.
 3. A vendor-fixed Pillow version and a passing dependency audit.
 4. Render environment, hostname, database, storage, email/SMS, and monitoring configuration.
 5. Payment-provider sandbox callbacks, reconciliation, and explicit owner authorization before live collection or payout.
@@ -57,6 +61,8 @@ Before release, the owner must verify:
 
 - Django CI run: https://github.com/emagololo-spe/enoch-shopping/actions/runs/52893827309
 - Security checks: https://github.com/emagololo-spe/enoch-shopping/actions/runs/52893827331
-- Current PR: https://github.com/emagololo-spe/enoch-shopping/pull/1
-- Working branch: https://github.com/emagololo-spe/enoch-shopping/tree/solid-invention
+- Original PR #1: https://github.com/emagololo-spe/enoch-shopping/pull/1
+- Clean draft PR #2: https://github.com/emagololo-spe/enoch-shopping/pull/2
+- Original working branch: https://github.com/emagololo-spe/enoch-shopping/tree/solid-invention
+- Clean review branch: https://github.com/emagololo-spe/enoch-shopping/tree/etg-release-review-2026-12-31
 - Upstream advisory: https://github.com/advisories/GHSA-rr9w-vmjp-9cg9
