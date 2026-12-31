@@ -1192,8 +1192,14 @@ class GeneralMediaModerationServiceTests(TestCase):
     def setUp(self):
         from django.utils import timezone
         from .models import GeneralMediaAsset
+        from django.contrib.auth.models import Group
         self.staff = get_user_model().objects.create_user(
             username="media-moderator", email="media-moderator@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.staff.groups.add(Group.objects.create(name="ETG:DIVISION:media:supervisor"))
+        self.ordinary_staff = get_user_model().objects.create_user(
+            username="media-ordinary-staff", email="media-ordinary-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
         self.customer = get_user_model().objects.create_user(
@@ -1211,11 +1217,13 @@ class GeneralMediaModerationServiceTests(TestCase):
             scanned_at=timezone.now(),
         )
 
-    def test_only_staff_can_approve_clean_media(self):
+    def test_only_media_supervisors_can_approve_clean_media(self):
         from django.core.exceptions import PermissionDenied
         from .general_media_moderation import moderate_general_media_asset
         with self.assertRaises(PermissionDenied):
             moderate_general_media_asset(self.asset.pk, actor=self.customer, decision="approve")
+        with self.assertRaises(PermissionDenied):
+            moderate_general_media_asset(self.asset.pk, actor=self.ordinary_staff, decision="approve")
         result = moderate_general_media_asset(self.asset.pk, actor=self.staff, decision="approve")
         self.assertEqual(result.moderation_status, "approved")
         self.assertEqual(result.processing_status, "clean")
@@ -1272,8 +1280,14 @@ class GeneralMediaModerationCentreViewTests(TestCase):
         from django.utils import timezone
         from .models import GeneralMediaAsset
         User = get_user_model()
+        from django.contrib.auth.models import Group
         self.staff = User.objects.create_user(
             username="media-centre-staff", email="media-centre-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.staff.groups.add(Group.objects.create(name="ETG:DIVISION:media:supervisor"))
+        self.ordinary_staff = User.objects.create_user(
+            username="media-centre-ordinary-staff", email="media-centre-ordinary-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
         self.customer = User.objects.create_user(
@@ -1295,6 +1309,11 @@ class GeneralMediaModerationCentreViewTests(TestCase):
         self.client.force_login(self.customer)
         response = self.client.get(reverse("general_media_moderation_center"))
         self.assertEqual(response.status_code, 302)
+
+    def test_ordinary_staff_cannot_open_moderation_centre(self):
+        self.client.force_login(self.ordinary_staff)
+        response = self.client.get(reverse("general_media_moderation_center"))
+        self.assertEqual(response.status_code, 403)
 
     def test_staff_screen_shows_safe_metadata_not_private_storage_details(self):
         self.client.force_login(self.staff)
@@ -1341,8 +1360,14 @@ class GeneralMediaModerationApiTests(TestCase):
         from django.utils import timezone
         from .models import GeneralMediaAsset
         User = get_user_model()
+        from django.contrib.auth.models import Group
         self.staff = User.objects.create_user(
             username="media-api-staff", email="media-api-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.staff.groups.add(Group.objects.create(name="ETG:DIVISION:media:supervisor"))
+        self.ordinary_staff = User.objects.create_user(
+            username="media-api-ordinary-staff", email="media-api-ordinary-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
         self.customer = User.objects.create_user(
@@ -1364,6 +1389,8 @@ class GeneralMediaModerationApiTests(TestCase):
         self.client.force_login(self.customer)
         denied = self.client.get(reverse("general_media_moderation_api"))
         self.assertEqual(denied.status_code, 403)
+        self.client.force_login(self.ordinary_staff)
+        self.assertEqual(self.client.get(reverse("general_media_moderation_api")).status_code, 403)
         self.client.force_login(self.staff)
         response = self.client.get(reverse("general_media_moderation_api"))
         self.assertEqual(response.status_code, 200)
@@ -1384,6 +1411,14 @@ class GeneralMediaModerationApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["moderation_status"], "approved")
         self.assertNotIn("private_object_key", response.json())
+
+    def test_ordinary_staff_cannot_use_action_api(self):
+        self.client.force_login(self.ordinary_staff)
+        response = self.client.post(
+            reverse("general_media_moderation_action_api", args=[self.asset.pk]),
+            {"action": "approve", "note": "Unauthorised"},
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_customer_cannot_use_action_api(self):
         self.client.force_login(self.customer)

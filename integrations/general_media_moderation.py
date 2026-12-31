@@ -11,9 +11,15 @@ from .models import GeneralMediaAsset, GeneralMediaModerationEvent
 
 
 @transaction.atomic
+def _require_media_moderator(actor):
+    from users.access_control import has_division_access
+
+    if not has_division_access(actor, "media", "supervisor"):
+        raise PermissionDenied("ETG Media supervisor access is required for media moderation.")
+
+
 def moderate_general_media_asset(asset_id, *, actor, decision, note=""):
-    if not actor or not actor.is_authenticated or not actor.is_staff:
-        raise PermissionDenied("Only authorised ETG staff may moderate media.")
+    _require_media_moderator(actor)
     if decision not in {"approve", "reject"}:
         raise ValidationError("Choose approve or reject.")
     note = (note or "").strip()
@@ -56,8 +62,7 @@ def moderate_general_media_asset(asset_id, *, actor, decision, note=""):
 @transaction.atomic
 def release_approved_general_media_asset(asset_id, *, actor, note=""):
     """Mark approved clean media released; does not make a public URL."""
-    if not actor or not actor.is_authenticated or not actor.is_staff:
-        raise PermissionDenied("Only authorised ETG staff may release media.")
+    _require_media_moderator(actor)
     note = (note or "").strip()
     if len(note) > 500:
         raise ValidationError("Release note cannot exceed 500 characters.")

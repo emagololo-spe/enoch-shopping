@@ -13,6 +13,7 @@ from django.http import JsonResponse, HttpResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.db import models, transaction
 from django.views.decorators.http import require_GET, require_POST
+from users.access_control import has_division_access
 
 from .private_storage import verify_private_trade_storage, _build_s3_client
 from .trade_uploads import TradeUploadError, store_quarantined_trade_upload
@@ -635,10 +636,11 @@ def retrieve_trade_evidence(request, evidence_id):
 
 
 @login_required
-@staff_member_required
 def general_media_moderation_center(request):
-    """Staff review workspace; never exposes private object keys or file URLs."""
+    """Media-supervisor review workspace; never exposes private object keys or file URLs."""
     from django.core.exceptions import PermissionDenied, ValidationError
+    if not has_division_access(request.user, "media", "supervisor"):
+        raise PermissionDenied("ETG Media supervisor access is required.")
     from .general_media_moderation import (
         moderate_general_media_asset, release_approved_general_media_asset,
     )
@@ -705,8 +707,8 @@ def general_media_moderation_center(request):
 @require_GET
 def general_media_moderation_api(request):
     """Bounded staff queue API with deliberately minimised asset metadata."""
-    if not request.user.is_staff:
-        return JsonResponse({"detail": "Staff access required."}, status=403)
+    if not has_division_access(request.user, "media", "supervisor"):
+        return JsonResponse({"detail": "ETG Media supervisor access required."}, status=403)
     status_filter = request.GET.get("status", "").strip()
     allowed = {value for value, _label in GeneralMediaAsset.ProcessingStatus.choices}
     queryset = GeneralMediaAsset.objects.all()
