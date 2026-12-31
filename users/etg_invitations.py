@@ -101,7 +101,12 @@ def accept_staff_invitation(*, user, token):
     if not getattr(user, "email_verified", False):
         raise ValidationError("Verify your email address before accepting an ETG invitation.")
     normalized_email = (getattr(user, "email", "") or "").strip().casefold()
-    if not normalized_email or not token:
+    if (
+        not normalized_email
+        or not isinstance(token, str)
+        or not token
+        or len(token) > 128
+    ):
         raise ValidationError("The invitation is invalid, expired, used or revoked.")
 
     digest = _token_digest(token)
