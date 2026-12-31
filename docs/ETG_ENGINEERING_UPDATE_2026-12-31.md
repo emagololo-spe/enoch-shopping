@@ -87,3 +87,14 @@ References:
 The first validation of the Redis/pagination follow-up reached 1,323 tests but the suite ended with two test-module import errors: `UnorderedObjectListWarning` was imported from Django REST Framework. The warning class is provided by `django.core.paginator`. Both `users/tests.py` and `shipping/tests.py` now import it from the correct Django module. A fresh full Django CI run and security workflow were triggered from the corrected branch head; their results must be checked before release. This correction changes tests only and does not alter production data or application behavior.
 
 The Pillow CVE remains an upstream dependency finding: the published PyPI release remains affected and available advisory sources do not identify a verified PyPI fixed release. Do not suppress the audit or install an unofficial build. The known vulnerable ImageMath path is not used by the application's image processing code, but the dependency audit remains a release gate until an upstream fix is published and verified.
+
+
+## Corrected-head validation results — 31 December 2026
+
+Validated branch head: `d32acff011c7e59de9c3cf24e24106ec237766ae`.
+
+- Django CI run [52918021530](https://github.com/emagololo-spe/enoch-shopping/actions/runs/52918021530): **PASS**. Django system check, dependency consistency, migration-file check, production static asset collection, and automated tests all completed successfully. The test log reports **1,453 tests, OK**, with no failures.
+- CodeQL analysis in security run [52918021528](https://github.com/emagololo-spe/enoch-shopping/actions/runs/52918021528): analysis job **PASS** and results uploaded. A successful analysis job is not a clean security bill of health: the earlier PR analysis reported 34 new alerts (1 critical, 1 high, 32 medium). Individual alert details have not yet been retrieved and remediated; treat this as an open release blocker.
+- Python dependency audit in the same security run: **FAIL**. `pip-audit -r requirements.txt` reports Pillow 13.0.0 affected by CVE-2026-137940, with no verified fixed PyPI version available in the advisory metadata. Do not suppress the audit or install an unofficial/unverified build.
+
+The full test pass verifies the latest code head in GitHub Actions only. It does not verify Render production configuration, shared Redis connectivity, private durable object storage, email/SMS delivery, live payment providers, or restore readiness. PR #2 remains draft and the release decision remains **NO-GO** until the security alerts and dependency finding are resolved and production gates are independently verified.
