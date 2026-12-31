@@ -706,60 +706,73 @@ def etg_dashboard(request):
     month_start = today.replace(day=1)
     previous_month_end = month_start - timedelta(days=1)
     previous_month_start = previous_month_end.replace(day=1)
+    can_view_group_financials = bool(
+        request.user.is_authenticated
+        and request.user.is_staff
+        and (
+            request.user.is_superuser
+            or has_division_access(request.user, "finance", "viewer")
+        )
+    )
     paid_orders = Order.objects.filter(status=Order.Status.PAID)
-    # Calculate all currency sales periods in one grouped query instead of
-    # issuing separate full-table aggregates for lifetime/current/previous month.
-    paid_sales_rows = list(
-        paid_orders.values("currency").annotate(
-            paid_total=Sum("total"),
-            current_month_total=Sum(
-                "total",
+    # Financial sales and customer-growth aggregates are calculated only for
+    # Finance-authorised staff. Hiding template output alone is insufficient:
+    # restricted values should not be placed in an unscoped response context.
+    paid_sales_rows = []
+    paid_order_customers = 0
+    current_month_customers = 0
+    customer_growth_percent = None
+    if can_view_group_financials:
+        # Calculate all currency sales periods in one grouped query instead of
+        # issuing separate full-table aggregates for lifetime/current/previous month.
+        paid_sales_rows = list(
+            paid_orders.values("currency").annotate(
+                paid_total=Sum("total"),
+                current_month_total=Sum(
+                    "total",
+                    filter=Q(created_at__date__gte=month_start, created_at__date__lte=today),
+                ),
+                previous_month_total=Sum(
+                    "total",
+                    filter=Q(
+                        created_at__date__gte=previous_month_start,
+                        created_at__date__lte=previous_month_end,
+                    ),
+                ),
+            ).order_by("currency")
+        )
+        for row in paid_sales_rows:
+            row["total"] = row.pop("paid_total")
+            current_total = row.pop("current_month_total") or 0
+            previous_total = row.pop("previous_month_total") or 0
+            row["month_growth_percent"] = (
+                round(float((current_total - previous_total) / previous_total * 100), 1)
+                if previous_total else None
+            )
+
+        customer_counts = paid_orders.aggregate(
+            all_customers=Count("user_id", distinct=True),
+            current_month_customers=Count(
+                "user_id",
+                distinct=True,
                 filter=Q(created_at__date__gte=month_start, created_at__date__lte=today),
             ),
-            previous_month_total=Sum(
-                "total",
+            previous_month_customers=Count(
+                "user_id",
+                distinct=True,
                 filter=Q(
                     created_at__date__gte=previous_month_start,
                     created_at__date__lte=previous_month_end,
                 ),
             ),
-        ).order_by("currency")
-    )
-    for row in paid_sales_rows:
-        # Keep the established context key for the dashboard and downstream
-        # consumers while using a distinct ORM annotation name internally.
-        row["total"] = row.pop("paid_total")
-        current_total = row.pop("current_month_total") or 0
-        previous_total = row.pop("previous_month_total") or 0
-        row["month_growth_percent"] = (
-            round(float((current_total - previous_total) / previous_total * 100), 1)
-            if previous_total else None
         )
-
-    # Conditional distinct counts keep customer-growth reporting to one query.
-    customer_counts = paid_orders.aggregate(
-        all_customers=Count("user_id", distinct=True),
-        current_month_customers=Count(
-            "user_id",
-            distinct=True,
-            filter=Q(created_at__date__gte=month_start, created_at__date__lte=today),
-        ),
-        previous_month_customers=Count(
-            "user_id",
-            distinct=True,
-            filter=Q(
-                created_at__date__gte=previous_month_start,
-                created_at__date__lte=previous_month_end,
-            ),
-        ),
-    )
-    paid_order_customers = customer_counts["all_customers"]
-    current_month_customers = customer_counts["current_month_customers"]
-    previous_month_customers = customer_counts["previous_month_customers"]
-    customer_growth_percent = (
-        round((current_month_customers - previous_month_customers) / previous_month_customers * 100, 1)
-        if previous_month_customers else None
-    )
+        paid_order_customers = customer_counts["all_customers"]
+        current_month_customers = customer_counts["current_month_customers"]
+        previous_month_customers = customer_counts["previous_month_customers"]
+        customer_growth_percent = (
+            round((current_month_customers - previous_month_customers) / previous_month_customers * 100, 1)
+            if previous_month_customers else None
+        )
 
     user_notifications = (
         Notification.objects.filter(user=request.user)
@@ -841,15 +854,6 @@ def etg_dashboard(request):
                 ) if ticket_response_sla(ticket, support_now)["overdue"]
             ),
         }
-
-    can_view_group_financials = bool(
-        request.user.is_authenticated
-        and request.user.is_staff
-        and (
-            request.user.is_superuser
-            or has_division_access(request.user, "finance", "viewer")
-        )
-    )
 
     finance_metrics = None
     if can_view_group_financials:
