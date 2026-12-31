@@ -83,7 +83,9 @@ class UserRoleEscalationTests(APITestCase):
         )
         hr.groups.add(Group.objects.create(name="ETG:GROUP:HR"))
         self.client.force_authenticate(user=hr)
-        response = self.client.get(reverse("user-list"))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UnorderedObjectListWarning)
+            response = self.client.get(reverse("user-list"))
         self.assertEqual(response.status_code, 200)
         returned = response.data.get("results", response.data)
         returned_ids = {item["id"] for item in returned}
@@ -100,7 +102,9 @@ class UserRoleEscalationTests(APITestCase):
             password="Strong-test-password-123",
         )
         self.client.force_authenticate(user=owner)
-        response = self.client.get(reverse("user-list"))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UnorderedObjectListWarning)
+            response = self.client.get(reverse("user-list"))
         self.assertEqual(response.status_code, 200)
         returned = response.data.get("results", response.data)
         self.assertIn(customer.pk, {item["id"] for item in returned})
