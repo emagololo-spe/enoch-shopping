@@ -104,6 +104,14 @@ class CampaignModerationServiceTests(TestCase):
         with self.assertRaises(PermissionDenied):
             review_campaign(self.campaign, self.advertiser, "approved")
 
+    def test_ordinary_staff_without_advertising_role_cannot_review(self):
+        ordinary = User.objects.create_user(
+            username="unscoped-ad-staff", password="Strong-password-123", is_staff=True,
+        )
+        submit_campaign(self.campaign, self.advertiser)
+        with self.assertRaises(PermissionDenied):
+            review_campaign(self.campaign, ordinary, "approved")
+
     def test_campaign_cannot_be_reviewed_twice(self):
         submit_campaign(self.campaign, self.advertiser)
         review_campaign(self.campaign, self.staff, "approved")
@@ -182,6 +190,17 @@ class CampaignModerationApiTests(TestCase):
         response = self.client.post(self.submit_url, {}, format="json")
         self.assertEqual(response.status_code, 404)
 
+    def test_ordinary_staff_cannot_review_campaign(self):
+        submit_campaign(self.campaign, self.advertiser)
+        ordinary = User.objects.create_user(
+            username="api-unscoped-staff", password="Strong-password-123", is_staff=True,
+        )
+        self.client.force_authenticate(ordinary)
+        response = self.client.post(self.review_url, {"decision": "approved"}, format="json")
+        self.assertEqual(response.status_code, 404)
+        self.campaign.refresh_from_db()
+        self.assertEqual(self.campaign.status, "pending_review")
+
     def test_staff_can_approve_but_campaign_remains_inactive(self):
         submit_campaign(self.campaign, self.advertiser)
         self.client.force_authenticate(self.staff)
@@ -248,6 +267,13 @@ class StaffCampaignModerationPageTests(TestCase):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 302)
 
+    def test_ordinary_staff_cannot_open_moderation_queue(self):
+        ordinary = User.objects.create_user(
+            username="page-unscoped-staff", password="Strong-password-123", is_staff=True,
+        )
+        self.client.force_login(ordinary)
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
     def test_staff_can_open_moderation_queue(self):
         self.client.force_login(self.staff)
         response = self.client.get(self.url)
@@ -308,6 +334,16 @@ class CampaignBillingServiceTests(TestCase):
         invoice = issue_campaign_invoice(self.campaign, self.advertiser)
         with self.assertRaises(PermissionDenied):
             verify_campaign_payment(invoice, self.advertiser, "mobile_money", "MM-12345")
+
+    def test_ordinary_staff_without_finance_role_cannot_verify_or_activate(self):
+        ordinary = User.objects.create_user(
+            username="unscoped-finance-staff", password="Strong-password-123", is_staff=True,
+        )
+        invoice = issue_campaign_invoice(self.campaign, self.advertiser)
+        with self.assertRaises(PermissionDenied):
+            verify_campaign_payment(invoice, ordinary, "mobile_money", "UNAUTHORISED-REF")
+        with self.assertRaises(PermissionDenied):
+            activate_paid_campaign(self.campaign, ordinary)
 
     def test_invoice_cannot_be_marked_paid_without_staff_verification(self):
         invoice = issue_campaign_invoice(self.campaign, self.advertiser)
@@ -491,6 +527,14 @@ class StaffCampaignBillingPageTests(TestCase):
 
     def test_customer_cannot_open_finance_queue(self):
         self.client.force_login(self.advertiser)
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_ordinary_staff_cannot_open_finance_queue(self):
+        ordinary = User.objects.create_user(
+            username="billing-page-unscoped-staff",
+            password="Strong-password-123", is_staff=True,
+        )
+        self.client.force_login(ordinary)
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
     def test_staff_can_verify_payment_from_finance_queue(self):
@@ -1646,6 +1690,17 @@ class AdvertisingMediaAccessAuditCentreTests(TestCase):
         GeneralMediaPublicAccessEvent.objects.create(
             asset=self.asset, creative_type="banner",
             creative_id=77, slot="image",
+        )
+
+    def test_ordinary_staff_cannot_view_advertising_audit(self):
+        ordinary = User.objects.create_user(
+            username="media-audit-unscoped-staff",
+            password="Strong-password-123", is_staff=True,
+        )
+        self.client.force_login(ordinary)
+        self.assertEqual(
+            self.client.get(reverse("advertising_media_access_audit")).status_code,
+            302,
         )
 
     def test_staff_can_view_limited_audit_metadata(self):
