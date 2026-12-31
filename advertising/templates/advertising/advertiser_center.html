@@ -55,7 +55,7 @@
       <section class="card border-0 shadow-sm rounded-4 mt-3">
         <div class="card-body p-4">
           <h2 class="h5 mb-1">Add a banner creative</h2>
-          <p class="small text-muted mb-3">Upload a banner to one of your draft campaigns. It stays inactive until the full review and payment process is complete.</p>
+          <p class="small text-muted mb-3">Create a banner for one of your draft campaigns. Direct browser uploads are disabled until ETG private storage and malware scanning are provisioned. Media must enter the authenticated quarantine upload workflow and remains private until scanning and moderation pass.</p>
           <form method="post" enctype="multipart/form-data" novalidate>
             {% csrf_token %}
             <input type="hidden" name="action" value="create_banner">
@@ -97,7 +97,7 @@
       <section class="card border-0 shadow-sm rounded-4 mt-3">
         <div class="card-body p-4">
           <h2 class="h5 mb-1">Add a video advertisement</h2>
-          <p class="small text-muted mb-3">Upload MP4 or WebM video (maximum 100 MB) and a thumbnail (maximum 5 MB). ETG review is required before delivery.</p>
+          <p class="small text-muted mb-3">Create a video advertisement. Direct browser uploads are disabled until ETG private storage and malware scanning are provisioned. MP4/WebM media and thumbnails must enter the authenticated quarantine upload workflow and remain private until scanning and moderation pass.</p>
           <form method="post" enctype="multipart/form-data" novalidate>
             {% csrf_token %}
             <input type="hidden" name="action" value="create_video">
