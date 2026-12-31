@@ -4,7 +4,13 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from users.access_control import has_division_access
 from .models import AdCampaign, AdCampaignInvoice, AdBillingEvent, Banner, VideoAd, ProductPromotion
+
+
+def _require_division_supervisor(actor, division, message):
+    if not has_division_access(actor, division, "supervisor"):
+        raise PermissionDenied(message)
 
 
 @transaction.atomic
@@ -35,8 +41,10 @@ def submit_campaign(campaign, advertiser):
 @transaction.atomic
 def review_campaign(campaign, reviewer, decision, reason=""):
     """Record a staff decision; approval never activates or bills a campaign."""
-    if not reviewer.is_authenticated or not reviewer.is_staff:
-        raise PermissionDenied("Only authorised staff may review campaigns.")
+    _require_division_supervisor(
+        reviewer, "advertising",
+        "Advertising supervisor access is required to review campaigns.",
+    )
     if decision not in {"approved", "rejected"}:
         raise ValidationError("Decision must be approved or rejected.")
     reason = (reason or "").strip()
@@ -68,8 +76,11 @@ def pause_campaign(campaign, actor):
     if not actor.is_authenticated:
         raise PermissionDenied("Authentication is required.")
     locked = AdCampaign.objects.select_for_update().get(pk=campaign.pk)
-    if locked.advertiser_id != actor.pk and not actor.is_staff:
-        raise PermissionDenied("You do not have permission to pause this campaign.")
+    if locked.advertiser_id != actor.pk:
+        _require_division_supervisor(
+            actor, "advertising",
+            "Advertising supervisor access is required to pause another advertiser's campaign.",
+        )
     if locked.status != "active":
         raise ValidationError("Only active campaigns can be paused.")
     locked.status = "paused"
@@ -145,8 +156,10 @@ def submit_campaign_payment_reference(invoice, advertiser, payment_method, payme
 @transaction.atomic
 def verify_campaign_payment(invoice, reviewer, payment_method, payment_reference):
     """Staff records an independently confirmed receipt; no client can self-mark paid."""
-    if not reviewer.is_authenticated or not reviewer.is_staff:
-        raise PermissionDenied("Only authorised finance staff may verify payment.")
+    _require_division_supervisor(
+        reviewer, "finance",
+        "Finance supervisor access is required to verify campaign payments.",
+    )
     method = (payment_method or "").strip().lower()
     reference = (payment_reference or "").strip()
     allowed_methods = {"mobile_money", "bank_transfer", "card", "cash"}
@@ -186,8 +199,10 @@ def verify_campaign_payment(invoice, reviewer, payment_method, payment_reference
 @transaction.atomic
 def activate_paid_campaign(campaign, reviewer):
     """Activate only an approved, paid and currently schedulable campaign."""
-    if not reviewer.is_authenticated or not reviewer.is_staff:
-        raise PermissionDenied("Only authorised staff may activate campaigns.")
+    _require_division_supervisor(
+        reviewer, "finance",
+        "Finance supervisor access is required to activate paid campaigns.",
+    )
     locked = AdCampaign.objects.select_for_update().get(pk=campaign.pk)
     if locked.status != "approved":
         raise ValidationError("Only approved campaigns can be activated.")

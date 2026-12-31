@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.conf import settings
 from django.db.models import Q, Sum, Count
 from django.core.exceptions import PermissionDenied, ValidationError
+from users.access_control import has_division_access
 from rest_framework.exceptions import PermissionDenied as ApiPermissionDenied, ValidationError as ApiValidationError, NotFound as ApiNotFound
 from integrations.models import GeneralMediaAsset
 from .models import (
@@ -135,9 +136,13 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
     
     def get_queryset(self):
-        if self.request.user.is_staff:
+        user = self.request.user
+        if (
+            has_division_access(user, "advertising", "supervisor")
+            or has_division_access(user, "finance", "supervisor")
+        ):
             return AdCampaign.objects.all()
-        return AdCampaign.objects.filter(advertiser=self.request.user)
+        return AdCampaign.objects.filter(advertiser=user)
     
     def perform_create(self, serializer):
         serializer.save(advertiser=self.request.user)
@@ -561,7 +566,7 @@ class AdAnalyticsView(viewsets.ViewSet):
 
 
 @login_required
-@user_passes_test(lambda user: user.is_staff)
+@user_passes_test(lambda user: has_division_access(user, "advertising", "supervisor"))
 @require_http_methods(["GET", "POST"])
 def staff_campaign_moderation(request):
     """Staff workspace for reviewing submitted campaigns."""
@@ -596,7 +601,7 @@ def staff_campaign_moderation(request):
 
 
 @login_required
-@user_passes_test(lambda user: user.is_staff)
+@user_passes_test(lambda user: has_division_access(user, "finance", "supervisor"))
 @require_http_methods(["GET", "POST"])
 def staff_campaign_billing(request):
     """Finance queue for recording verified receipts and activating paid campaigns."""
@@ -903,7 +908,7 @@ def public_advertising_media(request, creative_type, creative_id, slot):
     return response
 
 @login_required
-@user_passes_test(lambda user: user.is_staff)
+@user_passes_test(lambda user: has_division_access(user, "advertising", "supervisor"))
 @require_GET
 def advertising_media_access_audit(request):
     """Staff-only, privacy-minimised view of public advertising media deliveries."""

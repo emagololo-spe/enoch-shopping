@@ -24,6 +24,18 @@ from sellers.models import SellerProfile
 from .services import pause_campaign, review_campaign, submit_campaign
 
 
+def grant_advertising_supervisor(user):
+    from django.contrib.auth.models import Group
+    group, _ = Group.objects.get_or_create(name="ETG:DIVISION:advertising:supervisor")
+    user.groups.add(group)
+
+
+def grant_finance_supervisor(user):
+    from django.contrib.auth.models import Group
+    group, _ = Group.objects.get_or_create(name="ETG:DIVISION:finance:supervisor")
+    user.groups.add(group)
+
+
 class CampaignModerationServiceTests(TestCase):
     def setUp(self):
         self.advertiser = User.objects.create_user(
@@ -34,6 +46,7 @@ class CampaignModerationServiceTests(TestCase):
             username="ad-reviewer", email="reviewer@example.com",
             password="Strong-password-123", is_staff=True,
         )
+        grant_advertising_supervisor(self.staff)
         self.campaign = AdCampaign.objects.create(
             name="Uganda launch", advertiser=self.advertiser,
             budget=Decimal("100000"),
@@ -137,6 +150,7 @@ class CampaignModerationApiTests(TestCase):
         self.staff = User.objects.create_user(
             username="api-reviewer", email="api-reviewer@example.com", password="Strong-password-123", is_staff=True,
         )
+        grant_advertising_supervisor(self.staff)
         self.campaign = AdCampaign.objects.create(
             name="API campaign", advertiser=self.advertiser,
             budget=Decimal("50000"),
@@ -219,6 +233,7 @@ class StaffCampaignModerationPageTests(TestCase):
         self.staff = User.objects.create_user(
             username="page-reviewer", password="Strong-password-123", is_staff=True,
         )
+        grant_advertising_supervisor(self.staff)
         self.campaign = AdCampaign.objects.create(
             name="Moderation page campaign", advertiser=self.advertiser,
             budget=Decimal("20000"),
@@ -263,6 +278,7 @@ class CampaignBillingServiceTests(TestCase):
             username="billing-finance", email="billing-finance@example.com",
             password="Strong-password-123", is_staff=True,
         )
+        grant_finance_supervisor(self.staff)
         now = timezone.now()
         self.campaign = AdCampaign.objects.create(
             name="Paid launch", advertiser=self.advertiser,
@@ -389,6 +405,7 @@ class CampaignBillingApiTests(TestCase):
             username="invoice-staff", email="invoice-staff@example.com",
             password="Strong-password-123", is_staff=True,
         )
+        grant_finance_supervisor(self.staff)
         self.campaign = AdCampaign.objects.create(
             name="Invoice API", advertiser=self.advertiser,
             budget=Decimal("30000"), status="approved",
@@ -458,6 +475,7 @@ class StaffCampaignBillingPageTests(TestCase):
             username="billing-page-staff", email="billing-page-staff@example.com",
             password="Strong-password-123", is_staff=True,
         )
+        grant_finance_supervisor(self.staff)
         self.campaign = AdCampaign.objects.create(
             name="Finance queue campaign", advertiser=self.advertiser,
             budget=Decimal("45000"), status="approved",
@@ -1617,6 +1635,7 @@ class AdvertisingMediaAccessAuditCentreTests(TestCase):
             username="media-audit-staff", email="media-audit-staff@example.test",
             password="Strong-password-123", is_staff=True,
         )
+        grant_advertising_supervisor(self.staff)
         self.asset = GeneralMediaAsset.objects.create(
             asset_type="ad_banner", storage_backend="s3-media-quarantine",
             private_object_key="media-quarantine/audit-centre",
