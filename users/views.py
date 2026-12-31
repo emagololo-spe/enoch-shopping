@@ -236,7 +236,9 @@ def verify_customer_qr(request):
     if not (request.user.is_staff or request.user.role == User.Role.SELLER):
         return Response({"detail": "Only authorised staff and seller accounts can scan customer QR credentials."}, status=403)
     from .verification import verify_qr_token
-    payload = str(request.data.get("payload", ""))
+    payload = request.data.get("payload", "")
+    if not isinstance(payload, str) or len(payload) > 256:
+        return Response({"valid": False, "detail": "QR payload must be a valid text value within the size limit."}, status=400)
     prefix = "ETG-CUSTOMER-V1:"
     if not payload.startswith(prefix):
         return Response({"valid": False, "detail": "Unrecognised ETG QR format."}, status=400)
@@ -256,10 +258,13 @@ def verify_customer_qr(request):
 @throttle_classes([CustomerQrRotationRateThrottle])
 def revoke_customer_qr(request):
     from django.utils import timezone
+    from django.db import transaction
     from .models import CustomerVerificationCredential
-    updated = CustomerVerificationCredential.objects.filter(
-        user=request.user, revoked_at__isnull=True
-    ).update(revoked_at=timezone.now())
+    with transaction.atomic():
+        User.objects.select_for_update().get(pk=request.user.pk)
+        updated = CustomerVerificationCredential.objects.filter(
+            user=request.user, revoked_at__isnull=True
+        ).update(revoked_at=timezone.now())
     return Response({"ok": True, "revoked_credentials": updated})
 
 from django.contrib.auth.decorators import login_required
