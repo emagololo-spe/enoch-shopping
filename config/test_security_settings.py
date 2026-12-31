@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from config.settings import _etg_browser_security_defaults
+from config.settings import _etg_browser_security_defaults, _etg_shared_cache_required
 
 
 class BrowserSecurityDefaultsTests(SimpleTestCase):
@@ -36,3 +36,14 @@ class BrowserSecurityDefaultsTests(SimpleTestCase):
             origin.startswith("https://*.")
             for origin in settings.CSRF_TRUSTED_ORIGINS
         ))
+
+
+class SharedCacheProductionRequirementTests(SimpleTestCase):
+    def test_production_always_requires_shared_cache(self):
+        self.assertTrue(_etg_shared_cache_required(False, ""))
+        self.assertTrue(_etg_shared_cache_required(False, "false"))
+
+    def test_development_allows_local_cache_unless_opted_in(self):
+        self.assertFalse(_etg_shared_cache_required(True, ""))
+        self.assertFalse(_etg_shared_cache_required(True, "false"))
+        self.assertTrue(_etg_shared_cache_required(True, "true"))
