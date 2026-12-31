@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.response import Response
@@ -71,7 +71,6 @@ def csrf(request):
     return JsonResponse({"ok": True})
 
 
-@csrf_protect
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 @throttle_classes([RegisterRateThrottle])
@@ -113,7 +112,11 @@ def register(request):
     return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
 
-@csrf_protect
+# DRF exempts APIView callbacks by default; public session-auth endpoints
+# explicitly opt back into Django CSRF middleware.
+register.csrf_exempt = False
+
+
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
 @throttle_classes([LoginRateThrottle])
@@ -130,6 +133,9 @@ def login_view(request):
         return Response({"detail": "Invalid email/username or password."}, status=400)
     login(request, authenticated)
     return Response(UserSerializer(authenticated).data)
+
+
+login_view.csrf_exempt = False
 
 
 @api_view(["POST"])
