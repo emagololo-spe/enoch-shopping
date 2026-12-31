@@ -261,9 +261,9 @@ ETG_COD_APPROVED_DESTINATION_CODES = tuple(
 # Shared cache for cross-worker login, registration, OTP and QR throttling.
 # Keep local-memory cache for development; production can require Redis/Valkey.
 REDIS_URL = os.getenv("REDIS_URL", "").strip()
-ETG_REQUIRE_SHARED_CACHE = os.getenv(
-    "ETG_REQUIRE_SHARED_CACHE", "false"
-).strip().lower() in {"1", "true", "yes"}
+ETG_REQUIRE_SHARED_CACHE = _etg_shared_cache_required(
+    DEBUG, os.getenv("ETG_REQUIRE_SHARED_CACHE", "")
+)
 if ETG_REQUIRE_SHARED_CACHE and not REDIS_URL:
     from django.core.exceptions import ImproperlyConfigured
     raise ImproperlyConfigured(
