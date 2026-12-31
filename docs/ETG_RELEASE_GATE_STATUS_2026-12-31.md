@@ -110,3 +110,11 @@ The QR verification endpoint now rejects non-text and oversized payloads before 
 **Implementation commits:** `566029fc8262f588d5ee3543add9857b414de8f7`, `32e6c014b267853e9f71d9d5a258132b8ce09626`, and `4a8d1a485f5d9a55818a1dd00d866a2fd2b3dabd`.
 
 **Validation:** New CI is required for these latest changes. No test pass is claimed until the exact branch head completes Django CI.
+
+## OTP concurrency and strict code-shape validation — 31 December 2026
+
+A further verification review now serializes OTP confirmation at the account level as well as locking the selected OTP row. This reduces the chance that simultaneous confirmations race across multiple outstanding codes. OTP values must now be exactly six ASCII digits before digest comparison; malformed objects, overlong strings and non-ASCII numerals are rejected. Regression coverage was extended for those invalid formats.
+
+**Implementation commits:** `e7b197552a86957d62b180f0ef9c79bb43225c37` and `448427be9c1bccac72ce326a5bd0402506878c5e`.
+
+**Validation:** Awaiting GitHub Actions for the newest branch head. No latest-head test pass is claimed.
