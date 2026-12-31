@@ -128,3 +128,12 @@ Implementation commits:
 - Local environment example: `8e374b0868c6c6995814241f46accc08f02337ef`
 
 The AI provider redirect protection and per-user AI agent request throttling are also present on this branch. The exact current head is `8e374b0868c6c6995814241f46accc08f02337ef`; fresh Django CI and security workflow results are required before these latest changes can be marked passed.
+
+
+### Render Blueprint build-script permission correction
+
+A repository tree inspection found that `render.yaml` invokes `./build.sh`, but Git stored that script with mode `100644` (not executable). This would cause a Blueprint build to fail before running the build steps. The file mode is now `100755`; its script contents were not changed. The Git tree was re-read and confirms the executable bit.
+
+Commit: `bc8de088f939c8bb1b7b0ce7cfd064b713744d1d`.
+
+This corrects the Blueprint script permission only. It does not change the existing Render service's build command, branch, database, environment, or deployment state.
