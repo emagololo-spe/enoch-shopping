@@ -50,6 +50,12 @@ class VerificationInputAndRotationTests(APITestCase):
             password="Strong-test-password-123",
             role=User.Role.SELLER,
         )
+        from sellers.models import SellerProfile
+        SellerProfile.objects.create(
+            user=scanner, store_name="Verification QR Seller",
+            store_slug="verification-qr-seller",
+            status=SellerProfile.Status.VERIFIED,
+        )
         self.client.force_authenticate(user=scanner)
 
         for payload in ({"unexpected": "object"}, "x" * 257):
