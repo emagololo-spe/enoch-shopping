@@ -1305,10 +1305,10 @@ class GeneralMediaModerationCentreViewTests(TestCase):
             scanned_at=timezone.now(),
         )
 
-    def test_moderation_centre_requires_staff(self):
+    def test_moderation_centre_requires_media_supervisor_access(self):
         self.client.force_login(self.customer)
         response = self.client.get(reverse("general_media_moderation_center"))
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)
 
     def test_ordinary_staff_cannot_open_moderation_centre(self):
         self.client.force_login(self.ordinary_staff)
