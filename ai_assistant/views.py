@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 from .models import AI_DATA_CONSENT_VERSION, AIDataConsent, AIProviderConfig, AgentGatewayAuditEvent, Conversation, Message
 from .services import AIProviderUnavailable, generate_reply, has_current_ai_data_consent, provider_readiness
 from .agent_gateway import discover_capabilities, search_public_catalogue
+from users.access_control import has_division_access
 
 
 @login_required
@@ -105,7 +106,7 @@ def conversation_api(request, conversation_id):
 
 
 @login_required
-@user_passes_test(lambda user: user.is_staff)
+@user_passes_test(lambda user: has_division_access(user, "ai-automation", "owner"))
 def provider_settings(request):
     config = AIProviderConfig.objects.order_by("-updated_at").first()
     if request.method == "POST":
@@ -140,7 +141,7 @@ def provider_settings(request):
 
 
 @login_required
-@user_passes_test(lambda user: user.is_staff)
+@user_passes_test(lambda user: has_division_access(user, "ai-automation", "owner"))
 def provider_status_api(request):
     config = AIProviderConfig.objects.order_by("-updated_at").first()
     ready, reason = provider_readiness(config)
