@@ -316,6 +316,10 @@ class EtgDivisionAccessControlTests(TestCase):
 
 
 class PublicRegistrationPrivilegeBoundaryTests(APITestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
     def test_public_registration_always_creates_a_marketplace_customer(self):
         response = self.client.post(
             "/api/users/register/",
