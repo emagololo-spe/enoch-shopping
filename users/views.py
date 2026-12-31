@@ -170,8 +170,8 @@ def request_verification_code(request):
             return Response({"detail": "Add a phone number to your profile before requesting SMS verification."}, status=400)
     try:
         issue_code(user=request.user, channel=channel, purpose=purpose, destination=destination)
-    except ValueError as exc:
-        return Response({"detail": str(exc)}, status=429)
+    except ValueError:
+        return Response({"detail": "The verification request limit was reached. Please wait before trying again."}, status=429)
     except Exception:
         return Response({"detail": "This delivery channel is not available yet. Try the other channel or contact ETG support."}, status=503)
     return Response({

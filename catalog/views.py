@@ -182,9 +182,9 @@ class ProductImageUploadView(APIView):
                 parent_type="catalog_product",
                 parent_id=product.pk,
             )
-        except GeneralMediaStorageError as exc:
+        except GeneralMediaStorageError:
             return Response(
-                {"detail": str(exc)},
+                {"detail": "Private media storage is temporarily unavailable. Please retry later."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return Response(

@@ -11,6 +11,10 @@ from urllib.request import Request, urlopen
 class DistanceQuoteError(ValueError):
     """Raised when a safe, billable delivery quote cannot be produced."""
 
+    def __init__(self, message, *, unavailable=False):
+        self.unavailable = bool(unavailable)
+        super().__init__(message)
+
 
 @dataclass(frozen=True)
 class DeliveryRoute:

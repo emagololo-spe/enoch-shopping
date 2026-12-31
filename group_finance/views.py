@@ -119,7 +119,7 @@ class ExpenseSettleView(StaffAPIView):
         except Expense.DoesNotExist:
             return Response({"detail": "Expense not found."}, status=404)
         except (DjangoValidationError, AttributeError) as exc:
-            messages = exc.messages if isinstance(exc, DjangoValidationError) else [str(exc)]
+            messages = exc.messages if isinstance(exc, DjangoValidationError) else ["Invalid expense request."]
             return Response({"detail": messages}, status=400)
         return Response(ExpenseSerializer(expense).data)
 
@@ -174,7 +174,7 @@ class SellerPayoutSettleView(StaffAPIView):
         except SellerPayout.DoesNotExist:
             return Response({"detail": "Seller payout not found."}, status=404)
         except (DjangoValidationError, ValueError) as exc:
-            messages = exc.messages if isinstance(exc, DjangoValidationError) else [str(exc)]
+            messages = exc.messages if isinstance(exc, DjangoValidationError) else ["Invalid seller payout request."]
             return Response({"detail": messages}, status=400)
         return Response({
             "id": payout.pk, "status": payout.status,
@@ -671,8 +671,8 @@ class LedgerProfitAndLossView(StaffAPIView):
         try:
             start = _statement_date(request, "start_date", today.replace(month=1, day=1))
             end = _statement_date(request, "end_date", today)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except ValueError:
+            return Response({"detail": "Date values must use the YYYY-MM-DD format."}, status=status.HTTP_400_BAD_REQUEST)
         if start > end:
             return Response({"detail": "start_date must not be later than end_date."}, status=status.HTTP_400_BAD_REQUEST)
         totals = {}
@@ -706,8 +706,8 @@ class LedgerBalanceSheetView(StaffAPIView):
     def get(self, request):
         try:
             as_of = _statement_date(request, "as_of", timezone.localdate())
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except ValueError:
+            return Response({"detail": "Date values must use the YYYY-MM-DD format."}, status=status.HTTP_400_BAD_REQUEST)
         totals = {}
         accounts = []
         for row in _posted_ledger_rows(as_of=as_of):
@@ -1021,7 +1021,7 @@ class DeliveryCostAllocationView(StaffAPIView):
                 actor=request.user,
             )
         except (DjangoValidationError, ValueError, TypeError) as exc:
-            detail = exc.messages if isinstance(exc, DjangoValidationError) else str(exc)
+            detail = exc.messages if isinstance(exc, DjangoValidationError) else "Invalid delivery-cost allocation input."
             return Response({"detail": detail}, status=400)
         except Exception as exc:
             from django.core.exceptions import ObjectDoesNotExist
@@ -1046,7 +1046,7 @@ class DeliveryCostAllocationDecisionView(StaffAPIView):
                 note=request.data.get("note", ""),
             )
         except (DjangoValidationError, ValueError, TypeError) as exc:
-            detail = exc.messages if isinstance(exc, DjangoValidationError) else str(exc)
+            detail = exc.messages if isinstance(exc, DjangoValidationError) else "Invalid delivery-cost decision."
             return Response({"detail": detail}, status=400)
         except Exception as exc:
             from django.core.exceptions import ObjectDoesNotExist
@@ -1119,7 +1119,7 @@ class DisbursementInstructionView(StaffAPIView):
             if isinstance(exc, ObjectDoesNotExist):
                 return Response({"detail": "The payable source or verified recipient was not found."}, status=404)
             if isinstance(exc, (ValueError, TypeError)):
-                return Response({"detail": str(exc)}, status=400)
+                return Response({"detail": "Invalid disbursement instruction input."}, status=400)
             raise
         return Response({
             "id": instruction.pk, "status": instruction.status,

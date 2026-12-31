@@ -77,13 +77,13 @@ class VideoAdSerializer(CampaignOwnedSerializer):
         try:
             return reject_direct_media_upload(value)
         except DjangoValidationError as exc:
-            raise serializers.ValidationError(str(exc)) from exc
+            raise serializers.ValidationError(exc.messages) from None
 
     def validate_thumbnail(self, value):
         try:
             return reject_direct_media_upload(value)
-        except Exception as exc:
-            raise serializers.ValidationError(str(exc)) from exc
+        except Exception:
+            raise serializers.ValidationError("Use the secure ETG media upload workflow.") from None
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -113,8 +113,8 @@ class BannerSerializer(CampaignOwnedSerializer):
     def validate_image(self, value):
         try:
             return reject_direct_media_upload(value)
-        except Exception as exc:
-            raise serializers.ValidationError(str(exc)) from exc
+        except Exception:
+            raise serializers.ValidationError("Use the secure ETG media upload workflow.") from None
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -179,8 +179,8 @@ class SponsorshipSerializer(serializers.ModelSerializer):
     def validate_logo(self, value):
         try:
             return reject_direct_media_upload(value)
-        except Exception as exc:
-            raise serializers.ValidationError(str(exc)) from exc
+        except Exception:
+            raise serializers.ValidationError("Use the secure ETG media upload workflow.") from None
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

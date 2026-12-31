@@ -74,9 +74,9 @@ def _upload_and_attach_quarantined_ad_media(
             uploaded_file, asset_type=asset_type,
             owner=request.user, created_by=request.user,
         )
-    except GeneralMediaStorageError as exc:
+    except GeneralMediaStorageError:
         return Response(
-            {"detail": str(exc), "accepted": False},
+            {"detail": "Private media storage is temporarily unavailable. Please retry later.", "accepted": False},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
@@ -86,8 +86,8 @@ def _upload_and_attach_quarantined_ad_media(
             creative_id=creative.pk, slot=slot,
         )
     except (PermissionDenied, ValidationError) as exc:
-        # Keep the object private and quarantined; never expose it as a URL.
-        detail = str(exc)
+        # Keep the object private and quarantined; never expose internal exception text.
+        detail = exc.messages if isinstance(exc, ValidationError) else "You are not authorised to attach this media."
         return Response(
             {"asset_id": asset.pk, "processing_status": asset.processing_status,
              "detail": f"Upload is quarantined but was not attached: {detail}"},
@@ -119,7 +119,7 @@ def _attach_quarantined_ad_media(request, creative, *, creative_type, slot):
             creative_id=creative.pk, slot=slot,
         )
     except PermissionDenied as exc:
-        raise ApiPermissionDenied(str(exc)) from exc
+        raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None from exc
     except ValidationError as exc:
         raise ApiValidationError(exc.messages) from exc
     return Response({
@@ -153,7 +153,7 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
         try:
             campaign = submit_campaign(campaign, request.user)
         except PermissionDenied as exc:
-            raise ApiPermissionDenied(str(exc))
+            raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None
         except ValidationError as exc:
             raise ApiValidationError(exc.messages)
         return Response({
@@ -170,7 +170,7 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
                 request.data.get('reason', ''),
             )
         except PermissionDenied as exc:
-            raise ApiPermissionDenied(str(exc))
+            raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None
         except ValidationError as exc:
             raise ApiValidationError(exc.messages)
         return Response({
@@ -189,7 +189,7 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
         try:
             campaign = pause_campaign(campaign, request.user)
         except PermissionDenied as exc:
-            raise ApiPermissionDenied(str(exc))
+            raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None
         except ValidationError as exc:
             raise ApiValidationError(exc.messages)
         return Response({'status': campaign.status})
@@ -200,7 +200,7 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
         try:
             invoice = issue_campaign_invoice(campaign, request.user)
         except PermissionDenied as exc:
-            raise ApiPermissionDenied(str(exc))
+            raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None
         except ValidationError as exc:
             raise ApiValidationError(exc.messages)
         return Response({
@@ -223,7 +223,7 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
         except AdCampaignInvoice.DoesNotExist:
             raise ApiValidationError("Request an invoice before submitting payment details.")
         except PermissionDenied as exc:
-            raise ApiPermissionDenied(str(exc))
+            raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None
         except ValidationError as exc:
             raise ApiValidationError(exc.messages)
         return Response({
@@ -243,7 +243,7 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
         except AdCampaignInvoice.DoesNotExist:
             raise ApiValidationError("Campaign invoice does not exist.")
         except PermissionDenied as exc:
-            raise ApiPermissionDenied(str(exc))
+            raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None
         except ValidationError as exc:
             raise ApiValidationError(exc.messages)
         return Response({
@@ -258,7 +258,7 @@ class AdCampaignViewSet(viewsets.ModelViewSet):
         try:
             campaign = activate_paid_campaign(campaign, request.user)
         except PermissionDenied as exc:
-            raise ApiPermissionDenied(str(exc))
+            raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None
         except ValidationError as exc:
             raise ApiValidationError(exc.messages)
         return Response({

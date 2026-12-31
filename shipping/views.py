@@ -56,14 +56,9 @@ class CustomerDeliveryQuoteCreateView(APIView):
                 delivery_location_id=location_id,
             )
         except DistanceQuoteError as exc:
-            detail = str(exc)
-            unavailable = any(
-                marker in detail.lower()
-                for marker in ("routing is not configured", "routing service", "no drivable route")
-            )
             return Response(
-                {"detail": detail},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE if unavailable else status.HTTP_400_BAD_REQUEST,
+                {"detail": "A road-delivery route could not be calculated. Verify the address or try again later."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE if exc.unavailable else status.HTTP_400_BAD_REQUEST,
             )
         return Response(
             {
@@ -140,8 +135,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
         from .verification import issue_shipment_challenge
         try:
             challenge = issue_shipment_challenge(shipment=shipment, purpose=purpose, actor=request.user)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        except ValueError:
+            return Response({"detail": "The verification request limit was reached. Please wait before trying again."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
         except Exception:
             return Response({"detail": "The verification email could not be delivered. Check the configured email service and try again."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response({
@@ -749,8 +744,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
                 shipment_id=shipment.pk, new_status=next_status, actor=request.user,
                 note=("Driver update: " + note.strip())[:500] if note.strip() else "Progress confirmed by assigned driver.",
             )
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except ValueError:
+            return Response({"detail": "Shipment progress conflicts with the current shipment state."}, status=status.HTTP_409_CONFLICT)
         return Response({
             "shipment_id": shipment.pk, "tracking_number": shipment.tracking_number,
             "status": shipment.status, "status_display": shipment.get_status_display(),
@@ -924,8 +919,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
             )
         except Shipment.DoesNotExist:
             return Response({"detail": "Shipment not found."}, status=status.HTTP_404_NOT_FOUND)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except ValueError:
+            return Response({"detail": "The shipment status cannot be changed from its current state."}, status=status.HTTP_409_CONFLICT)
         return Response(ShipmentSerializer(shipment).data)
 
     @action(detail=False, methods=["get"], url_path="exceptions")
@@ -1579,8 +1574,8 @@ class SellerItemFulfilmentViewSet(viewsets.ReadOnlyModelViewSet):
             )
         except SellerItemFulfilment.DoesNotExist:
             return Response({"detail": "Fulfilment item not found."}, status=status.HTTP_404_NOT_FOUND)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except ValueError:
+            return Response({"detail": "The fulfilment status cannot be changed from its current state."}, status=status.HTTP_409_CONFLICT)
         return Response(self.get_serializer(fulfilment).data)
 
 
@@ -1790,8 +1785,8 @@ class ManualDeliveryAssessmentReviewView(APIView):
             from .distance import DistanceQuoteError
             try:
                 tariff = select_delivery_tariff(seller=assessment.seller)
-            except DistanceQuoteError as exc:
-                return Response({"detail": str(exc)}, status=409)
+            except DistanceQuoteError:
+                return Response({"detail": "A delivery tariff could not be calculated for this seller."}, status=409)
             if tariff.manual_address_fee is None:
                 return Response({"detail": "No owner-configured manual-address fee is active for this seller."}, status=409)
             assessment.tariff = tariff

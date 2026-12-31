@@ -778,8 +778,10 @@ def general_media_moderation_action_api(request, asset_id):
             )
         else:
             return JsonResponse({"detail": "Choose approve, reject or release."}, status=400)
-    except (ValidationError, PermissionDenied) as exc:
-        return JsonResponse({"detail": str(exc)}, status=400)
+    except ValidationError as exc:
+        return JsonResponse({"detail": exc.messages}, status=400)
+    except PermissionDenied:
+        return JsonResponse({"detail": "You are not authorised to moderate this media."}, status=403)
     return JsonResponse({
         "id": result.pk,
         "processing_status": result.processing_status,

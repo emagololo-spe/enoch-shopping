@@ -56,8 +56,8 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         order = self.get_object()
         try:
             cancel_pending_order(order.pk)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        except ValueError:
+            return Response({"detail": "Order cannot be cancelled in its current state."}, status=status.HTTP_409_CONFLICT)
         order.refresh_from_db()
         return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
 

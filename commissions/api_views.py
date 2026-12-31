@@ -53,8 +53,8 @@ class ConfirmedRefundAdjustmentView(APIView):
             return Response({"detail": "Commission entry not found."}, status=404)
         except RefundRequest.DoesNotExist:
             return Response({"detail": "Refund request not found."}, status=404)
-        except (ValueError, TypeError) as exc:
-            return Response({"detail": str(exc)}, status=400)
+        except (ValueError, TypeError):
+            return Response({"detail": "Invalid commission adjustment request."}, status=400)
 
         return Response({
             "id": adjustment.pk,
