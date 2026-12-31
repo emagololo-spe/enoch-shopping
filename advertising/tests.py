@@ -1658,3 +1658,16 @@ class AdvertisingPublicMediaViewRangeTests(TestCase):
         self.assertEqual(response["Content-Range"], "bytes */10")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
         self.assertIn("no-store", response["Cache-Control"])
+
+    def test_tiff_upload_is_rejected(self):
+        """TIFF is outside the supported image allow-list."""
+        import io
+        from PIL import Image
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .upload_security import validate_image_upload
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (4, 4), (10, 20, 30)).save(buffer, format="TIFF")
+        upload = SimpleUploadedFile("not-supported.tiff", buffer.getvalue())
+        with self.assertRaises(DjangoValidationError):
+            validate_image_upload(upload)
