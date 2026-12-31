@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: etg-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref }}
+  group: etg-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
