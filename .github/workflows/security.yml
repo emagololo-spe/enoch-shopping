@@ -1,10 +1,13 @@
 name: ETG Security Checks
 
 on:
+  # Release-review branches are validated by their pull request only, avoiding
+  # duplicate push + pull_request runs for the same commit.
   push:
-    branches: ["solid-invention", "main", "etg-release-review-2026-12-31"]
+    branches: ["solid-invention", "main"]
   pull_request:
-    branches: ["main", "solid-invention", "etg-release-review-2026-12-31"]
+    branches: ["main", "solid-invention"]
+  workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
