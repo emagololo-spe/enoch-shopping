@@ -1,5 +1,7 @@
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework.pagination import UnorderedObjectListWarning
+import warnings
 
 
 def grant_division_access(user, division, role="supervisor"):
@@ -2465,3 +2467,25 @@ class CustomerDeliveryLocationInputValidationTests(APITestCase):
         self.assertEqual(response.data["address"], "Kampala Central")
         blank = self.client.post(self.url, {"address": "   "}, format="json")
         self.assertEqual(blank.status_code, status.HTTP_400_BAD_REQUEST, blank.data)
+
+
+class ShippingPaginationOrderingTests(APITestCase):
+    def test_shipping_zone_and_shipment_lists_have_deterministic_ordering(self):
+        from django.contrib.auth import get_user_model
+        from django.contrib.auth.models import Group
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UnorderedObjectListWarning)
+            zones = self.client.get("/api/shipping/zones/")
+            self.assertEqual(zones.status_code, 200)
+
+            staff = get_user_model().objects.create_user(
+                username="pagination-logistics-staff",
+                is_staff=True,
+            )
+            staff.groups.add(
+                Group.objects.create(name="ETG:DIVISION:logistics:viewer")
+            )
+            self.client.force_authenticate(staff)
+            shipments = self.client.get("/api/shipping/shipments/")
+            self.assertEqual(shipments.status_code, 200)
