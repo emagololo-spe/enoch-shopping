@@ -432,3 +432,31 @@ class ETGCybersecurityOperationsCentreTests(TestCase):
         self.assertNotContains(response, "private-staff@example.test")
         self.assertNotContains(response, "invitee-private@example.test")
         self.assertNotContains(response, "a" * 64)
+
+
+class PublicRegistrationRateLimitTests(APITestCase):
+    def test_public_registration_is_limited_per_client(self):
+        from django.core.cache import cache
+        cache.clear()
+        responses = []
+        for index in range(6):
+            responses.append(self.client.post(
+                "/api/users/register/",
+                {
+                    "email": f"rate-limited-{index}@example.test",
+                    "password": "Strong-test-password-123",
+                    "name": "Rate Limit Test",
+                },
+                format="json",
+            ))
+        self.assertEqual([item.status_code for item in responses[:5]], [201] * 5)
+        self.assertEqual(responses[5].status_code, 429)
+        cache.clear()
+
+    def test_login_rejects_non_text_credentials_without_server_error(self):
+        response = self.client.post(
+            "/api/users/login/",
+            {"identifier": {"unexpected": "object"}, "password": ["not", "text"]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
