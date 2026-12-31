@@ -56,6 +56,7 @@ class AdvertiserBannerForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["image"].disabled = True
         if user and user.is_authenticated:
             self.fields["campaign"].queryset = AdCampaign.objects.filter(
                 advertiser=user, status__in=("draft", "rejected"),
@@ -135,6 +136,8 @@ class AdvertiserVideoAdForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["video_file"].disabled = True
+        self.fields["thumbnail"].disabled = True
         if user and user.is_authenticated:
             self.fields["campaign"].queryset = AdCampaign.objects.filter(
                 advertiser=user, status__in=("draft", "rejected"),
@@ -161,6 +164,11 @@ class SecureVideoAdAdminForm(forms.ModelForm):
         model = VideoAd
         fields = "__all__"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["video_file"].disabled = True
+        self.fields["thumbnail"].disabled = True
+
     def clean_video_file(self):
         return reject_direct_media_upload(self.cleaned_data.get("video_file"))
 
@@ -173,6 +181,10 @@ class SecureBannerAdminForm(forms.ModelForm):
         model = Banner
         fields = "__all__"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["image"].disabled = True
+
     def clean_image(self):
         return reject_direct_media_upload(self.cleaned_data.get("image"))
 
@@ -181,6 +193,10 @@ class SecureSponsorshipAdminForm(forms.ModelForm):
     class Meta:
         model = Sponsorship
         fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["logo"].disabled = True
 
     def clean_logo(self):
         return reject_direct_media_upload(self.cleaned_data.get("logo"))
