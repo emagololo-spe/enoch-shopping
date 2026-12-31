@@ -90,3 +90,13 @@ The release-review branch received an additional account-verification pass after
 - No production migration, deployment, live payment activation or customer-data mutation is authorized by this review branch.
 
 - A follow-up inspection found that several DRF throttle classes declared a `rate` attribute but did not override DRF's `get_rate()`; those limits could therefore be inactive unless separately mapped in settings. The throttle classes now explicitly return their declared rates, and login, OTP request/confirmation, QR rotation/revocation, and QR verification endpoints have scoped limits. Regression tests cover login and OTP request enforcement.
+
+## Dashboard financial-data isolation — 31 December 2026
+
+A further access-control review identified that the ETG dashboard template hid group sales totals from unscoped staff, but the view still calculated those sales and customer-growth aggregates and placed them in the response context. The view now calculates those aggregates only for Group Owners and staff with Finance viewer access. Unscoped staff receive empty sales rows, zero customer aggregates, and no customer-growth percentage. A regression assertion was added to the existing finance-access test.
+
+This is a defence-in-depth improvement: hiding a value in the template is not treated as sufficient when the value can be omitted from the restricted response entirely.
+
+**Latest implementation commits:** `3fbd21b487eb3ca850e61c774e8ace1d2704362e` and `2a3dfdc5bd260514235d1fd3e1713c5e67852615`.
+
+**Validation:** GitHub Actions for this latest head has not yet returned a visible run. The code and regression test are committed, but the change is not reported as tested or passed until CI completes.
