@@ -30,6 +30,8 @@ These are source changes only. They do not alter the live Render service, produc
 - The CSRF endpoint remains available to establish the cookie for browser clients.
 - These changes are committed on the release-review branch. Their exact-head automated test result must be confirmed by CI before release.
 
+- AI provider configuration and provider-readiness status are now restricted to staff with **AI & Automation division owner** access (or global administrator/superuser access), rather than any staff account. Regression tests cover ordinary-staff denial and authorised-owner access.
+
 ## Verified application validation
 
 The latest confirmed full Django CI run before the Pillow source pin was run `52923794451`:
