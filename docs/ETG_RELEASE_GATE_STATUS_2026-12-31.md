@@ -118,3 +118,16 @@ A further verification review now serializes OTP confirmation at the account lev
 **Implementation commits:** `e7b197552a86957d62b180f0ef9c79bb43225c37` and `448427be9c1bccac72ce326a5bd0402506878c5e`.
 
 **Validation:** Awaiting GitHub Actions for the newest branch head. No latest-head test pass is claimed.
+
+
+## Registration throttle regression correction — 31 December 2026
+
+The first complete CI run on the strict OTP/QR head executed **1,449 tests and exposed four registration-test failures**. The failures showed that the public registration throttle inherited DRF's anonymous-only behavior: a successful registration logs the new user in, after which subsequent registration attempts from the same client were no longer counted. Other registration test cases also shared the test cache and could inherit the rate-limit state.
+
+The registration throttle now uses a client-IP cache key regardless of authentication state, so creating an account and receiving a session does not bypass the per-IP registration limit. Registration test setup clears the shared test cache to keep each test isolated. The existing six-request regression test verifies five accepted attempts followed by a throttled request.
+
+**Correction commits:** `961853d7a6c211db821198cd1aeb32aa44f446d5`, `dab6c60fbc4a5b1e6448e575ffcc9510aa984363`, and `e951637166bc8962332f2a89ba68630b6d804b55`.
+
+**Validation:** A fresh CI run is required for these corrections. The prior run's four failures are not represented as passing.
+
+**Pillow status rechecked 31 December 2026:** GitHub's reviewed advisory still lists no patched versions for CVE-2026-137940. Do not change the Pillow lower bound to an unverified version or suppress the finding. Keep the audit as a release gate until the upstream advisory and an installable distribution confirm a fixed release. [GitHub advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9).
