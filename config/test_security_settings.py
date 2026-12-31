@@ -1,7 +1,11 @@
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from config.settings import _etg_browser_security_defaults, _etg_shared_cache_required
+from config.settings import (
+    _etg_browser_security_defaults,
+    _etg_shared_cache_required,
+    _etg_validate_database_url,
+)
 
 
 class BrowserSecurityDefaultsTests(SimpleTestCase):
@@ -47,3 +51,13 @@ class SharedCacheProductionRequirementTests(SimpleTestCase):
         self.assertFalse(_etg_shared_cache_required(True, ""))
         self.assertFalse(_etg_shared_cache_required(True, "false"))
         self.assertTrue(_etg_shared_cache_required(True, "true"))
+
+
+class ProductionDatabaseRequirementTests(SimpleTestCase):
+    def test_production_requires_explicit_database_url(self):
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaisesMessage(ImproperlyConfigured, "managed PostgreSQL"):
+            _etg_validate_database_url("", False)
+
+    def test_development_can_use_local_sqlite_fallback(self):
+        self.assertEqual(_etg_validate_database_url("", True), "")
