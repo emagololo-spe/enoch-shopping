@@ -115,8 +115,20 @@ def provider_settings(request):
         model_name = request.POST.get("model_name", "").strip()[:120]
         api_base_url = request.POST.get("api_base_url", "").strip()
         credential_reference = request.POST.get("credential_reference", "").strip()[:120]
-        parsed = urlsplit(api_base_url) if api_base_url else None
-        valid_url = not api_base_url or (parsed.scheme == "https" and bool(parsed.hostname) and not parsed.username and not parsed.password and parsed.port in (None, 443))
+        try:
+            parsed = urlsplit(api_base_url) if api_base_url else None
+            parsed_port = parsed.port if parsed else None
+        except ValueError:
+            parsed = None
+            parsed_port = -1
+        valid_url = not api_base_url or (
+            parsed is not None
+            and parsed.scheme == "https"
+            and bool(parsed.hostname)
+            and not parsed.username
+            and not parsed.password
+            and parsed_port in (None, 443)
+        )
         valid_reference = not credential_reference or bool(re.fullmatch(r"[A-Z][A-Z0-9_]{2,119}", credential_reference))
         if not valid_url:
             flash_messages.error(request, "Use a valid HTTPS endpoint on the standard HTTPS port.")
