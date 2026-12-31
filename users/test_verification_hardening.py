@@ -32,12 +32,14 @@ class VerificationInputAndRotationTests(APITestCase):
         self.assertEqual(requested.status_code, 202, requested.data)
         self.assertEqual(len(mail.outbox), 1)
 
-        response = self.client.post(
-            "/api/users/verification/confirm-otp/",
-            {"purpose": "verify_email", "code": {"unexpected": "object"}},
-            format="json",
-        )
-        self.assertEqual(response.status_code, 400, response.data)
+        for code in ({"unexpected": "object"}, "1234567", "１２３４５６"):
+            with self.subTest(code_type=type(code).__name__, code=str(code)[:12]):
+                response = self.client.post(
+                    "/api/users/verification/confirm-otp/",
+                    {"purpose": "verify_email", "code": code},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
         self.user.refresh_from_db()
         self.assertFalse(self.user.email_verified)
 
