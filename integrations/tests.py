@@ -714,6 +714,11 @@ class TradeEvidenceMalwareGateTests(TestCase):
             username="scan-reviewer", email="scan-reviewer@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        from django.contrib.auth.models import Group
+        trade_group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:global-trade:supervisor",
+        )
+        self.staff.groups.add(trade_group)
         opportunity = TradeOpportunity.objects.create(
             title="Malware gate test", kind=TradeOpportunity.Kind.EXPORT,
             product_or_sector="Coffee", origin_country="Uganda",
@@ -1700,6 +1705,11 @@ class GeneralMediaOperationsHealthSummaryTests(TestCase):
             username="media-health-staff", email="media-health-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        from django.contrib.auth.models import Group
+        media_group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:media:supervisor",
+        )
+        self.staff.groups.add(media_group)
         self.asset = GeneralMediaAsset.objects.create(
             asset_type=GeneralMediaAsset.AssetType.AD_BANNER,
             storage_backend="s3-media-quarantine",

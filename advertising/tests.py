@@ -269,7 +269,8 @@ class StaffCampaignModerationPageTests(TestCase):
 
     def test_ordinary_staff_cannot_open_moderation_queue(self):
         ordinary = User.objects.create_user(
-            username="page-unscoped-staff", password="Strong-password-123", is_staff=True,
+            username="page-unscoped-staff", email="page-unscoped-staff@example.test",
+            password="Strong-password-123", is_staff=True,
         )
         self.client.force_login(ordinary)
         self.assertEqual(self.client.get(self.url).status_code, 302)

@@ -34,6 +34,11 @@ class StaffTradeEvidenceRetrievalTests(TestCase):
             username="retrieve-staff", email="retrieve-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        from django.contrib.auth.models import Group
+        trade_group, _ = Group.objects.get_or_create(
+            name="ETG:DIVISION:global-trade:supervisor",
+        )
+        self.staff.groups.add(trade_group)
         self.customer = User.objects.create_user(
             username="retrieve-customer", email="retrieve-customer@example.test",
             password="Strong-test-password-123",
