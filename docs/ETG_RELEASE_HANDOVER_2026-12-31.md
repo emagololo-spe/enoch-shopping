@@ -150,3 +150,12 @@ Implementation commits:
 - Environment example clarification: `986ec9414fb0e356ce956512b204c34a721a0c20`
 
 This intentionally blocks production startup until the database is configured. The existing Render workspace had no PostgreSQL instance when inspected, so no attempt was made to start or migrate the live service.
+
+
+### Render Blueprint now declares its required production safeguards
+
+The Blueprint now explicitly requires a private `REDIS_URL` (Render prompts for it as an unsynchronised secret) and sets `ETG_REQUIRE_SHARED_CACHE=true`. It also explicitly keeps live money, customer media storage/scanning and private trade storage/scanning disabled. No Redis resource or paid service is created by this change; the owner must provision a suitable private Redis/Valkey service and supply its connection URL in Render before the Blueprint can start successfully.
+
+Commit: `81d1bd07e9271dca7c87d340c0f52edf4115153f`.
+
+This is repository configuration only. It does not update or deploy the existing Render service.
