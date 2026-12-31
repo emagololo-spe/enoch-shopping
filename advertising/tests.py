@@ -1644,6 +1644,13 @@ class PublicAdvertisingMediaDeliveryTests(TestCase):
             open_public_advertising_media("banner", 999999, "image", client=object())
 
 class AdvertisingVideoByteRangeParserTests(TestCase):
+    def test_oversized_byte_range_header_is_rejected_without_regex_processing(self):
+        from .general_media_delivery import (
+            AdvertisingMediaRangeNotSatisfiable, _parse_single_byte_range,
+        )
+        with self.assertRaises(AdvertisingMediaRangeNotSatisfiable):
+            _parse_single_byte_range("bytes=" + ("9" * 10000) + "-", 100000)
+
     def test_parses_closed_open_and_suffix_ranges(self):
         from .general_media_delivery import _parse_single_byte_range
 

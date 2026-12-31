@@ -143,6 +143,21 @@ class ETGAIAssistantTests(TestCase):
         self.assertEqual(Message.objects.filter(conversation=self.conversation).count(), 0)
 
     @override_settings(ETG_AI_ALLOWED_HOSTS=["api.example.test"])
+    def test_provider_endpoint_is_rebuilt_from_allowlist_and_fixed_api_path(self):
+        from .services import _validated_provider_endpoint
+        config = AIProviderConfig(
+            model_name="model-x",
+            api_base_url="https://api.example.test/v1",
+        )
+        endpoint, reason = _validated_provider_endpoint(config)
+        self.assertEqual(reason, "")
+        self.assertEqual(endpoint, "https://api.example.test/v1/chat/completions")
+        config.api_base_url = "https://api.example.test/v1?next=https://127.0.0.1"
+        endpoint, reason = _validated_provider_endpoint(config)
+        self.assertIsNone(endpoint)
+        self.assertTrue(reason)
+
+    @override_settings(ETG_AI_ALLOWED_HOSTS=["api.example.test"])
     @patch.dict("os.environ", {"ETG_AI_PROVIDER_API_KEY": "test-only-key"})
     def test_provider_readiness_requires_allowlist_and_env_secret(self):
         config = AIProviderConfig.objects.create(name="Test", model_name="model-x", api_base_url="https://api.example.test/v1", credential_reference="ETG_AI_PROVIDER_API_KEY")

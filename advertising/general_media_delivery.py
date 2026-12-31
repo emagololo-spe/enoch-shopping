@@ -54,13 +54,20 @@ def _parse_single_byte_range(range_header, size):
     """Return (start, end) for one valid HTTP byte range, or None."""
     if not range_header:
         return None
-    if not range_header.startswith("bytes=") or "," in range_header:
+    if (
+        len(range_header) > 128
+        or not range_header.startswith("bytes=")
+        or "," in range_header
+    ):
         raise AdvertisingMediaRangeNotSatisfiable(size)
     value = range_header[6:].strip()
-    match = re.fullmatch(r"(\d*)-(\d*)", value)
-    if not match or (not match.group(1) and not match.group(2)):
+    if len(value) > 64 or value.count("-") != 1:
         raise AdvertisingMediaRangeNotSatisfiable(size)
-    first, last = match.groups()
+    first, last = value.split("-", 1)
+    if not first and not last:
+        raise AdvertisingMediaRangeNotSatisfiable(size)
+    if any(part and (not part.isascii() or not part.isdigit()) for part in (first, last)):
+        raise AdvertisingMediaRangeNotSatisfiable(size)
     if not first:
         suffix = int(last)
         if suffix <= 0:

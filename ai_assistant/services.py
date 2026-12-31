@@ -1,8 +1,9 @@
+import ipaddress
 import json
 import os
 import re
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from django.conf import settings
@@ -21,24 +22,45 @@ class _RejectProviderRedirects(HTTPRedirectHandler):
         return None
 
 
-def provider_readiness(config=None):
-    config = config or AIProviderConfig.objects.order_by("-updated_at").first()
+def _validated_provider_endpoint(config):
+    """Build a fixed-path HTTPS endpoint using only a configured allowlist host."""
     if not config or not config.model_name or not config.api_base_url:
-        return False, "Provider metadata is incomplete."
+        return None, "Provider metadata is incomplete."
     try:
         parsed = urlsplit(config.api_base_url)
         port = parsed.port
     except ValueError:
-        return False, "Provider endpoint URL is invalid."
+        return None, "Provider endpoint URL is invalid."
+    host = (parsed.hostname or "").lower()
     allowed_hosts = {
-        host.strip().lower()
-        for host in getattr(settings, "ETG_AI_ALLOWED_HOSTS", [])
-        if host.strip()
+        item.strip().lower()
+        for item in getattr(settings, "ETG_AI_ALLOWED_HOSTS", [])
+        if item.strip()
     }
-    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-        return False, "Provider endpoint must be a valid HTTPS URL."
-    if port not in (None, 443) or parsed.hostname.lower() not in allowed_hosts:
-        return False, "Provider host is not in the ETG AI HTTPS allowlist."
+    if parsed.scheme != "https" or not host or parsed.username or parsed.password:
+        return None, "Provider endpoint must be a valid HTTPS URL."
+    if port not in (None, 443) or host not in allowed_hosts:
+        return None, "Provider host is not in the ETG AI HTTPS allowlist."
+    if parsed.query or parsed.fragment or parsed.path not in ("", "/v1", "/v1/"):
+        return None, "Provider endpoint path must be the supported API base path."
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        return None, "Provider endpoints must use an allowlisted DNS hostname, not an IP address."
+    # Rebuild the URL from the trusted settings allowlist, not the stored input.
+    safe_host = next((item for item in allowed_hosts if item == host), None)
+    if not safe_host:
+        return None, "Provider host is not in the ETG AI HTTPS allowlist."
+    return urlunsplit(("https", safe_host, "/v1/chat/completions", "", "")), ""
+
+
+def provider_readiness(config=None):
+    config = config or AIProviderConfig.objects.order_by("-updated_at").first()
+    endpoint, endpoint_error = _validated_provider_endpoint(config)
+    if not endpoint:
+        return False, endpoint_error
     if not re.fullmatch(r"ETG_AI_PROVIDER_[A-Z0-9_]{3,100}", config.credential_reference or ""):
         return False, "A valid environment-variable name is required for provider credentials."
     if not os.environ.get(config.credential_reference):
@@ -149,7 +171,9 @@ def generate_reply(conversation):
         system_content += "\n\n" + public_context
     messages = [{"role": "system", "content": system_content}]
     messages.extend({"role": item.role, "content": item.content} for item in history)
-    endpoint = config.api_base_url.rstrip("/") + "/chat/completions"
+    endpoint, endpoint_error = _validated_provider_endpoint(config)
+    if not endpoint:
+        raise AIProviderUnavailable(endpoint_error)
     payload = json.dumps({
         "model": config.model_name,
         "messages": messages,
