@@ -39,7 +39,7 @@ def provider_readiness(config=None):
         return False, "Provider endpoint must be a valid HTTPS URL."
     if port not in (None, 443) or parsed.hostname.lower() not in allowed_hosts:
         return False, "Provider host is not in the ETG AI HTTPS allowlist."
-    if not re.fullmatch(r"[A-Z][A-Z0-9_]{2,119}", config.credential_reference or ""):
+    if not re.fullmatch(r"ETG_AI_PROVIDER_[A-Z0-9_]{3,100}", config.credential_reference or ""):
         return False, "A valid environment-variable name is required for provider credentials."
     if not os.environ.get(config.credential_reference):
         return False, "The referenced provider credential is not present in the environment."

@@ -52,7 +52,7 @@ class ETGAIAssistantTests(TestCase):
             name="Test",
             model_name="model-x",
             api_base_url="https://api.example.test/v1",
-            credential_reference="ETG_AI_API_KEY",
+            credential_reference="ETG_AI_PROVIDER_API_KEY",
         )
         with patch("ai_assistant.services.build_opener") as mock_build_opener:
             with self.assertRaises(AIProviderUnavailable):
@@ -86,6 +86,18 @@ class ETGAIAssistantTests(TestCase):
             reverse("ai_assistant:conversation_api", args=[self.conversation.pk])
         ).json()["external_ai_consent"])
 
+    def test_provider_readiness_rejects_general_application_secrets(self):
+        from .services import provider_readiness
+        config = AIProviderConfig.objects.create(
+            name="Unsafe reference", model_name="model-x",
+            api_base_url="https://api.example.test/v1",
+            credential_reference="SECRET_KEY",
+        )
+        with patch.dict("os.environ", {"SECRET_KEY": "must-not-be-forwarded"}):
+            ready, reason = provider_readiness(config)
+        self.assertFalse(ready)
+        self.assertIn("environment-variable name", reason)
+
     def test_provider_settings_require_ai_division_owner_access(self):
         from django.contrib.auth import get_user_model
         ordinary_staff = get_user_model().objects.create_user(
@@ -103,7 +115,7 @@ class ETGAIAssistantTests(TestCase):
 
     def test_provider_metadata_never_claims_live_adapter(self):
         self.client.force_login(self.staff)
-        response = self.client.post(reverse("ai_assistant:provider_settings"), {"name": "Test LLM", "model_name": "model-x", "api_base_url": "https://api.example.test", "credential_reference": "ETG_AI_API_KEY"})
+        response = self.client.post(reverse("ai_assistant:provider_settings"), {"name": "Test LLM", "model_name": "model-x", "api_base_url": "https://api.example.test", "credential_reference": "ETG_AI_PROVIDER_API_KEY"})
         self.assertEqual(response.status_code, 302)
         config = AIProviderConfig.objects.get()
         self.assertEqual(config.status, AIProviderConfig.Status.CREDENTIALS_PENDING)
@@ -112,13 +124,13 @@ class ETGAIAssistantTests(TestCase):
 
     def test_invalid_provider_url_and_secret_reference_rejected(self):
         self.client.force_login(self.staff)
-        response = self.client.post(reverse("ai_assistant:provider_settings"), {"name": "Bad", "model_name": "x", "api_base_url": "http://127.0.0.1:8000", "credential_reference": "ETG_AI_API_KEY"})
+        response = self.client.post(reverse("ai_assistant:provider_settings"), {"name": "Bad", "model_name": "x", "api_base_url": "http://127.0.0.1:8000", "credential_reference": "ETG_AI_PROVIDER_API_KEY"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(AIProviderConfig.objects.count(), 0)
         response = self.client.post(reverse("ai_assistant:provider_settings"), {"name": "Bad", "model_name": "x", "api_base_url": "https://api.example.test", "credential_reference": "actual-secret-value"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(AIProviderConfig.objects.count(), 0)
-        response = self.client.post(reverse("ai_assistant:provider_settings"), {"name": "Bad", "model_name": "x", "api_base_url": "https://api.example.test:not-a-port/v1", "credential_reference": "ETG_AI_API_KEY"})
+        response = self.client.post(reverse("ai_assistant:provider_settings"), {"name": "Bad", "model_name": "x", "api_base_url": "https://api.example.test:not-a-port/v1", "credential_reference": "ETG_AI_PROVIDER_API_KEY"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(AIProviderConfig.objects.count(), 0)
 
@@ -130,23 +142,23 @@ class ETGAIAssistantTests(TestCase):
         self.assertEqual(Message.objects.filter(conversation=self.conversation).count(), 0)
 
     @override_settings(ETG_AI_ALLOWED_HOSTS=["api.example.test"])
-    @patch.dict("os.environ", {"ETG_AI_API_KEY": "test-only-key"})
+    @patch.dict("os.environ", {"ETG_AI_PROVIDER_API_KEY": "test-only-key"})
     def test_provider_readiness_requires_allowlist_and_env_secret(self):
-        config = AIProviderConfig.objects.create(name="Test", model_name="model-x", api_base_url="https://api.example.test/v1", credential_reference="ETG_AI_API_KEY")
+        config = AIProviderConfig.objects.create(name="Test", model_name="model-x", api_base_url="https://api.example.test/v1", credential_reference="ETG_AI_PROVIDER_API_KEY")
         self.assertEqual(provider_readiness(config), (True, "Provider configuration is ready."))
 
     @override_settings(ETG_AI_ALLOWED_HOSTS=[])
-    @patch.dict("os.environ", {"ETG_AI_API_KEY": "test-only-key"})
+    @patch.dict("os.environ", {"ETG_AI_PROVIDER_API_KEY": "test-only-key"})
     def test_unallowlisted_host_is_never_called(self):
-        AIProviderConfig.objects.create(name="Test", model_name="model-x", api_base_url="https://api.example.test/v1", credential_reference="ETG_AI_API_KEY")
+        AIProviderConfig.objects.create(name="Test", model_name="model-x", api_base_url="https://api.example.test/v1", credential_reference="ETG_AI_PROVIDER_API_KEY")
         with self.assertRaises(AIProviderUnavailable):
             generate_reply(self.conversation)
 
     @override_settings(ETG_AI_ALLOWED_HOSTS=["api.example.test"])
-    @patch.dict("os.environ", {"ETG_AI_API_KEY": "test-only-key"})
+    @patch.dict("os.environ", {"ETG_AI_PROVIDER_API_KEY": "test-only-key"})
     @patch("ai_assistant.services.build_opener")
     def test_provider_reply_is_stored_only_after_valid_response(self, mock_build_opener):
-        AIProviderConfig.objects.create(name="Test", model_name="model-x", api_base_url="https://api.example.test/v1", credential_reference="ETG_AI_API_KEY")
+        AIProviderConfig.objects.create(name="Test", model_name="model-x", api_base_url="https://api.example.test/v1", credential_reference="ETG_AI_PROVIDER_API_KEY")
         AIDataConsent.objects.create(
             user=self.customer,
             consent_version=AI_DATA_CONSENT_VERSION,
@@ -172,12 +184,12 @@ class ETGAIAssistantTests(TestCase):
         self.assertIsNone(handler().redirect_request(None, None, 302, "Found", {}, "https://other.example.test/"))
 
     @override_settings(ETG_AI_ALLOWED_HOSTS=["api.example.test"])
-    @patch.dict("os.environ", {"ETG_AI_API_KEY": "test-only-key"})
+    @patch.dict("os.environ", {"ETG_AI_PROVIDER_API_KEY": "test-only-key"})
     def test_provider_readiness_rejects_malformed_port_without_server_error(self):
         config = AIProviderConfig.objects.create(
             name="Test", model_name="model-x",
             api_base_url="https://api.example.test:not-a-port/v1",
-            credential_reference="ETG_AI_API_KEY",
+            credential_reference="ETG_AI_PROVIDER_API_KEY",
         )
         ready, reason = provider_readiness(config)
         self.assertFalse(ready)

@@ -129,11 +129,11 @@ def provider_settings(request):
             and not parsed.password
             and parsed_port in (None, 443)
         )
-        valid_reference = not credential_reference or bool(re.fullmatch(r"[A-Z][A-Z0-9_]{2,119}", credential_reference))
+        valid_reference = not credential_reference or bool(re.fullmatch(r"ETG_AI_PROVIDER_[A-Z0-9_]{3,100}", credential_reference))
         if not valid_url:
             flash_messages.error(request, "Use a valid HTTPS endpoint on the standard HTTPS port.")
         elif not valid_reference:
-            flash_messages.error(request, "Credential reference must be an environment-variable name such as ETG_AI_API_KEY.")
+            flash_messages.error(request, "Credential reference must use the dedicated ETG_AI_PROVIDER_ environment-variable prefix.")
         else:
             if config is None:
                 config = AIProviderConfig()
