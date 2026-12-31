@@ -100,3 +100,13 @@ This is a defence-in-depth improvement: hiding a value in the template is not tr
 **Latest implementation commits:** `3fbd21b487eb3ca850e61c774e8ace1d2704362e` and `2a3dfdc5bd260514235d1fd3e1713c5e67852615`.
 
 **Validation:** GitHub Actions for this latest head has not yet returned a visible run. The code and regression test are committed, but the change is not reported as tested or passed until CI completes.
+
+## OTP and QR input-validation follow-up — 31 December 2026
+
+A source-level review of the latest verification changes caught and corrected an OTP-consumption timestamp initialization issue before treating the work as validated. The OTP lookup now initializes its current-time boundary before querying for an unexpired code.
+
+The QR verification endpoint now rejects non-text and oversized payloads before parsing or hashing them. Customer QR revocation also serializes against QR creation by locking the account row within a transaction. Regression tests were added for malformed and oversized QR payloads.
+
+**Implementation commits:** `566029fc8262f588d5ee3543add9857b414de8f7`, `32e6c014b267853e9f71d9d5a258132b8ce09626`, and `4a8d1a485f5d9a55818a1dd00d866a2fd2b3dabd`.
+
+**Validation:** New CI is required for these latest changes. No test pass is claimed until the exact branch head completes Django CI.
