@@ -118,6 +118,9 @@ class ETGAIAssistantTests(TestCase):
         response = self.client.post(reverse("ai_assistant:provider_settings"), {"name": "Bad", "model_name": "x", "api_base_url": "https://api.example.test", "credential_reference": "actual-secret-value"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(AIProviderConfig.objects.count(), 0)
+        response = self.client.post(reverse("ai_assistant:provider_settings"), {"name": "Bad", "model_name": "x", "api_base_url": "https://api.example.test:not-a-port/v1", "credential_reference": "ETG_AI_API_KEY"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(AIProviderConfig.objects.count(), 0)
 
     def test_empty_and_overlong_messages_rejected(self):
         self.client.force_login(self.customer)
