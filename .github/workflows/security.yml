@@ -25,6 +25,11 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /*
+            !/venv/
+          sparse-checkout-cone-mode: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -44,6 +49,11 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /*
+            !/venv/
+          sparse-checkout-cone-mode: false
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
