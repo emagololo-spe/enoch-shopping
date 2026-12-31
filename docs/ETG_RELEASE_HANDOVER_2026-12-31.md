@@ -114,3 +114,17 @@ No Render settings, production database, customer records, or deployment were ch
 ### Updated release decision
 
 **NO-GO for production deployment remains in force.** The previous release head has green CI and dependency-audit checks, but the new AI egress hardening still needs exact-head CI. CodeQL alert-by-alert triage, production database provisioning and restore verification, shared cache, durable storage, email/SMS, payment merchant onboarding and end-to-end sandbox verification, and a controlled Render staging deployment remain open. No live money movement or production migration is enabled.
+
+
+### Production shared-cache fail-closed setting
+
+The production configuration now requires Redis/Valkey through `REDIS_URL` by default. If a production deployment starts without a shared cache, Django refuses startup instead of silently using process-local cache for authentication and AI-agent rate limits. Local development can continue using the in-memory cache, and developers can opt into Redis locally. This is intentional: configure a private shared cache before production deployment.
+
+Regression coverage verifies that production cannot disable the shared-cache requirement through the environment flag, while local development remains usable without Redis.
+
+Implementation commits:
+- Production shared-cache requirement: `8f351cb110aa2d4e996320117a7105b2ff419495`
+- Regression tests: `070967d013ef8fa4bd81f08f3d0fb5118ed18151`
+- Local environment example: `8e374b0868c6c6995814241f46accc08f02337ef`
+
+The AI provider redirect protection and per-user AI agent request throttling are also present on this branch. The exact current head is `8e374b0868c6c6995814241f46accc08f02337ef`; fresh Django CI and security workflow results are required before these latest changes can be marked passed.
