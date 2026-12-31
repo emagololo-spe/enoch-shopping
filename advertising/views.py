@@ -119,7 +119,7 @@ def _attach_quarantined_ad_media(request, creative, *, creative_type, slot):
             creative_id=creative.pk, slot=slot,
         )
     except PermissionDenied as exc:
-        raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None from exc
+        raise ApiPermissionDenied("You are not authorised to perform this advertising action.") from None
     except ValidationError as exc:
         raise ApiValidationError(exc.messages) from exc
     return Response({
