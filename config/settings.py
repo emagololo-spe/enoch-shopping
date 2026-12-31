@@ -206,10 +206,10 @@ TEMPLATES = [
 # DATABASE
 # ============================================================
 
-def _etg_validate_database_url(database_url, debug_mode):
-    """Allow SQLite only for local development; production must use a durable database."""
+def _etg_validate_database_url(database_url, debug_mode, static_build=False):
+    """Allow SQLite only in development or isolated static-only image builds."""
     value = (database_url or "").strip()
-    if not value and not debug_mode:
+    if not value and not debug_mode and not static_build:
         from django.core.exceptions import ImproperlyConfigured
         raise ImproperlyConfigured(
             "Set DATABASE_URL to a managed PostgreSQL database before production startup."
@@ -217,7 +217,10 @@ def _etg_validate_database_url(database_url, debug_mode):
     return value
 
 
-DATABASE_URL = _etg_validate_database_url(os.getenv("DATABASE_URL"), DEBUG)
+ETG_STATIC_BUILD = os.getenv("ETG_STATIC_BUILD", "").strip().lower() in {"1", "true", "yes"}
+DATABASE_URL = _etg_validate_database_url(
+    os.getenv("DATABASE_URL"), DEBUG, static_build=ETG_STATIC_BUILD
+)
 
 if DATABASE_URL:
     DATABASES = {
