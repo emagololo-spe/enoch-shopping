@@ -1,0 +1,107 @@
+{% extends "storefront/base.html" %}
+{% block title %}Private Seller Case | ETG{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <p class="small fw-bold text-primary mb-2">ETG BUSINESS OS · RESTRICTED GROUP OWNER RECORD</p>
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div><h1 class="h2 fw-bold mb-1">{{ seller.store_name }}</h1><p class="text-secondary mb-0">Seller case file · {{ seller.user.get_username }} · {{ seller.get_status_display }}</p></div>
+    <a class="btn btn-outline-secondary" href="{% url 'storefront:staff_seller_review_center' %}">Back to seller review centre</a>
+  </div>
+  <div class="alert alert-warning">Private case information. Handle evidence references and seller narratives only for legitimate verification, safety and appeal review.</div>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body">
+    <h2 class="h5 fw-bold">Seller profile</h2>
+    <dl class="row mb-0"><dt class="col-sm-3">Store</dt><dd class="col-sm-9">{{ seller.store_name }}</dd><dt class="col-sm-3">Username</dt><dd class="col-sm-9">{{ seller.user.get_username }}</dd><dt class="col-sm-3">Country</dt><dd class="col-sm-9">{{ seller.country_code|default:"Not recorded" }}</dd><dt class="col-sm-3">Status</dt><dd class="col-sm-9">{{ seller.get_status_display }}</dd><dt class="col-sm-3">Applied</dt><dd class="col-sm-9">{{ seller.created_at|date:"Y-m-d H:i" }}</dd><dt class="col-sm-3">Last updated</dt><dd class="col-sm-9">{{ seller.updated_at|date:"Y-m-d H:i" }}</dd></dl>
+  </div></section>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body">
+    <h2 class="h5 fw-bold">Verification and suspension history</h2>
+    {% for event in verification_events %}
+      <article class="border rounded p-3 mb-3"><div class="d-flex flex-wrap justify-content-between gap-2"><strong>{{ event.previous_status|default:"Application" }} → {{ event.new_status }}</strong><span class="small text-secondary">{{ event.created_at|date:"Y-m-d H:i" }}</span></div><p class="mb-2 mt-2">{{ event.reason }}</p><p class="small text-secondary mb-2">Recorded by {{ event.actor.get_username }} · Evidence reference: {{ event.evidence_reference|default:"Not supplied" }}</p><div class="small">Identity: {{ event.identity_checked|yesno:"Checked,Not checked" }} · Business: {{ event.business_checked|yesno:"Checked,Not checked" }} · Contact: {{ event.contact_checked|yesno:"Checked,Not checked" }} · Location: {{ event.location_checked|yesno:"Checked,Not checked" }}</div></article>
+    {% empty %}<p class="text-secondary mb-0">No verification decisions have been recorded.</p>{% endfor %}
+  </div></section>
+  <section class="card border-0 shadow-sm"><div class="card-body">
+    <h2 class="h5 fw-bold">Appeal history</h2>
+    {% for appeal in appeals %}
+      <article class="border rounded p-3 mb-3"><div class="d-flex flex-wrap justify-content-between gap-2"><strong>{{ appeal.get_status_display }}</strong><span class="small text-secondary">{{ appeal.created_at|date:"Y-m-d H:i" }}</span></div><p class="mt-2 mb-2">{{ appeal.reason }}</p><p class="small text-secondary mb-2">Submitted by {{ appeal.submitted_by.get_username }} · Evidence reference: {{ appeal.evidence_reference|default:"Not supplied" }}</p>{% if appeal.reviewer %}<p class="small text-secondary mb-2">Reviewer: {{ appeal.reviewer.get_username }} · Reviewed: {{ appeal.reviewed_at|date:"Y-m-d H:i" }}</p>{% endif %}{% if appeal.decision_note %}<p class="mb-2"><strong>Latest finding:</strong> {{ appeal.decision_note }}</p>{% endif %}
+        <div class="border-top pt-2 mt-2"><strong class="small">Timeline</strong>{% for event in appeal.events.all %}<div class="small text-secondary mt-2">{{ event.created_at|date:"Y-m-d H:i" }} · {{ event.actor.get_username }} · {{ event.previous_status|default:"Created" }} → {{ event.new_status }}{% if event.note %} · {{ event.note }}{% endif %}</div>{% empty %}<p class="small text-secondary mb-0">No appeal events recorded.</p>{% endfor %}</div>
+      </article>
+    {% empty %}<p class="text-secondary mb-0">No appeals have been submitted.</p>{% endfor %}
+  </div></section>
+  <section class="card border-0 shadow-sm mt-4"><div class="card-body">
+    <h2 class="h5 fw-bold">Private appeal evidence</h2>
+    {% for evidence in evidence_files %}
+      <div class="border rounded p-2 mb-2">
+        <strong>{{ evidence.get_evidence_type_display }}</strong>
+        <span class="small text-secondary"> · {{ evidence.asset.get_processing_status_display }} · {{ evidence.created_at|date:"Y-m-d H:i" }}</span>
+        {% if evidence.description %}<p class="small mb-1">{{ evidence.description }}</p>{% endif %}
+        {% if evidence.asset.processing_status == "clean" %}<a href="{% url 'storefront:seller_case_evidence_download' evidence.pk %}">Download securely</a>{% else %}<span class="small text-muted">Unavailable until clean scan is confirmed</span>{% endif %}
+      </div>
+    {% empty %}<p class="text-secondary mb-0">No supporting evidence has been uploaded.</p>{% endfor %}
+    <p class="small text-muted mb-0">Files remain private and are never published as product media.</p>
+  </div></section>
+  <section class="card border-0 shadow-sm mt-4"><div class="card-body">
+    <h2 class="h5 fw-bold">Assigned investigation</h2>
+    {% if case_review %}
+      <p><strong>Investigator:</strong> {{ case_review.reviewer.get_username }} · <strong>Status:</strong> {{ case_review.get_status_display }}</p>
+      {% if case_review.status == "submitted" %}<p>{{ case_review.findings }}</p><p><strong>Recommendation:</strong> {{ case_review.get_recommendation_display }}</p><p class="small text-secondary">Submitted {{ case_review.submitted_at|date:"Y-m-d H:i" }}</p>{% endif %}
+    {% else %}<p class="text-secondary">No investigator has been assigned.</p>{% endif %}
+    <h3 class="h6 mt-3">Assign or reassign Shopping supervisor</h3>
+    <form method="post" action="{% url 'storefront:staff_assign_seller_case_review' seller.pk %}" class="row g-2">
+      {% csrf_token %}
+      <div class="col-md-6"><select class="form-select" name="reviewer_id" required><option value="">Choose authorised investigator</option>{% for candidate in staff_candidates %}<option value="{{ candidate.pk }}" {% if case_review and case_review.reviewer_id == candidate.pk %}selected{% endif %}>{{ candidate.get_username }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><input class="form-control" name="note" maxlength="1000" placeholder="Assignment note (optional)"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Assign</button></div>
+    </form>
+    <div class="border-top mt-3 pt-2"><strong class="small">Assignment and submission history</strong>{% for event in review_events %}<p class="small text-secondary mb-1">{{ event.created_at|date:"Y-m-d H:i" }} · {{ event.actor.get_username }} · {{ event.get_event_type_display }} · Investigator: {{ event.reviewer.get_username }}{% if event.note %} · {{ event.note }}{% endif %}{% if event.findings_snapshot %}<br>Findings: {{ event.findings_snapshot }} · Recommendation: {{ event.recommendation_snapshot }}{% endif %}</p>{% empty %}<p class="small text-secondary mb-0">No investigation activity recorded.</p>{% endfor %}</div>
+  </div></section>
+  <section class="card border-primary mt-4"><div class="card-body">
+    <h2 class="h5 fw-bold">Group Owner final decision centre</h2>
+    <p class="small text-secondary">Only the Group Owner can submit these decisions. Each decision requires a written reason and creates an audit event. Investigator recommendations are advisory.</p>
+    {% if seller.status == "pending" %}
+      <form method="post" action="{% url 'storefront:staff_seller_case_decision' seller.pk %}" class="border rounded p-3 mb-3">
+        {% csrf_token %}<input type="hidden" name="action" value="verify">
+        <h3 class="h6">Verify seller application</h3>
+        <div class="row g-2 mb-2">
+          <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="identity_checked" required> Identity</label></div>
+          <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="business_checked" required> Business</label></div>
+          <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="contact_checked" required> Contact</label></div>
+          <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="location_checked" required> Location</label></div>
+        </div>
+        <label class="form-label">Decision reason</label><textarea class="form-control mb-2" name="reason" maxlength="1000" required></textarea>
+        <label class="form-label">Evidence reference (not a secret)</label><input class="form-control mb-2" name="evidence_reference" maxlength="180" required>
+        <button class="btn btn-success" type="submit">Verify seller</button>
+      </form>
+    {% elif seller.status == "verified" %}
+      <form method="post" action="{% url 'storefront:staff_seller_case_decision' seller.pk %}" class="border rounded p-3 mb-3">
+        {% csrf_token %}<input type="hidden" name="action" value="suspend">
+        <h3 class="h6">Suspend verified seller</h3>
+        <label class="form-label">Suspension reason</label><textarea class="form-control mb-2" name="reason" maxlength="1000" required></textarea>
+        <label class="form-label">Evidence reference</label><input class="form-control mb-2" name="evidence_reference" maxlength="180" required>
+        <button class="btn btn-outline-danger" type="submit">Suspend seller</button>
+      </form>
+    {% endif %}
+    {% for appeal in appeals %}
+      {% if appeal.status == "submitted" or appeal.status == "in_review" %}
+        <form method="post" action="{% url 'storefront:staff_seller_case_decision' seller.pk %}" class="border rounded p-3 mb-3">
+          {% csrf_token %}<input type="hidden" name="action" value="appeal"><input type="hidden" name="appeal_id" value="{{ appeal.pk }}">
+          <h3 class="h6">Decide appeal #{{ appeal.pk }}</h3>
+          <label class="form-label">Decision</label>
+          <select class="form-select mb-2" name="outcome" required>
+            <option value="in_review">Keep in review</option><option value="upheld">Uphold original decision</option><option value="reinstated">Reinstate seller</option><option value="closed">Close appeal</option>
+          </select>
+          <label class="form-label">Written findings / decision reason</label><textarea class="form-control mb-2" name="reason" maxlength="1000" required></textarea>
+          <div class="small fw-semibold mb-1">Fresh checks (required only for reinstatement)</div>
+          <div class="row g-2 mb-2">
+            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="identity_checked"> Identity</label></div>
+            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="business_checked"> Business</label></div>
+            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="contact_checked"> Contact</label></div>
+            <div class="col-6 col-md-3"><label class="form-check"><input class="form-check-input" type="checkbox" name="location_checked"> Location</label></div>
+          </div>
+          <label class="form-label">Fresh verification evidence reference (required for reinstatement)</label><input class="form-control mb-2" name="evidence_reference" maxlength="180">
+          <button class="btn btn-primary" type="submit">Record appeal decision</button>
+        </form>
+      {% endif %}
+    {% endfor %}
+  </div></section>
+  <p class="small text-secondary mt-3">Seller status and appeal decisions remain exclusively in the audited Group Owner workflow. Investigator recommendations are not final decisions. Evidence references are not uploaded documents.</p>
+</div>
+{% endblock %}

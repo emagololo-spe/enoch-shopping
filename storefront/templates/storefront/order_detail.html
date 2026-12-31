@@ -494,6 +494,34 @@
     overflow-wrap: anywhere;
 }
 
+.delivery-leg-breakdown {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid #edf0f5;
+}
+.delivery-leg-breakdown h3 {
+    margin: 0 0 12px;
+    color: var(--od-text);
+    font-size: 13px;
+    font-weight: 800;
+}
+.delivery-leg-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid #f0f2f6;
+    font-size: 12px;
+}
+.delivery-leg-row:last-child { border-bottom: 0; }
+.delivery-leg-row > div { display: grid; gap: 4px; min-width: 0; }
+.delivery-leg-row strong { color: var(--od-text); overflow-wrap: anywhere; }
+.delivery-leg-row span, .delivery-leg-empty {
+    color: var(--od-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
 .payment-status {
     color: #92400e;
     font-weight: 800;
@@ -1040,6 +1068,23 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="shipment-summary" style="margin-top:18px;padding:16px;border:1px solid #e7eaf2;border-radius:14px;background:#fafbff;">
+                            <div style="font-size:10px;font-weight:800;letter-spacing:1px;color:#4f46e5;">ENOCK LOGISTICS · LIVE ORDER RECORD</div>
+                            <strong id="shipmentTrackingNumber" style="display:block;margin-top:8px;">Shipment details will appear when fulfilment begins.</strong>
+                            <p id="shipmentStatus" style="margin:6px 0;color:#667085;font-size:12px;">Shipment status pending.</p>
+                            <p id="shipmentEta" style="margin:0;color:#667085;font-size:12px;"></p>
+                            <p id="shipmentLastUpdate" style="margin:6px 0 0;color:#667085;font-size:12px;"></p>
+                            <button type="button" id="refreshShipmentButton" class="btn btn-outline" style="margin-top:12px;min-height:36px;" aria-controls="shipmentEventHistory">
+                                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Refresh delivery updates
+                            </button>
+                            <p id="shipmentRefreshStatus" class="modal-note" role="status" aria-live="polite" style="margin:6px 0 0;"></p>
+                            <div style="margin-top:14px;padding-top:12px;border-top:1px solid #e7eaf2;">
+                                <strong style="display:block;font-size:12px;color:#172033;">Delivery event history</strong>
+                                <div id="shipmentEventHistory" aria-live="polite" style="margin-top:8px;">
+                                    <p style="margin:0;color:#667085;font-size:11px;">Shipment events will appear here when recorded.</p>
+                                </div>
+                            </div>
+                        </div>
                     </article>
 
                     <!-- Order items -->
@@ -1056,6 +1101,34 @@
                                 <i class="fa-solid fa-box-open"></i>
                                 <span>Loading order items...</span>
                             </div>
+                        </div>
+                    </article>
+
+                    <!-- Customer return tracking -->
+                    <article class="order-card" id="customerReturnCard">
+                        <div class="order-card-title">
+                            <div>
+                                <div class="order-eyebrow">BUYER PROTECTION</div>
+                                <h2>Return requests</h2>
+                            </div>
+                        </div>
+                        <p class="modal-note">Follow collection, inspection and stock-condition decisions. A completed inspection does not itself confirm a refund; Finance handles refunds separately.</p>
+                        <div id="customerReturnTracking" aria-live="polite">
+                            <p class="loading">Loading return history…</p>
+                        </div>
+                    </article>
+
+                    <!-- Customer refund tracking -->
+                    <article class="order-card" id="customerRefundCard">
+                        <div class="order-card-title">
+                            <div>
+                                <div class="order-eyebrow">BUYER PROTECTION</div>
+                                <h2>Refund requests</h2>
+                            </div>
+                        </div>
+                        <p class="modal-note">Track refund requests, Finance decisions and provider-confirmed refund records for this order. Approval does not mean money has already been returned.</p>
+                        <div id="customerRefundTracking" aria-live="polite">
+                            <p class="loading">Loading refund history…</p>
                         </div>
                     </article>
 
@@ -1076,6 +1149,13 @@
                                 <strong id="deliveryName">Customer</strong>
                                 <p id="deliveryAddress">Delivery address not available.</p>
                                 <p id="deliveryPhone">Phone number not available.</p>
+                            </div>
+                        </div>
+
+                        <div class="delivery-leg-breakdown" aria-live="polite">
+                            <h3>Seller delivery charges</h3>
+                            <div id="deliveryLegs">
+                                <p class="delivery-leg-empty">Delivery charge details will appear with your order.</p>
                             </div>
                         </div>
                     </article>
@@ -1188,9 +1268,14 @@
                     The order may not exist, or you may not have permission to view it.
                 </p>
 
-                <a href="{% url 'storefront:orders' %}" class="btn btn-primary">
-                    <i class="fa-solid fa-arrow-left"></i> Back to orders
-                </a>
+                <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                    <button id="retryOrderButton" type="button" class="btn btn-primary">
+                        <i class="fa-solid fa-rotate-right"></i> Try again
+                    </button>
+                    <a href="{% url 'storefront:orders' %}" class="btn btn-outline">
+                        <i class="fa-solid fa-arrow-left"></i> Back to orders
+                    </a>
+                </div>
             </section>
 
         </div>
@@ -1198,7 +1283,7 @@
 </section>
 {% endblock %}
 
-{% block scripts %}
+{% block extra_js %}
 <script src="{% static 'storefront/js/app.js' %}"></script>
 
 <script>
@@ -1227,6 +1312,61 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const orderId = getOrderId();
 
+    const refreshShipmentButton = document.getElementById("refreshShipmentButton");
+    if (refreshShipmentButton) {
+        refreshShipmentButton.addEventListener("click", async function () {
+            if (!orderId || typeof window.loadOrderDetail !== "function") {
+                setRefreshStatus("Delivery updates are not available right now.");
+                return;
+            }
+            refreshShipmentButton.disabled = true;
+            refreshShipmentButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Refreshing…';
+            setRefreshStatus("Checking the latest order and shipment record…");
+            try {
+                const latestOrder = await window.loadOrderDetail(orderId);
+                if (!latestOrder || String(latestOrder.id) !== String(orderId)) {
+                    throw new Error("The order response did not match this order.");
+                }
+                window.renderOrderDetail(latestOrder);
+                setRefreshStatus("Delivery information refreshed at " + formatDate(new Date().toISOString()) + ".");
+            } catch (error) {
+                setRefreshStatus(error.message || "Could not refresh delivery updates. Please try again.");
+            } finally {
+                refreshShipmentButton.disabled = false;
+                refreshShipmentButton.innerHTML = '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Refresh delivery updates';
+            }
+        });
+    }
+
+    function setRefreshStatus(message) {
+        const status = document.getElementById("shipmentRefreshStatus");
+        if (status) status.textContent = message;
+    }
+
+    const retryOrderButton = document.getElementById("retryOrderButton");
+    if (retryOrderButton) {
+        retryOrderButton.addEventListener("click", async function () {
+            if (!orderId || typeof window.loadOrderDetail !== "function") {
+                showOrderError("Order details are temporarily unavailable. Please return to your orders and try again.");
+                return;
+            }
+            retryOrderButton.disabled = true;
+            retryOrderButton.textContent = "Loading…";
+            if (errorElement) errorElement.style.display = "none";
+            if (layoutElement) layoutElement.style.display = "none";
+            if (loadingElement) loadingElement.style.display = "block";
+            try {
+                const order = await window.loadOrderDetail(orderId);
+                window.renderOrderDetail(order);
+            } catch (error) {
+                showOrderError("We couldn't retrieve this order. Check your connection and try again.");
+            } finally {
+                retryOrderButton.disabled = false;
+                retryOrderButton.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Try again';
+            }
+        });
+    }
+
     function showOrderError(message) {
         if (loadingElement) loadingElement.style.display = "none";
         if (layoutElement) layoutElement.style.display = "none";
@@ -1244,12 +1384,14 @@ document.addEventListener("DOMContentLoaded", function () {
         if (element) element.textContent = value ?? "—";
     }
 
+    let orderCurrency = "UGX";
+
     function formatMoney(value) {
         const amount = Number(value);
         const safeAmount = Number.isFinite(amount) ? amount : 0;
 
-        return "UGX " + safeAmount.toLocaleString("en-UG", {
-            maximumFractionDigits: 0
+        return orderCurrency + " " + safeAmount.toLocaleString("en", {
+            maximumFractionDigits: 2
         });
     }
 
@@ -1332,7 +1474,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 ? quantityValue
                 : 1;
 
-            const price = formatMoney(item.price ?? 0);
+            const price = formatMoney(item.price ?? item.unit_price ?? 0);
             const imageUrl = safeImageUrl(item.image);
 
             const imageMarkup = imageUrl
@@ -1361,6 +1503,32 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             }, { once: true });
         });
+    }
+
+    function renderDeliveryLegs(legs) {
+        const container = document.getElementById("deliveryLegs");
+        if (!container) return;
+        if (!Array.isArray(legs) || legs.length === 0) {
+            container.innerHTML = '<p class="delivery-leg-empty">No separate seller delivery breakdown is recorded for this order.</p>';
+            return;
+        }
+        container.innerHTML = legs.map(function (leg) {
+            const seller = escapeHtml(leg.seller_name || "Marketplace seller");
+            const method = leg.delivery_method === "gps_road_route"
+                ? "GPS road-route pricing"
+                : leg.delivery_method === "manual_address_assessment"
+                    ? "Manually assessed address"
+                    : "Delivery pricing";
+            const distance = leg.distance_km !== null && leg.distance_km !== undefined
+                ? '<span class="delivery-leg-distance">' + escapeHtml(leg.distance_km) + ' km road route</span>'
+                : '<span class="delivery-leg-distance">Distance not measured for manual address</span>';
+            const currency = escapeHtml(leg.currency || orderCurrency);
+            const amount = Number(leg.fee);
+            const fee = Number.isFinite(amount) ? amount.toLocaleString("en", {maximumFractionDigits: 2}) : "—";
+            return '<div class="delivery-leg-row"><div><strong>' + seller + '</strong><span>' +
+                escapeHtml(method) + '</span>' + distance + '</div><strong>' +
+                currency + ' ' + fee + '</strong></div>';
+        }).join("");
     }
 
     function updateTimeline(status) {
@@ -1412,6 +1580,253 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    async function loadCustomerReturnTracking(orderNumber) {
+        const container = document.getElementById("customerReturnTracking");
+        if (!container) return;
+        function safe(value) {
+            return String(value ?? "").replace(/[&<>"']/g, function (char) {
+                return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[char];
+            });
+        }
+        try {
+            const response = await fetch("/api/shipping/returns/?order_id=" + encodeURIComponent(String(orderNumber)), {
+                method: "GET",
+                credentials: "same-origin",
+                headers: { "Accept": "application/json" }
+            });
+            if (!response.ok) {
+                if (response.status === 401 || response.status === 403) {
+                    throw new Error("Sign in with the purchasing account to view return history.");
+                }
+                throw new Error("Return history is temporarily unavailable.");
+            }
+            const payload = await response.json();
+            const records = Array.isArray(payload) ? payload : (payload.results || []);
+            const matching = records.filter(function (item) {
+                return String(item.order) === String(orderNumber);
+            });
+            if (!matching.length) {
+                container.innerHTML = '<p class="modal-note">No return requests have been recorded for this order.</p>';
+                return;
+            }
+            container.innerHTML = matching.map(function (item) {
+                const status = safe(item.status || "requested").replace(/_/g, " ");
+                const events = Array.isArray(item.events) ? item.events : [];
+                const timeline = events.map(function (event) {
+                    const label = safe(event.action || event.to_status || "Update").replace(/_/g, " ");
+                    return '<li><strong>' + label + '</strong><small> · ' + safe(event.created_at || "") + '</small></li>';
+                }).join("");
+                const disposition = item.stock_disposition
+                    ? '<p class="modal-note"><strong>Inspection outcome:</strong> ' +
+                        safe(item.stock_disposition.decision_display || item.stock_disposition.decision) +
+                        ' · Quantity: ' + safe(item.stock_disposition.quantity) + '</p>'
+                    : "";
+                return '<section class="order-list-card" style="padding:14px;margin:12px 0;border:1px solid #e7eaf2;border-radius:12px;">' +
+                    '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><strong>Return #' +
+                    safe(item.id) + '</strong><span>' + status + '</span></div>' +
+                    '<p class="modal-note">Reason: ' + safe(item.reason || "Not supplied") + '</p>' +
+                    disposition +
+                    (timeline ? '<details><summary>Return history</summary><ul>' + timeline + '</ul></details>' : "") +
+                    '<p class="modal-note">Refund decisions and provider-confirmed transfers are tracked separately.</p>' +
+                    '</section>';
+            }).join("");
+        } catch (error) {
+            container.innerHTML = '<p class="modal-note" role="alert">' +
+                safe(error.message || "Return history could not be loaded.") + '</p>';
+        }
+    }
+
+    async function loadCustomerRefundTracking(orderNumber, orderItems) {
+        const container = document.getElementById("customerRefundTracking");
+        if (!container) return;
+        container.innerHTML = '<p class="loading">Loading refund history…</p>';
+        function safe(value) {
+            return String(value ?? "").replace(/[&<>"']/g, function (char) {
+                return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[char];
+            });
+        }
+        try {
+            const response = await fetch("/api/orders/refund-requests/?order_id=" + encodeURIComponent(String(orderNumber)), {
+                method: "GET",
+                credentials: "same-origin",
+                headers: { "Accept": "application/json" }
+            });
+            if (!response.ok) {
+                if (response.status === 401 || response.status === 403) {
+                    throw new Error("Sign in with the purchasing account to view refund history.");
+                }
+                throw new Error("Refund history is temporarily unavailable.");
+            }
+            const payload = await response.json();
+            const records = Array.isArray(payload) ? payload : (payload.results || []);
+            const matching = records.filter(function (refund) {
+                return String(refund.order_id) === String(orderNumber);
+            });
+            const forms = (Array.isArray(orderItems) ? orderItems : []).map(function (item) {
+                return '<form class="customer-refund-form" data-order-item="' + safe(item.id) +
+                    '" style="padding:14px;margin:12px 0;border:1px solid #e7eaf2;border-radius:12px;">' +
+                    '<strong>Request a refund · ' + safe(item.product_name || item.name || "Order item") + '</strong>' +
+                    '<label style="display:block;margin-top:10px;">Amount (' + safe(orderCurrency) + ')' +
+                    '<input name="requested_amount" type="number" min="0.01" step="0.01" required ' +
+                    'style="display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #ccd2df;border-radius:8px;"></label>' +
+                    '<label style="display:block;margin-top:10px;">Reason (5–1,000 characters)' +
+                    '<textarea name="reason" minlength="5" maxlength="1000" required ' +
+                    'style="display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #ccd2df;border-radius:8px;"></textarea></label>' +
+                    '<button type="submit" style="margin-top:10px;padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;">Submit refund request</button>' +
+                    '</form>';
+            }).join("");
+            const history = matching.length ? matching.map(function (refund) {
+                const status = safe(refund.status || "pending").replace(/_/g, " ");
+                const events = Array.isArray(refund.events) ? refund.events : [];
+                const eventMarkup = events.map(function (event) {
+                    return '<li><strong>' + safe(event.action || event.to_status || "Update") +
+                        '</strong><span> · ' + safe(event.note || "Status updated") +
+                        '</span><small> ' + safe(event.created_at || "") + '</small></li>';
+                }).join("");
+                const decision = refund.review_note
+                    ? '<p class="modal-note"><strong>Decision note:</strong> ' + safe(refund.review_note) + '</p>'
+                    : "";
+                const providerMessage = refund.status === "approved"
+                    ? '<p class="modal-note">Approved by Finance; awaiting provider-confirmed refund.</p>'
+                    : refund.status === "refunded"
+                        ? '<p class="modal-note">Provider-confirmed refund has been recorded.</p>'
+                        : "";
+                const dispute = refund.dispute || null;
+                const disputeMarkup = dispute
+                    ? '<div class="modal-note"><strong>Dispute:</strong> ' + safe(String(dispute.status || "").replace(/_/g, " ")) +
+                        (dispute.resolution_note ? '<p>Resolution: ' + safe(dispute.resolution_note) + '</p>' : "") +
+                        '</div>'
+                    : (refund.status === "approved" || refund.status === "rejected")
+                        ? '<form class="customer-dispute-form" data-refund-id="' + safe(refund.id) + '" style="margin-top:12px;">' +
+                            '<label style="display:block;">Disagree with this decision? Explain why (5–1,000 characters)' +
+                            '<textarea name="reason" minlength="5" maxlength="1000" required style="display:block;width:100%;padding:10px;margin-top:4px;border:1px solid #ccd2df;border-radius:8px;"></textarea></label>' +
+                            '<button type="submit" style="margin-top:8px;padding:9px 12px;border:1px solid #2563eb;border-radius:8px;background:transparent;color:#2563eb;">Open a dispute</button></form>'
+                        : "";
+                return '<section class="order-list-card" style="padding:14px;margin:12px 0;border:1px solid #e7eaf2;border-radius:12px;">' +
+                    '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><strong>Refund #' +
+                    safe(refund.id) + '</strong><span>' + status + '</span></div>' +
+                    '<p class="modal-note">' + safe(refund.currency || orderCurrency) + ' ' +
+                    safe(refund.requested_amount) + ' · ' + safe(refund.product_name || "Order item") + '</p>' +
+                    '<p class="modal-note">Reason: ' + safe(refund.reason) + '</p>' + decision + providerMessage + disputeMarkup +
+                    (eventMarkup ? '<details><summary>Refund history</summary><ul>' + eventMarkup + '</ul></details>' : "") +
+                    '</section>';
+            }).join("") : '<p class="modal-note">No refund requests have been recorded for this order.</p>';
+            container.innerHTML = '<p class="modal-note">Submit a request for an item below. Eligibility and remaining refundable value are checked securely by ETG when you submit.</p>' +
+                forms + '<h3>Request history</h3>' + history;
+        } catch (error) {
+            container.innerHTML = '<p class="modal-note" role="alert">' +
+                safe(error.message || "Refund history could not be loaded.") + '</p>';
+        }
+    }
+
+    const refundTracking = document.getElementById("customerRefundTracking");
+    if (refundTracking) {
+        refundTracking.addEventListener("submit", async function (event) {
+            const form = event.target.closest(".customer-refund-form");
+            if (!form) return;
+            event.preventDefault();
+            const amount = form.elements.requested_amount.value.trim();
+            const reason = form.elements.reason.value.trim();
+            if (!amount || Number(amount) <= 0 || reason.length < 5 || reason.length > 1000) {
+                window.alert("Enter a positive refund amount and a reason of 5–1,000 characters.");
+                return;
+            }
+            const button = form.querySelector("button[type=submit]");
+            button.disabled = true;
+            button.textContent = "Submitting…";
+            const csrfMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+            const csrfToken = csrfMatch ? decodeURIComponent(csrfMatch[1]) : "";
+            try {
+                const response = await fetch("/api/orders/refund-requests/", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                        "X-CSRFToken": csrfToken
+                    },
+                    body: JSON.stringify({
+                        order_item: Number(form.dataset.orderItem),
+                        requested_amount: amount,
+                        reason: reason
+                    })
+                });
+                const payload = await response.json().catch(function () { return {}; });
+                if (!response.ok) {
+                    const detail = payload.detail || payload.requested_amount || payload.reason ||
+                        "The refund request could not be submitted. Check the order's eligibility and remaining refundable amount.";
+                    throw new Error(Array.isArray(detail) ? detail.join(" ") : String(detail));
+                }
+                await loadCustomerRefundTracking(orderId, currentOrderItems);
+                window.alert("Your refund request has been submitted. You can follow its progress here.");
+            } catch (error) {
+                button.disabled = false;
+                button.textContent = "Submit refund request";
+                window.alert(error.message || "Refund request failed.");
+            }
+        });
+    }
+
+    if (refundTracking) {
+        refundTracking.addEventListener("submit", async function (event) {
+            const form = event.target.closest(".customer-dispute-form");
+            if (!form) return;
+            event.preventDefault();
+            const reason = form.elements.reason.value.trim();
+            if (reason.length < 5 || reason.length > 1000) {
+                window.alert("Please provide a dispute explanation of 5–1,000 characters.");
+                return;
+            }
+            const button = form.querySelector("button[type=submit]");
+            button.disabled = true;
+            button.textContent = "Submitting dispute…";
+            const csrfMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+            const csrfToken = csrfMatch ? decodeURIComponent(csrfMatch[1]) : "";
+            try {
+                const response = await fetch("/api/orders/refund-requests/" +
+                    encodeURIComponent(form.dataset.refundId) + "/dispute/", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Accept": "application/json",
+                        "X-CSRFToken": csrfToken
+                    },
+                    body: JSON.stringify({reason: reason})
+                });
+                const payload = await response.json().catch(function () { return {}; });
+                if (!response.ok) {
+                    throw new Error(payload.detail || "The dispute could not be opened.");
+                }
+                await loadCustomerRefundTracking(orderId, currentOrderItems);
+                window.alert("Your dispute has been submitted for independent Finance review.");
+            } catch (error) {
+                button.disabled = false;
+                button.textContent = "Open a dispute";
+                window.alert(error.message || "Dispute submission failed.");
+            }
+        });
+    }
+
+    let currentOrderItems = [];
+
+    function renderShipmentEventHistory(events) {
+        const container = document.getElementById("shipmentEventHistory");
+        if (!container) return;
+        if (!Array.isArray(events) || events.length === 0) {
+            container.innerHTML = '<p style="margin:0;color:#667085;font-size:11px;">No delivery events have been recorded yet.</p>';
+            return;
+        }
+        container.innerHTML = events.slice(-10).map(function (event) {
+            const label = escapeHtml(event.status_display || event.event_type || "Shipment update");
+            const when = escapeHtml(formatDate(event.timestamp));
+            return '<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #edf0f5;">' +
+                '<span aria-hidden="true" style="width:8px;height:8px;flex:0 0 8px;margin-top:5px;border-radius:50%;background:#4f46e5;"></span>' +
+                '<div><strong style="display:block;font-size:11px;color:#344054;">' + label + '</strong>' +
+                '<span style="font-size:10px;color:#667085;">' + when + '</span></div></div>';
+        }).join("");
+    }
+
     /*
      * Called by your API integration after the backend
      * returns the authenticated customer's order data.
@@ -1426,9 +1841,12 @@ document.addEventListener("DOMContentLoaded", function () {
         if (errorElement) errorElement.style.display = "none";
         if (layoutElement) layoutElement.style.display = "grid";
 
+        orderCurrency = order.currency || "UGX";
         const orderNumber = order.order_number ?? order.id ?? "—";
-        const status = order.status ?? "Processing";
+        const shipment = order.shipment_summary || null;
+        const status = shipment?.status || order.status || "Processing";
         const items = Array.isArray(order.items) ? order.items : [];
+        currentOrderItems = items;
 
         setText("orderNumber", "Order #" + orderNumber);
         setText("orderStatus", String(status).replace(/_/g, " "));
@@ -1443,7 +1861,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         setMoney("orderTotal", order.total);
         setMoney("summarySubtotal", order.subtotal);
-        setMoney("summaryDelivery", order.delivery_fee);
+        setMoney("summaryDelivery", order.shipping_fee ?? order.delivery_fee);
         setMoney("summaryDiscount", order.discount);
         setMoney("summaryTotal", order.total);
 
@@ -1457,7 +1875,7 @@ document.addEventListener("DOMContentLoaded", function () {
         );
         setText(
             "deliveryAddress",
-            order.delivery_address || "Delivery address not provided."
+            order.delivery_address || order.shipping_address || "Delivery address not provided."
         );
         setText(
             "deliveryPhone",
@@ -1468,7 +1886,24 @@ document.addEventListener("DOMContentLoaded", function () {
         setText("paymentStatus", order.payment_status || "Pending");
 
         renderItems(items);
+        renderDeliveryLegs(order.delivery_legs);
         updateTimeline(status);
+        loadCustomerReturnTracking(order.id ?? orderNumber);
+        loadCustomerRefundTracking(order.id ?? orderNumber, items);
+
+        const trackingNumber = shipment?.tracking_number || "";
+        setText("shipmentTrackingNumber", trackingNumber
+            ? "Tracking number: " + trackingNumber
+            : "Shipment record is not available yet.");
+        setText("shipmentStatus", shipment?.status_display || "Awaiting fulfilment update");
+        setText("shipmentEta", shipment?.estimated_delivery
+            ? "Estimated delivery: " + shipment.estimated_delivery
+            : "");
+        setText("shipmentLastUpdate", shipment?.last_event_title
+            ? "Latest update: " + shipment.last_event_title +
+              (shipment.last_event_at ? " · " + formatDate(shipment.last_event_at) : "")
+            : "Shipment updates will appear here when recorded.");
+        renderShipmentEventHistory(shipment?.events || []);
     };
 
     const printButton = document.getElementById("printOrderButton");

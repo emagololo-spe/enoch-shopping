@@ -1,0 +1,282 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>Inventory Approval Centre | ELEVATE TECHNOLOGIES GROUP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f4f7fb}
+    *{box-sizing:border-box}body{margin:0}.shell{max-width:1100px;margin:0 auto;padding:28px 18px 50px}
+    header{background:linear-gradient(120deg,#172554,#2563eb,#7c3aed);color:white;padding:24px;border-radius:18px}
+    header a{color:white}.eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+    h1{font-size:clamp(24px,4vw,36px);margin:8px 0}.muted{color:#64748b;font-size:14px}
+    .summary{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.metric,.request{background:white;border:1px solid #e2e8f0;border-radius:14px;padding:18px}
+    .metric strong{font-size:24px;display:block}.request{margin:14px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.8fr);gap:18px}
+    .pill{display:inline-block;border-radius:99px;background:#fff7ed;color:#9a3412;padding:5px 10px;font-size:12px;font-weight:700}
+    .delta{font-size:24px;font-weight:800;margin:8px 0}.meta{font-size:13px;color:#475569;line-height:1.7}
+    label{display:block;font-size:13px;font-weight:700;margin:10px 0 6px}
+    select,textarea,input{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:10px;font:inherit;background:white}
+    textarea{min-height:78px;resize:vertical}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+    button{border:0;border-radius:9px;padding:10px 15px;font:inherit;font-weight:700;cursor:pointer;background:#2563eb;color:white}
+    button.reject{background:#475569}button:disabled{opacity:.55;cursor:wait}.status{font-size:13px;min-height:20px;color:#334155}
+    .empty{background:white;padding:24px;border:1px dashed #94a3b8;border-radius:14px;margin-top:18px}
+    footer{margin-top:28px;color:#64748b;font-size:12px}
+    @media(max-width:700px){.request{grid-template-columns:1fr}.shell{padding:16px 12px 36px}}
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header>
+    <div class="eyebrow">ELEVATE TECHNOLOGIES GROUP · ENOCK SHOPPING</div>
+    <h1>Inventory Approval Centre</h1>
+    <p>Review exceptional seller stock changes before they affect available inventory.</p>
+    <a href="{% url 'storefront:business_os' %}">← Return to Business OS</a>
+    <p><a class="btn" href="{% url 'storefront:shopping_inventory_snapshot_csv' %}">Download group inventory snapshot (CSV)</a></p>
+    <small>Snapshot reports system-recorded available stock, not a physical stock count.</small>
+  </header>
+  <section class="summary" aria-label="Pending inventory summary">
+    <div class="metric"><strong>{{ pending_request_count }}</strong><span class="muted">Pending requests shown (maximum 100)</span></div>
+  </section>
+  <section aria-label="Inventory requests">
+    {% for item in pending_requests %}
+      <article class="request" data-request-id="{{ item.pk }}">
+        <div>
+          <span class="pill">Awaiting supervisor review</span>
+          <h2>{{ item.product.name }}</h2>
+          <div class="delta">{% if item.quantity_delta > 0 %}+{% endif %}{{ item.quantity_delta }} units</div>
+          <div class="meta">
+            <strong>Seller:</strong> {{ item.product.seller.store_name|default:"Enock Shopping" }}<br>
+            <strong>Requested by:</strong> {{ item.actor.get_username }}<br>
+            <strong>Submitted:</strong> {{ item.created_at|date:"Y-m-d H:i" }}<br>
+            <strong>Reason:</strong> {{ item.reason }}
+          </div>
+        </div>
+        <form class="inventory-review-form">
+          {% csrf_token %}
+          <label for="decision-{{ item.pk }}">Decision</label>
+          <select id="decision-{{ item.pk }}" name="decision" required>
+            <option value="approve">Approve adjustment</option>
+            <option value="reject">Reject adjustment</option>
+          </select>
+          <label for="note-{{ item.pk }}">Independent review note</label>
+          <textarea id="note-{{ item.pk }}" name="review_note" minlength="5" maxlength="500" required placeholder="Explain the evidence checked and your decision."></textarea>
+          <div class="actions"><button type="submit">Submit decision</button></div>
+          <p class="status" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+    {% empty %}
+      <div class="empty"><strong>No pending inventory requests.</strong><p class="muted">New exceptional seller stock changes will appear here for independent review.</p></div>
+    {% endfor %}
+  </section>
+
+  <section aria-label="Returned item stock disposition">
+    <h2>Returned items awaiting stock disposition</h2>
+    <p class="muted">Only a supervisor other than the original reviewer and receiving inspector may approve the final stock condition. Enter the actual inspected quantity. Resalable items return to available stock; damaged and non-restockable items do not. Cumulative returns cannot exceed the original order quantity.</p>
+    <div class="summary"><div class="metric"><strong>{{ pending_return_disposition_count }}</strong><span class="muted">Awaiting independent disposition (maximum 100)</span></div></div>
+    {% for item in pending_return_dispositions %}
+      <article class="request" data-return-id="{{ item.pk }}">
+        <div>
+          <span class="pill">Received · awaiting stock decision</span>
+          <h3>{{ item.order_item.product.name }}</h3>
+          <div class="meta">
+            <strong>Order:</strong> #{{ item.order_id }}<br>
+            <strong>Customer:</strong> {{ item.user.get_username }}<br>
+            <strong>Ordered quantity:</strong> {{ item.order_item.quantity }} units<br>
+            <strong>Received by:</strong> {{ item.received_by.get_username }}<br>
+            <strong>Original return reviewer:</strong> {{ item.reviewed_by.get_username|default:"Unavailable" }}<br>
+            <strong>Customer reason:</strong> {{ item.reason|truncatechars:300 }}
+          </div>
+        </div>
+        <form class="return-disposition-form">
+          {% csrf_token %}
+          <label for="return-decision-{{ item.pk }}">Inspection outcome</label>
+          <select id="return-decision-{{ item.pk }}" name="decision" required>
+            <option value="" disabled selected>Choose the inspected condition</option>
+            <option value="resalable">Resalable — add to available stock</option>
+            <option value="damaged">Damaged — do not restock</option>
+            <option value="not_restockable">Not restockable — do not restock</option>
+          </select>
+          <label for="return-quantity-{{ item.pk }}">Quantity physically inspected</label>
+          <input id="return-quantity-{{ item.pk }}" name="quantity" type="number" min="1" max="{{ item.order_item.quantity }}" value="" placeholder="Enter inspected quantity" required>
+          <label for="return-condition-{{ item.pk }}">Inspection evidence</label>
+          <textarea id="return-condition-{{ item.pk }}" name="condition_notes" minlength="5" maxlength="2000" required placeholder="Describe packaging, condition and quantity checked."></textarea>
+          <label for="return-review-{{ item.pk }}">Independent supervisor decision note</label>
+          <textarea id="return-review-{{ item.pk }}" name="review_note" minlength="5" maxlength="500" required placeholder="Explain why this stock disposition is approved."></textarea>
+          <div class="actions"><button type="submit">Approve stock disposition</button></div>
+          <p class="status" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+    {% empty %}
+      <div class="empty"><strong>No received returns are awaiting stock disposition.</strong></div>
+    {% endfor %}
+  </section>
+  <section aria-label="Recent return stock dispositions" class="empty">
+    <h2>Recent return stock decisions</h2>
+    <p class="muted">Latest 50 immutable decisions. Refunds are handled separately by Finance.</p>
+    {% for item in reviewed_return_dispositions %}
+      <article style="border-top:1px solid #e2e8f0;padding:14px 0">
+        <strong>{{ item.return_request.order_item.product.name }}</strong> · {{ item.get_decision_display }} · {{ item.quantity }} units
+        <div class="meta">
+          Order #{{ item.return_request.order_id }} · Inspected by {{ item.inspected_by.get_username }} · Approved by {{ item.reviewed_by.get_username }}<br>
+          {{ item.created_at|date:"Y-m-d H:i" }} · {{ item.review_note }}
+        </div>
+      </article>
+    {% empty %}
+      <p class="muted">No return stock dispositions have been approved yet.</p>
+    {% endfor %}
+  </section>
+  <section aria-label="Physical inventory count submissions">
+    <h2>Physical stock count submissions</h2>
+    <p class="muted">Seller counts are compared with the captured system quantity. Approval is blocked as stale if system stock changed after submission.</p>
+    {% for item in pending_counts %}
+      <article class="request" data-count-id="{{ item.pk }}">
+        <div>
+          <span class="pill">Awaiting count review</span>
+          <h3>{{ item.product.name }}</h3>
+          <div class="delta">{{ item.counted_available_quantity }} units counted</div>
+          <div class="meta">
+            <strong>Seller:</strong> {{ item.product.seller.store_name|default:"Enock Shopping" }}<br>
+            <strong>Submitted by:</strong> {{ item.actor.get_username }}<br>
+            <strong>System quantity at submission:</strong> {{ item.system_available_quantity }}<br>
+            <strong>Variance:</strong> {% if item.variance > 0 %}+{% endif %}{{ item.variance }} units<br>
+            <strong>Submitted:</strong> {{ item.created_at|date:"Y-m-d H:i" }}<br>
+            <strong>Evidence / reason:</strong> {{ item.reason }}
+          </div>
+        </div>
+        <form class="inventory-count-review-form">
+          {% csrf_token %}
+          <label for="count-decision-{{ item.pk }}">Decision</label>
+          <select id="count-decision-{{ item.pk }}" name="decision" required>
+            <option value="approve">Approve count and reconcile stock</option>
+            <option value="reject">Reject count</option>
+          </select>
+          <label for="count-note-{{ item.pk }}">Independent review note</label>
+          <textarea id="count-note-{{ item.pk }}" name="review_note" minlength="5" maxlength="500" required placeholder="Describe the evidence checked."></textarea>
+          <div class="actions"><button type="submit">Record count decision</button></div>
+          <p class="status" role="status" aria-live="polite"></p>
+        </form>
+      </article>
+    {% empty %}
+      <div class="empty"><strong>No pending physical count submissions.</strong></div>
+    {% endfor %}
+  </section>
+  <section aria-label="Recent physical count decisions" class="empty">
+    <h2>Physical count decisions</h2>
+    <p class="muted">Latest 50 reviewed count submissions.</p>
+    {% for item in reviewed_counts %}
+      <article style="border-top:1px solid #e2e8f0;padding:14px 0">
+        <strong>{{ item.product.name }}</strong> · {{ item.get_status_display }}
+        <div class="meta">
+          Counted {{ item.counted_available_quantity }} · System snapshot {{ item.system_available_quantity }} · Variance {% if item.variance > 0 %}+{% endif %}{{ item.variance }}<br>
+          Submitted by {{ item.actor.get_username }} · Reviewed by {{ item.reviewed_by.get_username|default:"Unavailable" }}<br>
+          Review note: {{ item.review_note }}
+        </div>
+      </article>
+    {% empty %}
+      <p class="muted">No physical count decisions recorded yet.</p>
+    {% endfor %}
+  </section>
+  <section aria-label="Recent inventory decisions" class="empty">
+    <h2>Recent approval history</h2>
+    <p class="muted">Latest 50 reviewed requests. Decisions are retained for accountability.</p>
+    {% for item in reviewed_requests %}
+      <article style="border-top:1px solid #e2e8f0;padding:14px 0">
+        <strong>{{ item.product.name }}</strong>
+        <span class="pill" style="{% if item.status == 'approved' %}background:#dcfce7;color:#166534{% else %}background:#fee2e2;color:#991b1b{% endif %}">{{ item.get_status_display }}</span>
+        <div class="meta">
+          {% if item.quantity_delta > 0 %}+{% endif %}{{ item.quantity_delta }} units · {{ item.product.seller.store_name|default:"Enock Shopping" }}<br>
+          Requested by {{ item.actor.get_username }} · Reviewed by {{ item.reviewed_by.get_username|default:"Unavailable" }}<br>
+          Reviewed {{ item.reviewed_at|date:"Y-m-d H:i" }}<br>
+          <strong>Request reason:</strong> {{ item.reason }}<br>
+          <strong>Review note:</strong> {{ item.review_note }}
+        </div>
+      </article>
+    {% empty %}
+      <p class="muted">No decisions have been recorded yet.</p>
+    {% endfor %}
+  </section>
+  <footer>ELEVATE TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
+</main>
+<script>
+(function(){
+  function cookie(name){
+    const row=document.cookie.split("; ").find(value=>value.startsWith(name+"="));
+    return row?decodeURIComponent(row.split("=").slice(1).join("=")):"";
+  }
+
+  document.querySelectorAll(".return-disposition-form").forEach(form=>{
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!form.reportValidity()) return;
+      const card=form.closest("[data-return-id]");
+      const button=form.querySelector("button");
+      const status=form.querySelector(".status");
+      const payload=Object.fromEntries(new FormData(form).entries());
+      payload.quantity=Number(payload.quantity);
+      form.dataset.idempotencyKey=form.dataset.idempotencyKey||crypto.randomUUID();
+      button.disabled=true;status.textContent="Checking return evidence and recording stock decision…";
+      try{
+        const response=await fetch("/api/shipping/returns/"+encodeURIComponent(card.dataset.returnId)+"/stock-disposition/",{
+          method:"POST",credentials:"same-origin",
+          headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":cookie("csrftoken"),"Idempotency-Key":form.dataset.idempotencyKey},
+          body:JSON.stringify(payload)
+        });
+        const result=await response.json();
+        if(!response.ok) throw new Error(result.detail||"The stock disposition could not be recorded.");
+        status.textContent="Stock disposition recorded: "+result.decision+". Refreshing queue…";
+        window.setTimeout(()=>window.location.reload(),900);
+      }catch(error){status.textContent=error.message||"Return stock review failed. You can retry this same form safely.";button.disabled=false;}
+    });
+  });
+  document.querySelectorAll(".inventory-count-review-form").forEach(form=>{
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!form.reportValidity()) return;
+      const card=form.closest("[data-count-id]");
+      const button=form.querySelector("button");
+      const status=form.querySelector(".status");
+      const payload=Object.fromEntries(new FormData(form).entries());
+      button.disabled=true;status.textContent="Checking count snapshot and recording decision…";
+      try{
+        const response=await fetch("/api/catalog/inventory/count-submissions/"+encodeURIComponent(card.dataset.countId)+"/review/",{
+          method:"POST",credentials:"same-origin",
+          headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":cookie("csrftoken")},
+          body:JSON.stringify(payload)
+        });
+        const result=await response.json();
+        if(!response.ok) throw new Error(result.detail||"The count decision could not be recorded.");
+        status.textContent="Count decision recorded: "+result.status+". Refreshing queue…";
+        window.setTimeout(()=>window.location.reload(),900);
+      }catch(error){status.textContent=error.message||"Count review failed.";button.disabled=false;}
+    });
+  });
+  document.querySelectorAll(".inventory-review-form").forEach(form=>{
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!form.reportValidity()) return;
+      const card=form.closest("[data-request-id]");
+      const button=form.querySelector("button");
+      const status=form.querySelector(".status");
+      const payload=Object.fromEntries(new FormData(form).entries());
+      button.disabled=true;status.textContent="Submitting independent review…";
+      try{
+        const response=await fetch("/api/catalog/inventory/adjustment-requests/"+encodeURIComponent(card.dataset.requestId)+"/review/",{
+          method:"POST",credentials:"same-origin",
+          headers:{"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":cookie("csrftoken")},
+          body:JSON.stringify(payload)
+        });
+        const result=await response.json();
+        if(!response.ok) throw new Error(result.detail||"The decision could not be recorded.");
+        status.textContent="Decision recorded: "+result.status+". Refreshing queue…";
+        window.setTimeout(()=>window.location.reload(),800);
+      }catch(error){status.textContent=error.message||"Review failed.";button.disabled=false;}
+    });
+  });
+})();
+</script>
+</body>
+</html>

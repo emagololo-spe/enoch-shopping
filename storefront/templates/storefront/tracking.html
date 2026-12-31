@@ -46,8 +46,7 @@
             <div>
                 <h2>Find your order</h2>
                 <p>
-                    Enter your order number to view its latest tracking
-                    information.
+                    Enter the numeric order number from your Enock Shopping account to view recorded delivery updates.
                 </p>
             </div>
         </div>
@@ -64,7 +63,7 @@
                         type="text"
                         id="orderNumber"
                         name="order_number"
-                        placeholder="e.g. ESC-10001"
+                        placeholder="e.g. 1234"
                         autocomplete="off"
                         required
                     >
@@ -110,8 +109,7 @@
             <h2>Enter an order number</h2>
 
             <p>
-                Your tracking information will appear here after you
-                search for an order.
+                Your private order status and recorded shipment updates will appear here after you search. This page does not show live courier GPS.
             </p>
 
             <a href="{% url 'storefront:orders' %}" class="btn btn-outline">
@@ -297,6 +295,10 @@
 
     </div>
 
+    <div id="trackingEventHistory" aria-live="polite" style="margin:16px 0;padding:16px;border:1px solid #e7eaf2;border-radius:14px;background:#fff;">
+        <h3 style="font-size:14px;">Latest delivery updates</h3>
+        <p style="font-size:12px;color:#667085;">Delivery updates will appear here when recorded.</p>
+    </div>
 
     <!-- Delivery Information -->
     <div class="tracking-info-grid">
@@ -589,10 +591,16 @@
             order.id ||
             "Order";
 
-        const status =
-            order.status ||
-            order.order_status ||
-            "processing";
+        const shipment = order.shipment_summary || null;
+        const rawStatus = shipment?.status || order.status || order.order_status || "pending";
+        const statusMap = {
+            pending: "confirmed",
+            picked_up: "shipped",
+            in_transit: "shipped",
+            returned: "returned",
+            cancelled: "cancelled"
+        };
+        const status = statusMap[normaliseStatus(rawStatus)] || normaliseStatus(rawStatus);
 
         const delivery =
             order.delivery_method ||
@@ -630,7 +638,7 @@
             String(status).replace(/_/g, " ");
 
         content.querySelector("#summaryDelivery").textContent =
-            delivery;
+            delivery + (shipment?.tracking_number ? " · " + shipment.tracking_number : "");
 
         content.querySelector("#summaryDestination").textContent =
             destination;
@@ -640,6 +648,35 @@
 
         content.querySelector("#estimatedDelivery").textContent =
             estimated;
+
+        const eventContainer = content.querySelector("#trackingEventHistory");
+        const shipmentEvents = Array.isArray(shipment?.events) ? shipment.events : [];
+        if (eventContainer) {
+            eventContainer.replaceChildren();
+            const heading = document.createElement("h3");
+            heading.textContent = "Latest delivery updates";
+            heading.style.fontSize = "14px";
+            eventContainer.appendChild(heading);
+            if (!shipmentEvents.length) {
+                const empty = document.createElement("p");
+                empty.textContent = "No delivery updates have been recorded yet.";
+                empty.style.cssText = "font-size:12px;color:#667085;";
+                eventContainer.appendChild(empty);
+            } else {
+                shipmentEvents.slice(-10).forEach(function (item) {
+                    const row = document.createElement("div");
+                    row.style.cssText = "padding:9px 0;border-bottom:1px solid #edf0f5;";
+                    const label = document.createElement("strong");
+                    label.textContent = item.status_display || item.event_type || "Shipment update";
+                    label.style.cssText = "display:block;font-size:12px;color:#344054;";
+                    const time = document.createElement("time");
+                    time.textContent = formatDate(item.timestamp);
+                    time.style.cssText = "font-size:10px;color:#667085;";
+                    row.append(label, time);
+                    eventContainer.appendChild(row);
+                });
+            }
+        }
 
         if (order.confirmed_at) {
             content.querySelector("#confirmedTime").textContent =
@@ -718,7 +755,9 @@
                 console.error("Tracking error:", error);
 
                 showError(
-                    "We could not load tracking information. Please try again."
+                    error && error.message
+                        ? error.message
+                        : "We could not load tracking information. Please try again."
                 );
             }
 

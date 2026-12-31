@@ -1,0 +1,33 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Advertising Invoice #{{ invoice.pk }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center gap-2 mb-3 d-print-none">
+    <a class="btn btn-outline-secondary" href="{% url 'advertiser_campaign_center' %}">Back to campaign centre</a>
+    <button class="btn btn-primary" type="button" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <article class="card border-0 shadow-sm rounded-4 mx-auto" style="max-width:850px">
+    <div class="card-body p-4 p-md-5">
+      <div class="d-flex flex-wrap justify-content-between gap-3 border-bottom pb-4">
+        <div><div class="text-primary fw-bold">ENOCK TECHNOLOGIES GROUP</div><h1 class="h3 mt-2">Advertising invoice</h1><div class="text-muted">Campaign billing statement</div></div>
+        <div class="text-md-end"><div class="fw-semibold">Invoice #ETG-AD-{{ invoice.pk }}</div><div class="small text-muted">Issued {{ invoice.issued_at|date:"d M Y H:i" }}</div><span class="badge mt-2 {% if invoice.status == 'paid' %}text-bg-success{% elif invoice.status == 'void' %}text-bg-secondary{% else %}text-bg-warning{% endif %}">{{ invoice.get_status_display }}</span></div>
+      </div>
+      <div class="row g-4 py-4">
+        <div class="col-12 col-md-6"><div class="small text-muted text-uppercase fw-semibold">Billed to</div><div class="fw-semibold mt-1">{{ invoice.campaign.advertiser.get_full_name|default:invoice.campaign.advertiser.username }}</div><div>{{ invoice.campaign.advertiser.email }}</div></div>
+        <div class="col-12 col-md-6"><div class="small text-muted text-uppercase fw-semibold">Campaign</div><div class="fw-semibold mt-1">{{ invoice.campaign.name }}</div><div>{{ invoice.campaign.target_country }}</div><div>{{ invoice.campaign.start_date|date:"d M Y" }} – {{ invoice.campaign.end_date|date:"d M Y" }}</div></div>
+      </div>
+      <div class="table-responsive"><table class="table align-middle"><thead><tr><th>Description</th><th class="text-end">Amount</th></tr></thead><tbody><tr><td>Advertising campaign budget — {{ invoice.campaign.name }}</td><td class="text-end">{{ invoice.currency }} {{ invoice.amount|floatformat:2 }}</td></tr></tbody><tfoot><tr><th>Total due</th><th class="text-end fs-5">{{ invoice.currency }} {{ invoice.amount|floatformat:2 }}</th></tr></tfoot></table></div>
+      {% if invoice.status == "pending" %}
+        <div class="alert alert-warning mt-4"><strong>Payment not yet verified.</strong><p class="mb-0">Please wait for official ETG payment instructions and use only a confirmed payment channel. Keep your provider or bank receipt. Sending a screenshot or reference does not itself confirm payment. Your campaign remains inactive until finance independently verifies receipt and authorised staff activates it.</p></div>
+      {% elif invoice.status == "paid" %}
+        <div class="alert alert-success mt-4"><strong>Payment verified by ETG finance.</strong><div class="small mt-1">Method: {{ invoice.get_payment_method_display|default:invoice.payment_method|title }} · Reference: {{ invoice.payment_reference }} · Verified {{ invoice.verified_at|date:"d M Y H:i" }}</div></div>
+      {% else %}
+        <div class="alert alert-secondary mt-4">This invoice has been voided. Contact ETG finance for clarification.</div>
+      {% endif %}
+      <div class="border-top pt-3 mt-4"><h2 class="h6">Invoice history</h2><ul class="list-unstyled small mb-0">{% for event in invoice.events.all %}<li class="py-2 border-bottom"><strong>{{ event.get_event_type_display|default:event.event_type|title }}</strong> · {{ event.created_at|date:"d M Y H:i" }}<div class="text-muted">{{ event.note }}</div></li>{% empty %}<li class="text-muted">No history available.</li>{% endfor %}</ul></div>
+      <p class="small text-muted mt-4 mb-0">This invoice is a campaign billing record. It is not proof of payment unless its status is Payment Verified. Please retain your payment receipt.</p>
+    </div>
+  </article>
+</div>
+<style>@media print{nav,header,footer,.d-print-none{display:none!important}.card{box-shadow:none!important;border:0!important}.container{max-width:100%!important;padding:0!important}body{background:#fff!important}}</style>
+{% endblock %}

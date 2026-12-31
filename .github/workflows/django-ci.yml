@@ -1,0 +1,78 @@
+name: Django CI
+
+on:
+  # Release-review branches are validated by their pull request only, avoiding
+  # duplicate push + pull_request runs for the same commit.
+  push:
+    branches: ["solid-invention", "main"]
+  pull_request:
+    branches: ["main", "solid-invention"]
+  workflow_dispatch:
+
+concurrency:
+  group: etg-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      DEBUG: "True"
+      SECRET_KEY: "ci-only-not-for-production"
+      ALLOWED_HOSTS: "localhost,127.0.0.1"
+      # Never let CI inspect or modify a tracked legacy db.sqlite3 file.
+      DATABASE_URL: "sqlite:///:memory:"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/venv/
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install native libraries required by the pinned Pillow source build
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends libjpeg-dev zlib1g-dev
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: Validate production security settings
+        env:
+          DEBUG: "False"
+          SECRET_KEY: "ci-only-production-check-secret-value-not-for-deployment-2026-12-31-strong-enough"
+          ALLOWED_HOSTS: "etg.example.test"
+          CSRF_TRUSTED_ORIGINS: "https://etg.example.test"
+          DATABASE_URL: "postgresql://etg_ci:ci-only@127.0.0.1:5432/etg_ci"
+          REDIS_URL: "redis://127.0.0.1:6379/0"
+          ETG_REQUIRE_SHARED_CACHE: "true"
+        run: python manage.py check --deploy
+
+      - name: Verify installed dependency consistency
+        run: python -m pip check
+
+      - name: Check migration files
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Verify production static asset collection
+        run: python manage.py collectstatic --no-input
+
+      - name: Run automated tests
+        run: python manage.py test --verbosity 2

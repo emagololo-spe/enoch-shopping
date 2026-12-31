@@ -1,0 +1,19 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Digital Services{% endblock %}
+{% block content %}
+<section class="container py-4">
+  <p class="text-uppercase fw-semibold text-primary mb-1">Enock Technologies Group</p>
+  <h1 class="h2">Digital Services</h1>
+  <p class="text-muted">Explore ETG software, web, automation and digital solution services.</p>
+  <a class="btn btn-outline-primary btn-sm mb-3" href="{% url 'digital_services:my_requests' %}">My service requests</a>
+  <div class="row g-3">
+    {% for item in offerings %}
+    <div class="col-12 col-md-6 col-lg-4"><article class="card h-100"><div class="card-body">
+      <span class="badge text-bg-light">{{ item.category }}</span><h2 class="h5 mt-3"><a href="{% url 'digital_services:detail' item.slug %}">{{ item.title }}</a></h2>
+      <p class="text-muted">{{ item.summary }}</p>
+      {% if item.starting_price %}<p class="fw-semibold">From {{ item.currency }} {{ item.starting_price|floatformat:2 }}</p>{% else %}<p class="small text-muted">Quote on request</p>{% endif %}
+    </div></article></div>
+    {% empty %}<div class="col-12"><div class="alert alert-info">ETG service listings are being prepared. No service is currently advertised as available.</div></div>{% endfor %}
+  </div>
+</section>
+{% endblock %}

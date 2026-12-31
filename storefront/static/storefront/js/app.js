@@ -110,20 +110,43 @@ function toast(message) {
 
 function save() {
   try {
-    localStorage.setItem(
-      "enock_cart",
-      JSON.stringify(state.cart)
-    );
-
-    localStorage.setItem(
-      "enock_wishlist",
-      JSON.stringify(state.wishlist)
-    );
+    localStorage.setItem("enock_cart", JSON.stringify(state.cart));
+    localStorage.setItem("enock_wishlist", JSON.stringify(state.wishlist));
   } catch {
     toast("Unable to save your cart in this browser.");
   }
 
   updateCounts();
+}
+
+/*
+ * Keep browser-local shopping data isolated between marketplace accounts.
+ * Guest data is not silently transferred into another customer's account.
+ * The owner marker is local to this Enock Shopping origin.
+ */
+function syncShoppingOwner(user) {
+  const identity = user && (user.id ?? user.email ?? user.username);
+  const nextOwner = identity ? `user:${String(identity).toLowerCase()}` : "guest";
+  let currentOwner = "";
+
+  try {
+    currentOwner = localStorage.getItem("enock_shopping_owner") || "";
+  } catch {
+    // Continue with a safe empty owner when browser storage is unavailable.
+  }
+
+  if (currentOwner === nextOwner) return;
+
+  state.cart = [];
+  state.wishlist = [];
+
+  try {
+    localStorage.setItem("enock_shopping_owner", nextOwner);
+  } catch {
+    // save() below reports storage failures without exposing another account's data.
+  }
+
+  save();
 }
 
 function updateCounts() {
@@ -374,24 +397,28 @@ async function loadProducts(search = state.search) {
   const grid = $("productGrid");
 
   if (grid) {
-    grid.innerHTML = '<p class="loading">Loading products...</p>';
+    grid.setAttribute("aria-busy", "true");
+    grid.innerHTML = '<p class="loading" role="status">Loading products…</p>';
   }
 
   try {
-    const data = await api(
-      `${CONFIG.productsUrl}?${params.toString()}`
-    );
-
+    const data = await api(CONFIG.productsUrl + "?" + params.toString());
     state.products = listFromResponse(data);
     renderProducts();
-
     const resultText = $("resultText");
-
     if (resultText) {
       resultText.textContent = state.search.trim()
-        ? `${state.products.length} results for "${state.search.trim()}"`
+        ? state.products.length + ' results for "' + state.search.trim() + '"'
         : "Fresh listings from Enock sellers.";
     }
+    if (grid) grid.setAttribute("aria-busy", "false");
+  } catch (error) {
+    if (grid) {
+      grid.setAttribute("aria-busy", "false");
+      grid.innerHTML = '<div class="loading" role="alert"><p>Products could not be loaded. Check your connection and try again.</p><button type="button" class="primary" onclick="loadProducts()">Try again</button></div>';
+    }
+    const resultText = $("resultText");
+    if (resultText) resultText.textContent = "Catalogue temporarily unavailable.";
   } finally {
     state.loadingProducts = false;
   }
@@ -402,11 +429,7 @@ function renderProducts() {
   if (!grid) return;
 
   if (!state.products.length) {
-    grid.innerHTML = `
-      <div class="loading">
-        No products found. Try another search.
-      </div>
-    `;
+    grid.innerHTML = '<div class="loading" role="status">No products found. Try another search or clear the category filter.</div>';
     return;
   }
 
@@ -414,64 +437,33 @@ function renderProducts() {
     const id = Number(product.id);
     const liked = state.wishlist.includes(id);
     const stock = Number(product.stock_quantity || 0);
-
+    const imageUrl = product.primary_image_url || product.image || "";
+    const sellerLabel = product.seller_name || "Enock Shopping";
+    const categoryLabel = product.category_name || "Marketplace";
     return `
-      <article class="product">
-        <button
-          type="button"
-          class="heart"
-          aria-label="${liked ? "Remove from wishlist" : "Add to wishlist"}"
-          aria-pressed="${liked}"
-          onclick="toggleWish(${id})"
-        >${liked ? "♥" : "♡"}</button>
-
-        <div class="product-img" onclick="openProduct(${id})">
-          ${product.image
-            ? `<img src="${esc(product.image)}"
-                    alt="${esc(product.name)}"
-                    loading="lazy">`
-            : '<span aria-hidden="true">🛍️</span>'}
+      <article class="product-card">
+        <div class="product-image">
+          <button type="button" class="product-image-trigger" aria-label="View ${esc(product.name)} details" onclick="openProduct(${id})" style="width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;">
+            ${imageUrl ? `<img src="${esc(imageUrl)}" alt="${esc(product.name)}" loading="lazy" decoding="async">` : '<span class="product-image-placeholder" aria-hidden="true">🛍️</span>'}
+          </button>
         </div>
-
-        <div class="product-body">
-          <h3 title="${esc(product.name)}">
-            ${esc(product.name)}
-          </h3>
-
-          <div class="seller-line">
-            ${esc(product.seller_name || "Enock seller")}
-            ${product.seller_verified
-              ? '<span class="verified">✓ Verified</span>'
-              : ""}
-          </div>
-
-          <div class="price">
-            ${money(product.price, product.currency || "UGX")}
-          </div>
-
-          <div class="stock">
-            ${stock > 0 ? `${stock} available` : "Out of stock"}
-          </div>
-
+        <div class="product-info">
+          <span class="product-category">${esc(categoryLabel)}</span>
+          <h3 class="product-name">${esc(product.name)}</h3>
+          <div class="seller-line">${esc(sellerLabel)}${product.seller_verified ? '<span class="verified">✓ Verified seller</span>' : ""}</div>
+          <div class="product-price">${money(product.price, product.currency || "UGX")}</div>
+          <div class="product-rating">${Number(product.review_count || 0) > 0 ? "★ " + Number(product.average_rating).toFixed(1) + " / 5 · " + Number(product.review_count) + " verified reviews" : "No verified reviews yet"}</div>
+          <p class="modal-note">${stock > 0 ? stock + " available" : "Currently out of stock"}</p>
           <div class="product-actions">
-            <button type="button" onclick="openProduct(${id})">
-              Details
-            </button>
-
-            <button
-              type="button"
-              onclick="addCart(${id})"
-              ${stock < 1 ? "disabled" : ""}
-            >
-              Add to cart
-            </button>
+            <button type="button" onclick="openProduct(${id})">View details</button>
+            <button type="button" onclick="addCart(${id})" ${stock < 1 ? "disabled" : ""}>Add to cart</button>
           </div>
+          <button type="button" class="heart" aria-label="${liked ? "Remove from wishlist" : "Add to wishlist"}" aria-pressed="${liked}" onclick="toggleWish(${id})">${liked ? "♥" : "♡"}</button>
         </div>
       </article>
     `;
   }).join("");
 }
-
 async function filterCategory(id) {
   state.selectedCategory = Number(id);
   go("market");
@@ -526,16 +518,17 @@ function openProduct(id) {
     <div class="product-detail">
       <div class="product-img"
            style="height:260px;border-radius:15px">
-        ${product.image
-          ? `<img src="${esc(product.image)}"
-                  alt="${esc(product.name)}">`
+        ${(product.primary_image_url || product.image)
+          ? `<img src="${esc(product.primary_image_url || product.image)}"
+                  alt="${esc(product.name)}" loading="lazy" decoding="async">`
           : "🛍️"}
       </div>
 
       <h2>${esc(product.name)}</h2>
+      <p class="product-rating">${Number(product.review_count || 0) > 0 ? "★ " + Number(product.average_rating).toFixed(1) + " / 5 · " + Number(product.review_count) + " verified reviews" : "No verified reviews yet"}</p>
 
       <div class="seller-line">
-        ${esc(product.seller_name || "Enock seller")}
+        ${esc(product.seller_name || "Enock Shopping")}
         ${product.seller_verified
           ? '<span class="verified">✓ Verified seller</span>'
           : ""}
@@ -614,6 +607,57 @@ function openWishlist() {
   `);
 }
 
+/*
+ * Page-level wishlist adapters used by wishlist.html.
+ * Wishlist membership is kept in this browser; product details are
+ * refreshed from the public catalogue before rendering.
+ */
+async function loadWishlist() {
+  if (!state.products.length) {
+    await loadProducts();
+  }
+
+  return state.products.filter(product =>
+    state.wishlist.includes(Number(product.id))
+  );
+}
+
+async function removeFromWishlist(productId) {
+  const id = Number(productId);
+  const before = state.wishlist.length;
+  state.wishlist = state.wishlist.filter(savedId => Number(savedId) !== id);
+
+  if (state.wishlist.length === before) {
+    return { ok: false, message: "This product was not in your saved list." };
+  }
+
+  save();
+  renderProducts();
+  return { ok: true };
+}
+
+async function clearWishlist() {
+  state.wishlist = [];
+  save();
+  renderProducts();
+  return { ok: true };
+}
+
+async function addToCart(product) {
+  const productId = Number(
+    product && typeof product === "object" ? product.id ?? product.product_id : product
+  );
+  const existing = state.cart.find(item => Number(item.product_id) === productId);
+  const previousQuantity = existing ? Number(existing.quantity) : 0;
+
+  addCart(productId);
+
+  const updated = state.cart.find(item => Number(item.product_id) === productId);
+  return {
+    ok: Boolean(updated && Number(updated.quantity) > previousQuantity)
+  };
+}
+
 /* ============================================================
    CART
    ============================================================ */
@@ -655,7 +699,8 @@ function addCart(id) {
       name: product.name,
       price: product.price,
       currency: product.currency || "UGX",
-      image: product.image || ""
+      image: product.image || "",
+      seller_id: product.seller || null
     });
   }
 
@@ -798,99 +843,288 @@ function openCart() {
    CHECKOUT AND ORDER SUBMISSION
    ============================================================ */
 
+function checkoutSellerIds() {
+  return [...new Set(state.cart.map(item => {
+    const current = state.products.find(product => Number(product.id) === Number(item.product_id));
+    return Number(item.seller_id ?? current?.seller ?? 0);
+  }).filter(id => Number.isInteger(id) && id > 0))];
+}
+
+function checkoutItems() {
+  return state.cart.map(item => ({
+    product_id: Number(item.product_id),
+    quantity: Number(item.quantity)
+  }));
+}
+
 function openCheckout() {
+  // Every checkout session starts with fresh delivery evidence.
+  window.checkoutDeliveryQuoteReferences = [];
+  window.checkoutManualAssessmentIds = [];
+  window.checkoutManualAssessmentRequestIds = [];
   if (!state.cart.length) {
     toast("Your cart is empty.");
     return;
   }
-
   if (!state.user) {
     openAccount("login");
     toast("Please sign in before checkout.");
     return;
   }
-
-  const currencies = [
-    ...new Set(state.cart.map(item => item.currency || "UGX"))
-  ];
-
+  const currencies = [...new Set(state.cart.map(item => item.currency || "UGX"))];
   if (currencies.length > 1) {
     toast("Your cart contains different currencies.");
     return;
   }
-
+  const sellerCount = checkoutSellerIds().length;
   showModal(`
     <h2>Secure checkout</h2>
-
-    <p class="modal-note">
-      You are ordering as
-      <b>${esc(state.user.email || state.user.username || "")}</b>.
-    </p>
-
+    <p class="modal-note">Ordering as <b>${esc(state.user.email || state.user.username || "")}</b>.</p>
+    <div class="cart-item"><div><b>${state.cart.length} cart line(s)</b><p class="modal-note">Items subtotal (server recalculates): ${money(cartTotal(), currencies[0] || "UGX")}</p></div></div>
     <form class="form" onsubmit="submitCheckout(event)">
-      <label for="shipAddress">Delivery address</label>
-      <textarea id="shipAddress"
-                required
-                maxlength="2000"
-                placeholder="Full delivery address"></textarea>
-
+      <label for="shipAddress">Full delivery address</label>
+      <textarea id="shipAddress" required maxlength="500" onchange="invalidateCheckoutDelivery()" placeholder="House, road, area and delivery instructions"></textarea>
       <label for="shipCountry">Country</label>
-      <input id="shipCountry"
-             required
-             maxlength="100"
-             value="${esc(state.user.country || "Uganda")}">
-
+      <input id="shipCountry" required maxlength="100" value="${esc(state.user.country || "Uganda")}">
+      <label for="shipTown">Town / City</label>
+      <input id="shipTown" required maxlength="120" onchange="invalidateCheckoutDelivery()" placeholder="e.g. Kampala">
+      <label for="shipDistrict">District</label>
+      <input id="shipDistrict" required maxlength="120" onchange="invalidateCheckoutDelivery()" placeholder="e.g. Kampala">
+      ${sellerCount ? `
+        <section class="checkout-delivery-quotes">
+          <h3>Seller delivery prices</h3>
+          <p class="modal-note">This order contains ${sellerCount} marketplace seller(s). Give permission to use your current GPS pin to request a road-route quote for each seller. Your pin is saved only with your explicit action.</p>
+          <button type="button" class="secondary" id="quoteDeliveryButton" onclick="requestCheckoutQuotes()">Use my GPS pin and calculate delivery</button>
+          <button type="button" class="secondary" id="manualAssessmentButton" onclick="requestManualCheckoutAssessments()">Request manual-address delivery assessment</button>
+          <button type="button" class="secondary" id="refreshManualAssessmentButton" onclick="refreshManualCheckoutAssessments()">Check manual assessment status</button>
+          <div id="deliveryQuoteStatus" class="modal-note" role="status" aria-live="polite">Choose GPS quotes or request a Logistics assessment for each seller. Orders cannot proceed until every seller's fee is accepted.</div>
+          <div id="manualAssessmentStatus" aria-live="polite"></div>
+        </section>` : `
+        <p class="modal-note">This cart contains only Enock Shopping-owned products; no seller delivery quote is required.</p>`}
       <label for="paymentMethod">Payment method</label>
-      <select id="paymentMethod" required>
-        <option value="cash_on_delivery">Cash on delivery</option>
-        <option value="mobile_money">Mobile money</option>
-        <option value="card">Bank card</option>
-      </select>
-
-      <p class="modal-note">
-        Mobile money and card payments require server-side payment
-        provider integration and confirmation.
-      </p>
-
-      <button class="primary" type="submit">
-        Place order
-      </button>
+      <select id="paymentMethod" required><option value="cash_on_delivery">Cash on delivery (unpaid until collected and reconciled)</option></select>
+      <button class="primary" id="submitCheckoutButton" type="submit" ${sellerCount ? "disabled" : ""}>Place COD order</button>
+      <p class="modal-note">Mobile money and card remain unavailable until provider confirmation is implemented. Delivery charges are calculated by the server, never entered by the browser.</p>
     </form>
   `);
 }
 
+async function requestCheckoutQuotes() {
+  const button = $("quoteDeliveryButton");
+  const statusNode = $("deliveryQuoteStatus");
+  const address = $("shipAddress")?.value.trim();
+  const town = $("shipTown")?.value.trim();
+  const district = $("shipDistrict")?.value.trim();
+  if (!address || !town || !district) {
+    toast("Enter your full delivery address, town and district first.");
+    $("shipAddress")?.focus();
+    return;
+  }
+  if (!navigator.geolocation) {
+    toast("This browser does not provide GPS location. Seller delivery needs a verified manual assessment.");
+    return;
+  }
+  window.checkoutDeliveryQuoteReferences = [];
+  window.checkoutManualAssessmentIds = [];
+  window.checkoutManualAssessmentRequestIds = [];
+  const submitButton = $("submitCheckoutButton");
+  if (submitButton) submitButton.disabled = true;
+  if (button) button.disabled = true;
+  if (statusNode) statusNode.textContent = "Requesting your GPS permission…";
+  try {
+    const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: true, timeout: 15000, maximumAge: 0
+    }));
+    const location = await api("/api/shipping/delivery-locations/", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf() },
+      body: JSON.stringify({
+        label: "Checkout delivery",
+        address: address + ", " + town + ", " + district,
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        gps_consent: true
+      })
+    });
+    const references = [];
+    const sellerIds = checkoutSellerIds();
+    for (const sellerId of sellerIds) {
+      const quote = await api("/api/shipping/delivery-quotes/", {
+        method: "POST",
+        headers: { "X-CSRFToken": csrf() },
+        body: JSON.stringify({ seller_id: sellerId, delivery_location_id: location.id })
+      });
+      references.push(quote.quote_reference);
+    }
+    window.checkoutDeliveryQuoteReferences = references;
+    window.checkoutManualAssessmentIds = [];
+    window.checkoutManualAssessmentRequestIds = [];
+    if (statusNode) statusNode.textContent = "Delivery price(s) calculated for all " + sellerIds.length + " seller(s). Total delivery fees will be recalculated and validated by the server at order placement.";
+    const submit = $("submitCheckoutButton");
+    if (submit) submit.disabled = false;
+  } catch (error) {
+    window.checkoutDeliveryQuoteReferences = [];
+    window.checkoutManualAssessmentIds = [];
+    window.checkoutManualAssessmentRequestIds = [];
+    if (statusNode) statusNode.textContent = error.message || "Delivery quote could not be calculated. No order was placed.";
+    toast(error.message || "Unable to calculate delivery.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function invalidateCheckoutDelivery() {
+  window.checkoutDeliveryQuoteReferences = [];
+  window.checkoutManualAssessmentIds = [];
+  window.checkoutManualAssessmentRequestIds = [];
+  const submit = $("submitCheckoutButton");
+  if (submit && checkoutSellerIds().length) submit.disabled = true;
+  const statusNode = $("deliveryQuoteStatus");
+  if (statusNode && checkoutSellerIds().length) statusNode.textContent = "Delivery address changed. Request fresh quotes or assessments for every seller.";
+  const manualNode = $("manualAssessmentStatus");
+  if (manualNode) manualNode.innerHTML = "";
+}
+
+async function requestManualCheckoutAssessments() {
+  const button = $("manualAssessmentButton");
+  const statusNode = $("deliveryQuoteStatus");
+  const address = $("shipAddress")?.value.trim();
+  const town = $("shipTown")?.value.trim();
+  const district = $("shipDistrict")?.value.trim();
+  if (!address || !town || !district) {
+    toast("Enter your full delivery address, town and district first.");
+    return;
+  }
+  window.checkoutDeliveryQuoteReferences = [];
+  window.checkoutManualAssessmentIds = [];
+  window.checkoutManualAssessmentRequestIds = [];
+  const submitButton = $("submitCheckoutButton");
+  if (submitButton) submitButton.disabled = true;
+  if (button) button.disabled = true;
+  if (statusNode) statusNode.textContent = "Submitting a manual delivery assessment request for each seller…";
+  try {
+    const location = await api("/api/shipping/delivery-locations/", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf() },
+      body: JSON.stringify({
+        label: "Checkout manual delivery",
+        address: address + ", " + town + ", " + district,
+        gps_consent: false
+      })
+    });
+    const ids = checkoutSellerIds();
+    const requests = [];
+    window.checkoutManualAssessmentRequestIds = [];
+    for (const sellerId of ids) {
+      const result = await api("/api/shipping/manual-delivery-assessments/", {
+        method: "POST",
+        headers: { "X-CSRFToken": csrf() },
+        body: JSON.stringify({ seller_id: sellerId, delivery_location_id: location.id })
+      });
+      requests.push(result.assessment_id);
+      window.checkoutManualAssessmentRequestIds = [...requests];
+    }
+    window.checkoutManualAssessmentRequestIds = requests;
+    window.checkoutManualAssessmentIds = [];
+    window.checkoutDeliveryQuoteReferences = [];
+    if (statusNode) statusNode.textContent = "Requests submitted. Logistics must review each seller's delivery fee. No distance or price is assumed.";
+    await refreshManualCheckoutAssessments();
+  } catch (error) {
+    window.checkoutManualAssessmentIds = [];
+    window.checkoutManualAssessmentRequestIds = [];
+    if (statusNode) statusNode.textContent = error.message || "Manual assessment request failed.";
+    toast(error.message || "Unable to request manual delivery assessment.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function refreshManualCheckoutAssessments() {
+  const statusNode = $("manualAssessmentStatus");
+  if (!statusNode) return;
+  try {
+    const records = await api("/api/shipping/manual-delivery-assessments/");
+    const selected = new Set(window.checkoutManualAssessmentRequestIds || []);
+    const mine = (Array.isArray(records) ? records : []).filter(item => selected.has(Number(item.assessment_id)));
+    if (!mine.length) {
+      statusNode.textContent = "No manual assessment requests have been submitted in this checkout session.";
+      return;
+    }
+    statusNode.innerHTML = mine.map(item => {
+      const fee = item.delivery_fee && item.currency ? money(Number(item.delivery_fee), item.currency) : "Fee pending";
+      const accepted = Boolean(item.accepted);
+      const expired = item.expires_at ? new Date(item.expires_at).getTime() <= Date.now() : false;
+      const canAccept = item.status === "approved" && !accepted && !expired;
+      return `<div class="cart-item"><div><b>${esc(item.seller_name || ("Seller " + item.seller_id))}</b><p>${esc(item.status)} · ${esc(fee)}</p><p class="modal-note">${esc(item.decision_note || "Awaiting Logistics review.")}</p>${canAccept ? `<button type="button" class="secondary" onclick="acceptManualCheckoutAssessment(${Number(item.assessment_id)})">Accept this delivery fee</button>` : accepted ? '<span>Fee accepted</span>' : expired ? '<span>Assessment expired; request a new one.</span>' : ""}</div></div>`;
+    }).join("");
+    const allAccepted = mine.length === checkoutSellerIds().length && mine.every(item => item.status === "approved" && item.accepted && item.expires_at && new Date(item.expires_at).getTime() > Date.now());
+    const submit = $("submitCheckoutButton");
+    if (submit) submit.disabled = !allAccepted;
+    window.checkoutManualAssessmentIds = allAccepted ? mine.map(item => Number(item.assessment_id)) : [];
+    if (allAccepted) {
+      if ($("deliveryQuoteStatus")) $("deliveryQuoteStatus").textContent = "Every seller's manual delivery fee has been accepted. The server will revalidate the assessments at checkout.";
+    }
+  } catch (error) {
+    statusNode.textContent = error.message || "Could not refresh assessment status.";
+  }
+}
+
+async function acceptManualCheckoutAssessment(assessmentId) {
+  try {
+    await api("/api/shipping/manual-delivery-assessments/" + encodeURIComponent(assessmentId) + "/accept/", {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf() },
+      body: JSON.stringify({})
+    });
+    await refreshManualCheckoutAssessments();
+  } catch (error) {
+    toast(error.message || "Could not accept this delivery fee.");
+  }
+}
+
 async function submitCheckout(event) {
   event.preventDefault();
-
-  const button = event.submitter;
+  const address = $("shipAddress")?.value.trim();
+  const country = $("shipCountry")?.value.trim();
+  const town = $("shipTown")?.value.trim();
+  const district = $("shipDistrict")?.value.trim();
+  const sellerIds = checkoutSellerIds();
+  const references = window.checkoutDeliveryQuoteReferences || [];
+  const manualIds = window.checkoutManualAssessmentIds || [];
+  if (!address || !country || !town || !district) {
+    toast("Complete your delivery address, town and district.");
+    return;
+  }
+  if (sellerIds.length && references.length !== sellerIds.length && manualIds.length !== sellerIds.length) {
+    toast("Obtain and accept a delivery quote or Logistics assessment for every marketplace seller first.");
+    return;
+  }
+  const button = $("submitCheckoutButton");
   if (button) button.disabled = true;
-
   try {
-    const items = state.cart.map(item => ({
-      product_id: Number(item.product_id),
-      quantity: Number(item.quantity)
-    }));
-
     const order = await api(CONFIG.checkoutUrl, {
       method: "POST",
       headers: { "X-CSRFToken": csrf() },
       body: JSON.stringify({
-        items,
-        shipping_address: $("shipAddress").value.trim(),
-        shipping_country: $("shipCountry").value.trim(),
-        payment_method: $("paymentMethod").value
+        items: checkoutItems(),
+        shipping_address: address + ", " + town + ", " + district,
+        shipping_country: country,
+        payment_method: "cash_on_delivery",
+        delivery_quote_references: references,
+        manual_delivery_assessment_ids: manualIds
       })
     });
-
+    if (!order || !order.id) throw new Error("The server did not return a confirmed order number. Your cart has been kept.");
     state.cart = [];
     save();
+    window.checkoutDeliveryQuoteReferences = [];
+    window.checkoutManualAssessmentIds = [];
+    window.checkoutManualAssessmentRequestIds = [];
     hideModal();
-
-    toast(`Order #${order.id ?? ""} submitted successfully.`);
-    openOrders();
+    toast("COD order placed. Payment is still due on delivery.");
+    window.location.href = "/orders/" + encodeURIComponent(order.id) + "/";
   } catch (error) {
-    toast(error.message);
-  } finally {
+    toast(error.message || "Order could not be placed. Your cart has been kept.");
     if (button) button.disabled = false;
   }
 }
@@ -906,6 +1140,7 @@ async function loadMe() {
     state.user = user && (user.id || user.email || user.username)
       ? user
       : null;
+    syncShoppingOwner(state.user);
   } catch {
     state.user = null;
   }
@@ -1010,6 +1245,7 @@ async function doLogin(event) {
     });
 
     state.user = user;
+    syncShoppingOwner(state.user);
     hideModal();
     updateCounts();
     toast("Welcome back.");
@@ -1033,6 +1269,7 @@ async function doRegister(event) {
     });
 
     state.user = user;
+    syncShoppingOwner(state.user);
     hideModal();
     toast("Account created.");
   } catch (error) {
@@ -1049,6 +1286,7 @@ async function doLogout() {
     });
 
     state.user = null;
+    syncShoppingOwner(null);
     hideModal();
     toast("Signed out.");
   } catch (error) {
@@ -1059,6 +1297,99 @@ async function doLogout() {
 /* ============================================================
    CUSTOMER ORDERS
    ============================================================ */
+
+async function loadOrdersPage() {
+  const container = $("pageContent");
+  if (!container) return;
+  container.setAttribute("aria-busy", "true");
+  container.innerHTML = '<p class="loading" role="status">Loading your orders…</p>';
+
+  try {
+    const data = await api(CONFIG.ordersUrl);
+    const orders = listFromResponse(data);
+    if (!orders.length) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <h2>No orders yet</h2>
+          <p>Your Enock Shopping purchases and delivery updates will appear here.</p>
+          <a class="primary" href="/marketplace/">Explore the marketplace</a>
+        </div>`;
+      container.setAttribute("aria-busy", "false");
+      return;
+    }
+
+    container.innerHTML = orders.map(order => {
+      const id = encodeURIComponent(String(order.id));
+      const created = order.created_at
+        ? new Date(order.created_at).toLocaleString()
+        : "Date unavailable";
+      const shipment = order.shipment_summary || null;
+      const shipmentLine = shipment
+        ? `<p class="modal-note">Delivery: ${esc(shipment.status_display || shipment.status || "Pending")}
+            ${shipment.tracking_number ? " · " + esc(shipment.tracking_number) : ""}</p>`
+        : '<p class="modal-note">Shipment details will appear when fulfilment begins.</p>';
+      return `
+        <article class="order-list-card" style="padding:18px;margin:12px 0;border:1px solid #e7eaf2;border-radius:14px;background:#fff;">
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <strong>Order #${esc(order.id)}</strong>
+            <span>${esc(order.status || "Processing")}</span>
+          </div>
+          <p class="modal-note">${esc(created)} · ${money(order.total, order.currency || "UGX")}</p>
+          ${shipmentLine}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <a class="primary" href="/orders/${id}/">View order details</a>
+            ${shipment?.tracking_number ? '<a class="secondary" href="/tracking/?order=' + id + '">Track delivery</a>' : ""}
+          </div>
+        </article>`;
+    }).join("");
+    container.setAttribute("aria-busy", "false");
+  } catch (error) {
+    container.setAttribute("aria-busy", "false");
+    container.innerHTML = `
+      <div class="empty-state">
+        <h2>We couldn't load your orders</h2>
+        <p>${esc(error.message || "Please sign in and try again.")}</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+          <button class="primary" type="button" onclick="loadOrdersPage()">Try again</button>
+          <a href="/account/">Go to your account</a>
+        </div>
+      </div>`;
+  }
+}
+
+async function loadOrderDetail(orderId) {
+  // The API session is authoritative; do not depend on the asynchronous
+  // storefront profile bootstrap having completed before this page loads.
+  const id = encodeURIComponent(String(orderId || "").trim());
+  if (!id || id === "undefined") {
+    throw new Error("A valid order number is required.");
+  }
+  return api(`${CONFIG.ordersUrl}${id}/`);
+}
+
+async function loadTrackingOrder(orderNumber) {
+  const raw = String(orderNumber || "").trim();
+  if (!/^\\d{1,12}$/.test(raw)) {
+    throw new Error("Enter the numeric order number shown in your Enock Shopping account.");
+  }
+  const order = await api(`${CONFIG.ordersUrl}${encodeURIComponent(raw)}/`);
+  if (!order || !order.id) throw new Error("That order could not be found in your account.");
+  const shipment = order.shipment_summary || null;
+  const legs = Array.isArray(order.delivery_legs) ? order.delivery_legs : [];
+  const methods = [...new Set(legs.map(leg =>
+    leg.delivery_method === "manual_address_assessment" ? "Manual-address delivery" :
+    leg.delivery_method === "gps_road_route" ? "GPS road-route delivery" : "Seller delivery"
+  ))];
+  return {
+    ...order,
+    status: shipment?.status || order.status || "pending",
+    destination: order.shipping_country || "Not provided",
+    delivery_address: order.shipping_address || "Address unavailable",
+    estimated_delivery: shipment?.estimated_delivery || "",
+    shipment_summary: shipment,
+    delivery_method: methods.join(", ") || "Platform fulfilment",
+  };
+}
 
 async function openOrders() {
   if (!state.user) {
@@ -1279,7 +1610,11 @@ function initPage(page) {
     return;
   }
 
-  if (page === "login" || page === "register") return;
+  if (page === "login" || page === "register" || page === "tracking") return;
+  if (page === "orders") {
+    loadOrdersPage();
+    return;
+  }
   if (!el) return;
 
   const content = {
@@ -1373,6 +1708,10 @@ Object.assign(window, {
   handleSearchSubmit,
   toggleWish,
   openWishlist,
+  loadWishlist,
+  removeFromWishlist,
+  clearWishlist,
+  addToCart,
   addCart,
   changeQty,
   removeFromCart,
@@ -1384,6 +1723,9 @@ Object.assign(window, {
   doRegister,
   doLogout,
   openOrders,
+  loadOrderDetail,
+  loadTracking: loadTrackingOrder,
+  loadOrdersPage,
   openSellerDashboard,
   openSell,
   submitSellerApplication,
@@ -1398,6 +1740,13 @@ window.addEventListener("hashchange", () => {
 });
 
 window.addEventListener("storage", event => {
+  if (event.key === "enock_shopping_owner") {
+    loadMe().catch(error => {
+      console.warn("Unable to refresh marketplace account state:", error);
+    });
+    return;
+  }
+
   if (event.key === "enock_cart" || event.key === "enock_wishlist") {
     state.cart = readStorage("enock_cart", []);
     state.wishlist = readStorage("enock_wishlist", []);

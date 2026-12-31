@@ -1,0 +1,59 @@
+{% extends "storefront/base.html" %}
+{% load static %}
+{% block title %}{{ site_name }} | ETG{% endblock %}
+{% block content %}
+<section class="section page">
+  <div class="page-header">
+    <div><span class="eyebrow">ETG Logistics · Supervisor</span><h1>Manual delivery assessments</h1>
+      <p class="page-subtitle">Review customer-submitted manual addresses and approve only the owner-configured fee. No road distance is inferred.</p></div>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <button id="refreshManualAssessments" class="btn btn-primary" type="button">Refresh queue</button>
+    <span id="manualAssessmentMessage" class="small text-secondary" role="status" aria-live="polite">Loading pending requests…</span>
+  </div>
+  <div id="manualAssessmentQueue" class="d-grid gap-3"></div>
+  <div id="manualAssessmentEmpty" class="alert alert-light border" hidden>No pending manual delivery assessments.</div>
+</section>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+  const endpoint="/api/shipping/manual-delivery-assessments/review-queue/";
+  const queue=document.getElementById("manualAssessmentQueue");
+  const message=document.getElementById("manualAssessmentMessage");
+  const empty=document.getElementById("manualAssessmentEmpty");
+  const safe=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const csrf=()=>{const item=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("csrftoken="));return item?decodeURIComponent(item.slice(10)):"";};
+  async function api(url,options={}){
+    const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":csrf()}:{}),...(options.headers||{})}});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.detail||"The request could not be completed.");
+    return data;
+  }
+  async function load(){
+    message.textContent="Loading pending requests…";
+    try{
+      const rows=await api(endpoint);
+      queue.innerHTML=rows.map(item=>'<article class="card p-3"><div class="d-flex flex-wrap justify-content-between gap-2"><div><strong>'+safe(item.seller_name||"Marketplace seller")+'</strong><div class="small text-secondary">Request #'+Number(item.assessment_id)+' · Submitted '+safe(new Date(item.requested_at).toLocaleString())+'</div></div><span class="badge text-bg-warning">Pending review</span></div><div class="mt-3"><strong class="small">Customer delivery address</strong><p class="mb-2">'+safe(item.address)+'</p><p class="small text-secondary mb-3">No GPS coordinates or road distance are attached to this manual request.</p></div><form class="manual-review-form" data-id="'+Number(item.assessment_id)+'"><label class="form-label small" for="manual-note-'+Number(item.assessment_id)+'">Review note (required)</label><textarea class="form-control mb-2" id="manual-note-'+Number(item.assessment_id)+'" name="note" minlength="5" maxlength="1000" rows="2" required placeholder="Record address checks and the decision basis."></textarea><div class="d-flex flex-wrap gap-2"><button class="btn btn-primary" name="decision" value="approve" type="submit">Approve configured fee</button><button class="btn btn-outline-danger" name="decision" value="reject" type="submit">Reject request</button></div></form></article>').join("");
+      empty.hidden=rows.length>0;
+      message.textContent=rows.length+" pending request(s).";
+    }catch(error){queue.innerHTML="";empty.hidden=true;message.textContent="Queue unavailable: "+error.message;}
+  }
+  queue.addEventListener("submit",async event=>{
+    const form=event.target.closest(".manual-review-form");if(!form)return;
+    event.preventDefault();
+    const button=event.submitter,decision=button?.value;
+    if(!["approve","reject"].includes(decision))return;
+    const buttons=form.querySelectorAll("button");buttons.forEach(item=>item.disabled=true);
+    message.textContent="Saving review decision…";
+    try{
+      const result=await api("/api/shipping/manual-delivery-assessments/"+Number(form.dataset.id)+"/review/",{method:"POST",body:JSON.stringify({decision,note:form.elements.note.value})});
+      message.textContent=result.status==="approved"?"Approved. Fee: "+result.currency+" "+result.delivery_fee+". Customer acceptance is still required.":"Request rejected.";
+      await load();
+    }catch(error){message.textContent=error.message;buttons.forEach(item=>item.disabled=false);}
+  });
+  document.getElementById("refreshManualAssessments").addEventListener("click",load);
+  load();
+});
+</script>
+{% endblock %}

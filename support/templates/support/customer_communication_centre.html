@@ -1,0 +1,34 @@
+{% extends "storefront/base.html" %}
+{% block title %}Customer Communication Centre | ETG{% endblock %}
+{% block content %}
+<style>
+.etg-comms{max-width:1080px;margin:12px auto;color:#172033}.etg-comms .hero{padding:25px;border-radius:18px;background:linear-gradient(120deg,#172554,#4338ca);color:white}.etg-comms .hero h1{color:white}.etg-comms .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin:18px 0}.etg-comms .tile,.etg-comms .panel{background:white;border:1px solid #e5e7eb;border-radius:15px;padding:18px}.etg-comms .tile strong{font-size:28px;display:block}.etg-comms .muted{color:#64748b;font-size:13px}.etg-comms .item{padding:13px 0;border-bottom:1px solid #e5e7eb}.etg-comms .item:last-child{border-bottom:0}.etg-comms .pill{display:inline-block;border-radius:30px;background:#eef2ff;color:#3730a3;padding:4px 9px;font-size:11px;font-weight:700}
+</style>
+<section class="etg-comms">
+<header class="hero"><p style="opacity:.8;margin:0;font-weight:700">ETG CUSTOMER CARE</p><h1 class="h2 mt-2">Customer Communication Centre</h1><p class="mb-0">One place to follow support conversations, privacy requests and account updates.</p></header>
+<div class="tiles">
+<div class="tile"><span class="muted">Support requests</span><strong>{{ ticket_count }}</strong><a href="{% url 'support:ticket_list' %}">View support conversations →</a></div>
+<div class="tile"><span class="muted">Privacy requests</span><strong>{{ privacy_count }}</strong><a href="{% url 'customer_privacy_centre' %}">Open Privacy Centre →</a></div>
+<div class="tile"><span class="muted">Refund requests</span><strong>{{ refund_count }}</strong><span class="muted">{{ dispute_count }} formal disputes</span></div>
+<div class="tile"><span class="muted">Shipments</span><strong>{{ shipment_count }}</strong><span class="muted">Delivery tracking</span></div>
+<div class="tile"><span class="muted">Returns</span><strong>{{ return_count }}</strong><span class="muted">Return progress</span></div>
+<div class="tile"><span class="muted">Unread notifications</span><strong>{{ unread_count }}</strong><a href="{% url 'storefront:notifications' %}">View notifications →</a></div>
+</div>
+<div class="panel mb-3"><h2 class="h5 mb-1">Delivery tracking</h2><p class="muted">Follow delivery progress for your orders. For security, live courier coordinates and private delivery notes are not shown here.</p>
+{% for shipment in recent_shipments %}<div class="item"><div class="d-flex flex-wrap justify-content-between gap-2"><a href="{% url 'storefront:order_detail' shipment.order_id %}"><strong>Order #{{ shipment.order_id }} · {{ shipment.tracking_number }}</strong></a><span class="pill">{{ shipment.get_status_display }}</span></div><span class="muted">Carrier: {{ shipment.carrier|default:"Assigned fulfilment partner" }}{% if shipment.estimated_delivery %} · Estimated delivery {{ shipment.estimated_delivery|date:"d M Y" }}{% endif %} · Updated {{ shipment.updated_at|date:"d M Y, H:i" }}{% with latest_event=shipment.events.all|first %}{% if latest_event %} · Latest event: {{ latest_event.get_event_type_display }} ({{ latest_event.timestamp|date:"d M Y, H:i" }}){% endif %}{% endwith %}</span></div>{% empty %}<p class="muted">No shipments have been created for your orders yet.</p>{% endfor %}
+</div>
+<div class="panel mb-3"><h2 class="h5 mb-1">Return progress</h2><p class="muted">Track the status of return requests you submitted for your own orders.</p>
+{% for item in recent_returns %}<div class="item"><div class="d-flex flex-wrap justify-content-between gap-2"><a href="{% url 'storefront:order_detail' item.order_id %}"><strong>Return #{{ item.pk }} · Order #{{ item.order_id }}</strong></a><span class="pill">{{ item.get_status_display }}</span></div><span class="muted">Submitted {{ item.created_at|date:"d M Y, H:i" }} · Updated {{ item.updated_at|date:"d M Y, H:i" }}</span></div>{% empty %}<p class="muted">No return requests yet.</p>{% endfor %}
+</div>
+<div class="panel mb-3"><h2 class="h5 mb-1">Refunds and disputed decisions</h2><p class="muted">Track refund decisions and any formal dispute linked to your own orders. An approved refund is not a completed transfer; completion is shown only after provider confirmation.</p>
+{% for refund in recent_refunds %}<div class="item"><div class="d-flex flex-wrap justify-content-between gap-2"><a href="{% url 'storefront:order_detail' refund.order_item.order_id %}"><strong>Refund #{{ refund.pk }} · Order #{{ refund.order_item.order_id }}</strong></a><span class="pill">{{ refund.get_status_display }}</span></div><span class="muted">Requested {{ refund.requested_amount }} {{ refund.order_item.order.currency }} · {{ refund.created_at|date:"d M Y, H:i" }}</span></div>{% empty %}<p class="muted">No refund requests yet.</p>{% endfor %}
+{% for dispute in recent_disputes %}<div class="item"><div class="d-flex flex-wrap justify-content-between gap-2"><a href="{% url 'storefront:order_detail' dispute.refund_request.order_item.order_id %}"><strong>Refund dispute #{{ dispute.pk }} · Order #{{ dispute.refund_request.order_item.order_id }}</strong></a><span class="pill">{{ dispute.get_status_display }}</span></div><span class="muted">Response target {{ dispute.response_due_at|date:"d M Y, H:i" }} · Open the order to view the dispute record.</span></div>{% endfor %}
+</div>
+<div class="panel mb-3"><div class="d-flex justify-content-between align-items-center gap-2"><div><h2 class="h5 mb-1">Recent support requests</h2><p class="muted mb-0">Continue a conversation with ETG Support.</p></div><a class="btn btn-primary btn-sm" href="{% url 'support:ticket_create' %}">New request</a></div>
+{% for ticket in recent_tickets %}<div class="item"><div class="d-flex flex-wrap justify-content-between gap-2"><a href="{% url 'support:ticket_detail' ticket.pk %}"><strong>{{ ticket.reference }} · {{ ticket.subject }}</strong></a><span class="pill">{{ ticket.get_status_display }}</span></div><span class="muted">Updated {{ ticket.updated_at|date:"d M Y, H:i" }}</span></div>{% empty %}<p class="muted mt-3 mb-0">You have not opened a support request yet.</p>{% endfor %}
+</div>
+<div class="panel"><h2 class="h5 mb-1">Recent privacy requests</h2><p class="muted">Follow requests concerning your personal information and privacy rights.</p>
+{% for item in recent_privacy_requests %}<div class="item"><div class="d-flex flex-wrap justify-content-between gap-2"><a href="{% url 'customer_privacy_centre' %}"><strong>Privacy request #{{ item.pk }} · {{ item.get_request_type_display }}</strong></a><span class="pill">{{ item.get_status_display }}</span></div><span class="muted">Received {{ item.received_at|date:"d M Y, H:i" }}</span></div>{% empty %}<p class="muted mb-0">You have not submitted a privacy request.</p>{% endfor %}
+</div>
+</section>
+{% endblock %}

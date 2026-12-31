@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>Cybersecurity Operations | ELEVATE TECHNOLOGIES GROUP</title>
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f5f7fc;--blue:#2563eb;--purple:#7c3aed;--muted:#667085;--line:#e7ebf3}
+    *{box-sizing:border-box}body{margin:0;font-size:14px}header{background:#fff;border-bottom:1px solid var(--line);padding:16px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .brand{display:flex;align-items:center;gap:11px;font-weight:800}.mark{background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;padding:11px 13px;border-radius:12px}
+    a{color:var(--blue);text-decoration:none}main{max-width:1120px;margin:auto;padding:26px 16px 50px}h1{font-size:clamp(24px,4vw,34px);margin:7px 0}.muted{color:var(--muted);line-height:1.65}.eyebrow{font-size:10px;font-weight:800;letter-spacing:1.4px;color:var(--blue);text-transform:uppercase}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px;min-width:0}.metric{font-size:27px;font-weight:800;margin:6px 0}.label{font-size:11px;color:var(--muted);font-weight:650}.note{font-size:11px;color:var(--muted);line-height:1.6}
+    .warning{border-left:4px solid #d69e36;background:#fffaf0}.event{border-top:1px solid var(--line);padding:13px 0;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}.event:first-of-type{border-top:0}.pill{display:inline-block;background:#eef3ff;color:#244fc0;padding:5px 9px;border-radius:30px;font-size:10px;font-weight:800}
+    @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding:13px 15px}}
+    @media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.metric{font-size:23px}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark">ETG</span><span>ELEVATE TECHNOLOGIES GROUP<br><small style="font-weight:500;color:#667085">CYBERSECURITY &amp; DIGITAL TRUST</small></span></div>
+  <a href="/">← ETG dashboard</a>
+</header>
+<main>
+  <p class="eyebrow">Restricted division workspace</p>
+  <h1>Cybersecurity Operations Centre</h1>
+  <p class="muted">A read-only view of staff access governance and invitation exposure. It helps authorised reviewers spot unusual privilege changes; it does not scan the internet, detect intrusions, prove an account is safe, or replace independent security monitoring.</p>
+
+  <section class="grid" aria-label="Access governance metrics">
+    <article class="card"><div class="label">Active ETG staff</div><div class="metric">{{ metrics.active_staff }}</div><div class="note">Active staff accounts only</div></article>
+    <article class="card"><div class="label">Privileged accounts</div><div class="metric">{{ metrics.privileged_staff }}</div><div class="note">Superusers or global administrators</div></article>
+    <article class="card"><div class="label">Division owners</div><div class="metric">{{ metrics.division_owners }}</div><div class="note">Distinct staff with an owner role</div></article>
+    <article class="card"><div class="label">Pending invitations</div><div class="metric">{{ metrics.pending_invitations }}</div><div class="note">{{ metrics.invitations_expiring_7d }} expire within seven days</div></article>
+    <article class="card"><div class="label">Access changes · 24h</div><div class="metric">{{ metrics.access_changes_24h }}</div><div class="note">Recorded governance events</div></article>
+    <article class="card"><div class="label">Access changes · 30d</div><div class="metric">{{ metrics.access_changes_30d }}</div><div class="note">Rolling 30-day window</div></article>
+    <article class="card"><div class="label">Elevated grants · 30d</div><div class="metric">{{ metrics.elevated_grants_30d }}</div><div class="note">HR, product-owner, supervisor or owner grants</div></article>
+    <article class="card"><div class="label">Snapshot time</div><div class="metric" style="font-size:17px">{{ checked_at|date:"Y-m-d H:i T" }}</div><div class="note">Application timezone</div></article>
+  </section>
+
+  <section class="card warning">
+    <strong>Important interpretation</strong>
+    <p class="note">These figures come from ETG's recorded staff and invitation records. They do not identify compromised accounts or failed login attempts. A zero count means no matching event was recorded in this database window, not that no attack occurred. Investigate unexpected grants through the Group Owner's access-control process and preserve relevant hosting, identity-provider and repository audit logs.</p>
+  </section>
+
+  {% if can_review_events %}
+  <section class="card" style="margin-top:16px">
+    <h2 style="font-size:17px;margin-top:0">Recent access-control events · latest 50</h2>
+    <p class="note">Visible to Cybersecurity supervisors and owners. Usernames and permission metadata are shown; email addresses, invitation tokens, credentials and authentication secrets are never displayed here.</p>
+    {% for event in recent_access_events %}
+      <article class="event">
+        <div><strong>{{ event.get_action_display }}</strong><div class="note">Actor: {{ event.actor.username }} · Target: {{ event.target.username }}</div>
+          {% if event.division %}<div class="note">Division: {{ event.division }} · Role: {{ event.role|default:"—" }}</div>{% endif %}
+          {% if event.note %}<div class="note">{{ event.note }}</div>{% endif %}
+        </div>
+        <span class="pill">{{ event.occurred_at|date:"Y-m-d H:i T" }}</span>
+      </article>
+    {% empty %}
+      <p class="muted">No access-control events were recorded in the last 30 days.</p>
+    {% endfor %}
+  </section>
+  {% else %}
+  <section class="card" style="margin-top:16px">
+    <h2 style="font-size:17px;margin-top:0">Detailed event review</h2>
+    <p class="muted">Available only to Cybersecurity supervisors and owners. Your current viewer access is limited to aggregate metrics.</p>
+  </section>
+  {% endif %}
+
+  <p class="note" style="margin-top:18px">ETG security baseline: least privilege, separate staff and customer permissions, audited access changes, short-lived one-time invitations, secret minimisation, tested backups, dependency scanning, code analysis and reviewed releases. This page is not a certification or penetration-test result.</p>
+</main>
+</body>
+</html>

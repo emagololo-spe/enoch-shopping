@@ -990,19 +990,32 @@ Discover a world of products at Enock Shopping Center. Explore electronics, smar
         <div class="global-heading">
             <div>
                 <h2>Discover products</h2>
-                <p>Explore items listed in the marketplace.</p>
+                <p>Explore active listings from Enock and marketplace sellers.</p>
             </div>
             <a href="{% url 'storefront:marketplace' %}" class="global-link">
                 Browse marketplace <i class="fa-solid fa-arrow-right ms-1"></i>
             </a>
         </div>
 
+        <form method="get" action="{% url 'storefront:marketplace' %}" class="mb-3 d-flex flex-wrap gap-2" role="search">
+            <input type="search" name="q" value="{{ search_query }}" class="form-control" style="max-width:360px" placeholder="Search products, sellers or categories" aria-label="Search products">
+            <select name="category" class="form-select" style="max-width:240px" aria-label="Filter by category">
+                <option value="">All categories</option>
+                {% for category in active_categories %}
+                    <option value="{{ category.slug }}" {% if selected_category == category.slug %}selected{% endif %}>{{ category.name }}</option>
+                {% endfor %}
+            </select>
+            <button class="global-btn" type="submit">Find products</button>
+            {% if search_query or selected_category %}
+                <a class="global-link align-self-center" href="{% url 'storefront:marketplace' %}">Clear filters</a>
+            {% endif %}
+        </form>
         <div class="row g-3">
             {% for product in featured_products %}
                 <div class="col-6 col-md-4 col-lg-3">
                     <article class="global-product">
-                        <a href="{% url 'storefront:marketplace' %}"
-                           aria-label="Browse marketplace products">
+                        <a href="{% url 'storefront:product_detail' product.slug %}"
+                           aria-label="View {{ product.name }}">
                             <div class="global-product-image">
                                 {% if product.image %}
                                     <img src="{{ product.image.url }}"
@@ -1033,6 +1046,11 @@ Discover a world of products at Enock Shopping Center. Explore electronics, smar
                             <div class="global-product-name">
                                 {{ product.name|default:"Product listing" }}
                             </div>
+                            {% if product.seller %}
+                                <div class="small text-secondary mb-2">{{ product.seller.store_name }}</div>
+                            {% else %}
+                                <div class="small text-secondary mb-2">Enock Shopping Center</div>
+                            {% endif %}
 
                             <div class="global-product-price">
                                 {{ product.currency|default:"UGX" }}
@@ -1040,7 +1058,7 @@ Discover a world of products at Enock Shopping Center. Explore electronics, smar
                             </div>
 
                             <div class="global-product-actions">
-                                <a href="{% url 'storefront:marketplace' %}"
+                                <a href="{% url 'storefront:product_detail' product.slug %}"
                                    class="global-btn">
                                     <i class="fa-solid fa-eye"></i>
                                     View item

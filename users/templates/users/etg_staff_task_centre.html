@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2563eb">
+<title>ETG Staff Tasks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f5f7fc}*{box-sizing:border-box}body{margin:0;font-size:14px}a{color:#2563eb;text-decoration:none}header{background:#fff;border-bottom:1px solid #e8edf5;padding:14px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:800;line-height:1.4}.brand small{display:block;color:#667085;font-size:10px;font-weight:600;letter-spacing:1px}main{max-width:1120px;margin:auto;padding:26px 16px 48px}.eyebrow{color:#2563eb;font-size:10px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase}h1{font-size:clamp(25px,4vw,34px);margin:8px 0}.intro{color:#667085;line-height:1.7;max-width:800px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0}.card{background:#fff;border:1px solid #e8edf5;border-radius:15px;padding:17px;min-width:0}.card h2{font-size:16px;margin:0 0 13px}.field{margin:10px 0}.field label{display:block;font-size:11px;font-weight:700;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;border:1px solid #dce3ee;border-radius:9px;padding:10px;font:inherit;font-size:12px;background:#fff}.field textarea{min-height:75px;resize:vertical}.btn{border:0;border-radius:9px;padding:10px 14px;background:linear-gradient(110deg,#2563eb,#7c3aed);color:#fff;font-weight:800;font-size:12px;cursor:pointer}.muted{color:#667085;font-size:11px;line-height:1.6}.task{border-top:1px solid #edf0f5;padding:15px 0}.task:first-child{border-top:0}.task-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.task h3{font-size:14px;margin:0 0 6px}.pill{display:inline-block;background:#eef3ff;color:#2454bd;border-radius:18px;padding:5px 8px;font-size:10px;font-weight:800}.meta{font-size:10px;color:#667085;line-height:1.8}.status-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.status-form select,.status-form input{min-width:0;border:1px solid #dce3ee;border-radius:8px;padding:9px;font:inherit;font-size:11px}.status-form button{grid-column:1/-1}.notice{background:#eef5ff;border:1px solid #d9e7ff;border-radius:11px;padding:12px;color:#34517d;font-size:11px;line-height:1.6;margin:12px 0}.event{border-top:1px solid #edf0f5;padding:10px 0;font-size:11px;line-height:1.6}.event:first-child{border-top:0}.empty{padding:18px;border:1px dashed #d5dce8;border-radius:10px;color:#667085;font-size:12px}@media(max-width:720px){header{padding:12px 14px}main{padding:22px 13px 36px}.grid{grid-template-columns:1fr}.task-head{display:block}.task-head .pill{margin-top:5px}}
+</style></head>
+<body>
+<header><div class="brand">ELEVATE TECHNOLOGIES GROUP <small>STAFF OPERATIONS</small></div><a href="/">← ETG Workspace</a></header>
+<main>
+<div class="eyebrow">Business OS · People · Delivery</div>
+<h1>Staff Task Centre</h1>
+<p class="intro">Assign and track ETG work across divisions. Staff members see only tasks assigned to them. Task updates are recorded in an append-only activity history. Enock Shopping orders and customer records are not managed here.</p>
+{% if messages %}{% for message in messages %}<div class="notice">{{ message }}</div>{% endfor %}{% endif %}
+{% if can_assign_tasks %}
+<section class="card" aria-label="Create task">
+<h2>Assign a new task</h2>
+<form method="post">
+{% csrf_token %}<input type="hidden" name="action" value="create">
+<div class="grid" style="margin:0">
+<div>
+<div class="field"><label for="title">Task title</label><input id="title" name="title" maxlength="180" required></div>
+<div class="field"><label for="description">Instructions / expected result</label><textarea id="description" name="description" maxlength="3000"></textarea></div>
+<div class="field"><label for="division">ETG division</label><select id="division" name="division" required><option value="">Choose division</option>{% for slug,label in divisions %}<option value="{{ slug }}">{{ label }}</option>{% endfor %}</select></div>
+</div><div>
+<div class="field"><label for="assigned_to">Assign to active ETG staff</label><select id="assigned_to" name="assigned_to" required><option value="">Choose staff member</option>{% for member in staff_members %}<option value="{{ member.pk }}">{{ member.get_full_name|default:member.username }} ({{ member.username }})</option>{% endfor %}</select><p class="muted">The selected person must have staff-level access in the chosen division.</p></div>
+<div class="field"><label for="priority">Priority</label><select id="priority" name="priority">{% for value,label in priority_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+<div class="field"><label for="due_date">Due date (optional)</label><input id="due_date" type="date" name="due_date"></div>
+</div></div>
+<button class="btn" type="submit">Create and assign task</button>
+</form></section>
+{% else %}
+<div class="notice">Your task view shows only work assigned to your account. Contact your ETG owner if a task or assignment needs correction.</div>
+{% endif %}
+<div class="grid">
+<section class="card"><h2>{% if can_assign_tasks %}All ETG tasks{% else %}My assigned tasks{% endif %}</h2>
+{% for task in tasks %}
+<article class="task">
+<div class="task-head"><div><h3>{{ task.title }}</h3><div class="meta">{{ task.get_division_display|default:task.division }} · Assigned to {{ task.assigned_to.username }} · Created by {{ task.created_by.username }}</div></div><span class="pill">{{ task.get_status_display }}</span></div>
+{% if task.description %}<p class="muted">{{ task.description|linebreaksbr }}</p>{% endif %}
+<div class="meta">Priority: {{ task.get_priority_display }} · Due: {% if task.due_date %}{{ task.due_date|date:"d M Y" }}{% else %}Not set{% endif %} · Updated: {{ task.updated_at|date:"d M Y H:i" }}</div>
+{% if task.assigned_to_id == request.user.pk or can_assign_tasks %}
+<form method="post" class="status-form">{% csrf_token %}<input type="hidden" name="action" value="update_status"><input type="hidden" name="task_id" value="{{ task.pk }}">
+<select name="status" aria-label="Task status">{% for value,label in status_choices %}{% if value != "cancelled" %}<option value="{{ value }}" {% if task.status == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}</select>
+<input name="note" maxlength="1000" placeholder="Progress note (optional)" aria-label="Progress note">
+<button class="btn" type="submit">Update progress</button></form>{% endif %}
+</article>
+{% empty %}<div class="empty">No tasks are currently listed. {% if can_assign_tasks %}Create the first task above.{% else %}Your assigned tasks will appear here.{% endif %}</div>{% endfor %}
+</section>
+<section class="card"><h2>Recent task activity</h2>
+{% for event in events %}<div class="event"><strong>{{ event.task.title }}</strong><br>{{ event.actor.username }} · {{ event.action|title }}{% if event.new_status %} · {{ event.get_new_status_display|default:event.new_status }}{% endif %}<br><span class="muted">{{ event.note|default:"Status history recorded." }} · {{ event.occurred_at|date:"d M Y H:i" }}</span></div>
+{% empty %}<div class="empty">Task activity will appear here after work is assigned or updated.</div>{% endfor %}
+<p class="muted">History is append-only in the application workflow. It records task events, not employee attendance or proof of work.</p>
+</section></div>
+<footer class="muted">ELEVATE TECHNOLOGIES GROUP · Building Technology. Connecting Africa. Empowering the World.</footer>
+</main></body></html>

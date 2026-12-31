@@ -1,0 +1,36 @@
+{% extends "storefront/base.html" %}
+{% block title %}Assigned Seller Investigation | ETG{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <p class="small fw-bold text-primary">ETG BUSINESS OS · RESTRICTED ASSIGNED INVESTIGATION</p>
+  <h1 class="h2 fw-bold">{{ review.seller.store_name }}</h1>
+  <p class="text-secondary">Seller {{ review.seller.user.get_username }} · {{ review.seller.get_status_display }}</p>
+  <div class="alert alert-warning">Submit factual investigation findings and a recommendation only. You cannot verify, suspend or reinstate this seller. The Group Owner retains final authority.</div>
+  <section class="card my-3"><div class="card-body">
+    <h2 class="h5">Supporting evidence</h2>
+    {% for evidence in evidence_files %}
+      <div class="border rounded p-2 mb-2">
+        <strong>{{ evidence.get_evidence_type_display }}</strong>
+        <span class="small text-secondary"> · {{ evidence.asset.get_processing_status_display }}</span>
+        {% if evidence.description %}<p class="small mb-1">{{ evidence.description }}</p>{% endif %}
+        {% if evidence.asset.processing_status == "clean" %}<a href="{% url 'storefront:seller_case_evidence_download' evidence.pk %}">Download securely</a>{% else %}<span class="small text-muted">Not available until clean scan</span>{% endif %}
+      </div>
+    {% empty %}<p class="text-muted mb-0">No evidence files are attached to this seller's appeal.</p>{% endfor %}
+  </div></section>
+  {% if review.status == "assigned" %}
+  <form method="post" class="card"><div class="card-body">
+    {% csrf_token %}
+    <label class="form-label" for="findings">Investigation findings</label>
+    <textarea class="form-control mb-3" id="findings" name="findings" rows="6" maxlength="3000" required></textarea>
+    <label class="form-label" for="recommendation">Recommendation to Group Owner</label>
+    <select class="form-select mb-3" id="recommendation" name="recommendation" required>
+      <option value="">Choose recommendation</option><option value="verify">Recommend verification</option><option value="maintain">Recommend maintaining current status</option><option value="suspend">Recommend suspension</option><option value="reassess">Recommend further assessment</option>
+    </select>
+    <button class="btn btn-primary" type="submit">Submit findings to Group Owner</button>
+  </div></form>
+  {% else %}
+  <div class="card"><div class="card-body"><h2 class="h5">Findings submitted</h2><p>{{ review.findings }}</p><p><strong>Recommendation:</strong> {{ review.get_recommendation_display }}</p><p class="small text-secondary">Submitted {{ review.submitted_at|date:"Y-m-d H:i" }}. This submission does not change seller status.</p></div></div>
+  {% endif %}
+  <a class="btn btn-outline-secondary mt-3" href="{% url 'storefront:staff_assigned_seller_cases' %}">Back to my investigations</a>
+</div>
+{% endblock %}

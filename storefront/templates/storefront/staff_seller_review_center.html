@@ -1,0 +1,62 @@
+{% extends "storefront/base.html" %}
+{% block title %}Seller Review Centre | ETG Business OS{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="mb-4">
+    <span class="small fw-bold text-primary">ETG BUSINESS OS · SHOPPING GOVERNANCE</span>
+    <h1 class="h2 fw-bold mb-1">Seller review centre</h1>
+    <p class="text-secondary mb-0">Review seller applications, verification history and outstanding appeals within your authority.</p>
+  </div>
+  <form method="get" class="card border-0 shadow-sm mb-4"><div class="card-body d-flex flex-wrap gap-2"><label class="visually-hidden" for="seller-review-search">Search seller or store</label><input id="seller-review-search" class="form-control flex-grow-1" style="min-width:220px" type="search" name="q" value="{{ search_query }}" maxlength="100" placeholder="Search by store name or seller username"><button class="btn btn-primary" type="submit">Search</button>{% if search_query %}<a class="btn btn-outline-secondary" href="{% url 'storefront:staff_seller_review_center' %}">Clear</a>{% endif %}</div></form>
+  <div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-secondary small">Pending applications</div><div class="display-6 fw-bold">{{ pending_count }}</div></div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-secondary small">Suspended sellers</div><div class="display-6 fw-bold">{{ suspended_count }}</div></div></div></div>
+    {% if is_group_owner %}<div class="col-md-4"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="text-secondary small">Open appeals</div><div class="display-6 fw-bold">{{ open_appeal_count }}</div></div></div></div>{% endif %}
+  </div>
+
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h5 fw-bold">Pending seller applications</h2>
+      <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th>Store</th><th>Applicant</th><th>Country</th><th>Submitted</th><th>Verification record</th></tr></thead>
+        <tbody>{% for seller in pending_sellers %}
+          <tr><td><strong>{{ seller.store_name }}</strong><div class="small text-secondary">{{ seller.store_slug }}</div>{% if is_group_owner %}<div class="small"><a href="{% url 'storefront:staff_seller_case_detail' seller.pk %}">Open private case file</a></div>{% endif %}</td><td>{{ seller.user.get_username }}</td><td>{{ seller.country_code }}</td><td>{{ seller.created_at|date:"Y-m-d H:i" }}</td><td>{% with event=seller.verification_events.all|first %}{% if event %}{{ event.get_new_status_display }} · {{ event.created_at|date:"Y-m-d" }}{% else %}Awaiting first review{% endif %}{% endwith %}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-secondary text-center py-4">No pending seller applications.</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% if pending_sellers.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Pending seller pages">{% if pending_sellers.has_previous %}<a href="?q={{ search_query|urlencode }}&pending_page={{ pending_sellers.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ pending_sellers.number }} of {{ pending_sellers.paginator.num_pages }}</span>{% if pending_sellers.has_next %}<a href="?q={{ search_query|urlencode }}&pending_page={{ pending_sellers.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+    </div>
+  </section>
+
+  <section class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h5 fw-bold">Suspended seller accounts</h2>
+      <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th>Store</th><th>Seller</th><th>Last updated</th><th>Status</th></tr></thead>
+        <tbody>{% for seller in suspended_sellers %}
+          <tr><td>{{ seller.store_name }}{% if is_group_owner %}<div class="small"><a href="{% url 'storefront:staff_seller_case_detail' seller.pk %}">Open private case file</a></div>{% endif %}</td><td>{{ seller.user.get_username }}</td><td>{{ seller.updated_at|date:"Y-m-d H:i" }}</td><td><span class="badge text-bg-warning">Suspended</span></td></tr>
+        {% empty %}<tr><td colspan="4" class="text-secondary text-center py-4">No suspended seller accounts.</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% if suspended_sellers.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Suspended seller pages">{% if suspended_sellers.has_previous %}<a href="?q={{ search_query|urlencode }}&suspended_page={{ suspended_sellers.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ suspended_sellers.number }} of {{ suspended_sellers.paginator.num_pages }}</span>{% if suspended_sellers.has_next %}<a href="?q={{ search_query|urlencode }}&suspended_page={{ suspended_sellers.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+    </div>
+  </section>
+
+  {% if is_group_owner %}
+  <section class="card border-0 shadow-sm">
+    <div class="card-body">
+      <h2 class="h5 fw-bold">Open seller appeals</h2>
+      <p class="small text-secondary">Appeal narratives are private and visible only to the Group Owner. Final decisions and reinstatement checklist are recorded through the audited seller review API.</p>
+      <div class="table-responsive"><table class="table align-middle">
+        <thead><tr><th>Store</th><th>Submitted by</th><th>Reason</th><th>Evidence reference</th><th>Status</th><th>Submitted</th></tr></thead>
+        <tbody>{% for appeal in open_appeals %}
+          <tr><td>{{ appeal.seller.store_name }}<div class="small"><a href="{% url 'storefront:staff_seller_case_detail' appeal.seller_id %}">Open private case file</a></div></td><td>{{ appeal.submitted_by.get_username }}</td><td>{{ appeal.reason|truncatechars:180 }}</td><td>{{ appeal.evidence_reference|default:"Not supplied" }}</td><td>{{ appeal.get_status_display }}</td><td>{{ appeal.created_at|date:"Y-m-d H:i" }}</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-secondary text-center py-4">No open seller appeals.</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% if open_appeals.has_other_pages %}<nav class="d-flex gap-3 align-items-center mt-3" aria-label="Seller appeal pages">{% if open_appeals.has_previous %}<a href="?q={{ search_query|urlencode }}&appeal_page={{ open_appeals.previous_page_number }}">Previous</a>{% endif %}<span class="small text-secondary">Page {{ open_appeals.number }} of {{ open_appeals.paginator.num_pages }}</span>{% if open_appeals.has_next %}<a href="?q={{ search_query|urlencode }}&appeal_page={{ open_appeals.next_page_number }}">Next</a>{% endif %}</nav>{% endif %}
+    </div>
+  </section>
+  {% else %}
+  <div class="alert alert-info">Your Shopping viewer access is read-only. Private appeal narratives and final seller-status decisions are restricted to the Group Owner.</div>
+  {% endif %}
+  <p class="small text-secondary mt-3">This page does not approve, suspend or reinstate accounts. Those actions remain Group Owner-only and require recorded reasons and evidence.</p>
+</div>
+{% endblock %}

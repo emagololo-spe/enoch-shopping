@@ -1,0 +1,82 @@
+name: ETG Security Checks
+
+on:
+  # Release-review branches are validated by their pull request only, avoiding
+  # duplicate push + pull_request runs for the same commit.
+  push:
+    branches: ["solid-invention", "main"]
+  pull_request:
+    branches: ["main", "solid-invention"]
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: etg-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-audit:
+    name: Python dependency vulnerability audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/venv/
+          sparse-checkout-cone-mode: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install audit tool
+        run: python -m pip install --upgrade pip pip-audit
+      - name: Audit locked application requirements
+        run: pip-audit -r requirements.txt
+
+  codeql:
+    name: CodeQL source analysis
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/venv/
+          sparse-checkout-cone-mode: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: python
+          build-mode: none
+      - name: Analyze source
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:python"
+
+      - name: Stage CodeQL SARIF inside the workspace
+        if: always()
+        run: |
+          mkdir -p codeql-results
+          cp ../results/*.sarif codeql-results/
+
+      - name: Archive CodeQL SARIF for security triage
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: codeql-sarif
+          path: codeql-results/*.sarif
+          if-no-files-found: error
+          retention-days: 7
