@@ -38,7 +38,8 @@ class VerificationInputAndRotationTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 400, response.data)
-        self.assertFalse(self.user.refresh_from_db() or self.user.email_verified)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.email_verified)
 
     def test_refreshing_customer_qr_revokes_previous_credential(self):
         self.user.email_verified = True
