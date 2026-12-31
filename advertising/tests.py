@@ -924,6 +924,23 @@ class AdvertisingUploadSecurityTests(TestCase):
         self.assertIs(validated, upload)
         self.assertEqual(upload.tell(), 0)
 
+    def test_legacy_media_file_inputs_are_disabled_until_quarantine_ui_exists(self):
+        from .forms import (
+            AdvertiserBannerForm, AdvertiserVideoAdForm,
+            SecureBannerAdminForm, SecureSponsorshipAdminForm,
+            SecureVideoAdAdminForm,
+        )
+
+        banner = AdvertiserBannerForm()
+        video = AdvertiserVideoAdForm()
+        self.assertTrue(banner.fields["image"].disabled)
+        self.assertTrue(video.fields["video_file"].disabled)
+        self.assertTrue(video.fields["thumbnail"].disabled)
+        self.assertTrue(SecureBannerAdminForm().fields["image"].disabled)
+        self.assertTrue(SecureVideoAdAdminForm().fields["video_file"].disabled)
+        self.assertTrue(SecureVideoAdAdminForm().fields["thumbnail"].disabled)
+        self.assertTrue(SecureSponsorshipAdminForm().fields["logo"].disabled)
+
     def test_legacy_advertiser_form_rejects_valid_direct_image_upload(self):
         """Valid image bytes must still pass through scan-gated quarantine."""
         from django.core.exceptions import ValidationError as DjangoValidationError
