@@ -79,3 +79,52 @@ class PublicCustomerRegistrationTests(TestCase):
         self.assertEqual(user.role, User.Role.CUSTOMER)
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
+
+
+class PublicAuthenticationCsrfTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.client = APIClient(enforce_csrf_checks=True)
+
+    def _csrf_token(self):
+        response = self.client.get("/api/users/csrf/")
+        self.assertEqual(response.status_code, 200)
+        return self.client.cookies["csrftoken"].value
+
+    def test_registration_requires_csrf_token(self):
+        payload = {
+            "email": "csrf-register@example.test",
+            "name": "CSRF Register",
+            "password": "Very-Strong!Customer-Password-2026",
+        }
+        denied = self.client.post("/api/users/register/", payload, format="json")
+        self.assertEqual(denied.status_code, 403)
+        self.assertFalse(User.objects.filter(email=payload["email"]).exists())
+
+        token = self._csrf_token()
+        accepted = self.client.post(
+            "/api/users/register/", payload, format="json",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(accepted.status_code, 201, accepted.data)
+
+    def test_login_requires_csrf_token(self):
+        user = User.objects.create_user(
+            username="csrf-login",
+            email="csrf-login@example.test",
+            password="Very-Strong!Customer-Password-2026",
+        )
+        payload = {
+            "identifier": user.email,
+            "password": "Very-Strong!Customer-Password-2026",
+        }
+        denied = self.client.post("/api/users/login/", payload, format="json")
+        self.assertEqual(denied.status_code, 403)
+
+        token = self._csrf_token()
+        accepted = self.client.post(
+            "/api/users/login/", payload, format="json",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.data)
