@@ -20,6 +20,8 @@ class ETGAIAssistantTests(TestCase):
         self.customer = User.objects.create_user(username="ai-customer", email="ai-customer@example.test", password="Strong-test-password-123")
         self.other = User.objects.create_user(username="ai-other", email="ai-other@example.test", password="Strong-test-password-123")
         self.staff = User.objects.create_user(username="ai-staff", email="ai-staff@example.test", password="Strong-test-password-123", is_staff=True)
+        from django.contrib.auth.models import Group
+        self.staff.groups.add(Group.objects.create(name="ETG:DIVISION:ai-automation:owner"))
         self.conversation = Conversation.objects.create(owner=self.customer, division=Conversation.Division.MARKETPLACE)
 
     def test_workspace_requires_login(self):
@@ -84,11 +86,20 @@ class ETGAIAssistantTests(TestCase):
             reverse("ai_assistant:conversation_api", args=[self.conversation.pk])
         ).json()["external_ai_consent"])
 
-    def test_provider_settings_are_staff_only(self):
+    def test_provider_settings_require_ai_division_owner_access(self):
+        from django.contrib.auth import get_user_model
+        ordinary_staff = get_user_model().objects.create_user(
+            username="ai-ordinary-staff", email="ai-ordinary-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(reverse("ai_assistant:provider_settings")).status_code, 302)
+        self.client.force_login(ordinary_staff)
+        self.assertEqual(self.client.get(reverse("ai_assistant:provider_settings")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("ai_assistant:provider_status_api")).status_code, 302)
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(reverse("ai_assistant:provider_settings")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("ai_assistant:provider_status_api")).status_code, 200)
 
     def test_provider_metadata_never_claims_live_adapter(self):
         self.client.force_login(self.staff)
