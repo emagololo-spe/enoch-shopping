@@ -74,3 +74,43 @@ A module existing in the repository or having passing unit tests is not proof th
 ## Release decision
 
 **NO-GO for production deployment at this time.** The missing native build libraries have been added, but exact-head CI must be rerun and verified. CodeQL alerts, Render startup, production services and payment onboarding remain open. This is a factual release gate, not a statement that ETG's full global business vision is already implemented.
+
+
+## Exact-head verification and AI outbound-request hardening — 31 December 2026
+
+### Verified CI on the previous release head
+
+The GitHub Actions runs on branch commit `35b73f2203816ad826d78c0ad6b95fbae22b1c02` completed successfully:
+
+- Django CI run `52927216485`: passed.
+- Automated Django suite: **1,455 tests passed** (`Ran 1455 tests`, `OK`).
+- Django system check, dependency consistency, migration-file check and production static collection: passed.
+- ETG Security Checks run `52927216730`: passed.
+- Python dependency vulnerability audit: passed.
+- CodeQL source analysis: completed and uploaded SARIF successfully.
+
+A successful CodeQL workflow confirms that the scan ran and uploaded results; it does **not** establish that the repository has zero open CodeQL alerts. The connected GitHub access did not expose the code-scanning alert inventory for individual triage, so the previously reported findings remain a release gate until they can be reviewed in the repository Security tab and each is fixed or documented as a verified false positive.
+
+### Additional AI provider egress protection
+
+A further source review found that Python's default URL opener follows HTTP redirects. An allowlisted AI provider endpoint could therefore redirect a request after the initial host check. The provider adapter now uses a redirect handler that rejects redirects, preventing provider bearer credentials from being forwarded to a different host. Provider URL parsing also rejects malformed port values with a controlled readiness failure. Regression tests cover redirect rejection and malformed ports.
+
+Implementation commits:
+- AI redirect hardening: `3f07c819df6b7926867aa4705d510d3b07473bf2`
+- AI redirect and malformed-port tests: `b4f1736c5d8048290f25b6d3bce28cc17b9030b8`
+
+**Validation:** the 1,455-test result above applies to commit `35b73f2`, before these two additional AI changes. A fresh exact-head CI and security run is required for `b4f1736` before this follow-up is reported as passed.
+
+### Live Render mismatch confirmed
+
+A read-only inspection of the connected Render workspace confirmed:
+- The existing `enoch-shopping` web service is configured to deploy from `main`, not the release-review branch.
+- No Render PostgreSQL instance was present in the workspace at inspection time.
+- The web service returned no directly configured environment-variable keys; environment-group values, if any, are not established by that response.
+- The repository's `render.yaml` describes a separate Blueprint service/database configuration, but this is not proof that the existing live service has been provisioned from that Blueprint.
+
+No Render settings, production database, customer records, or deployment were changed.
+
+### Updated release decision
+
+**NO-GO for production deployment remains in force.** The previous release head has green CI and dependency-audit checks, but the new AI egress hardening still needs exact-head CI. CodeQL alert-by-alert triage, production database provisioning and restore verification, shared cache, durable storage, email/SMS, payment merchant onboarding and end-to-end sandbox verification, and a controlled Render staging deployment remain open. No live money movement or production migration is enabled.
