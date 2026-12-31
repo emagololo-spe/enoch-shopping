@@ -924,6 +924,37 @@ class AdvertisingUploadSecurityTests(TestCase):
         self.assertIs(validated, upload)
         self.assertEqual(upload.tell(), 0)
 
+    def test_legacy_advertiser_form_rejects_valid_direct_image_upload(self):
+        """Valid image bytes must still pass through scan-gated quarantine."""
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from .forms import AdvertiserBannerForm, SecureBannerAdminForm
+
+        upload = self.png_upload()
+        form = AdvertiserBannerForm(user=User.objects.create_user(
+            username="direct-upload-owner", password="Strong-password-123",
+        ))
+        form.cleaned_data = {"image": upload}
+        with self.assertRaises(DjangoValidationError):
+            form.clean_image()
+
+        admin_form = SecureBannerAdminForm()
+        admin_form.cleaned_data = {"image": self.png_upload("admin.png")}
+        with self.assertRaises(DjangoValidationError):
+            admin_form.clean_image()
+
+    def test_advertising_rest_serializer_rejects_direct_media_upload(self):
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+        from .serializers import BannerSerializer, VideoAdSerializer, SponsorshipSerializer
+
+        for serializer, field, upload in (
+            (BannerSerializer(), "image", self.png_upload()),
+            (VideoAdSerializer(), "thumbnail", self.png_upload("thumb.png")),
+            (SponsorshipSerializer(), "logo", self.png_upload("logo.png")),
+        ):
+            with self.subTest(field=field):
+                with self.assertRaises(DRFValidationError):
+                    getattr(serializer, f"validate_{field}")(upload)
+
     def test_image_with_mismatched_extension_is_rejected(self):
         from django.core.exceptions import ValidationError as DjangoValidationError
         from .upload_security import validate_image_upload
