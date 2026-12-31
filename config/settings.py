@@ -1,6 +1,7 @@
 
 from pathlib import Path
 import os
+from urllib.parse import urlsplit
 
 import dj_database_url
 
