@@ -80,3 +80,10 @@ References:
 - [Red Hat vulnerability analysis](https://access.redhat.com/security/cve/CVE-2026-137940)
 
 **Validation:** The cache, pagination, and dependency changes are committed to the draft review branch. A fresh GitHub Actions run is required for the new head; no pass is claimed until that run completes.
+
+
+## Final CI correction — 2026-12-31
+
+The first validation of the Redis/pagination follow-up reached 1,323 tests but the suite ended with two test-module import errors: `UnorderedObjectListWarning` was imported from Django REST Framework. The warning class is provided by `django.core.paginator`. Both `users/tests.py` and `shipping/tests.py` now import it from the correct Django module. A fresh full Django CI run and security workflow were triggered from the corrected branch head; their results must be checked before release. This correction changes tests only and does not alter production data or application behavior.
+
+The Pillow CVE remains an upstream dependency finding: the published PyPI release remains affected and available advisory sources do not identify a verified PyPI fixed release. Do not suppress the audit or install an unofficial build. The known vulnerable ImageMath path is not used by the application's image processing code, but the dependency audit remains a release gate until an upstream fix is published and verified.
