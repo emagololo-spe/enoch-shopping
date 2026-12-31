@@ -95,7 +95,7 @@ class CustomerDeliveryLocationViewSet(viewsets.ModelViewSet):
 
 class ShippingZoneViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [permissions.AllowAny]
-    queryset = ShippingZone.objects.filter(active=True)
+    queryset = ShippingZone.objects.filter(active=True).order_by("name", "pk")
     serializer_class = ShippingZoneSerializer
 
 
@@ -111,8 +111,8 @@ class ShipmentViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         user = self.request.user
         if user.is_staff and has_division_access(user, "logistics", "viewer"):
-            return Shipment.objects.all().prefetch_related("locations", "events")
-        return Shipment.objects.filter(order__user=user).prefetch_related("locations", "events")
+            return Shipment.objects.all().order_by("-created_at", "-pk").prefetch_related("locations", "events")
+        return Shipment.objects.filter(order__user=user).order_by("-created_at", "-pk").prefetch_related("locations", "events")
 
 
     @action(detail=True, methods=["post"], url_path="verification/request")
