@@ -1,6 +1,6 @@
 from rest_framework import status
 from rest_framework.test import APITestCase
-from rest_framework.pagination import UnorderedObjectListWarning
+from django.core.paginator import UnorderedObjectListWarning
 import warnings
 
 
