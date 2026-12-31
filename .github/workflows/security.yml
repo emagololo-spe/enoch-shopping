@@ -66,11 +66,17 @@ jobs:
         with:
           category: "/language:python"
 
+      - name: Stage CodeQL SARIF inside the workspace
+        if: always()
+        run: |
+          mkdir -p codeql-results
+          cp ../results/*.sarif codeql-results/
+
       - name: Archive CodeQL SARIF for security triage
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: codeql-sarif
-          path: ../results/*.sarif
+          path: codeql-results/*.sarif
           if-no-files-found: error
           retention-days: 7
