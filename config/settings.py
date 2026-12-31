@@ -207,7 +207,18 @@ TEMPLATES = [
 # DATABASE
 # ============================================================
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+def _etg_validate_database_url(database_url, debug_mode):
+    """Allow SQLite only for local development; production must use a durable database."""
+    value = (database_url or "").strip()
+    if not value and not debug_mode:
+        from django.core.exceptions import ImproperlyConfigured
+        raise ImproperlyConfigured(
+            "Set DATABASE_URL to a managed PostgreSQL database before production startup."
+        )
+    return value
+
+
+DATABASE_URL = _etg_validate_database_url(os.getenv("DATABASE_URL"), DEBUG)
 
 if DATABASE_URL:
     DATABASES = {
@@ -227,11 +238,6 @@ else:
         }
     }
 
-    if not DEBUG:
-        logging.getLogger(__name__).warning(
-            "DATABASE_URL is missing. SQLite is not suitable "
-            "for persistent production hosting on Vercel."
-        )
 
 
 # ============================================================
