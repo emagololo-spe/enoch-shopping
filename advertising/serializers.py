@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from django.urls import reverse
 
@@ -75,7 +76,7 @@ class VideoAdSerializer(CampaignOwnedSerializer):
     def validate_video_file(self, value):
         try:
             return reject_direct_media_upload(value)
-        except Exception as exc:
+        except DjangoValidationError as exc:
             raise serializers.ValidationError(str(exc)) from exc
 
     def validate_thumbnail(self, value):
