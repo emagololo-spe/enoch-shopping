@@ -67,3 +67,12 @@ class ProductionDatabaseRequirementTests(SimpleTestCase):
             _etg_validate_database_url("", False, static_build=True), ""
         )
 
+
+    def test_production_rejects_sqlite_database_url(self):
+        from django.core.exceptions import ImproperlyConfigured
+        with self.assertRaisesMessage(ImproperlyConfigured, "must point to a PostgreSQL"):
+            _etg_validate_database_url("sqlite:///tmp/production.sqlite3", False)
+
+    def test_production_accepts_managed_postgresql_url(self):
+        value = "postgresql://etg:example@db.example.test:5432/etg"
+        self.assertEqual(_etg_validate_database_url(value, False), value)
