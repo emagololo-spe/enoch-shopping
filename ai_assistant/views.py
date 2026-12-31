@@ -15,6 +15,7 @@ from .models import AI_DATA_CONSENT_VERSION, AIDataConsent, AIProviderConfig, Ag
 from .services import AIProviderUnavailable, generate_reply, has_current_ai_data_consent, provider_readiness
 from .agent_gateway import discover_capabilities, search_public_catalogue
 from users.access_control import has_division_access
+from users.throttles import AgentGatewayRateThrottle
 
 
 @login_required
@@ -195,6 +196,12 @@ def agent_capabilities_api(request):
 @require_POST
 def agent_invoke_api(request):
     """Invoke one explicitly allowlisted, read-only public catalogue capability."""
+    throttle = AgentGatewayRateThrottle()
+    if not throttle.allow_request(request, None):
+        return _agent_gateway_response(
+            request, action="request.throttled", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
+            status=429, payload={"error": "AI agent request limit reached. Please try again later."},
+        )
     if len(request.body) > 4096:
         return _agent_gateway_response(
             request, action="request.validate", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
