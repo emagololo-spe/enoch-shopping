@@ -41,6 +41,24 @@ class VerificationInputAndRotationTests(APITestCase):
         self.user.refresh_from_db()
         self.assertFalse(self.user.email_verified)
 
+    def test_qr_verification_rejects_non_text_and_oversized_payloads(self):
+        scanner = User.objects.create_user(
+            username="verification-qr-scanner",
+            email="verification-qr-scanner@example.test",
+            password="Strong-test-password-123",
+            role=User.Role.SELLER,
+        )
+        self.client.force_authenticate(user=scanner)
+
+        for payload in ({"unexpected": "object"}, "x" * 257):
+            with self.subTest(payload_type=type(payload).__name__):
+                response = self.client.post(
+                    "/api/users/verification/qr/verify/",
+                    {"payload": payload},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+
     def test_refreshing_customer_qr_revokes_previous_credential(self):
         self.user.email_verified = True
         self.user.save(update_fields=["email_verified"])
