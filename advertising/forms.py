@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from .models import AdCampaign, Banner, ProductPromotion, VideoAd, Sponsorship
-from .upload_security import validate_image_upload, validate_video_upload
+from .upload_security import reject_direct_media_upload
 from catalog.models import Product
 
 
@@ -64,13 +64,7 @@ class AdvertiserBannerForm(forms.ModelForm):
             self.fields["campaign"].queryset = AdCampaign.objects.none()
 
     def clean_image(self):
-        image = self.cleaned_data["image"]
-        if getattr(image, "_committed", False):
-            return image
-        try:
-            return validate_image_upload(image)
-        except ValidationError as exc:
-            raise forms.ValidationError(exc.messages) from exc
+        return reject_direct_media_upload(self.cleaned_data.get("image"))
 
 
 class AdvertiserProductPromotionForm(forms.ModelForm):
@@ -155,22 +149,10 @@ class AdvertiserVideoAdForm(forms.ModelForm):
         return duration
 
     def clean_video_file(self):
-        video = self.cleaned_data["video_file"]
-        if getattr(video, "_committed", False):
-            return video
-        try:
-            return validate_video_upload(video)
-        except ValidationError as exc:
-            raise forms.ValidationError(exc.messages) from exc
+        return reject_direct_media_upload(self.cleaned_data.get("video_file"))
 
     def clean_thumbnail(self):
-        thumbnail = self.cleaned_data["thumbnail"]
-        if getattr(thumbnail, "_committed", False):
-            return thumbnail
-        try:
-            return validate_image_upload(thumbnail)
-        except ValidationError as exc:
-            raise forms.ValidationError(exc.messages) from exc
+        return reject_direct_media_upload(self.cleaned_data.get("thumbnail"))
 
 
 
@@ -180,22 +162,10 @@ class SecureVideoAdAdminForm(forms.ModelForm):
         fields = "__all__"
 
     def clean_video_file(self):
-        uploaded = self.cleaned_data.get("video_file")
-        if uploaded and not getattr(uploaded, "_committed", False):
-            try:
-                return validate_video_upload(uploaded)
-            except ValidationError as exc:
-                raise forms.ValidationError(exc.messages) from exc
-        return uploaded
+        return reject_direct_media_upload(self.cleaned_data.get("video_file"))
 
     def clean_thumbnail(self):
-        uploaded = self.cleaned_data.get("thumbnail")
-        if uploaded and not getattr(uploaded, "_committed", False):
-            try:
-                return validate_image_upload(uploaded)
-            except ValidationError as exc:
-                raise forms.ValidationError(exc.messages) from exc
-        return uploaded
+        return reject_direct_media_upload(self.cleaned_data.get("thumbnail"))
 
 
 class SecureBannerAdminForm(forms.ModelForm):
@@ -204,13 +174,7 @@ class SecureBannerAdminForm(forms.ModelForm):
         fields = "__all__"
 
     def clean_image(self):
-        uploaded = self.cleaned_data.get("image")
-        if uploaded and not getattr(uploaded, "_committed", False):
-            try:
-                return validate_image_upload(uploaded)
-            except ValidationError as exc:
-                raise forms.ValidationError(exc.messages) from exc
-        return uploaded
+        return reject_direct_media_upload(self.cleaned_data.get("image"))
 
 
 class SecureSponsorshipAdminForm(forms.ModelForm):
@@ -219,10 +183,4 @@ class SecureSponsorshipAdminForm(forms.ModelForm):
         fields = "__all__"
 
     def clean_logo(self):
-        uploaded = self.cleaned_data.get("logo")
-        if uploaded and not getattr(uploaded, "_committed", False):
-            try:
-                return validate_image_upload(uploaded)
-            except ValidationError as exc:
-                raise forms.ValidationError(exc.messages) from exc
-        return uploaded
+        return reject_direct_media_upload(self.cleaned_data.get("logo"))
