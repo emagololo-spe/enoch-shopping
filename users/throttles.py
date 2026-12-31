@@ -50,3 +50,10 @@ class RegisterRateThrottle(SimpleRateThrottle):
             "scope": self.scope,
             "ident": self.get_ident(request),
         }
+
+
+class AgentGatewayRateThrottle(ExplicitRateMixin, UserRateThrottle):
+    """Bound authenticated AI agent gateway requests per user."""
+
+    scope = "agent_gateway"
+    rate = "60/minute"
