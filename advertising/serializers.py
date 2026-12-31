@@ -1,8 +1,7 @@
-from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from django.urls import reverse
 
-from .upload_security import validate_image_upload, validate_video_upload
+from .upload_security import reject_direct_media_upload
 
 from .models import (
     AdCampaign,
@@ -75,15 +74,15 @@ class VideoAdSerializer(CampaignOwnedSerializer):
 
     def validate_video_file(self, value):
         try:
-            return validate_video_upload(value)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.messages) from exc
+            return reject_direct_media_upload(value)
+        except Exception as exc:
+            raise serializers.ValidationError(str(exc)) from exc
 
     def validate_thumbnail(self, value):
         try:
-            return validate_image_upload(value)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.messages) from exc
+            return reject_direct_media_upload(value)
+        except Exception as exc:
+            raise serializers.ValidationError(str(exc)) from exc
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -112,9 +111,9 @@ class BannerSerializer(CampaignOwnedSerializer):
 
     def validate_image(self, value):
         try:
-            return validate_image_upload(value)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.messages) from exc
+            return reject_direct_media_upload(value)
+        except Exception as exc:
+            raise serializers.ValidationError(str(exc)) from exc
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -178,9 +177,9 @@ class SponsorshipSerializer(serializers.ModelSerializer):
 
     def validate_logo(self, value):
         try:
-            return validate_image_upload(value)
-        except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.messages) from exc
+            return reject_direct_media_upload(value)
+        except Exception as exc:
+            raise serializers.ValidationError(str(exc)) from exc
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
