@@ -241,8 +241,14 @@ def refresh_customer_qr(request):
 @permission_classes([permissions.IsAuthenticated])
 @throttle_classes([CustomerQrVerificationRateThrottle])
 def verify_customer_qr(request):
-    if not (request.user.is_staff or request.user.role == User.Role.SELLER):
-        return Response({"detail": "Only authorised staff and seller accounts can scan customer QR credentials."}, status=403)
+    from .access_control import has_division_access
+
+    staff_can_scan = any(
+        has_division_access(request.user, division, "staff")
+        for division in ("customer-care", "shopping", "logistics")
+    )
+    if not (staff_can_scan or request.user.role == User.Role.SELLER):
+        return Response({"detail": "Customer QR scanning requires a Seller account or authorised Customer Care, Shopping or Logistics staff access."}, status=403)
     from .verification import verify_qr_token
     payload = request.data.get("payload", "")
     if not isinstance(payload, str) or len(payload) > 256:
@@ -378,8 +384,9 @@ def customer_privacy_request_queue(request):
     from datetime import timedelta
     from django.core.exceptions import PermissionDenied
     from .models import CustomerDataRightsRequest
+    from .access_control import has_division_access
 
-    if not request.user.is_staff:
+    if not has_division_access(request.user, "customer-care", "viewer"):
         raise PermissionDenied
     now = timezone.now()
     active = (

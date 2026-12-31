@@ -161,7 +161,8 @@ class CustomerOtpAndQrVerificationTests(APITestCase):
         )
         self.assertEqual(response.status_code, 503)
 
-    def test_only_staff_or_seller_can_scan_qr_and_revocation_is_enforced(self):
+    def test_only_authorised_division_staff_or_sellers_can_scan_qr_and_revocation_is_enforced(self):
+        from django.contrib.auth.models import Group
         from .models import CustomerVerificationCredential
         from .verification import _digest
 
@@ -176,6 +177,17 @@ class CustomerOtpAndQrVerificationTests(APITestCase):
         )
         self.assertEqual(denied.status_code, 403)
 
+        ordinary_staff = User.objects.create_user(
+            username="qr-unscoped-staff", email="qr-unscoped-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_authenticate(user=ordinary_staff)
+        unscoped = self.client.post(
+            "/api/users/verification/qr/verify/",
+            {"payload": "ETG-CUSTOMER-V1:" + raw_token}, format="json",
+        )
+        self.assertEqual(unscoped.status_code, 403)
+
         seller = User.objects.create_user(
             username="qr-seller", email="qr-seller@example.test",
             password="Strong-test-password-123", role=User.Role.SELLER,
@@ -188,6 +200,18 @@ class CustomerOtpAndQrVerificationTests(APITestCase):
         self.assertEqual(valid.status_code, 200, valid.data)
         self.assertTrue(valid.data["valid"])
         self.assertNotIn(self.customer.email, str(valid.data))
+
+        logistics_staff = User.objects.create_user(
+            username="qr-logistics-staff", email="qr-logistics-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        logistics_staff.groups.add(Group.objects.create(name="ETG:DIVISION:logistics:staff"))
+        self.client.force_authenticate(user=logistics_staff)
+        staff_valid = self.client.post(
+            "/api/users/verification/qr/verify/",
+            {"payload": "ETG-CUSTOMER-V1:" + raw_token}, format="json",
+        )
+        self.assertEqual(staff_valid.status_code, 200, staff_valid.data)
 
         self.client.force_authenticate(user=self.customer)
         self.client.post("/api/users/verification/qr/revoke/", {}, format="json")
