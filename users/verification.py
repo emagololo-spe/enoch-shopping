@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.utils import timezone
 from django.utils.module_loading import import_string
+from django.db import transaction
 
 from .models import CustomerVerificationCredential, OneTimeCode
 
@@ -22,8 +23,11 @@ def _digest(value):
     ).hexdigest()
 
 
+@transaction.atomic
 def create_qr_credential(user):
     """Rotate the user's QR credential and return its QR image only once."""
+    # Serialize concurrent rotations for this account so only one active QR remains.
+    user.__class__.objects.select_for_update().get(pk=user.pk)
     now = timezone.now()
     CustomerVerificationCredential.objects.filter(
         user=user, revoked_at__isnull=True
@@ -66,7 +70,10 @@ def deliver_code(*, user, channel, destination, code):
     backend(destination, f"Your ETG verification code is {code}. It expires in 5 minutes. Do not share it.")
 
 
+@transaction.atomic
 def issue_code(*, user, channel, purpose, destination):
+    # Serialize per-account issuance so concurrent requests cannot bypass the cap.
+    user.__class__.objects.select_for_update().get(pk=user.pk)
     now = timezone.now()
     recent = OneTimeCode.objects.filter(user=user, created_at__gte=now - timedelta(hours=1)).count()
     if recent >= 5:
@@ -88,16 +95,16 @@ def issue_code(*, user, channel, purpose, destination):
     return record
 
 
+@transaction.atomic
 def consume_code(*, user, code, purpose):
-    now = timezone.now()
-    record = OneTimeCode.objects.filter(
+    record = OneTimeCode.objects.select_for_update().filter(
         user=user, purpose=purpose, consumed_at__isnull=True,
         expires_at__gt=now, attempts__lt=5,
     ).order_by("-created_at").first()
     if not record:
         return None
     record.attempts += 1
-    if not hmac.compare_digest(record.code_hash, _digest(str(code or ""))):
+    if not isinstance(code, str) or not hmac.compare_digest(record.code_hash, _digest(code)):
         record.save(update_fields=["attempts"])
         return None
     record.consumed_at = now
