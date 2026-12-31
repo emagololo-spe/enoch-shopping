@@ -469,8 +469,10 @@ def etg_access_control_centre(request):
                     division=request.POST.get("division", ""),
                     role=request.POST.get("role", ""),
                 )
-            except (ValidationError, PermissionError) as exc:
-                django_messages.error(request, str(exc))
+            except ValidationError as exc:
+                django_messages.error(request, "; ".join(exc.messages))
+            except PermissionError:
+                django_messages.error(request, "You are not authorised to create this staff invitation.")
             else:
                 # Post/Redirect/Get prevents browser refresh from issuing a second invite.
                 # The raw token exists only in this short-lived session handoff and is
@@ -490,8 +492,10 @@ def etg_access_control_centre(request):
                     owner=request.user,
                     invitation_id=request.POST.get("invitation_id"),
                 )
-            except (ValidationError, PermissionError, ETGStaffInvitation.DoesNotExist, ValueError) as exc:
-                django_messages.error(request, str(exc))
+            except ValidationError as exc:
+                django_messages.error(request, "; ".join(exc.messages))
+            except (PermissionError, ETGStaffInvitation.DoesNotExist, ValueError):
+                django_messages.error(request, "The staff invitation could not be revoked.")
             else:
                 django_messages.success(request, "Pending invitation revoked.")
                 return redirect("etg_access_control_centre")
@@ -504,8 +508,11 @@ def etg_access_control_centre(request):
                     target_user_id=request.POST.get("user_id"),
                     enabled=(action == "grant_hr_admin"),
                 )
-            except (ValidationError, PermissionDenied) as exc:
-                django_messages.error(request, str(exc))
+            except ValidationError as exc:
+                django_messages.error(request, "; ".join(exc.messages))
+                return redirect("etg_access_control_centre")
+            except PermissionDenied:
+                django_messages.error(request, "You are not authorised to change HR administration access.")
                 return redirect("etg_access_control_centre")
             outcome = "granted" if action == "grant_hr_admin" else "revoked"
             message = (
@@ -530,8 +537,11 @@ def etg_access_control_centre(request):
                     role=role,
                     enabled=(action == "grant"),
                 )
-            except (ValidationError, PermissionDenied) as exc:
-                django_messages.error(request, str(exc))
+            except ValidationError as exc:
+                django_messages.error(request, "; ".join(exc.messages))
+                return redirect("etg_access_control_centre")
+            except PermissionDenied:
+                django_messages.error(request, "You are not authorised to change this division role.")
                 return redirect("etg_access_control_centre")
             outcome = "granted" if action == "grant" else "revoked"
             if changed:

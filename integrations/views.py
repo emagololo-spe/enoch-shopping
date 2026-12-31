@@ -438,8 +438,10 @@ def create_trade_evidence_record(request):
     except (ValidationError, ValueError) as exc:
         if hasattr(exc, "message_dict"):
             errors = [message for values in exc.message_dict.values() for message in values]
+        elif hasattr(exc, "messages"):
+            errors = list(exc.messages)
         else:
-            errors = [str(exc)]
+            errors = ["The trade enquiry could not be saved. Check the submitted details."]
         for error in errors:
             messages.error(request, error)
     else:
@@ -678,8 +680,10 @@ def general_media_moderation_center(request):
                 messages.success(request, "Media marked released. Public delivery is not enabled by this action.")
             else:
                 messages.error(request, "Choose a valid moderation action.")
-        except (ValidationError, PermissionDenied) as exc:
-            messages.error(request, str(exc))
+        except ValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
+        except PermissionDenied:
+            messages.error(request, "You are not authorised to moderate this media.")
         return redirect("general_media_moderation_center")
 
     status_filter = request.GET.get("status", "").strip()
@@ -927,8 +931,12 @@ def operational_incident_center(request):
                 messages.success(request, "Incident reopened.")
             else:
                 raise ValidationError("Unsupported incident action.")
-        except (ValueError, get_user_model().DoesNotExist, ETGOperationalIncident.DoesNotExist, ValidationError, PermissionDenied) as exc:
-            messages.error(request, str(exc) if str(exc) else "The incident action could not be completed.")
+        except ValidationError as exc:
+            messages.error(request, "; ".join(exc.messages))
+        except PermissionDenied:
+            messages.error(request, "You are not authorised to perform this incident action.")
+        except (ValueError, get_user_model().DoesNotExist, ETGOperationalIncident.DoesNotExist):
+            messages.error(request, "The incident action could not be completed.")
         return redirect("integrations:operational_incident_center")
 
     infrastructure_assignees = get_user_model().objects.filter(
