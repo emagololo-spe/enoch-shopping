@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from rest_framework.pagination import UnorderedObjectListWarning
+import warnings
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
@@ -56,7 +58,9 @@ class UserRoleEscalationTests(APITestCase):
             password="Strong-test-password-123",
         )
         self.client.force_authenticate(user=staff)
-        response = self.client.get(reverse("user-list"))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UnorderedObjectListWarning)
+            response = self.client.get(reverse("user-list"))
         self.assertEqual(response.status_code, 200)
         returned = response.data.get("results", response.data)
         returned_ids = {item["id"] for item in returned}
@@ -464,3 +468,31 @@ class PublicRegistrationRateLimitTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 400)
+
+
+class SharedCacheConfigurationTests(TestCase):
+    def test_local_development_uses_locmem_cache_without_redis_url(self):
+        from config.cache import build_cache_settings
+        config = build_cache_settings("")
+        self.assertEqual(
+            config["default"]["BACKEND"],
+            "django.core.cache.backends.locmem.LocMemCache",
+        )
+
+    def test_redis_url_selects_django_shared_redis_cache(self):
+        from config.cache import build_cache_settings
+        config = build_cache_settings("rediss://cache.example.test:6380/0")
+        self.assertEqual(
+            config["default"]["BACKEND"],
+            "django.core.cache.backends.redis.RedisCache",
+        )
+        self.assertEqual(
+            config["default"]["LOCATION"],
+            "rediss://cache.example.test:6380/0",
+        )
+        self.assertEqual(config["default"]["KEY_PREFIX"], "etg")
+
+    def test_invalid_cache_url_is_rejected(self):
+        from config.cache import build_cache_settings
+        with self.assertRaises(ValueError):
+            build_cache_settings("https://not-a-redis-cache.example.test")
