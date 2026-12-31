@@ -19,3 +19,11 @@ class VerificationRequestRateThrottle(UserRateThrottle):
 class VerificationConfirmRateThrottle(UserRateThrottle):
     scope = "verification_confirm"
     rate = "10/hour"
+
+
+class RegisterRateThrottle(AnonRateThrottle):
+    """Limit public account creation attempts per client IP."""
+    scope = "register"
+
+    def get_rate(self):
+        return "5/hour"
