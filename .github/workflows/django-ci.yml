@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: ["main", "solid-invention", "etg-release-review-2026-12-31"]
 
+concurrency:
+  group: etg-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
