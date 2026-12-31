@@ -690,6 +690,22 @@ class StaffSupervisorControlCentreTests(TestCase):
         notice = Notification.objects.get(user=self.agent, related_type="support_ticket", related_id=self.ticket.pk)
         self.assertNotIn(self.ticket.subject, notice.message)
 
+    def test_supervisor_cannot_assign_privacy_to_staff_outside_customer_care(self):
+        from django.contrib.auth import get_user_model
+        ordinary = get_user_model().objects.create_user(
+            username="unscoped-privacy-assignee",
+            email="unscoped-privacy-assignee@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(self.supervisor)
+        response = self.client.post(
+            reverse("support:staff_supervisor_reassign_privacy", args=[self.privacy.pk]),
+            {"assignee_id": ordinary.pk},
+        )
+        self.assertEqual(response.status_code, 404)
+        self.privacy.refresh_from_db()
+        self.assertIsNone(self.privacy.assigned_to_id)
+
     def test_supervisor_can_reassign_privacy_with_append_only_audit_and_notification(self):
         from django.contrib.admin.models import LogEntry
         from notifications.models import Notification

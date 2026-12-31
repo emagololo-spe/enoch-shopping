@@ -667,6 +667,9 @@ def staff_supervisor_reassign_privacy(request, request_id):
         raise PermissionDenied
     User = get_user_model()
     assignee = get_object_or_404(User, pk=request.POST.get("assignee_id"), is_staff=True, is_active=True)
+    if not _has_customer_care_access(assignee, "staff"):
+        from django.http import Http404
+        raise Http404
     active = {
         CustomerDataRightsRequest.Status.RECEIVED,
         CustomerDataRightsRequest.Status.REVIEWING,
