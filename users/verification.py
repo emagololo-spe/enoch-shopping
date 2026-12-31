@@ -97,6 +97,7 @@ def issue_code(*, user, channel, purpose, destination):
 
 @transaction.atomic
 def consume_code(*, user, code, purpose):
+    now = timezone.now()
     record = OneTimeCode.objects.select_for_update().filter(
         user=user, purpose=purpose, consumed_at__isnull=True,
         expires_at__gt=now, attempts__lt=5,
