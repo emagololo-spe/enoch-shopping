@@ -97,6 +97,10 @@ def issue_code(*, user, channel, purpose, destination):
 
 @transaction.atomic
 def consume_code(*, user, code, purpose):
+    # Serialize all code consumption for this account, then lock the selected
+    # code row. This prevents concurrent confirmations from racing across two
+    # outstanding codes for the same user.
+    user.__class__.objects.select_for_update().get(pk=user.pk)
     now = timezone.now()
     record = OneTimeCode.objects.select_for_update().filter(
         user=user, purpose=purpose, consumed_at__isnull=True,
@@ -105,7 +109,13 @@ def consume_code(*, user, code, purpose):
     if not record:
         return None
     record.attempts += 1
-    if not isinstance(code, str) or not hmac.compare_digest(record.code_hash, _digest(code)):
+    if (
+        not isinstance(code, str)
+        or len(code) != 6
+        or not code.isascii()
+        or not code.isdigit()
+        or not hmac.compare_digest(record.code_hash, _digest(code))
+    ):
         record.save(update_fields=["attempts"])
         return None
     record.consumed_at = now
