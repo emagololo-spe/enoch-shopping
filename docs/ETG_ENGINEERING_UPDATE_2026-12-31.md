@@ -52,3 +52,31 @@ This finding remains a release gate. Do not suppress the audit or select an unve
 **NO-GO for production deployment and merge at this stage.** The application test suite is green, but the dependency audit and production infrastructure gates remain open. PR #2 remains a draft. No merge, deployment, production migration, legacy database mutation, live payment activation, or external publication was performed.
 
 The current CI validates the code in GitHub Actions; it does not prove that Render, real email/SMS providers, private storage, payment callbacks, or production data are configured and operational.
+
+
+## Follow-up implementation — shared cache and pagination — 31 December 2026
+
+The latest successful CI log was reviewed for all `UnorderedObjectListWarning` entries. It identified three affected paginated API querysets: shipping shipments, public shipping zones, and the ordinary-staff user profile list.
+
+Implemented on the review branch:
+- Added deterministic ordering to the shipping zone list (`name, pk`).
+- Added deterministic ordering to shipment lists (`-created_at, -pk`) for both logistics viewers and customers.
+- Added deterministic ordering to the self-only user queryset (`-date_joined, -pk`).
+- Added regression tests that convert Django REST Framework's unordered-pagination warning into a test failure for the affected endpoints.
+- Added `config/cache.py` to select Django's built-in Redis cache when `REDIS_URL` is configured, while retaining a named local-memory cache for development.
+- Added the `redis` Python client dependency.
+- Added `ETG_REQUIRE_SHARED_CACHE=true` as a production fail-closed option: when enabled, startup rejects a missing `REDIS_URL`. A valid `redis://` or `rediss://` URL selects Django's RedisCache backend with connection timeouts, health checks, and an ETG key prefix.
+- Added unit tests for local cache selection, Redis URL selection, and rejection of invalid cache schemes.
+
+**Configuration required before production:** Provision a private Redis/Valkey instance, set `REDIS_URL` using the provider's TLS URL where available, and set `ETG_REQUIRE_SHARED_CACHE=true`. Verify connectivity and throttling behavior in the deployment environment before relying on cross-worker limits. No Redis service has been provisioned or connected by this code change.
+
+## Pillow advisory recheck — 31 December 2026
+
+The upstream and package-index evidence was rechecked. The vulnerability is described as affecting Pillow before 13.1.0, but the PyPI project page still lists 13.0.0 as its latest published release; 13.1.0 appears as development documentation rather than a published installable release. Therefore the dependency was not changed to a version that cannot be verified as installable. Keep the dependency audit gate open until a fixed release is actually published and pip-audit confirms it is clean. The issue is specific to ImageMath integer division/modulo on crafted mode-I TIFF data; this narrows the known trigger conditions but does not replace a vendor fix.
+
+References:
+- [PyPI Pillow release metadata](https://pypi.org/project/pillow/)
+- [GitHub security advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+- [Red Hat vulnerability analysis](https://access.redhat.com/security/cve/CVE-2026-137940)
+
+**Validation:** The cache, pagination, and dependency changes are committed to the draft review branch. A fresh GitHub Actions run is required for the new head; no pass is claimed until that run completes.
