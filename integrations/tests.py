@@ -1468,8 +1468,15 @@ class GeneralMediaRetrievalServiceTests(TestCase):
             username="media-other-retrieval", email="media-other-retrieval@example.test",
             password="Strong-test-password-123",
         )
+        from django.contrib.auth.models import Group
         self.staff = User.objects.create_user(
             username="media-staff-retrieval", email="media-staff-retrieval@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.staff.groups.add(Group.objects.create(name="ETG:DIVISION:media:supervisor"))
+        self.ordinary_staff = User.objects.create_user(
+            username="media-ordinary-staff-retrieval",
+            email="media-ordinary-staff-retrieval@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
         now = timezone.now()
@@ -1531,6 +1538,28 @@ class GeneralMediaRetrievalServiceTests(TestCase):
         with self.assertRaises(PermissionDenied):
             open_released_general_media_asset(self.asset.pk, actor=self.other, client=self.client_s3)
         self.client_s3.get_object.assert_not_called()
+
+    @override_settings(
+        ETG_MEDIA_STORAGE_ENABLED=True,
+        ETG_MEDIA_STORAGE_BUCKET="etg-private-media-test",
+        ETG_MEDIA_STORAGE_REGION="af-south-1",
+        ETG_MEDIA_STORAGE_ENDPOINT_URL="",
+        ETG_MEDIA_STORAGE_ACCESS_KEY_ID="",
+        ETG_MEDIA_STORAGE_SECRET_ACCESS_KEY="",
+    )
+    def test_only_media_supervisors_not_ordinary_staff_can_retrieve_other_users_media(self):
+        from django.core.exceptions import PermissionDenied
+        from .general_media_retrieval import open_released_general_media_asset
+        with self.assertRaises(PermissionDenied):
+            open_released_general_media_asset(
+                self.asset.pk, actor=self.ordinary_staff, client=self.client_s3,
+            )
+        self.client_s3.get_object.assert_not_called()
+        asset, body = open_released_general_media_asset(
+            self.asset.pk, actor=self.staff, client=self.client_s3,
+        )
+        self.assertEqual(asset.pk, self.asset.pk)
+        self.assertIs(body, self.body)
 
     def test_unreleased_asset_is_denied_before_storage_access(self):
         from django.core.exceptions import PermissionDenied
@@ -1600,6 +1629,18 @@ class GeneralMediaRetrievalViewTests(TestCase):
     def test_other_customer_gets_denied_and_no_private_stream(self):
         self.client.force_login(self.other)
         response = self.client.get(reverse("integrations:retrieve_general_media", args=[self.asset.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_ordinary_staff_cannot_retrieve_other_users_media(self):
+        ordinary = get_user_model().objects.create_user(
+            username="media-stream-ordinary-staff",
+            email="media-stream-ordinary-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(ordinary)
+        response = self.client.get(
+            reverse("integrations:retrieve_general_media", args=[self.asset.pk])
+        )
         self.assertEqual(response.status_code, 403)
 
     @patch("integrations.general_media_retrieval.open_released_general_media_asset")

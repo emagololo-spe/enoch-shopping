@@ -23,8 +23,9 @@ def open_released_general_media_asset(asset_id, *, actor, client=None):
     asset = GeneralMediaAsset.objects.select_related("owner").filter(pk=asset_id).first()
     if asset is None:
         raise GeneralMediaRetrievalError("Media asset was not found.")
-    if not actor.is_staff and asset.owner_id != actor.pk:
-        raise PermissionDenied("You are not authorised to retrieve this media.")
+    from users.access_control import has_division_access
+    if asset.owner_id != actor.pk and not has_division_access(actor, "media", "supervisor"):
+        raise PermissionDenied("Only the asset owner or an authorised ETG Media supervisor may retrieve this media.")
     if (
         asset.processing_status != GeneralMediaAsset.ProcessingStatus.RELEASED
         or asset.moderation_status != GeneralMediaAsset.ModerationStatus.APPROVED
