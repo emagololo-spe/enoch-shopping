@@ -18,6 +18,15 @@ from .management.commands.process_trade_evidence_scans import Command as TradeSc
 from django.core.management.base import CommandError
 
 
+def grant_global_trade_supervisor(user):
+    from django.contrib.auth.models import Group
+    group, _created = Group.objects.get_or_create(
+        name="ETG:DIVISION:global-trade:supervisor"
+    )
+    user.groups.add(group)
+    return user
+
+
 class GlobalConnectTests(TestCase):
     def setUp(self):
         self.provider = IntegrationProvider.objects.create(name="Test Provider", slug="test-provider", category=IntegrationProvider.Category.DEVELOPER)
@@ -184,6 +193,7 @@ class PartnerNetworkTests(TestCase):
             username="partner-staff", email="partner-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_global_trade_supervisor(self.staff)
 
     def test_public_directory_only_shows_verified_and_published_organisations(self):
         PartnerOrganisation.objects.create(name="Unverified Prospect", status="prospect", is_public=True)
@@ -226,6 +236,18 @@ class PartnerNetworkTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(PartnershipEnquiry.objects.count(), 0)
 
+    def test_ordinary_staff_cannot_read_private_partnership_enquiries(self):
+        ordinary = get_user_model().objects.create_user(
+            username="unscoped-trade-staff",
+            email="unscoped-trade-staff@example.test",
+            password="Strong-test-password-123", is_staff=True,
+        )
+        self.client.force_login(ordinary)
+        self.assertEqual(
+            self.client.get(reverse("integrations:partnership_enquiries")).status_code,
+            403,
+        )
+
     def test_staff_can_review_enquiries_but_customers_cannot(self):
         enquiry = PartnershipEnquiry.objects.create(
             contact_name="A Partner", email="partner@example.test",
@@ -256,6 +278,7 @@ class TradeOpportunityTests(TestCase):
             username="trade-staff", email="trade-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_global_trade_supervisor(self.staff)
         self.customer = get_user_model().objects.create_user(
             username="trade-customer", email="trade-customer@example.test",
             password="Strong-test-password-123",
@@ -352,6 +375,7 @@ class TradePartyAndComplianceTests(TestCase):
             username="trade-review-staff", email="trade-review-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_global_trade_supervisor(self.staff)
         self.customer = User.objects.create_user(
             username="trade-review-customer", email="trade-review-customer@example.test",
             password="Strong-test-password-123",
@@ -480,6 +504,7 @@ class TradeEvidenceRegisterTests(TestCase):
             username="evidence-staff", email="evidence-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_global_trade_supervisor(self.staff)
         self.customer = User.objects.create_user(
             username="evidence-customer", email="evidence-customer@example.test",
             password="Strong-test-password-123",
@@ -563,6 +588,7 @@ class PrivateTradeStorageVerificationTests(TestCase):
             username="storage-staff", email="storage-staff@example.test",
             password="Strong-test-password-123", is_staff=True,
         )
+        grant_global_trade_supervisor(self.staff)
         self.customer = User.objects.create_user(
             username="storage-customer", email="storage-customer@example.test",
             password="Strong-test-password-123",

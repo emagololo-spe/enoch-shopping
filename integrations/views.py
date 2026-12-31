@@ -13,7 +13,7 @@ from django.http import JsonResponse, HttpResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.db import models, transaction
 from django.views.decorators.http import require_GET, require_POST
-from users.access_control import has_division_access
+from users.access_control import division_access_required, has_division_access
 
 from .private_storage import verify_private_trade_storage, _build_s3_client
 from .trade_uploads import TradeUploadError, store_quarantined_trade_upload
@@ -131,6 +131,7 @@ def partner_network(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 def partnership_enquiries(request):
     enquiries = PartnershipEnquiry.objects.select_related("reviewed_by")
     return render(request, "integrations/partnership_enquiries.html", {
@@ -140,6 +141,7 @@ def partnership_enquiries(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_POST
 def update_partnership_enquiry(request, enquiry_id):
     enquiry = get_object_or_404(PartnershipEnquiry, pk=enquiry_id)
@@ -220,6 +222,7 @@ def trade_opportunities(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 def trade_enquiries(request):
     enquiries = TradeEnquiry.objects.select_related("opportunity", "reviewed_by")
     return render(request, "integrations/trade_enquiries.html", {
@@ -229,6 +232,7 @@ def trade_enquiries(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_POST
 def update_trade_enquiry(request, enquiry_id):
     enquiry = get_object_or_404(TradeEnquiry, pk=enquiry_id)
@@ -300,6 +304,7 @@ def trade_party_apply(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 def trade_party_reviews(request):
     profiles = TradePartyProfile.objects.select_related("reviewed_by")
     return render(request, "integrations/trade_party_reviews.html", {
@@ -310,6 +315,7 @@ def trade_party_reviews(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_POST
 def update_trade_party(request, profile_id):
     profile = get_object_or_404(TradePartyProfile, pk=profile_id)
@@ -336,6 +342,7 @@ def update_trade_party(request, profile_id):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 def trade_compliance_reviews(request):
     reviews = TradeComplianceReview.objects.select_related("opportunity", "reviewed_by")
     opportunities = TradeOpportunity.objects.order_by("-created_at")
@@ -348,6 +355,7 @@ def trade_compliance_reviews(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_POST
 def create_trade_compliance_review(request):
     opportunity = get_object_or_404(TradeOpportunity, pk=request.POST.get("opportunity"))
@@ -361,6 +369,7 @@ def create_trade_compliance_review(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_POST
 def update_trade_compliance_review(request, review_id):
     review = get_object_or_404(TradeComplianceReview, pk=review_id)
@@ -389,6 +398,7 @@ def update_trade_compliance_review(request, review_id):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 def trade_evidence_register(request):
     reviews = TradeComplianceReview.objects.select_related("opportunity").prefetch_related("evidence_records")
     evidence_types = TradeEvidenceRecord.DocumentType.choices
@@ -405,6 +415,7 @@ def trade_evidence_register(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_POST
 def create_trade_evidence_record(request):
     compliance_review = get_object_or_404(TradeComplianceReview, pk=request.POST.get("compliance_review"))
@@ -444,6 +455,7 @@ def create_trade_evidence_record(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_POST
 def upload_trade_evidence(request):
     """Upload one staff-submitted document to quarantine and enqueue its scan."""
@@ -509,6 +521,7 @@ def upload_trade_evidence(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_POST
 def update_trade_evidence_record(request, evidence_id):
     record = get_object_or_404(TradeEvidenceRecord, pk=evidence_id)
@@ -538,6 +551,7 @@ def update_trade_evidence_record(request, evidence_id):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_POST
 def verify_trade_storage(request):
     result = verify_private_trade_storage()
@@ -562,6 +576,7 @@ def verify_trade_storage(request):
 
 @login_required
 @staff_member_required
+@division_access_required("global-trade", "supervisor")
 @require_GET
 def retrieve_trade_evidence(request, evidence_id):
     """Stream approved evidence to authorised staff and append an access audit event."""
