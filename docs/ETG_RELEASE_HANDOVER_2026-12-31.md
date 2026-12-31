@@ -168,3 +168,16 @@ The production database guard now validates the URL scheme and rejects SQLite UR
 Commits:
 - Database engine enforcement: `9084f58b9a9289ee8e5e220909cea0b7eb8ae718`
 - Regression tests: `1d18260f59455e407f01ae747a2a2b77370fba83`
+
+
+### CI and CodeQL now exclude the tracked local virtual environment
+
+The repository tree contains a large tracked root `venv/` directory. It is generated third-party runtime content, not application source; checking it out for every workflow inflated CI and caused CodeQL to analyse dependency code as if it were first-party source. The Django CI and both security-workflow checkout steps now use sparse checkout to include the repository root while excluding only `/venv/`. The application, tests, requirements, configuration, migrations and documentation remain included. The tracked virtual environment and legacy database were not deleted or modified.
+
+The security workflow also archives the CodeQL SARIF report for seven days so individual findings can be inspected and remediated rather than relying only on a green scan-job status.
+
+Commits:
+- Django CI sparse checkout: `ec1baa4530cd95262fbdaf9059ca3b9228667c84`
+- Security/CodeQL sparse checkout and SARIF artifact: `342f192021bd982d7c802faba8045a8cc693d0c0`
+
+The latest exact-head CI and CodeQL runs must complete before these workflow changes are reported as verified.
