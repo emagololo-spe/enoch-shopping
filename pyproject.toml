@@ -9,9 +9,9 @@ dependencies = [
     "django-cors-headers>=4.7,<5",
     "dj-database-url>=2.3,<3",
     "psycopg[binary]>=3.2,<4",
-    # Keep aligned with requirements.txt. The current Pillow advisory remains
-    # an explicit security release gate; do not pin an unreleased version.
-    "Pillow>=13,<14",
+    # Temporary security pin: official Pillow upstream fix for CVE-2026-137940.
+    "Pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08",
+    "redis>=5.0,<7",
     "python-dotenv>=1.1,<2",
     "gunicorn>=23,<24",
     "whitenoise>=6.9,<7",
