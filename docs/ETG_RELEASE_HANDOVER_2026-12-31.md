@@ -137,3 +137,16 @@ A repository tree inspection found that `render.yaml` invokes `./build.sh`, but 
 Commit: `bc8de088f939c8bb1b7b0ce7cfd064b713744d1d`.
 
 This corrects the Blueprint script permission only. It does not change the existing Render service's build command, branch, database, environment, or deployment state.
+
+
+### Production database fail-closed control
+
+The settings previously allowed a production process to fall back to local SQLite when `DATABASE_URL` was missing. That could create an ephemeral or split-brain database on hosted instances. Production now refuses startup unless a managed PostgreSQL `DATABASE_URL` is configured. SQLite remains available only when `DEBUG=True` for local development. Regression tests cover both paths.
+
+Implementation commits:
+- Production PostgreSQL requirement: `983674f8a08b31b558ef14942587f96fb04bd053`
+- Production database configuration tests: `2c46053e48b00a5f44f677385aa95972e3a436aa`
+- Settings cleanup: `ffdb707f1477f0b9e3df9ecd5a5698498a171470`
+- Environment example clarification: `986ec9414fb0e356ce956512b204c34a721a0c20`
+
+This intentionally blocks production startup until the database is configured. The existing Render workspace had no PostgreSQL instance when inspected, so no attempt was made to start or migrate the live service.
