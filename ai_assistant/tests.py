@@ -86,6 +86,7 @@ class ETGAIAssistantTests(TestCase):
             reverse("ai_assistant:conversation_api", args=[self.conversation.pk])
         ).json()["external_ai_consent"])
 
+    @override_settings(ETG_AI_ALLOWED_HOSTS=["api.example.test"])
     def test_provider_readiness_rejects_general_application_secrets(self):
         from .services import provider_readiness
         config = AIProviderConfig.objects.create(
