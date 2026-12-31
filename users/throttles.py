@@ -12,7 +12,7 @@ class ExplicitRateMixin:
         return self.rate
 
 
-from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
+from rest_framework.throttling import AnonRateThrottle, SimpleRateThrottle, UserRateThrottle
 
 
 class LoginRateThrottle(ExplicitRateMixin, AnonRateThrottle):
@@ -40,9 +40,13 @@ class CustomerQrVerificationRateThrottle(ExplicitRateMixin, UserRateThrottle):
     rate = "60/minute"
 
 
-class RegisterRateThrottle(AnonRateThrottle):
-    """Limit public account creation attempts per client IP."""
+class RegisterRateThrottle(SimpleRateThrottle):
+    """Limit public account creation attempts per client IP, including after login."""
     scope = "register"
+    rate = "5/hour"
 
-    def get_rate(self):
-        return "5/hour"
+    def get_cache_key(self, request, view):
+        return self.cache_format % {
+            "scope": self.scope,
+            "ident": self.get_ident(request),
+        }
