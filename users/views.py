@@ -247,8 +247,14 @@ def verify_customer_qr(request):
         has_division_access(request.user, division, "staff")
         for division in ("customer-care", "shopping", "logistics")
     )
-    if not (staff_can_scan or request.user.role == User.Role.SELLER):
-        return Response({"detail": "Customer QR scanning requires a Seller account or authorised Customer Care, Shopping or Logistics staff access."}, status=403)
+    seller_can_scan = False
+    if request.user.is_active and request.user.role == User.Role.SELLER:
+        from sellers.models import SellerProfile
+        seller_can_scan = SellerProfile.objects.filter(
+            user=request.user, status=SellerProfile.Status.VERIFIED,
+        ).exists()
+    if not (staff_can_scan or seller_can_scan):
+        return Response({"detail": "Customer QR scanning requires a verified Seller account or authorised Customer Care, Shopping or Logistics staff access."}, status=403)
     from .verification import verify_qr_token
     payload = request.data.get("payload", "")
     if not isinstance(payload, str) or len(payload) > 256:

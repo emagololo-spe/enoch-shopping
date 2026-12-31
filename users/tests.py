@@ -192,6 +192,23 @@ class CustomerOtpAndQrVerificationTests(APITestCase):
             username="qr-seller", email="qr-seller@example.test",
             password="Strong-test-password-123", role=User.Role.SELLER,
         )
+        from sellers.models import SellerProfile
+        SellerProfile.objects.create(
+            user=seller, store_name="QR Verified Seller",
+            store_slug="qr-verified-seller",
+            status=SellerProfile.Status.VERIFIED,
+        )
+        unverified_seller = User.objects.create_user(
+            username="qr-unverified-seller", email="qr-unverified-seller@example.test",
+            password="Strong-test-password-123", role=User.Role.SELLER,
+        )
+        self.client.force_authenticate(user=unverified_seller)
+        unverified = self.client.post(
+            "/api/users/verification/qr/verify/",
+            {"payload": "ETG-CUSTOMER-V1:" + raw_token}, format="json",
+        )
+        self.assertEqual(unverified.status_code, 403)
+
         self.client.force_authenticate(user=seller)
         valid = self.client.post(
             "/api/users/verification/qr/verify/",
