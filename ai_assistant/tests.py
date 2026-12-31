@@ -54,10 +54,10 @@ class ETGAIAssistantTests(TestCase):
             api_base_url="https://api.example.test/v1",
             credential_reference="ETG_AI_API_KEY",
         )
-        with patch("ai_assistant.services.urlopen") as mock_urlopen:
+        with patch("ai_assistant.services.build_opener") as mock_build_opener:
             with self.assertRaises(AIProviderUnavailable):
                 generate_reply(self.conversation)
-        mock_urlopen.assert_not_called()
+        mock_build_opener.assert_not_called()
 
     def test_user_can_grant_and_revoke_external_ai_consent(self):
         self.client.force_login(self.customer)
@@ -141,8 +141,8 @@ class ETGAIAssistantTests(TestCase):
 
     @override_settings(ETG_AI_ALLOWED_HOSTS=["api.example.test"])
     @patch.dict("os.environ", {"ETG_AI_API_KEY": "test-only-key"})
-    @patch("ai_assistant.services.urlopen")
-    def test_provider_reply_is_stored_only_after_valid_response(self, mock_urlopen):
+    @patch("ai_assistant.services.build_opener")
+    def test_provider_reply_is_stored_only_after_valid_response(self, mock_build_opener):
         AIProviderConfig.objects.create(name="Test", model_name="model-x", api_base_url="https://api.example.test/v1", credential_reference="ETG_AI_API_KEY")
         AIDataConsent.objects.create(
             user=self.customer,
@@ -158,14 +158,27 @@ class ETGAIAssistantTests(TestCase):
                 return False
             def read(self, limit):
                 return json.dumps({"choices": [{"message": {"content": "Hello from the test provider."}}]}).encode()
-        mock_urlopen.return_value = Response()
+        mock_build_opener.return_value.open.return_value = Response()
         self.client.force_login(self.customer)
         response = self.client.post(reverse("ai_assistant:conversation", args=[self.conversation.pk]), {"action": "send", "content": "Tell me about ETG"})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Message.objects.filter(conversation=self.conversation, role=Message.Role.ASSISTANT).count(), 1)
         self.assertIn("Hello from the test provider.", Message.objects.get(conversation=self.conversation, role=Message.Role.ASSISTANT).content)
-        mock_urlopen.assert_called_once()
+        mock_build_opener.assert_called_once()
+        handler = mock_build_opener.call_args.args[0]
+        self.assertIsNone(handler().redirect_request(None, None, 302, "Found", {}, "https://other.example.test/"))
 
+    @override_settings(ETG_AI_ALLOWED_HOSTS=["api.example.test"])
+    @patch.dict("os.environ", {"ETG_AI_API_KEY": "test-only-key"})
+    def test_provider_readiness_rejects_malformed_port_without_server_error(self):
+        config = AIProviderConfig.objects.create(
+            name="Test", model_name="model-x",
+            api_base_url="https://api.example.test:not-a-port/v1",
+            credential_reference="ETG_AI_API_KEY",
+        )
+        ready, reason = provider_readiness(config)
+        self.assertFalse(ready)
+        self.assertIn("invalid", reason.lower())
 
 
 class ETGAIPublicMarketplaceContextTests(TestCase):
