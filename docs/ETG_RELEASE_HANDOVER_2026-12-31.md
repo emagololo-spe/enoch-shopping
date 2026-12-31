@@ -59,3 +59,14 @@ The release Blueprint contains a `/health/` liveness endpoint and a separate sta
 ## Release decision
 
 **NO-GO for production deployment at this handover.** Application CI is green on the preceding application commit, but the dependency audit, CodeQL triage, Render startup, and production service prerequisites remain open. The security workflow now also runs on the release-review branch; this trigger change does not remediate the findings. This is a factual release gate, not a statement that ETG's full global business vision is already implemented.
+
+
+## Release-branch validation follow-up — 31 December 2026
+
+The CI trigger was updated in commit `0c16f0f403d97b909ef20f0a49a5a5e2fbde4563` so the release-review branch is included in Django CI push runs. This commit also triggered pull-request checks on PR #2.
+
+- Django CI run [52923440813](https://github.com/emagololo-spe/enoch-shopping/actions/runs/52923440813): at the latest inspection, Django system check, dependency consistency, migration-file check, and production static collection had passed; the full automated test step was still running. No final test count or pass is claimed yet.
+- CodeQL in security run [52923440812](https://github.com/emagololo-spe/enoch-shopping/actions/runs/52923440812): analysis completed successfully and uploaded results. This is not proof that the code has no alerts. The existing PR review reports more than 20 potential CodeQL problems; previous analysis counted 34 new alerts (1 critical, 1 high, 32 medium). Individual findings still require triage and remediation.
+- Dependency audit in security run [52923440812](https://github.com/emagololo-spe/enoch-shopping/actions/runs/52923440812): failed on Pillow 13.0.0 / CVE-2026-137940. The advisory currently lists no patched PyPI release. The issue concerns ImageMath integer division/modulo on crafted signed 32-bit image data and can cause a process crash when that specific operation is performed. Do not suppress the audit or install an unofficial package. Keep the dependency gate open and recheck the official release/advisory.
+
+The release PR remains draft and production remains **NO-GO**. No merge, Render deployment, production migration, live payment activation, paid service purchase, or data mutation was performed. Continue CodeQL alert-by-alert remediation and wait for the exact-head Django test run to finish before considering any release decision.
