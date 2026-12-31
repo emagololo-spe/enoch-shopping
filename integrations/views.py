@@ -762,8 +762,8 @@ def general_media_moderation_action_api(request, asset_id):
     from .general_media_moderation import (
         moderate_general_media_asset, release_approved_general_media_asset,
     )
-    if not request.user.is_staff:
-        return JsonResponse({"detail": "Staff access required."}, status=403)
+    if not has_division_access(request.user, "media", "supervisor"):
+        return JsonResponse({"detail": "ETG Media supervisor access required."}, status=403)
     asset = get_object_or_404(GeneralMediaAsset, pk=asset_id)
     action = request.POST.get("action", "").strip()
     note = request.POST.get("note", "").strip()
