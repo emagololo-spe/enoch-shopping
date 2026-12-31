@@ -2,6 +2,7 @@ import json
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.core.cache import cache
 from django.urls import reverse
 
 from .agent_gateway import discover_capabilities, search_public_catalogue
@@ -10,6 +11,7 @@ from .models import AgentGatewayAuditEvent
 
 class ETGAgentGatewayAPITests(TestCase):
     def setUp(self):
+        cache.clear()
         User = get_user_model()
         self.customer = User.objects.create_user(
             username="agent-gateway-customer",
@@ -85,6 +87,21 @@ class ETGAgentGatewayAPITests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(oversized.status_code, 413)
+
+
+    def test_agent_invoke_is_rate_limited_per_authenticated_user(self):
+        self.client.force_login(self.customer)
+        url = reverse("ai_assistant:agent_invoke_api")
+        payload = json.dumps({
+            "action": "marketplace.catalogue.search",
+            "query": "solar panel",
+        })
+        for _ in range(60):
+            response = self.client.post(url, data=payload, content_type="application/json")
+            self.assertEqual(response.status_code, 200)
+        limited = self.client.post(url, data=payload, content_type="application/json")
+        self.assertEqual(limited.status_code, 429)
+        self.assertEqual(limited.json()["error"], "AI agent request limit reached. Please try again later.")
 
     def test_invoke_returns_public_catalogue_results_without_private_fields(self):
         self.client.force_login(self.customer)
