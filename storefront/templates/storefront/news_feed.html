@@ -1,0 +1,17 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG News & Updates{% endblock %}
+{% block content %}
+<div class="container py-5">
+  <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+    <div><span class="text-primary fw-bold small">ENOCK TECHNOLOGIES GROUP</span><h1 class="fw-bold mt-2">News & Updates</h1><p class="text-secondary mb-0">Verified company announcements and published ecosystem updates.</p></div>
+    <a class="btn btn-outline-primary" href="/">Back to ETG dashboard</a>
+  </div>
+  <div class="row g-3">
+    {% for item in announcements %}
+    <div class="col-12"><article class="card border-0 shadow-sm"><div class="card-body p-4"><div class="d-flex flex-wrap gap-2 align-items-center mb-2"><span class="badge text-bg-light">{{ item.get_category_display }}</span><small class="text-secondary">{{ item.published_at|date:"d F Y" }}</small></div><h2 class="h4 fw-bold">{{ item.title }}</h2><p class="text-secondary">{{ item.summary }}</p><div class="news-body">{{ item.body|linebreaks }}</div></div></article></div>
+    {% empty %}
+    <div class="col-12"><div class="alert alert-light border">There are no published ETG announcements yet. Updates will appear here after staff review and publication.</div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "storefront/base.html" %}
+{% block title %}My Learning | ETG Education{% endblock %}
+{% block content %}
+<section class="container py-4">
+  <h1 class="h2">My Learning</h1>
+  <p class="text-muted">Your private enrolments and lesson progress.</p>
+  <div class="row g-3">
+    {% for row in learning_rows %}
+      <div class="col-12 col-lg-6">
+        <article class="card h-100">
+          <div class="card-body">
+            <h2 class="h5"><a href="{% url 'education:course_detail' row.enrollment.course.slug %}">{{ row.enrollment.course.title }}</a></h2>
+            <p class="small text-muted">{{ row.completed }} of {{ row.total }} lessons completed · {{ row.percent }}%</p>
+            <div class="progress" role="progressbar" aria-label="Course progress" aria-valuenow="{{ row.percent }}" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar" style="width: {{ row.percent }}%"></div>
+            </div>
+            {% if row.enrollment.completed_at %}<span class="badge text-bg-success mt-2">Course completed</span>{% endif %}
+          </div>
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="alert alert-info">You have not enrolled in a course yet. <a href="{% url 'education:catalog' %}">Browse available courses</a>.</div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

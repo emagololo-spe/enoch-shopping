@@ -1,0 +1,47 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Partner Network{% endblock %}
+{% block meta_description %}Explore verified ETG partners and submit a partnership enquiry.{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <header class="mb-4">
+    <p class="text-primary fw-bold mb-1">ENOCK TECHNOLOGIES GROUP</p>
+    <h1 class="h2">Partner Network</h1>
+    <p class="text-muted">Build responsible partnerships across Uganda, Africa and global markets. Only organisations reviewed and explicitly published by ETG appear as verified partners.</p>
+  </header>
+  <section class="mb-5">
+    <h2 class="h4">Verified partners</h2>
+    <div class="row g-3">
+      {% for partner in partners %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <article class="card h-100 border-0 shadow-sm"><div class="card-body">
+          <div class="d-flex justify-content-between gap-2"><h3 class="h5">{{ partner.name }}</h3><span class="badge text-bg-success">Verified</span></div>
+          {% if partner.country %}<p class="small text-muted mb-1">{{ partner.country }}</p>{% endif %}
+          {% if partner.sector %}<p class="small fw-semibold text-primary">{{ partner.sector }}</p>{% endif %}
+          <p>{{ partner.public_summary }}</p>
+          {% if partner.website_url %}<a href="{{ partner.website_url }}" target="_blank" rel="noopener noreferrer">Organisation website</a>{% endif %}
+        </div></article>
+      </div>
+      {% empty %}
+      <div class="col-12"><div class="alert alert-light border">No partner organisations have been approved for public display yet. ETG will not present prospects or enquiries as existing partners.</div></div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4">
+    <h2 class="h4">Propose a partnership</h2>
+    <p class="text-muted">Tell us how your organisation would like to collaborate. Submission is an enquiry, not an approval or signed agreement.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div aria-hidden="true" style="position:absolute;left:-10000px"><label>Company website<input name="company_website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="row g-3">
+        <div class="col-12 col-md-6"><label class="form-label" for="contact_name">Contact person *</label><input class="form-control" id="contact_name" name="contact_name" maxlength="120" required></div>
+        <div class="col-12 col-md-6"><label class="form-label" for="email">Email *</label><input class="form-control" id="email" name="email" type="email" maxlength="254" required></div>
+        <div class="col-12 col-md-6"><label class="form-label" for="organisation_name">Organisation *</label><input class="form-control" id="organisation_name" name="organisation_name" maxlength="160" required></div>
+        <div class="col-12 col-md-6"><label class="form-label" for="country">Country *</label><input class="form-control" id="country" name="country" maxlength="80" required></div>
+        <div class="col-12"><label class="form-label" for="partnership_type">Partnership area *</label><select class="form-select" id="partnership_type" name="partnership_type" required><option value="">Choose an area</option>{% for value,label in partnership_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="col-12"><label class="form-label" for="message">Proposal *</label><textarea class="form-control" id="message" name="message" rows="5" maxlength="2000" required></textarea><div class="form-text">Maximum 2,000 characters. Do not include passwords, payment credentials or confidential customer information.</div></div>
+        <div class="col-12"><button class="btn btn-primary" type="submit">Submit partnership enquiry</button></div>
+      </div>
+    </form>
+  </div></section>
+</div>
+{% endblock %}

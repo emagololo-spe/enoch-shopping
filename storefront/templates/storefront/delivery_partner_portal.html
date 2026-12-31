@@ -1,0 +1,138 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Become a Delivery Partner | Enock Shopping{% endblock %}
+
+{% block content %}
+<style>
+.delivery-wrap{max-width:980px;margin:24px auto 56px;padding:0 16px}
+.delivery-hero{padding:30px;border-radius:20px;background:linear-gradient(125deg,#172554,#3730a3);color:#fff;margin-bottom:22px}
+.delivery-hero h1{font-size:clamp(25px,4vw,36px);font-weight:800;margin:0 0 10px}
+.delivery-hero p{max-width:680px;line-height:1.7;margin:0;color:#e0e7ff}
+.delivery-panel{background:#fff;border:1px solid #e5eaf2;border-radius:18px;padding:24px;margin-bottom:18px;box-shadow:0 8px 24px #0f172a08}
+.delivery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.delivery-field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}
+.delivery-field input,.delivery-field select{width:100%;min-height:46px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#172033}
+.delivery-field input:focus,.delivery-field select:focus{outline:3px solid #2563eb20;border-color:#2563eb}
+.delivery-help{font-size:12px;color:#64748b;line-height:1.6;margin-top:6px}
+.delivery-submit{border:0;border-radius:10px;padding:13px 20px;background:linear-gradient(120deg,#2563eb,#7c3aed);color:#fff;font-weight:800}
+.delivery-status{display:inline-block;border-radius:30px;padding:7px 12px;background:#fef3c7;color:#92400e;font-weight:800;font-size:12px;text-transform:capitalize}
+.delivery-status.approved{background:#dcfce7;color:#166534}
+.delivery-status.rejected,.delivery-status.suspended{background:#fee2e2;color:#991b1b}
+.delivery-errors{background:#fff1f2;border:1px solid #fecdd3;border-radius:12px;padding:14px;color:#9f1239;margin-bottom:18px}
+@media(max-width:640px){.delivery-grid{grid-template-columns:1fr}.delivery-panel{padding:18px}.delivery-hero{padding:23px}}
+</style>
+
+<div class="delivery-wrap">
+  <section class="delivery-hero">
+    <h1>Become an Enock Shopping Delivery Partner</h1>
+    <p>Join our independent delivery network. Apply using your Enock Shopping account, get reviewed by ETG Logistics, and access delivery opportunities after approval and onboarding.</p>
+  </section>
+
+  {% if application %}
+  <section class="delivery-panel">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+      <div>
+        <h2 class="h4 fw-bold mb-2">Your application</h2>
+        <p class="text-secondary mb-0">Application submitted {{ application.submitted_at|date:"d M Y, H:i" }}</p>
+      </div>
+      <span class="delivery-status {{ application.status }}">{{ application.get_status_display }}</span>
+    </div>
+    <hr>
+    <div class="row g-3">
+      <div class="col-sm-6"><small class="text-secondary">Applicant</small><div class="fw-bold">{{ application.full_name }}</div></div>
+      <div class="col-sm-6"><small class="text-secondary">Phone</small><div class="fw-bold">{{ application.phone }}</div></div>
+      <div class="col-sm-6"><small class="text-secondary">Transport</small><div class="fw-bold">{{ application.get_transport_mode_display }}</div></div>
+      <div class="col-sm-6"><small class="text-secondary">Service area</small><div class="fw-bold">{{ application.service_area }}</div></div>
+    </div>
+    {% if application.review_note %}
+      <div class="mt-3 p-3 rounded-3 bg-light"><strong>Review note</strong><p class="mb-0 mt-1">{{ application.review_note }}</p></div>
+    {% endif %}
+    {% if application.status == "pending" %}
+      <p class="delivery-help mt-3 mb-0">ETG Logistics is reviewing your application. You cannot accept delivery jobs or receive delivery payouts until the required checks and onboarding are complete.</p>
+    {% elif application.status == "approved" %}
+      <p class="delivery-help mt-3 mb-0">Your application has been approved. Dispatch access, payout verification and job acceptance are separate onboarding steps and are not yet activated by this approval.</p>
+    {% else %}
+      <p class="delivery-help mt-3 mb-0">Your application is not currently active. Contact ETG Logistics for the next steps.</p>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="delivery-panel">
+    <h2 class="h4 fw-bold mb-2">Apply to deliver</h2>
+    <p class="text-secondary mb-4">Complete the details below. Use accurate information so the Logistics team can review your application.</p>
+
+    {% if form_errors %}
+    <div class="delivery-errors">
+      <strong>Please correct the following:</strong>
+      <ul class="mb-0 mt-2">
+        {% for field, errors in form_errors.items %}
+          {% for error in errors %}<li>{{ field }}: {{ error }}</li>{% endfor %}
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="delivery-grid">
+        <div class="delivery-field">
+          <label for="full_name">Full legal name</label>
+          <input id="full_name" name="full_name" maxlength="160" required value="{{ form_data.full_name|default:'' }}" autocomplete="name">
+        </div>
+        <div class="delivery-field">
+          <label for="phone">Mobile phone number</label>
+          <input id="phone" name="phone" type="tel" maxlength="40" required placeholder="+256..." value="{{ form_data.phone|default:'' }}" autocomplete="tel">
+        </div>
+        <div class="delivery-field">
+          <label for="transport_mode">Transport method</label>
+          <select id="transport_mode" name="transport_mode" required>
+            <option value="">Select transport</option>
+            {% for value,label in transport_choices %}
+            <option value="{{ value }}" {% if form_data.transport_mode == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="delivery-field">
+          <label for="service_area">Main delivery area</label>
+          <input id="service_area" name="service_area" maxlength="160" required placeholder="e.g. Butaleja, Mbale" value="{{ form_data.service_area|default:'' }}">
+        </div>
+        <div class="delivery-field vehicle-field">
+          <label for="licence_number">Driving licence number</label>
+          <input id="licence_number" name="licence_number" maxlength="80" value="{{ form_data.licence_number|default:'' }}">
+          <div class="delivery-help">Required for motorcycle, car and van applicants.</div>
+        </div>
+        <div class="delivery-field vehicle-field">
+          <label for="vehicle_registration">Vehicle registration</label>
+          <input id="vehicle_registration" name="vehicle_registration" maxlength="40" value="{{ form_data.vehicle_registration|default:'' }}">
+          <div class="delivery-help">Required for motorcycle, car and van applicants.</div>
+        </div>
+      </div>
+
+      <div class="mt-4 p-3 rounded-3 bg-light">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="terms_accepted" name="terms_accepted" value="true" required {% if form_data.terms_accepted %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="terms_accepted">I confirm that the information is accurate and agree to the delivery partner application terms.</label>
+        </div>
+        <p class="delivery-help mb-0 mt-2">Applying does not make you an ETG employee or guarantee delivery jobs or income. Applicable partner terms, identity checks, safety requirements and local legal requirements will be confirmed before activation.</p>
+      </div>
+      <button class="delivery-submit mt-4" type="submit">Submit application</button>
+    </form>
+  </section>
+  {% endif %}
+  <p class="text-center small text-secondary">Enock Shopping · An ELEVATE TECHNOLOGIES GROUP product</p>
+</div>
+
+<script>
+(function(){
+  const mode=document.getElementById("transport_mode");
+  const licence=document.getElementById("licence_number");
+  const registration=document.getElementById("vehicle_registration");
+  function updateRequirements(){
+    if(!mode||!licence||!registration)return;
+    const required=["motorcycle","car","van"].includes(mode.value);
+    licence.required=required;
+    registration.required=required;
+  }
+  if(mode){mode.addEventListener("change",updateRequirements);updateRequirements();}
+})();
+</script>
+{% endblock %}

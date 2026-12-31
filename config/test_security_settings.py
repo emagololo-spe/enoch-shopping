@@ -1,0 +1,38 @@
+from django.conf import settings
+from django.test import SimpleTestCase
+
+from config.settings import _etg_browser_security_defaults
+
+
+class BrowserSecurityDefaultsTests(SimpleTestCase):
+    def test_session_cookie_is_http_only_and_same_site_lax(self):
+        self.assertTrue(settings.SESSION_COOKIE_HTTPONLY)
+        self.assertEqual(settings.SESSION_COOKIE_SAMESITE, "Lax")
+        self.assertEqual(settings.CSRF_COOKIE_SAMESITE, "Lax")
+
+    def test_secure_cookie_flags_follow_debug_mode(self):
+        development = _etg_browser_security_defaults(True)
+        production = _etg_browser_security_defaults(False)
+        self.assertFalse(development["secure_cookies"])
+        self.assertTrue(production["secure_cookies"])
+        self.assertFalse(development["ssl_redirect"])
+        self.assertTrue(production["ssl_redirect"])
+        self.assertEqual(production["hsts_seconds"], 31536000)
+
+    def test_browser_response_security_headers_are_configured(self):
+        self.assertEqual(settings.SECURE_REFERRER_POLICY, "strict-origin-when-cross-origin")
+        self.assertTrue(settings.SECURE_CONTENT_TYPE_NOSNIFF)
+        self.assertEqual(settings.X_FRAME_OPTIONS, "DENY")
+
+    def test_production_enables_https_redirect_and_hsts(self):
+        production = _etg_browser_security_defaults(False)
+        self.assertTrue(production["ssl_redirect"])
+        self.assertGreaterEqual(production["hsts_seconds"], 31536000)
+
+    def test_shared_hosting_suffixes_are_not_trusted_wildcards(self):
+        self.assertNotIn(".onrender.com", settings.ALLOWED_HOSTS)
+        self.assertNotIn(".vercel.app", settings.ALLOWED_HOSTS)
+        self.assertFalse(any(
+            origin.startswith("https://*.")
+            for origin in settings.CSRF_TRUSTED_ORIGINS
+        ))

@@ -1,0 +1,41 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Strategic Objectives | ETG{% endblock %}
+{% block content %}
+<style>
+.etg-objectives{max-width:1180px;margin:20px auto;padding:0 14px;color:#172033}.etg-objectives .hero{padding:24px;border-radius:18px;background:linear-gradient(120deg,#172554,#4338ca);color:#fff}.etg-objectives .hero h1{color:#fff}.etg-objectives .panel,.objective-card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px}.etg-objectives .muted{font-size:12px;color:#64748b}.objective-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.progress-track{height:9px;border-radius:8px;background:#e8edf5;overflow:hidden}.progress-fill{height:100%;background:linear-gradient(90deg,#2563eb,#7c3aed)}.objective-card h3{font-size:17px}.objective-card form{border-top:1px solid #edf0f5;padding-top:12px;margin-top:12px}
+</style>
+<section class="etg-objectives">
+<header class="hero mb-3"><p class="small fw-bold mb-1">ELEVATE TECHNOLOGIES GROUP · BUSINESS OS</p><h1 class="h2">Strategic Objectives & Projects</h1><p class="mb-0">Connect division priorities to accountable owners, target dates and measurable progress.</p></header>
+{% if messages %}{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}{% endif %}
+{% if can_create_objectives %}
+<div class="panel mb-3"><h2 class="h5">Create a division objective</h2><p class="muted">The group owner creates objectives and assigns them to active staff who already hold staff-level access in the selected division.</p>
+<form method="post" class="row g-2">{% csrf_token %}<input type="hidden" name="action" value="create">
+<div class="col-12 col-md-6"><label class="form-label" for="objective-title">Objective title</label><input class="form-control" id="objective-title" name="title" maxlength="180" required></div>
+<div class="col-12 col-md-6"><label class="form-label" for="objective-division">Division</label><select class="form-select" id="objective-division" name="division" required>{% for slug,label in divisions %}<option value="{{ slug }}">{{ label }}</option>{% endfor %}</select></div>
+<div class="col-12"><label class="form-label" for="objective-description">Description and intended result</label><textarea class="form-control" id="objective-description" name="description" maxlength="3000" rows="3"></textarea></div>
+<div class="col-12 col-md-6"><label class="form-label" for="objective-owner">Accountable owner</label><select class="form-select" id="objective-owner" name="owner" required><option value="">Choose staff member</option>{% for member in staff_members %}<option value="{{ member.pk }}">{{ member.get_full_name|default:member.username }} — {{ member.email }}</option>{% endfor %}</select></div>
+<div class="col-12 col-md-4"><label class="form-label" for="objective-target">Target date</label><input class="form-control" id="objective-target" name="target_date" type="date"></div>
+<div class="col-12 col-md-2 d-grid align-self-end"><button class="btn btn-primary" type="submit">Create objective</button></div></form></div>
+{% endif %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><h2 class="h5 mb-0">Objective register</h2><span class="muted">Showing up to 200 objectives</span></div>
+<div class="objective-grid">
+{% for item in objectives %}
+<article class="objective-card">
+<div class="d-flex justify-content-between gap-2 align-items-start"><span class="badge bg-light text-dark">{{ item.get_status_display }}</span><span class="muted">{{ item.division }}</span></div>
+<h3 class="mt-3 mb-1">{{ item.title }}</h3><p class="muted mb-2">{{ item.description|default:"No description supplied." }}</p>
+<p class="small mb-2"><strong>Accountable:</strong> {{ item.owner.get_full_name|default:item.owner.username }}<br><strong>Target:</strong> {{ item.target_date|date:"d M Y"|default:"Not set" }}</p>
+<div class="d-flex justify-content-between small mb-1"><strong>Progress</strong><strong>{{ item.progress_percent }}%</strong></div><div class="progress-track"><div class="progress-fill" style="width:{{ item.progress_percent }}%"></div></div>
+{% if item.owner_id == request.user.pk %}
+<form method="post" class="row g-2">{% csrf_token %}<input type="hidden" name="action" value="update_progress"><input type="hidden" name="objective_id" value="{{ item.pk }}">
+<div class="col-5"><label class="form-label small" for="progress-{{ item.pk }}">Progress %</label><input class="form-control form-control-sm" id="progress-{{ item.pk }}" type="number" name="progress" min="0" max="100" value="{{ item.progress_percent }}" required></div>
+<div class="col-7"><label class="form-label small" for="status-{{ item.pk }}">Status</label><select class="form-select form-select-sm" id="status-{{ item.pk }}" name="status">{% if request.user.is_superuser %}{% for value,label in status_choices %}<option value="{{ value }}"{% if item.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}{% else %}<option value="active"{% if item.status == "active" %} selected{% endif %}>Active</option><option value="at_risk"{% if item.status == "at_risk" %} selected{% endif %}>At risk</option>{% endif %}</select></div>
+<div class="col-12"><label class="form-label small" for="note-{{ item.pk }}">Progress note</label><input class="form-control form-control-sm" id="note-{{ item.pk }}" name="note" maxlength="1000" placeholder="What changed? What is blocked?"></div>
+<div class="col-12"><button class="btn btn-sm btn-outline-primary" type="submit">Save progress</button></div></form>
+{% endif %}
+</article>
+{% empty %}<div class="panel"><p class="mb-0">No strategic objectives have been registered yet.</p></div>{% endfor %}
+</div>
+{% if events %}<div class="panel mt-3"><h2 class="h5">Recent objective activity</h2><div class="table-responsive"><table class="table table-sm"><thead><tr><th>When</th><th>Objective</th><th>Actor</th><th>Progress</th><th>Note</th></tr></thead><tbody>{% for event in events %}<tr><td>{{ event.occurred_at|date:"Y-m-d H:i" }}</td><td>{{ event.objective.title }}</td><td>{{ event.actor.username }}</td><td>{% if event.previous_progress != None %}{{ event.previous_progress }}% → {% endif %}{{ event.new_progress }}%</td><td>{{ event.note|default:"—" }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+<p class="muted mt-3">Objective progress is a management record, not an automatic employee score. Marketplace orders, customer accounts and seller balances are not changed by this module.</p>
+</section>
+{% endblock %}

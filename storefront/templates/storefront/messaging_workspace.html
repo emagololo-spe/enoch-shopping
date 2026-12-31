@@ -1,0 +1,61 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2563eb">
+<title>ETG Messages | ENOCK TECHNOLOGIES GROUP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+<style>
+:root{--blue:#2563eb;--purple:#7c3aed;--ink:#172033;--muted:#667085;--line:#e8edf5;--bg:#f5f7fc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px Inter,system-ui,sans-serif}a{color:inherit;text-decoration:none}button,input,textarea{font:inherit}
+.top{height:68px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px}.brand{display:flex;align-items:center;gap:11px;font-weight:800}.mark{height:40px;width:40px;border-radius:13px;background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;display:grid;place-items:center}.back{color:var(--blue);font-weight:700}
+main{max-width:1250px;margin:26px auto;padding:0 18px}.heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}.heading h1{font-size:25px;margin:0 0 6px}.heading p{color:var(--muted);margin:0}.shell{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:650px;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 5px 24px #16213a0b}.list{border-right:1px solid var(--line);min-width:0}.list-head{padding:18px;border-bottom:1px solid var(--line);font-weight:800}.search{width:100%;margin-top:13px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline-color:var(--blue)}.threads{max-height:580px;overflow:auto}.thread{display:block;width:100%;text-align:left;padding:15px 17px;border:0;border-bottom:1px solid #f0f2f6;background:#fff;cursor:pointer}.thread:hover,.thread.active{background:#f2f6ff}.thread strong{display:block;font-size:13px}.thread small{display:block;color:var(--muted);margin-top:5px}.pill{float:right;background:#e8efff;color:var(--blue);padding:3px 7px;border-radius:20px;font-size:10px;font-weight:800}
+.chat{display:flex;flex-direction:column;min-width:0;min-height:650px}.chat-head{padding:18px 20px;border-bottom:1px solid var(--line)}.chat-head strong{display:block}.chat-head small{color:var(--muted)}.messages{padding:20px;display:flex;flex-direction:column;gap:12px;flex:1;max-height:490px;overflow:auto;background:#fbfcff}.bubble{max-width:min(78%,560px);padding:11px 14px;border-radius:14px;background:#eef2f8;align-self:flex-start;overflow-wrap:anywhere}.bubble.mine{background:#e9efff;align-self:flex-end}.bubble p{margin:0;white-space:pre-wrap;line-height:1.55}.bubble small{display:block;margin-top:7px;color:#758096;font-size:10px}.composer{padding:15px 18px;border-top:1px solid var(--line);display:flex;gap:10px}.composer textarea{resize:vertical;min-height:46px;max-height:130px;flex:1;border:1px solid var(--line);border-radius:11px;padding:12px;outline-color:var(--blue)}.send{border:0;border-radius:11px;background:var(--blue);color:#fff;padding:0 18px;font-weight:800;cursor:pointer}.send:disabled{opacity:.5;cursor:not-allowed}.empty{margin:auto;text-align:center;padding:28px;color:var(--muted);line-height:1.7}.status{padding:8px 18px;color:var(--muted);font-size:12px;min-height:32px}.error{color:#b42318}
+@media(max-width:760px){main{padding:0 10px;margin:15px auto}.heading{padding:0 5px}.shell{grid-template-columns:1fr;min-height:0}.list{border-right:0;border-bottom:1px solid var(--line)}.threads{max-height:240px}.chat{min-height:500px}.messages{max-height:370px;min-height:300px}.top{padding:0 13px}.bubble{max-width:88%}}
+</style>
+</head>
+<body>
+<header class="top"><a class="brand" href="/"><span class="mark">ETG</span><span>ENOCK TECHNOLOGIES GROUP</span></a><a class="back" href="/"><i class="fa-solid fa-arrow-left"></i> Dashboard</a></header>
+<main>
+<section class="heading"><div><h1>Messages</h1><p>Your private conversations with customers and sellers.</p></div></section>
+<section class="shell" aria-label="Messaging workspace">
+<aside class="list"><div class="list-head">Inbox<input id="threadSearch" class="search" type="search" placeholder="Search conversations" aria-label="Search conversations"></div><div id="threads" class="threads"><div class="empty">Loading your conversations…</div></div></aside>
+<section class="chat" aria-label="Selected conversation">
+<div id="chatHead" class="chat-head"><strong>Select a conversation</strong><small>Your messages are private to conversation participants.</small></div>
+<div id="messages" class="messages"><div class="empty"><i class="fa-regular fa-comments fa-2x"></i><p>Choose a conversation to read and reply.</p></div></div>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+<form id="composer" class="composer"><textarea id="messageBody" maxlength="10000" placeholder="Write a message…" aria-label="Message" disabled required></textarea><button id="sendButton" class="send" type="submit" disabled><i class="fa-solid fa-paper-plane"></i> Send</button></form>
+</section>
+</section>
+</main>
+<script>
+window.ETG_CURRENT_USER_ID = {{ request.user.pk|default:"null" }};
+(function(){
+  const threadsEl=document.getElementById("threads");
+  const messagesEl=document.getElementById("messages");
+  const headEl=document.getElementById("chatHead");
+  const statusEl=document.getElementById("status");
+  const searchEl=document.getElementById("threadSearch");
+  const bodyEl=document.getElementById("messageBody");
+  const sendEl=document.getElementById("sendButton");
+  let conversations=[],selected=null;
+  function csrf(){const m=document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);return m?decodeURIComponent(m[1]):"";}
+  function setStatus(message,isError){statusEl.textContent=message||"";statusEl.classList.toggle("error",!!isError);}
+  async function api(url,options){const opts=options||{};opts.credentials="same-origin";opts.headers=Object.assign({"Accept":"application/json"},opts.headers||{});if(opts.method&&opts.method!=="GET"){opts.headers["X-CSRFToken"]=csrf();}const response=await fetch(url,opts);if(!response.ok){let message="Request failed ("+response.status+").";try{const data=await response.json();message=data.detail||JSON.stringify(data);}catch(e){}throw new Error(message);}return response.status===204?{}:response.json();}
+  function make(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;}
+  function renderThreads(){threadsEl.replaceChildren();const q=searchEl.value.trim().toLowerCase();const shown=conversations.filter(c=>(c.seller_name||"").toLowerCase().includes(q)||(c.product_name||"").toLowerCase().includes(q)||String(c.id).includes(q));if(!shown.length){threadsEl.append(make("div","empty",q?"No matching conversations.":"No conversations yet. Start a conversation from a seller or product page when available."));return;}shown.forEach(c=>{const b=make("button","thread"+(selected&&selected.id===c.id?" active":""),"");b.type="button";const title=make("strong", "", c.product_name||c.seller_name||("Conversation #"+c.id));if(c.unread_count>0)title.append(make("span","pill",String(c.unread_count)+" new"));b.append(title,make("small","",c.seller_name||"ETG participant"));b.addEventListener("click",()=>openConversation(c));threadsEl.append(b);});}
+  function renderMessages(items){messagesEl.replaceChildren();if(!items.length){messagesEl.append(make("div","empty","No messages in this conversation yet."));return;}items.forEach(m=>{const mine=Number(m.sender)===Number(window.ETG_CURRENT_USER_ID);const bubble=make("article","bubble"+(mine?" mine":""));bubble.append(make("p","",m.body));const date=m.created_at?new Date(m.created_at).toLocaleString():"";bubble.append(make("small","",(mine?"You":(m.sender_username||"Participant"))+" · "+date+(mine&&m.read_at?" · Read":"")));messagesEl.append(bubble);});messagesEl.scrollTop=messagesEl.scrollHeight;}
+  async function loadConversations(){try{const data=await api("/api/messages/conversations/");conversations=data.results||data;renderThreads();const requested=new URLSearchParams(window.location.search).get("conversation");if(requested){const match=conversations.find(c=>String(c.id)===requested);if(match)openConversation(match);}}catch(e){threadsEl.replaceChildren(make("div","empty error","Unable to load conversations. "+e.message));}}
+  async function openConversation(c){selected=c;renderThreads();headEl.replaceChildren(make("strong","",c.product_name||("Conversation #"+c.id)),make("small","",c.seller_name||"ETG participant"));bodyEl.disabled=false;sendEl.disabled=false;setStatus("Loading conversation…");try{const data=await api("/api/messages/messages/?conversation="+encodeURIComponent(c.id));const items=data.results||data;renderMessages(items);await api("/api/messages/conversations/"+c.id+"/mark-read/",{method:"POST"});c.unread_count=0;renderThreads();setStatus("Messages are visible only to conversation participants.");}catch(e){messagesEl.replaceChildren(make("div","empty error","Unable to load this conversation. "+e.message));setStatus(e.message,true);}}
+  document.getElementById("composer").addEventListener("submit",async function(event){event.preventDefault();if(!selected)return;const body=bodyEl.value.trim();if(!body)return;sendEl.disabled=true;try{await api("/api/messages/messages/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({conversation:selected.id,body:body})});bodyEl.value="";await openConversation(selected);setStatus("Message sent.");}catch(e){setStatus("Message not sent: "+e.message,true);}finally{sendEl.disabled=false;}});
+  searchEl.addEventListener("input",renderThreads);
+  loadConversations();
+})();
+</script>
+</body>
+</html>

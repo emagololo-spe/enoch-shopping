@@ -1,0 +1,38 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Global TV & Radio{% endblock %}
+{% block meta_description %}Discover verified public television and radio broadcasters listed by ETG.{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <header class="mb-4">
+    <p class="text-primary fw-bold mb-1">ETG GLOBAL CONNECT</p>
+    <h1 class="h2">Global TV &amp; Radio</h1>
+    <p class="text-muted">A directory of broadcasters whose details have been reviewed for publication. A directory listing is not an ETG partnership or endorsement.</p>
+  </header>
+  <form method="get" class="card card-body border-0 shadow-sm mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-4"><label class="form-label" for="type">Media type</label><select class="form-select" id="type" name="type"><option value="">All</option>{% for value,label in media_types %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="col-12 col-md-4"><label class="form-label" for="country">Country</label><select class="form-select" id="country" name="country"><option value="">All countries</option>{% for country in countries %}<option value="{{ country }}" {% if selected_country == country %}selected{% endif %}>{{ country }}</option>{% endfor %}</select></div>
+      <div class="col-12 col-md-2"><button class="btn btn-primary w-100" type="submit">Filter</button></div>
+      <div class="col-12 col-md-2"><a class="btn btn-outline-secondary w-100" href="{% url 'integrations:broadcast_directory' %}">Clear</a></div>
+    </div>
+  </form>
+  <div class="row g-3">
+    {% for station in stations %}
+    <div class="col-12 col-md-6 col-xl-4">
+      <article class="card h-100 border-0 shadow-sm"><div class="card-body">
+        <div class="d-flex justify-content-between gap-2"><h2 class="h5">{{ station.name }}</h2><span class="badge text-bg-success">Verified listing</span></div>
+        <p class="small text-primary fw-semibold mb-2">{{ station.get_media_type_display }}</p>
+        <p class="text-muted mb-1">{{ station.country }}{% if station.language %} · {{ station.language }}{% endif %}</p>
+        {% if station.last_checked_at %}<p class="small text-muted">Details last checked {{ station.last_checked_at|date:"d M Y" }}</p>{% else %}<p class="small text-muted">No recent review date recorded.</p>{% endif %}
+        <div class="d-flex flex-wrap gap-3 mt-3">
+          {% if station.website_url %}<a href="{{ station.website_url }}" target="_blank" rel="noopener noreferrer">Broadcaster website</a>{% endif %}
+          {% if station.public_stream_url %}<a href="{{ station.public_stream_url }}" target="_blank" rel="noopener noreferrer">Open publisher stream</a>{% endif %}
+        </div>
+      </div></article>
+    </div>
+    {% empty %}
+    <div class="col-12"><div class="alert alert-light border">No broadcasters are currently approved for public listing. ETG will publish stations only after their details and public links have been reviewed.</div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,17 +1,20 @@
 from django.db import models
+from django.db.models import Q
 from django.conf import settings
-from decimal import Decimal
 
 
 class AdCampaign(models.Model):
     """Represents an advertising campaign"""
     STATUS_CHOICES = [
         ('draft', 'Draft'),
+        ('pending_review', 'Pending Review'),
+        ('approved', 'Approved - Awaiting Billing'),
+        ('rejected', 'Rejected - Changes Required'),
         ('active', 'Active'),
         ('paused', 'Paused'),
         ('ended', 'Ended'),
     ]
-    
+
     name = models.CharField(max_length=255, verbose_name="Campaign Name")
     description = models.TextField(blank=True, verbose_name="Campaign Description")
     advertiser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ad_campaigns", verbose_name="Advertiser")
@@ -47,11 +50,8 @@ class AdCampaign(models.Model):
 
     @property
     def roi(self):
-        """Return on investment"""
-        if self.spent == 0:
-            return 0
-        revenue = self.conversions * 50000  # Approximate average order value
-        return round(((revenue - float(self.spent)) / float(self.spent)) * 100, 2)
+        """Return on investment is unavailable without verified order attribution."""
+        return None
 
 
 class VideoAd(models.Model):
@@ -71,6 +71,14 @@ class VideoAd(models.Model):
     description = models.TextField(verbose_name="Ad Description")
     video_file = models.FileField(upload_to='ads/videos/', verbose_name="Video File")
     thumbnail = models.ImageField(upload_to='ads/thumbnails/', verbose_name="Thumbnail")
+    video_media_asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="advertising_video_file",
+    )
+    thumbnail_media_asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="advertising_video_thumbnail",
+    )
     duration_seconds = models.PositiveIntegerField(verbose_name="Duration (seconds)")
     placement = models.CharField(max_length=50, choices=PLACEMENT_CHOICES, verbose_name="Placement")
     call_to_action_url = models.URLField(blank=True, verbose_name="Call-to-Action URL")
@@ -78,7 +86,7 @@ class VideoAd(models.Model):
     priority = models.PositiveIntegerField(default=1, verbose_name="Priority (1=highest)")
     views = models.PositiveIntegerField(default=0, verbose_name="View Count")
     clicks = models.PositiveIntegerField(default=0, verbose_name="Click Count")
-    active = models.BooleanField(default=True, verbose_name="Active")
+    active = models.BooleanField(default=False, verbose_name="Active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -118,6 +126,10 @@ class Banner(models.Model):
     campaign = models.ForeignKey(AdCampaign, on_delete=models.CASCADE, related_name="banners", verbose_name="Campaign")
     title = models.CharField(max_length=255, verbose_name="Banner Title")
     image = models.ImageField(upload_to='ads/banners/', verbose_name="Banner Image")
+    media_asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="advertising_banner",
+    )
     link_url = models.URLField(verbose_name="Link URL")
     size = models.CharField(max_length=20, choices=SIZE_CHOICES, default='300x250', verbose_name="Size")
     custom_width = models.PositiveIntegerField(null=True, blank=True, verbose_name="Custom Width (px)")
@@ -126,7 +138,7 @@ class Banner(models.Model):
     priority = models.PositiveIntegerField(default=1, verbose_name="Priority")
     impressions = models.PositiveIntegerField(default=0, verbose_name="Impressions")
     clicks = models.PositiveIntegerField(default=0, verbose_name="Clicks")
-    active = models.BooleanField(default=True, verbose_name="Active")
+    active = models.BooleanField(default=False, verbose_name="Active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -154,7 +166,7 @@ class ProductPromotion(models.Model):
     ]
 
     campaign = models.ForeignKey(AdCampaign, on_delete=models.CASCADE, related_name="product_promotions", verbose_name="Campaign")
-    product = models.ForeignKey('shop.Product', on_delete=models.CASCADE, related_name="promotions", verbose_name="Product")
+    product = models.ForeignKey('catalog.Product', on_delete=models.CASCADE, related_name="promotions", verbose_name="Product")
     discount_type = models.CharField(max_length=20, choices=DISCOUNT_TYPE_CHOICES, verbose_name="Discount Type")
     discount_value = models.DecimalField(max_digits=10, decimal_places=2, verbose_name="Discount Value")
     promotion_text = models.CharField(max_length=200, verbose_name="Promotion Text")
@@ -162,7 +174,7 @@ class ProductPromotion(models.Model):
     priority = models.PositiveIntegerField(default=1, verbose_name="Priority")
     impressions = models.PositiveIntegerField(default=0, verbose_name="Times Shown")
     conversions = models.PositiveIntegerField(default=0, verbose_name="Conversions")
-    active = models.BooleanField(default=True, verbose_name="Active")
+    active = models.BooleanField(default=False, verbose_name="Active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -199,8 +211,8 @@ class AdMetrics(models.Model):
     session_id = models.CharField(max_length=100, blank=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     country = models.CharField(max_length=100, default="Uganda")
-    device_type = models.CharField(max_length=50, blank=True)  # mobile, desktop, tablet
-    custom_data = models.JSONField(default=dict, blank=True)  # For additional tracking data
+    device_type = models.CharField(max_length=50, blank=True)
+    custom_data = models.JSONField(default=dict, blank=True)
 
     class Meta:
         verbose_name = "Ad Metric"
@@ -224,19 +236,23 @@ class Sponsorship(models.Model):
         ('channel', 'Channel'),
     ]
 
-    sponsor = models.ForeignKey('shop.User', on_delete=models.CASCADE, related_name="sponsorships", verbose_name="Sponsor")
+    sponsor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sponsorships", verbose_name="Sponsor")
     content_type = models.CharField(max_length=20, choices=CONTENT_TYPES, verbose_name="Sponsored Content Type")
     content_id = models.PositiveIntegerField(verbose_name="Content ID")
     title = models.CharField(max_length=255, verbose_name="Sponsorship Title")
     description = models.TextField(verbose_name="Sponsorship Description")
     logo = models.ImageField(upload_to='sponsorships/', verbose_name="Sponsor Logo")
+    logo_media_asset = models.OneToOneField(
+        "integrations.GeneralMediaAsset", null=True, blank=True,
+        on_delete=models.PROTECT, related_name="advertising_sponsorship_logo",
+    )
     link_url = models.URLField(verbose_name="Link URL")
     amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Sponsorship Amount (UGX)")
     start_date = models.DateTimeField(verbose_name="Start Date")
     end_date = models.DateTimeField(verbose_name="End Date")
     impressions = models.PositiveIntegerField(default=0, verbose_name="Impressions")
     clicks = models.PositiveIntegerField(default=0, verbose_name="Clicks")
-    active = models.BooleanField(default=True, verbose_name="Active")
+    active = models.BooleanField(default=False, verbose_name="Active")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -262,13 +278,13 @@ class AdRequest(models.Model):
         ('rejected', 'Rejected'),
     ]
 
-    advertiser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ad_requests")
-    title = models.CharField(max_length=255)
-    description = models.TextField()
-    budget = models.DecimalField(max_digits=12, decimal_places=2)
-    duration_days = models.PositiveIntegerField()
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
-    rejection_reason = models.TextField(blank=True)
+    advertiser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ad_requests", verbose_name="Advertiser")
+    title = models.CharField(max_length=255, verbose_name="Request Title")
+    description = models.TextField(verbose_name="Request Description")
+    budget = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Requested Budget (UGX)")
+    duration_days = models.PositiveIntegerField(verbose_name="Campaign Duration (days)")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', verbose_name="Status")
+    rejection_reason = models.TextField(blank=True, verbose_name="Rejection Reason")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -278,4 +294,68 @@ class AdRequest(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.advertiser.username} - {self.title}"
+        return f"{self.title} - {self.advertiser.username}"
+
+
+class AdCampaignInvoice(models.Model):
+    """Billing record for an approved campaign; payment is staff-verified."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Awaiting Payment"
+        PAID = "paid", "Payment Verified"
+        VOID = "void", "Voided"
+
+    campaign = models.OneToOneField(
+        AdCampaign, on_delete=models.PROTECT, related_name="invoice"
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=10, default="UGX")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    payment_method = models.CharField(max_length=40, blank=True)
+    payment_reference = models.CharField(max_length=160, blank=True)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="issued_ad_invoices",
+    )
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="verified_ad_invoices",
+    )
+    issued_at = models.DateTimeField(auto_now_add=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-issued_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["payment_reference"],
+                condition=Q(status="paid") & ~Q(payment_reference=""),
+                name="unique_paid_ad_payment_reference",
+            ),
+        ]
+
+    def __str__(self):
+        return f"ETG-AD-{self.pk} · {self.campaign.name} · {self.status}"
+
+
+class AdBillingEvent(models.Model):
+    """Append-only audit history for invoice issue and payment verification."""
+
+    invoice = models.ForeignKey(
+        AdCampaignInvoice, on_delete=models.PROTECT, related_name="events"
+    )
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    event_type = models.CharField(max_length=32)
+    note = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValueError("Advertising billing events are immutable.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Advertising billing events cannot be deleted.")

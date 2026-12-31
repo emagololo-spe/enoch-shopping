@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "ELEVATE TECHNOLOGIES GROUP",
+  "short_name": "ETG",
+  "description": "Building Technology. Connecting Africa. Empowering the World.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {"src": "/static/storefront/pwa/etg-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}
