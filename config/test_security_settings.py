@@ -67,6 +67,3 @@ class ProductionDatabaseRequirementTests(SimpleTestCase):
             _etg_validate_database_url("", False, static_build=True), ""
         )
 
-    def test_static_build_flag_does_not_allow_production_startup_without_database(self):
-        # The bypass exists only when explicitly set for the image build command.
-        self.assertEqual(_etg_validate_database_url("", False, static_build=True), "")
