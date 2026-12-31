@@ -15,6 +15,8 @@ from .throttles import (
     VerificationConfirmRateThrottle,
     VerificationRequestRateThrottle,
     RegisterRateThrottle,
+    CustomerQrRotationRateThrottle,
+    CustomerQrVerificationRateThrottle,
 )
 
 User = get_user_model()
@@ -211,6 +213,7 @@ def confirm_verification_code(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
+@throttle_classes([CustomerQrRotationRateThrottle])
 def refresh_customer_qr(request):
     from .verification import create_qr_credential
     if not (request.user.email_verified or request.user.phone_verified):
@@ -228,6 +231,7 @@ def refresh_customer_qr(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
+@throttle_classes([CustomerQrVerificationRateThrottle])
 def verify_customer_qr(request):
     if not (request.user.is_staff or request.user.role == User.Role.SELLER):
         return Response({"detail": "Only authorised staff and seller accounts can scan customer QR credentials."}, status=403)
@@ -249,6 +253,7 @@ def verify_customer_qr(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.IsAuthenticated])
+@throttle_classes([CustomerQrRotationRateThrottle])
 def revoke_customer_qr(request):
     from django.utils import timezone
     from .models import CustomerVerificationCredential
