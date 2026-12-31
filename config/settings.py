@@ -34,8 +34,10 @@ def _etg_browser_security_defaults(debug_mode):
 _BROWSER_SECURITY_DEFAULTS = _etg_browser_security_defaults(DEBUG)
 
 
-def _etg_shared_cache_required(debug_mode, configured_value=""):
-    """Require cross-worker shared throttling in production; allow opt-in locally."""
+def _etg_shared_cache_required(debug_mode, configured_value="", static_build=False):
+    """Require cross-worker shared throttling at runtime, not in static-only image builds."""
+    if static_build:
+        return False
     configured = str(configured_value or "").strip().lower() in {"1", "true", "yes"}
     return not bool(debug_mode) or configured
 
@@ -284,7 +286,9 @@ ETG_COD_APPROVED_DESTINATION_CODES = tuple(
 # Keep local-memory cache for development; production can require Redis/Valkey.
 REDIS_URL = os.getenv("REDIS_URL", "").strip()
 ETG_REQUIRE_SHARED_CACHE = _etg_shared_cache_required(
-    DEBUG, os.getenv("ETG_REQUIRE_SHARED_CACHE", "")
+    DEBUG,
+    os.getenv("ETG_REQUIRE_SHARED_CACHE", ""),
+    static_build=ETG_STATIC_BUILD,
 )
 if ETG_REQUIRE_SHARED_CACHE and not REDIS_URL:
     from django.core.exceptions import ImproperlyConfigured
