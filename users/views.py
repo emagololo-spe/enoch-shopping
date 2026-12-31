@@ -14,6 +14,7 @@ from .throttles import (
     LoginRateThrottle,
     VerificationConfirmRateThrottle,
     VerificationRequestRateThrottle,
+    RegisterRateThrottle,
 )
 
 User = get_user_model()
