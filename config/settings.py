@@ -33,6 +33,12 @@ def _etg_browser_security_defaults(debug_mode):
 
 _BROWSER_SECURITY_DEFAULTS = _etg_browser_security_defaults(DEBUG)
 
+
+def _etg_shared_cache_required(debug_mode, configured_value=""):
+    """Require cross-worker shared throttling in production; allow opt-in locally."""
+    configured = str(configured_value or "").strip().lower() in {"1", "true", "yes"}
+    return not bool(debug_mode) or configured
+
 SECRET_KEY = os.getenv("SECRET_KEY", "")
 
 if not SECRET_KEY:
