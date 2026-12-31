@@ -1,0 +1,62 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Global Connect{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <p class="text-primary fw-bold mb-1">ETG ECOSYSTEM</p>
+      <h1 class="h3 mb-1">Global Connect</h1>
+      <p class="text-muted mb-0">Discover services ETG can integrate with. A listed provider is not necessarily connected; connection and health labels reflect recorded verification only.</p>
+    </div>
+    {% if request.user.is_staff %}<a class="btn btn-outline-primary" href="{% url 'integrations:management' %}">Manage integrations</a>{% endif %}
+  </div>
+
+  <div class="row g-3">
+    {% for provider in providers %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <article class="card h-100 border-0 shadow-sm">
+          <div class="card-body d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <h2 class="h5 mb-2">{{ provider.name }}</h2>
+              {% if provider.connection %}
+                <span class="badge text-bg-light">{{ provider.connection.get_status_display }}</span>
+              {% else %}
+                <span class="badge text-bg-secondary">Planned</span>
+              {% endif %}
+            </div>
+            <p class="small text-primary fw-semibold mb-2">{{ provider.get_category_display }}</p>
+            <p class="text-muted">{{ provider.description|default:"Provider listed for possible future integration." }}</p>
+
+            <div class="small mb-3">
+              {% if provider.connection and provider.connection.status == "connected" and provider.connection.last_verified_at %}
+                <p class="mb-1"><span class="fw-semibold">Connection:</span> Verified {{ provider.connection.last_verified_at|date:"d M Y H:i" }}</p>
+                <p class="mb-1"><span class="fw-semibold">Health:</span>
+                  {% if provider.connection.health_status == "healthy" %}
+                    <span class="text-success">Healthy</span>
+                  {% elif provider.connection.health_status == "degraded" %}
+                    <span class="text-warning">Degraded — review required</span>
+                  {% else %}
+                    <span class="text-muted">Unknown — no successful health check recorded</span>
+                  {% endif %}
+                </p>
+                {% if provider.connection.last_health_check_at %}
+                  <p class="text-muted mb-0">Last health check: {{ provider.connection.last_health_check_at|date:"d M Y H:i" }}</p>
+                {% endif %}
+              {% else %}
+                <p class="text-muted mb-0">No verified live connection recorded. This provider is not represented as operational.</p>
+              {% endif %}
+            </div>
+
+            <div class="d-flex flex-wrap gap-3 small mt-auto">
+              {% if provider.website_url %}<a href="{{ provider.website_url }}" target="_blank" rel="noopener noreferrer">Official website<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+              {% if provider.documentation_url %}<a href="{{ provider.documentation_url }}" target="_blank" rel="noopener noreferrer">Developer documentation<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+            </div>
+          </div>
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="alert alert-light">The integration directory is being prepared.</div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

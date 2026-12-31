@@ -1,0 +1,16 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Global Search{% endblock %}
+{% block content %}
+<style>
+.global-search{max-width:1120px;margin:0 auto;padding:28px 18px 48px;color:#172033}.global-search .hero{background:linear-gradient(120deg,#142d68,#3435a5 60%,#6b35b8);color:#fff;padding:26px;border-radius:18px;margin-bottom:22px}.global-search .hero h1{font-size:clamp(24px,4vw,34px);margin:0 0 8px}.global-search .hero p{margin:0;color:#e0e7ff}.global-search form{display:flex;gap:8px;margin-top:18px}.global-search input{flex:1;min-width:0;padding:12px 14px;border:1px solid #d8deea;border-radius:10px}.global-search button{border:0;border-radius:10px;background:#fff;color:#243c8b;font-weight:800;padding:0 18px}.global-search .section{background:#fff;border:1px solid #e8edf5;border-radius:15px;padding:18px;margin:14px 0}.global-search .section h2{font-size:17px;margin:0 0 12px}.global-search .result{padding:12px 0;border-top:1px solid #eef1f6}.global-search .result:first-of-type{border-top:0}.global-search .muted{color:#667085;font-size:12px}.global-search .empty{background:#f8faff;border:1px dashed #d8deea;border-radius:10px;padding:16px;color:#667085;font-size:13px}
+</style>
+<div class="global-search">
+  <section class="hero"><div class="small text-uppercase fw-bold mb-2">ENOCK TECHNOLOGIES GROUP</div><h1>Search the ETG universe</h1><p>Find marketplace products, verified stores and active ETG divisions.</p><form method="get" action="{% url 'storefront:global_search' %}" role="search"><input type="search" name="q" value="{{ search_query }}" maxlength="100" minlength="2" placeholder="What are you looking for?" aria-label="Search ETG" required><button type="submit">Search</button></form></section>
+  {% if not has_searched %}<div class="empty">Enter at least two characters to search the public ETG directory.</div>{% else %}
+    {% if products %}<section class="section"><h2>Marketplace products</h2>{% for product in products %}<article class="result"><a class="fw-bold" href="{% url 'storefront:product_detail' product.slug %}">{{ product.name }}</a><div class="muted">{{ product.category.name }}{% if product.seller %} · {{ product.seller.store_name }}{% endif %}</div></article>{% endfor %}</section>{% endif %}
+    {% if sellers %}<section class="section"><h2>Verified stores</h2>{% for seller in sellers %}<article class="result"><a class="fw-bold" href="{% url 'storefront:seller_storefront' seller.store_slug %}">{{ seller.store_name }}</a><div class="muted">{{ seller.description|default:"Verified ETG marketplace seller"|truncatechars:180 }}</div></article>{% endfor %}</section>{% endif %}
+    {% if divisions %}<section class="section"><h2>ETG divisions</h2>{% for division in divisions %}<article class="result"><strong>{{ division.name }}</strong><div class="muted">{{ division.description|default:"ETG division"|truncatechars:180 }}</div></article>{% endfor %}</section>{% endif %}
+    {% if not products and not sellers and not divisions %}<div class="empty">No public ETG results matched “{{ search_query }}”. Try another search.</div>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Division Access Control | ETG{% endblock %}
+{% block content %}
+<style>
+.etg-access{max-width:1180px;margin:18px auto;color:#172033}.etg-access .hero{padding:24px;border-radius:18px;background:linear-gradient(120deg,#172554,#4338ca);color:#fff}.etg-access .hero h1{color:#fff}.etg-access .panel{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:18px}.etg-access .muted{font-size:12px;color:#64748b}
+</style>
+<section class="etg-access">
+<header class="hero mb-3"><p class="small fw-bold mb-1">ETG BUSINESS OS · GROUP OWNER</p><h1 class="h2">Division Access Control</h1><p class="mb-0">Grant and revoke scoped division roles for active staff. The group owner retains full control; division roles do not grant Django superuser or platform-owner privileges.</p></header>
+{% if one_time_invitation_token %}<div class="panel mb-3 border border-success"><h2 class="h5">New invitation token — copy now</h2><p>Send this token securely to {{ invitation_email }}. It is displayed only in this response and is not stored in readable form. The recipient must sign in, verify this email address, then paste the token at <strong>/etg/invitations/accept/</strong>.</p><textarea class="form-control" rows="3" readonly>{{ one_time_invitation_token }}</textarea><p class="muted mb-0">Expires after 72 hours. Do not share this token publicly.</p></div>{% endif %}
+{% if is_group_owner %}
+<div class="panel mb-3">
+<h2 class="h5">Group Owner · HR administrator appointments</h2>
+<p class="muted">Only the Group Owner can grant or revoke HR administrator authority. HR administrators may manage recruitment invitations, but cannot appoint HR administrators, grant division access, or become group owners.</p>
+<form method="post" class="row g-2 align-items-end">{% csrf_token %}<div class="col-12 col-md-8"><label class="form-label" for="hr-user-id">Active ETG staff member</label><select class="form-select" id="hr-user-id" name="user_id" required><option value="">Choose staff member</option>{% for member in staff_members %}{% if not member.is_superuser %}<option value="{{ member.pk }}">{{ member.username }} ({{ member.email }})</option>{% endif %}{% endfor %}</select></div><div class="col-6 col-md-2 d-grid"><button class="btn btn-primary" name="action" value="grant_hr_admin">Appoint HR</button></div><div class="col-6 col-md-2 d-grid"><button class="btn btn-outline-danger" name="action" value="revoke_hr_admin">Remove HR</button></div></form>
+<h3 class="h6 mt-3">Currently appointed HR administrators</h3><ul class="mb-0">{% for member in hr_admins %}<li>{{ member.username }} — {{ member.email }}</li>{% empty %}<li>No HR administrators appointed.</li>{% endfor %}</ul>
+</div>
+<div class="panel mb-3">
+<h2 class="h5">ETG staff directory</h2>
+<p class="muted">Read-only directory of active accounts with ETG staff privileges. Marketplace customer and seller records are not exposed here.</p>
+<div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>Staff account</th><th>Position</th><th>Division</th><th>ETG access groups</th><th>Last sign-in</th><th>Account created</th><th>ETG access</th></tr></thead>
+<tbody>{% for member in staff_members %}
+<tr>
+<td><strong>{{ member.username }}</strong><br><span class="muted">{{ member.email }}</span><br><a class="btn btn-sm btn-outline-primary mt-1" href="#staff-profile-{{ member.pk }}">Edit ETG profile</a></td>
+<td>{{ member.etg_account_profile.job_title|default:"Not set" }}</td>
+<td>{{ member.etg_account_profile.division|default:"Not assigned" }}</td>
+<td>{% for group in member.groups.all %}{% if "ETG:DIVISION:" in group.name %}<span class="badge bg-light text-dark">{{ group.name }}</span>{% endif %}{% empty %}<span class="muted">No division role</span>{% endfor %}</td>
+<td>{{ member.last_login|date:"Y-m-d H:i"|default:"Never" }}</td>
+<td>{{ member.date_joined|date:"Y-m-d" }}</td>
+<td>{% if not member.is_superuser and member.pk != request.user.pk %}<form method="post" action="{% url 'etg_staff_offboard' member.pk %}" class="d-flex flex-column gap-1">{% csrf_token %}<input class="form-control form-control-sm" name="confirmation" aria-label="Type OFFBOARD to confirm" placeholder="Type OFFBOARD" required pattern="OFFBOARD"><button class="btn btn-sm btn-outline-danger" type="submit">Remove ETG access</button></form>{% else %}<span class="muted">Protected owner account</span>{% endif %}</td>
+</tr>
+{% empty %}<tr><td colspan="7">No active ETG staff accounts.</td></tr>{% endfor %}</tbody></table></div>
+<p class="muted mb-0">Offboarding removes ETG staff status and ETG groups only. It does not deactivate or delete the marketplace account, alter customer/seller role, or delete orders and messages. Superuser and your own account are protected. Every offboarding is audited.</p>
+</div>
+
+<div class="panel mb-3">
+<h2 class="h5">Edit staff profiles</h2>
+<p class="muted">Update ETG display name, job title, division and short biography. These forms do not change login credentials, marketplace role, staff status, superuser status or division access groups.</p>
+{% for member in staff_members %}
+<form id="staff-profile-{{ member.pk }}" method="post" action="{% url 'etg_staff_profile_update' member.pk %}" class="row g-2 border-top py-3">
+{% csrf_token %}
+<div class="col-12"><strong>{{ member.username }}</strong> <span class="muted">{{ member.email }}</span></div>
+<div class="col-12 col-md-6"><label class="form-label" for="display-name-{{ member.pk }}">Display name</label><input class="form-control" id="display-name-{{ member.pk }}" name="display_name" maxlength="120" value="{{ member.etg_account_profile.display_name }}"></div>
+<div class="col-12 col-md-6"><label class="form-label" for="job-title-{{ member.pk }}">Job title</label><input class="form-control" id="job-title-{{ member.pk }}" name="job_title" maxlength="120" value="{{ member.etg_account_profile.job_title }}"></div>
+<div class="col-12 col-md-6"><label class="form-label" for="profile-division-{{ member.pk }}">Division</label><select class="form-select" id="profile-division-{{ member.pk }}" name="division"><option value="">Not assigned</option>{% for slug,label in divisions %}<option value="{{ slug }}"{% if member.etg_account_profile.division == slug %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+<div class="col-12"><label class="form-label" for="profile-bio-{{ member.pk }}">Short biography</label><textarea class="form-control" id="profile-bio-{{ member.pk }}" name="bio" maxlength="500" rows="2">{{ member.etg_account_profile.bio }}</textarea></div>
+<div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Save ETG profile</button></div>
+</form>
+{% empty %}<p>No active staff profiles to edit.</p>{% endfor %}
+</div>
+
+{% endif %}
+<div class="panel mb-3"><h2 class="h5">Invite a new ETG staff member</h2><p class="muted">The invitation does not create a new login or grant access until the recipient signs in with the matching verified email and accepts it. Email delivery is not configured; transfer the one-time token securely.</p><form method="post" class="row g-2">{% csrf_token %}<input type="hidden" name="action" value="issue_invitation"><div class="col-12"><label class="form-label" for="invite-email">Invitee email address</label><input class="form-control" id="invite-email" name="email" type="email" required maxlength="254"></div><div class="col-12 col-md-6"><label class="form-label" for="invite-division">Division</label><select class="form-select" id="invite-division" name="division" required>{% for slug,label in divisions %}<option value="{{ slug }}">{{ label }}</option>{% endfor %}</select></div><div class="col-12 col-md-4"><label class="form-label" for="invite-role">Division role</label><select class="form-select" id="invite-role" name="role" required>{% for role in division_roles %}<option value="{{ role }}">{{ role|title }}</option>{% endfor %}</select></div><div class="col-12 col-md-2 d-grid align-self-end"><button class="btn btn-success" type="submit">Create invite</button></div></form></div>
+<div class="panel mb-3"><h2 class="h5">Pending invitations</h2><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Email</th><th>Division</th><th>Role</th><th>Expires</th><th></th></tr></thead><tbody>{% for invite in invitations %}<tr><td>{{ invite.email }}</td><td>{{ invite.division }}</td><td>{{ invite.role|title }}</td><td>{{ invite.expires_at|date:"Y-m-d H:i" }}</td><td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="revoke_invitation"><input type="hidden" name="invitation_id" value="{{ invite.pk }}"><button class="btn btn-sm btn-outline-danger" type="submit">Revoke</button></form></td></tr>{% empty %}<tr><td colspan="5">No pending invitations.</td></tr>{% endfor %}</tbody></table></div></div>
+{% if is_group_owner %}
+<div class="panel mb-3"><h2 class="h5">Assign or revoke division access</h2><form method="post" class="row g-2">{% csrf_token %}<div class="col-12 col-md-3"><label class="form-label" for="user_id">Active staff member</label><select class="form-select" id="user_id" name="user_id" required><option value="">Choose staff</option>{% for member in staff_members %}<option value="{{ member.pk }}">{{ member.username }} ({{ member.email }})</option>{% endfor %}</select></div><div class="col-12 col-md-3"><label class="form-label" for="division">Division</label><select class="form-select" id="division" name="division" required><option value="">Choose division</option>{% for slug,label in divisions %}<option value="{{ slug }}">{{ label }}</option>{% endfor %}</select></div><div class="col-12 col-md-2"><label class="form-label" for="role">Role</label><select class="form-select" id="role" name="role" required>{% for role in division_roles %}<option value="{{ role }}">{{ role|title }}</option>{% endfor %}</select></div><div class="col-6 col-md-2 d-grid align-self-end"><button class="btn btn-primary" name="action" value="grant">Grant access</button></div><div class="col-6 col-md-2 d-grid align-self-end"><button class="btn btn-outline-danger" name="action" value="revoke">Revoke access</button></div></form></div>
+<div class="panel"><h2 class="h5">Current division assignments</h2><p class="muted">Only explicit ETG division groups are listed here. Global admin groups and superuser status are not editable in this screen.</p><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Staff member</th><th>Division</th><th>Role</th></tr></thead><tbody>{% for item in assignments %}<tr><td>{{ item.user.username }}</td><td>{{ item.division_label }}</td><td>{{ item.role|title }}</td></tr>{% empty %}<tr><td colspan="3">No division assignments have been granted yet.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="panel mt-3"><h2 class="h6">Role meaning</h2><ul class="mb-0"><li><strong>Viewer:</strong> read-only access where an endpoint explicitly checks division scope.</li><li><strong>Staff:</strong> operational access where the endpoint requires staff-level scope.</li><li><strong>Supervisor:</strong> staff-level access plus supervisory operations where enforced.</li><li><strong>Owner:</strong> highest division role, but not group-wide owner or Django superuser.</li></ul><p class="muted mt-2 mb-0">Granting a role records an administrative audit event. The access-control foundation does not automatically change existing staff endpoints until each endpoint is explicitly connected to this policy.</p></div>
+<div class="panel mt-3">
+<h2 class="h5">Append-only access and appointment audit</h2>
+<p class="muted">Recent HR appointments and division access changes. Events are created by the access service and cannot be edited or deleted through this screen.</p>
+<div class="table-responsive"><table class="table table-sm align-middle">
+<thead><tr><th>When</th><th>Action</th><th>Target staff</th><th>Performed by</th><th>Division / role</th></tr></thead>
+<tbody>{% for event in access_events %}
+<tr><td>{{ event.occurred_at|date:"Y-m-d H:i" }}</td><td>{{ event.get_action_display }}</td><td>{{ event.target.username }}</td><td>{{ event.actor.username }}</td><td>{% if event.division %}{{ event.division }} / {{ event.role|title }}{% else %}—{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5">No access changes recorded yet.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endif %}
+</section>
+{% endblock %}

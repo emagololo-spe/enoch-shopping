@@ -1,0 +1,21 @@
+{% extends "storefront/base.html" %}
+{% block title %}Accept ETG Staff Invitation | ETG{% endblock %}
+{% block content %}
+<section class="container py-5" style="max-width:640px">
+  <div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+      <p class="small fw-bold text-primary mb-2">ELEVATE TECHNOLOGIES GROUP</p>
+      <h1 class="h3">Accept staff invitation</h1>
+      <p class="text-muted">Sign in to the account whose verified email address received the invitation. Your marketplace customer or seller role will be preserved.</p>
+      {% if rate_limited %}<div class="alert alert-warning" role="alert">Too many invitation attempts. Please wait 15 minutes before trying again.</div>{% endif %}
+      <form method="post">
+        {% csrf_token %}
+        <label class="form-label" for="invitation-token">Invitation token</label>
+        <textarea class="form-control" id="invitation-token" name="token" rows="3" autocomplete="off" required></textarea>
+        <p class="form-text">Paste the one-time token supplied by the ETG group owner. Do not share it with anyone.</p>
+        <button class="btn btn-primary" type="submit">Accept invitation</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

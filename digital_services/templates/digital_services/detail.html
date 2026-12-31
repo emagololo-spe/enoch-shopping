@@ -1,0 +1,22 @@
+{% extends "storefront/base.html" %}
+{% block title %}{{ offering.title }} | ETG Digital Services{% endblock %}
+{% block content %}
+<section class="container py-4" style="max-width:850px">
+  <a href="{% url 'digital_services:catalog' %}" class="small">← All services</a>
+  <span class="badge text-bg-light d-block mt-3">{{ offering.category }}</span>
+  <h1 class="h2 mt-2">{{ offering.title }}</h1><p class="lead">{{ offering.summary }}</p>
+  {{ offering.description|linebreaks }}
+  {% if offering.starting_price %}<p class="fw-semibold">Starting from {{ offering.currency }} {{ offering.starting_price|floatformat:2 }}</p>{% else %}<p class="text-muted">Pricing is provided after reviewing your requirements.</p>{% endif %}
+  <hr><h2 class="h5">Request this service</h2>
+  {% if user.is_authenticated %}
+  <form method="post" action="{% url 'digital_services:request' offering.slug %}" class="row g-3">
+    {% csrf_token %}
+    <div class="col-12"><label class="form-label" for="project-title">Project title</label><input class="form-control" id="project-title" name="project_title" maxlength="160" required></div>
+    <div class="col-12"><label class="form-label" for="requirements">What do you need?</label><textarea class="form-control" id="requirements" name="requirements" rows="5" maxlength="4000" required></textarea></div>
+    <div class="col-12 col-md-6"><label class="form-label" for="contact-email">Contact email</label><input class="form-control" id="contact-email" name="contact_email" type="email" value="{{ user.email }}"></div>
+    <div class="col-12 col-md-6"><label class="form-label" for="contact-phone">Contact phone</label><input class="form-control" id="contact-phone" name="contact_phone" maxlength="32"></div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">Submit service enquiry</button></div>
+  </form>
+  {% else %}<p><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in</a> to submit a service enquiry.</p>{% endif %}
+</section>
+{% endblock %}

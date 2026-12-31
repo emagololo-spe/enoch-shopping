@@ -6,8 +6,6 @@
 {% block content %}
 
 <section class="section page account-page">
-
-```
 <!-- Page Header -->
 <div class="page-header">
 
@@ -57,13 +55,9 @@
                 contact details and account preferences.
             </p>
 
-            <a
-                href="{% url 'storefront:account' %}"
-                class="account-link"
-            >
-                Manage profile
-                <span>→</span>
-            </a>
+            <span class="account-link" aria-disabled="true">
+                Profile editing is not available yet
+            </span>
 
         </div>
 
@@ -209,6 +203,28 @@
 
     </article>
 
+
+    <!-- ETG Shared Identity & QR Card -->
+    <article class="account-card">
+        <div class="account-card-icon"><i class="fa-solid fa-qrcode"></i></div>
+        <div class="account-card-content">
+            <span class="account-label">ETG OneWorld · Security</span>
+            <h2>Customer Security & QR</h2>
+            <p>Verify your email or phone, create or revoke your ETG customer QR, and manage your shared account security.</p>
+            <a href="/account/security/" class="account-link">Open Security Centre <span>→</span></a>
+        </div>
+    </article>
+
+    <!-- Delivery Address and Assessment Card -->
+    <article class="account-card">
+        <div class="account-card-icon"><i class="fa-solid fa-truck-fast"></i></div>
+        <div class="account-card-content">
+            <span class="account-label">Delivery</span>
+            <h2>Delivery Addresses & Fees</h2>
+            <p>Manage saved delivery addresses, request manual delivery assessments and review approved fees.</p>
+            <a href="{% url 'storefront:customer_delivery_assessments' %}" class="account-link">Manage delivery <span>→</span></a>
+        </div>
+    </article>
 
     <!-- Checkout Card -->
     <article class="account-card">
@@ -379,8 +395,6 @@
     </a>
 
 </div>
-```
-
 </section>
 
 {% endblock %}

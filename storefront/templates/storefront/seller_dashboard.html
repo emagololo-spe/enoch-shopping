@@ -1,787 +1,262 @@
 {% extends 'storefront/base.html' %}
-{% load static %}
-
-{% block title %}Seller Dashboard — Enock Shopping Center{% endblock %}
-
+{% block title %}Seller Centre — Enock Shopping{% endblock %}
 {% block content %}
-
 <section class="seller-dashboard-page">
-
-```
-<!-- Dashboard Header -->
-<div class="seller-dashboard-hero">
-    <div>
-        <span class="eyebrow">SELLER CENTER</span>
-        <h1>Grow your business with Enock</h1>
-        <p>
-            Manage your products, orders, sales and customers from one
-            powerful seller dashboard.
-        </p>
-
-        <div class="seller-hero-actions">
-            <a href="{% url 'storefront:seller_products' %}" class="btn-primary">
-                <i class="fa-solid fa-box"></i>
-                Manage Products
-            </a>
-
-            <a href="{% url 'storefront:seller_orders' %}" class="btn-secondary">
-                <i class="fa-solid fa-receipt"></i>
-                View Orders
-            </a>
-        </div>
-    </div>
-
-    <div class="seller-hero-icon">
-        <i class="fa-solid fa-store"></i>
-    </div>
-</div>
-
-
-<!-- Quick Statistics -->
+<header class="seller-dashboard-hero"><div><span class="eyebrow">ENOCK SHOPPING SELLER CENTRE</span><h1>{{ seller.store_name }}</h1><p>Private store overview. Financial figures come from commission snapshots and recorded payout entries.</p><div class="seller-hero-actions"><a class="btn-primary" href="{% url 'storefront:seller_products' %}">Manage products</a><a class="btn-secondary" href="{% url 'storefront:seller_orders' %}">View orders</a><a class="btn-secondary" href="{% url 'storefront:seller_account_status' %}">Account status &amp; appeals</a></div></div></header>
 <div class="seller-stat-grid">
-
-    <div class="seller-stat-card">
-        <div class="stat-icon">
-            <i class="fa-solid fa-box"></i>
-        </div>
-        <div>
-            <span class="stat-label">Products</span>
-            <strong id="sellerProductCount">—</strong>
-            <small>Listed products</small>
-        </div>
-    </div>
-
-    <div class="seller-stat-card">
-        <div class="stat-icon">
-            <i class="fa-solid fa-shopping-bag"></i>
-        </div>
-        <div>
-            <span class="stat-label">Orders</span>
-            <strong id="sellerOrderCount">—</strong>
-            <small>Total orders</small>
-        </div>
-    </div>
-
-    <div class="seller-stat-card">
-        <div class="stat-icon">
-            <i class="fa-solid fa-clock"></i>
-        </div>
-        <div>
-            <span class="stat-label">Pending</span>
-            <strong id="sellerPendingCount">—</strong>
-            <small>Orders to process</small>
-        </div>
-    </div>
-
-    <div class="seller-stat-card">
-        <div class="stat-icon">
-            <i class="fa-solid fa-money-bill-wave"></i>
-        </div>
-        <div>
-            <span class="stat-label">Sales</span>
-            <strong id="sellerSalesTotal">UGX 0</strong>
-            <small>Total sales</small>
-        </div>
-    </div>
-
+<article class="seller-stat-card"><div><span class="stat-label">Products</span><strong>{{ product_count }}</strong><small>{{ active_product_count }} live · {{ pending_product_count }} awaiting review</small></div></article>
+<article class="seller-stat-card"><div><span class="stat-label">Orders</span><strong>{{ order_count }}</strong><small>{{ pending_order_count }} pending</small></div></article>
+<article class="seller-stat-card"><div><span class="stat-label">Commission entries</span><strong>{{ commission_pending_count|add:commission_approved_count }}</strong><small>{{ commission_pending_count }} pending · {{ commission_approved_count }} approved</small></div></article>
 </div>
-
-
-<!-- Dashboard Main Grid -->
-<div class="seller-dashboard-grid">
-
-    <!-- Seller Management -->
-    <div class="seller-panel">
-
-        <div class="panel-heading">
-            <div>
-                <span class="panel-eyebrow">MANAGEMENT</span>
-                <h2>Seller tools</h2>
-            </div>
-
-            <i class="fa-solid fa-sliders"></i>
-        </div>
-
-        <div class="seller-tool-grid">
-
-            <a href="{% url 'storefront:seller_products' %}" class="seller-tool">
-                <span class="tool-icon">
-                    <i class="fa-solid fa-box-open"></i>
-                </span>
-
-                <span>
-                    <strong>Products</strong>
-                    <small>Add, edit and manage products</small>
-                </span>
-
-                <i class="fa-solid fa-chevron-right"></i>
-            </a>
-
-
-            <a href="{% url 'storefront:seller_orders' %}" class="seller-tool">
-                <span class="tool-icon">
-                    <i class="fa-solid fa-cart-shopping"></i>
-                </span>
-
-                <span>
-                    <strong>Orders</strong>
-                    <small>View and process customer orders</small>
-                </span>
-
-                <i class="fa-solid fa-chevron-right"></i>
-            </a>
-
-
-            <a href="{% url 'storefront:returns' %}" class="seller-tool">
-                <span class="tool-icon">
-                    <i class="fa-solid fa-arrow-rotate-left"></i>
-                </span>
-
-                <span>
-                    <strong>Returns</strong>
-                    <small>Manage returned products</small>
-                </span>
-
-                <i class="fa-solid fa-chevron-right"></i>
-            </a>
-
-
-            <a href="{% url 'storefront:sellers' %}" class="seller-tool">
-                <span class="tool-icon">
-                    <i class="fa-solid fa-store"></i>
-                </span>
-
-                <span>
-                    <strong>Seller profile</strong>
-                    <small>View your public seller presence</small>
-                </span>
-
-                <i class="fa-solid fa-chevron-right"></i>
-            </a>
-
-        </div>
-
-    </div>
-
-
-    <!-- Sales Overview -->
-    <div class="seller-panel">
-
-        <div class="panel-heading">
-            <div>
-                <span class="panel-eyebrow">PERFORMANCE</span>
-                <h2>Sales overview</h2>
-            </div>
-
-            <i class="fa-solid fa-chart-line"></i>
-        </div>
-
-        <div class="sales-placeholder" id="sellerSalesChart">
-
-            <div class="chart-icon">
-                <i class="fa-solid fa-chart-column"></i>
-            </div>
-
-            <h3>Your sales performance</h3>
-
-            <p>
-                Your sales analytics will appear here as your store
-                receives orders.
-            </p>
-
-            <div class="chart-bars">
-                <span style="height:35%"></span>
-                <span style="height:55%"></span>
-                <span style="height:42%"></span>
-                <span style="height:70%"></span>
-                <span style="height:58%"></span>
-                <span style="height:82%"></span>
-                <span style="height:68%"></span>
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- Getting Started -->
-<section class="seller-panel getting-started">
-
-    <div class="panel-heading">
-        <div>
-            <span class="panel-eyebrow">GET STARTED</span>
-            <h2>Build your store</h2>
-        </div>
-
-        <span class="progress-badge">Seller checklist</span>
-    </div>
-
-
-    <div class="seller-steps">
-
-        <div class="seller-step completed">
-            <div class="step-number">
-                <i class="fa-solid fa-check"></i>
-            </div>
-
-            <div>
-                <strong>Create your seller account</strong>
-                <p>Your seller dashboard is ready.</p>
-            </div>
-        </div>
-
-
-        <div class="seller-step">
-            <div class="step-number">2</div>
-
-            <div>
-                <strong>Add your first product</strong>
-                <p>
-                    Upload a product, add pricing and publish it
-                    to the marketplace.
-                </p>
-
-                <a href="{% url 'storefront:seller_products' %}">
-                    Add a product →
-                </a>
-            </div>
-        </div>
-
-
-        <div class="seller-step">
-            <div class="step-number">3</div>
-
-            <div>
-                <strong>Receive your first order</strong>
-                <p>
-                    Customers can discover your products and
-                    place orders.
-                </p>
-            </div>
-        </div>
-
-
-        <div class="seller-step">
-            <div class="step-number">4</div>
-
-            <div>
-                <strong>Deliver and grow</strong>
-                <p>
-                    Process orders, manage delivery and build
-                    customer trust.
-                </p>
-            </div>
-        </div>
-
-    </div>
-
+<section class="seller-panel" id="seller-inventory">
+<div class="panel-heading"><div><span class="panel-eyebrow">STOCK CONTROL</span><h2>Inventory overview</h2></div><div class="text-end"><span class="small text-muted d-block">Showing up to 50 of {{ inventory_product_total }} products · {{ low_stock_count }} low stock</span><a class="btn btn-sm btn-outline-primary mt-2" href="{% url 'storefront:seller_inventory_snapshot_csv' %}">Download inventory CSV</a></div></div>
+<p>Stock shown here is the current sellable quantity after checkout reservations. Adjust only for verified physical stock counts or supplier changes. Every adjustment is recorded.</p>
+{% if inventory_products %}
+<div class="table-responsive"><table class="table align-middle">
+<thead><tr><th>Product</th><th>Available stock</th><th>Stock status</th><th>Adjust stock</th></tr></thead>
+<tbody>
+{% for product in inventory_products %}
+<tr>
+<td><strong>{{ product.name }}</strong><br><small class="text-muted">SKU: {{ product.sku }}</small></td>
+<td><strong>{{ product.stock_quantity }}</strong></td>
+<td>{% if product.stock_quantity <= product.low_stock_threshold %}<span class="badge bg-warning text-dark">Low stock · threshold {{ product.low_stock_threshold }}</span>{% else %}<span class="badge bg-success">In stock · alert at {{ product.low_stock_threshold }}</span>{% endif %}</td>
+<td>
+<form class="seller-inventory-adjust-form d-flex flex-wrap gap-2" data-product-id="{{ product.id }}">
+{% csrf_token %}
+<input class="form-control form-control-sm" style="max-width:100px" type="number" name="quantity" min="1" max="100000" step="1" value="1" aria-label="Quantity adjustment for {{ product.name }}" required>
+<select class="form-select form-select-sm" style="max-width:120px" name="direction" aria-label="Adjustment direction for {{ product.name }}"><option value="1">Add stock</option><option value="-1">Remove stock</option></select>
+<input class="form-control form-control-sm" style="min-width:150px;max-width:220px" type="text" name="reason" minlength="5" maxlength="300" placeholder="Reason (required)" aria-label="Reason for {{ product.name }} adjustment" required>
+<button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
+</form>
+<details class="seller-inventory-history mt-2" data-product-id="{{ product.id }}">
+<summary class="small">Recent stock movements</summary>
+<p class="small text-muted" data-history-status>Open to load movement history.</p>
+<ol class="small mb-0" data-history-list></ol>
+</details>
+<form class="seller-inventory-threshold-form d-flex flex-wrap align-items-center gap-2 mt-2" data-product-id="{{ product.id }}">
+{% csrf_token %}
+<label class="small mb-0" for="low-threshold-{{ product.id }}">Alert at:</label>
+<input class="form-control form-control-sm" id="low-threshold-{{ product.id }}" style="max-width:95px" type="number" name="low_stock_threshold" min="0" max="100000" step="1" value="{{ product.low_stock_threshold }}" required>
+<button class="btn btn-sm btn-outline-secondary" type="submit">Save alert level</button>
+</form>
+<form class="seller-inventory-count-form d-flex flex-wrap align-items-center gap-2 mt-2" data-product-id="{{ product.id }}">
+{% csrf_token %}
+<label class="small mb-0" for="count-{{ product.id }}">Physical count:</label>
+<input class="form-control form-control-sm" id="count-{{ product.id }}" style="max-width:110px" type="number" name="counted_available_quantity" min="0" max="100000" step="1" placeholder="Units" required>
+<input class="form-control form-control-sm" style="min-width:150px;max-width:220px" type="text" name="reason" minlength="5" maxlength="500" placeholder="Count evidence / reason" required>
+<button class="btn btn-sm btn-outline-primary" type="submit">Submit count for review</button>
+</form>
+</td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+<p id="seller-inventory-result" class="small mb-0" role="status" aria-live="polite"></p>
+{% else %}<p>You have no products to manage yet. Add a product to start tracking inventory.</p>{% endif %}
 </section>
 
+<section class="seller-panel"><div class="panel-heading"><div><span class="panel-eyebrow">FINANCIAL PERFORMANCE</span><h2>Sales and commission ledger</h2></div></div><p>Amounts are grouped by currency. Adjusted seller net subtracts provider-confirmed refund reversals; it is not proof of cash received.</p>
+{% if performance_rows %}<div class="table-responsive"><table class="table"><thead><tr><th>Currency</th><th>Orders</th><th>Gross sales</th><th>Commission</th><th>Refunded gross</th><th>Adjusted seller net</th></tr></thead><tbody>{% for row in performance_rows %}<tr><td>{{ row.currency }}</td><td>{{ row.order_count }}</td><td>{{ row.gross|floatformat:2 }}</td><td>{{ row.commission|floatformat:2 }}</td><td>{{ row.refunded_gross|floatformat:2 }}</td><td>{{ row.seller_net|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No commission snapshots have been recorded for your store yet.</p>{% endif %}</section>
 
-<!-- Seller Benefits -->
-<section class="seller-benefits">
-
-    <div class="benefit-card">
-        <i class="fa-solid fa-users"></i>
-        <div>
-            <strong>Reach more customers</strong>
-            <p>
-                Put your products in front of shoppers using
-                Enock Shopping Center.
-            </p>
-        </div>
-    </div>
-
-    <div class="benefit-card">
-        <i class="fa-solid fa-mobile-screen-button"></i>
-        <div>
-            <strong>Mobile-friendly selling</strong>
-            <p>
-                Manage your store from your phone or computer.
-            </p>
-        </div>
-    </div>
-
-    <div class="benefit-card">
-        <i class="fa-solid fa-chart-simple"></i>
-        <div>
-            <strong>Track your business</strong>
-            <p>
-                Monitor products, orders and sales performance.
-            </p>
-        </div>
-    </div>
-
+<section class="seller-panel seller-withdraw-panel">
+<div class="panel-heading"><div><span class="panel-eyebrow">AVAILABLE WALLET</span><h2>Request a seller payout</h2></div></div>
+<p>Balances are calculated from approved seller earnings, provider-confirmed refund reversals and existing payout reservations. Amounts stay separate by currency.</p>
+{% if wallet_balances %}
+<div class="table-responsive"><table class="table"><thead><tr><th>Currency</th><th>Approved earnings</th><th>Refund reversals</th><th>Pending / processing</th><th>Available</th></tr></thead><tbody>
+{% for balance in wallet_balances %}<tr><td>{{ balance.currency }}</td><td>{{ balance.approved_seller_earnings }}</td><td>{{ balance.refund_reversals }}</td><td>{{ balance.pending_payouts }} / {{ balance.processing_payouts }}</td><td><strong>{{ balance.available_balance }}</strong></td></tr>{% endfor %}
+</tbody></table></div>
+<form id="seller-payout-request" class="row g-3 mt-2">
+<div class="col-12 col-md-3"><label class="form-label" for="payout-amount">Amount</label><input class="form-control" id="payout-amount" name="amount" type="number" min="0.01" step="0.01" required></div>
+<div class="col-12 col-md-2"><label class="form-label" for="payout-currency">Currency</label><select class="form-select" id="payout-currency" name="currency" required>{% for balance in wallet_balances %}<option value="{{ balance.currency }}">{{ balance.currency }} · {{ balance.available_balance }} available</option>{% endfor %}</select></div>
+<div class="col-12 col-md-3"><label class="form-label" for="payout-method">Payout method</label><select class="form-select" id="payout-method" name="payout_method"><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="manual">Manual / other</option></select></div>
+<div class="col-12 col-md-4"><label class="form-label" for="payout-destination">Masked destination reference</label><input class="form-control" id="payout-destination" name="destination_reference" maxlength="180" placeholder="e.g. ******1234" required><small class="text-muted">Enter a masked reference only. Never enter a PIN, password or full account credentials.</small></div>
+<div class="col-12"><button class="btn btn-primary" id="payout-submit" type="submit">Submit payout request</button><p id="payout-result" class="small mt-2 mb-0" role="status" aria-live="polite"></p></div>
+</form>
+<p class="small text-muted mt-3 mb-0">Submitting reserves the requested amount and creates a pending finance review. It does not transfer money automatically. Payment is completed only after authorised finance review, refund reconciliation and recorded settlement evidence.</p>
+{% else %}<p>No approved commission balance is currently available for withdrawal.</p>{% endif %}
 </section>
-
-
-<!-- Final CTA -->
-<section class="seller-final-cta">
-
-    <div>
-        <span class="eyebrow">READY TO SELL?</span>
-        <h2>Start adding products today.</h2>
-        <p>
-            Turn your products into opportunities with
-            Enock Shopping Center.
-        </p>
-    </div>
-
-    <a href="{% url 'storefront:seller_products' %}" class="btn-primary">
-        <i class="fa-solid fa-plus"></i>
-        Add Product
-    </a>
-
+<section class="seller-panel"><div class="panel-heading"><div><span class="panel-eyebrow">SETTLEMENT TRACKING</span><h2>Payout records</h2></div></div><p>Only payout records belonging to this seller are shown.</p>
+{% if payout_rows %}<div class="table-responsive"><table class="table"><thead><tr><th>Currency</th><th>Status</th><th>Records</th><th>Amount</th></tr></thead><tbody>{% for row in payout_rows %}<tr><td>{{ row.currency }}</td><td>{{ row.status }}</td><td>{{ row.count }}</td><td>{{ row.total|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p>No payout records yet.</p>{% endif %}</section>
+<nav class="seller-tool-grid" aria-label="Seller tools"><a class="seller-tool" href="{% url 'storefront:seller_products' %}"><strong>Products</strong><small>Add and update listings</small></a><a class="seller-tool" href="{% url 'storefront:seller_orders' %}"><strong>Orders</strong><small>Review your order lines</small></a><a class="seller-tool" href="{% url 'storefront:notifications' %}"><strong>Notifications</strong><small>Read account updates</small></a></nav>
 </section>
-```
-
-</section>
-
-<style>
-
-.seller-dashboard-page {
-    max-width: 1250px;
-    margin: 0 auto;
-    padding: 30px 20px 70px;
-}
-
-.seller-dashboard-hero {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 30px;
-    padding: 45px;
-    border-radius: 28px;
-    background: linear-gradient(135deg, #2563eb, #7c3aed);
-    color: white;
-    margin-bottom: 28px;
-    overflow: hidden;
-}
-
-.seller-dashboard-hero h1 {
-    margin: 8px 0 12px;
-    font-size: clamp(2rem, 4vw, 3.2rem);
-    line-height: 1.05;
-}
-
-.seller-dashboard-hero p {
-    max-width: 650px;
-    margin: 0 0 25px;
-    color: rgba(255,255,255,.88);
-}
-
-.seller-hero-actions {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.seller-hero-icon {
-    width: 150px;
-    height: 150px;
-    min-width: 150px;
-    border-radius: 40px;
-    display: grid;
-    place-items: center;
-    background: rgba(255,255,255,.14);
-    font-size: 65px;
-}
-
-.btn-primary,
-.btn-secondary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    padding: 13px 20px;
-    border-radius: 12px;
-    text-decoration: none;
-    font-weight: 700;
-    transition: .2s ease;
-}
-
-.btn-primary {
-    background: white;
-    color: #2563eb;
-}
-
-.btn-secondary {
-    border: 1px solid rgba(255,255,255,.4);
-    color: white;
-    background: rgba(255,255,255,.08);
-}
-
-.btn-primary:hover,
-.btn-secondary:hover {
-    transform: translateY(-2px);
-}
-
-.seller-stat-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 18px;
-    margin-bottom: 25px;
-}
-
-.seller-stat-card {
-    display: flex;
-    gap: 15px;
-    align-items: center;
-    padding: 22px;
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 18px;
-    box-shadow: 0 8px 25px rgba(15,23,42,.05);
-}
-
-.stat-icon {
-    width: 50px;
-    height: 50px;
-    display: grid;
-    place-items: center;
-    border-radius: 14px;
-    background: #eff6ff;
-    color: #2563eb;
-    font-size: 20px;
-}
-
-.stat-label,
-.panel-eyebrow {
-    display: block;
-    font-size: .72rem;
-    font-weight: 800;
-    letter-spacing: .08em;
-    color: #64748b;
-    text-transform: uppercase;
-}
-
-.seller-stat-card strong {
-    display: block;
-    font-size: 1.45rem;
-    color: #0f172a;
-    margin: 3px 0;
-}
-
-.seller-stat-card small {
-    color: #64748b;
-}
-
-.seller-dashboard-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 22px;
-    margin-bottom: 22px;
-}
-
-.seller-panel {
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 22px;
-    padding: 25px;
-    box-shadow: 0 8px 25px rgba(15,23,42,.05);
-}
-
-.panel-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 15px;
-    margin-bottom: 22px;
-}
-
-.panel-heading h2 {
-    margin: 5px 0 0;
-    font-size: 1.35rem;
-}
-
-.panel-heading > i {
-    color: #2563eb;
-    font-size: 22px;
-}
-
-.seller-tool-grid {
-    display: grid;
-    gap: 10px;
-}
-
-.seller-tool {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding: 14px;
-    border-radius: 14px;
-    color: inherit;
-    text-decoration: none;
-    background: #f8fafc;
-    transition: .2s ease;
-}
-
-.seller-tool:hover {
-    background: #eff6ff;
-    transform: translateX(3px);
-}
-
-.tool-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
-    display: grid;
-    place-items: center;
-    background: #dbeafe;
-    color: #2563eb;
-}
-
-.seller-tool span:nth-child(2) {
-    flex: 1;
-}
-
-.seller-tool strong,
-.seller-tool small {
-    display: block;
-}
-
-.seller-tool small {
-    color: #64748b;
-    margin-top: 3px;
-}
-
-.seller-tool > i {
-    color: #94a3b8;
-}
-
-.sales-placeholder {
-    min-height: 280px;
-    border-radius: 18px;
-    background: #f8fafc;
-    padding: 25px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-}
-
-.chart-icon {
-    font-size: 28px;
-    color: #2563eb;
-    margin-bottom: 10px;
-}
-
-.sales-placeholder h3 {
-    margin: 0 0 7px;
-}
-
-.sales-placeholder p {
-    color: #64748b;
-    margin: 0 auto;
-    max-width: 420px;
-}
-
-.chart-bars {
-    height: 100px;
-    display: flex;
-    justify-content: center;
-    align-items: end;
-    gap: 12px;
-    margin-top: 25px;
-}
-
-.chart-bars span {
-    width: 30px;
-    border-radius: 7px 7px 0 0;
-    background: linear-gradient(to top, #2563eb, #7c3aed);
-}
-
-.getting-started {
-    margin-bottom: 22px;
-}
-
-.progress-badge {
-    background: #eff6ff;
-    color: #2563eb;
-    border-radius: 20px;
-    padding: 7px 12px;
-    font-size: .8rem;
-    font-weight: 700;
-}
-
-.seller-steps {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 18px;
-}
-
-.seller-step {
-    display: flex;
-    gap: 12px;
-}
-
-.step-number {
-    min-width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    background: #f1f5f9;
-    color: #475569;
-    font-weight: 800;
-}
-
-.seller-step.completed .step-number {
-    background: #dcfce7;
-    color: #16a34a;
-}
-
-.seller-step strong {
-    display: block;
-    margin-bottom: 5px;
-}
-
-.seller-step p {
-    color: #64748b;
-    font-size: .9rem;
-    margin: 0 0 7px;
-}
-
-.seller-step a {
-    color: #2563eb;
-    font-weight: 700;
-    text-decoration: none;
-    font-size: .9rem;
-}
-
-.seller-benefits {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 18px;
-    margin-bottom: 22px;
-}
-
-.benefit-card {
-    display: flex;
-    gap: 14px;
-    padding: 22px;
-    border: 1px solid #e5e7eb;
-    border-radius: 18px;
-    background: #fff;
-}
-
-.benefit-card > i {
-    color: #2563eb;
-    font-size: 22px;
-}
-
-.benefit-card strong {
-    display: block;
-    margin-bottom: 5px;
-}
-
-.benefit-card p {
-    margin: 0;
-    color: #64748b;
-    font-size: .9rem;
-}
-
-.seller-final-cta {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 25px;
-    padding: 30px;
-    border-radius: 22px;
-    background: #0f172a;
-    color: white;
-}
-
-.seller-final-cta h2 {
-    margin: 7px 0;
-}
-
-.seller-final-cta p {
-    margin: 0;
-    color: #cbd5e1;
-}
-
-@media (max-width: 950px) {
-    .seller-stat-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .seller-dashboard-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .seller-steps {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media (max-width: 650px) {
-    .seller-dashboard-page {
-        padding: 20px 14px 50px;
-    }
-
-    .seller-dashboard-hero {
-        padding: 28px 22px;
-    }
-
-    .seller-hero-icon {
-        display: none;
-    }
-
-    .seller-stat-grid,
-    .seller-steps,
-    .seller-benefits {
-        grid-template-columns: 1fr;
-    }
-
-    .seller-final-cta {
-        flex-direction: column;
-        align-items: flex-start;
-    }
-}
-
-</style>
-
 {% endblock %}
-
-{% block scripts %}
-
-<script src="{% static 'storefront/js/app.js' %}"></script>
-
+{% block extra_js %}
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-
-    if (window.initPage) {
-        initPage("seller_dashboard");
+(function () {
+  const form = document.getElementById("seller-payout-request");
+  if (!form) return;
+  const result = document.getElementById("payout-result");
+  const submit = document.getElementById("payout-submit");
+  function cookie(name) {
+    const item = document.cookie.split("; ").find(row => row.startsWith(name + "="));
+    return item ? decodeURIComponent(item.split("=").slice(1).join("=")) : "";
+  }
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    submit.disabled = true;
+    result.textContent = "Submitting your request securely…";
+    const payload = Object.fromEntries(new FormData(form).entries());
+    const key = window.crypto && window.crypto.randomUUID
+      ? window.crypto.randomUUID()
+      : "etg-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+    try {
+      const response = await fetch("/api/sellers/payouts/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": cookie("csrftoken"),
+          "Idempotency-Key": key
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "The payout request could not be submitted.");
+      result.textContent = "Payout request #" + data.id + " submitted. Status: " + data.status + ". Refreshing your reserved balance…";
+      window.setTimeout(function () { window.location.reload(); }, 1200);
+    } catch (error) {
+      result.textContent = error.message || "Unable to submit the payout request. Please try again.";
+      submit.disabled = false;
     }
-
-    /*
-     * These values are intentionally left at safe defaults until
-     * the seller API is connected.
-     */
-    if (window.sellerDashboardData) {
-        const data = window.sellerDashboardData;
-
-        if (data.products !== undefined) {
-            document.getElementById("sellerProductCount").textContent = data.products;
-        }
-
-        if (data.orders !== undefined) {
-            document.getElementById("sellerOrderCount").textContent = data.orders;
-        }
-
-        if (data.pending !== undefined) {
-            document.getElementById("sellerPendingCount").textContent = data.pending;
-        }
-
-        if (data.sales !== undefined) {
-            document.getElementById("sellerSalesTotal").textContent =
-                "UGX " + Number(data.sales).toLocaleString();
-        }
-    }
-
-});
+  });
+})();
 </script>
-
+<script>
+(function () {
+  const forms = document.querySelectorAll(".seller-inventory-adjust-form");
+  const status = document.getElementById("seller-inventory-result");
+  if (!forms.length || !status) return;
+  function newIdempotencyKey() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    if (!window.crypto || !window.crypto.getRandomValues) return null;
+    window.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+    return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+  }
+  document.querySelectorAll(".seller-inventory-history").forEach(details => {
+    let loaded = false;
+    details.addEventListener("toggle", async () => {
+      if (!details.open || loaded) return;
+      const statusNode = details.querySelector("[data-history-status]");
+      const list = details.querySelector("[data-history-list]");
+      statusNode.textContent = "Loading movement history…";
+      try {
+        const response = await fetch("/api/catalog/products/" + encodeURIComponent(details.dataset.productId) + "/inventory/", {
+          credentials: "same-origin",
+          headers: {"Accept": "application/json"}
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.detail || "Could not load movement history.");
+        list.replaceChildren();
+        payload.movements.forEach(movement => {
+          const item = document.createElement("li");
+          const sign = movement.quantity_delta > 0 ? "+" : "";
+          const when = movement.created_at ? new Date(movement.created_at).toLocaleString() : "Date unavailable";
+          item.textContent = when + " · " + (movement.movement_type || "stock movement") + " · " + sign + movement.quantity_delta + " units · " + movement.quantity_before + " → " + movement.quantity_after + " · " + movement.reason + (movement.source_reference ? " · " + movement.source_reference : "") + " · " + movement.actor;
+          list.appendChild(item);
+        });
+        statusNode.textContent = payload.movements.length ? "Latest " + payload.movements.length + " recorded adjustments." : "No stock adjustments recorded yet.";
+        loaded = true;
+      } catch (error) {
+        statusNode.textContent = error.message || "Unable to load movement history.";
+      }
+    });
+  });
+  document.querySelectorAll(".seller-inventory-threshold-form").forEach(form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const button = form.querySelector('button[type="submit"]');
+    const data = new FormData(form);
+    const threshold = Number(data.get("low_stock_threshold"));
+    const csrf = String(data.get("csrfmiddlewaretoken") || "");
+    button.disabled = true;
+    status.textContent = "Saving low-stock alert level…";
+    try {
+      const response = await fetch("/api/catalog/products/" + encodeURIComponent(form.dataset.productId) + "/inventory/", {
+        method: "POST", credentials: "same-origin",
+        headers: {"Content-Type":"application/json","X-CSRFToken":csrf},
+        body: JSON.stringify({low_stock_threshold: threshold})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Could not save alert level.");
+      status.textContent = "Low-stock alert level saved: " + payload.low_stock_threshold + " units. Refreshing…";
+      window.setTimeout(() => window.location.reload(), 700);
+    } catch (error) {
+      status.textContent = error.message || "Could not save alert level.";
+      button.disabled = false;
+    }
+  }));
+  document.querySelectorAll(".seller-inventory-count-form").forEach(form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const button = form.querySelector('button[type="submit"]');
+    const data = new FormData(form);
+    const quantity = Number(data.get("counted_available_quantity"));
+    const reason = String(data.get("reason") || "").trim();
+    const key = newIdempotencyKey();
+    if (!key) { status.textContent = "Secure request identifier unavailable in this browser."; return; }
+    button.disabled = true;
+    status.textContent = "Submitting count evidence for independent review…";
+    try {
+      const response = await fetch("/api/catalog/products/" + encodeURIComponent(form.dataset.productId) + "/inventory/count/", {
+        method: "POST", credentials: "same-origin",
+        headers: {"Content-Type":"application/json","Accept":"application/json","X-CSRFToken":String(data.get("csrfmiddlewaretoken") || ""),"Idempotency-Key":key},
+        body: JSON.stringify({counted_available_quantity:quantity,reason})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Count submission failed.");
+      status.textContent = "Count #" + payload.count_id + " submitted for supervisor review. Stock has not changed.";
+      button.disabled = false;
+      form.reset();
+    } catch (error) {
+      status.textContent = error.message || "Unable to submit count.";
+      button.disabled = false;
+    }
+  }));
+  forms.forEach(form => form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const button = form.querySelector('button[type="submit"]');
+    const data = new FormData(form);
+    const quantity = Number(data.get("quantity"));
+    const direction = Number(data.get("direction"));
+    const reason = String(data.get("reason") || "").trim();
+    const key = newIdempotencyKey();
+    if (!key) {
+      status.textContent = "This browser cannot create a secure request identifier. Update your browser and try again.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Saving inventory adjustment…";
+    try {
+      const response = await fetch("/api/catalog/products/" + encodeURIComponent(form.dataset.productId) + "/inventory/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": String(data.get("csrfmiddlewaretoken") || ""),
+          "Idempotency-Key": key
+        },
+        body: JSON.stringify({quantity_delta: quantity * direction, reason})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Inventory adjustment failed.");
+      if (response.status === 202 || payload.status === "pending") {
+        status.textContent = "Your large adjustment request was submitted for supervisor review. Stock has NOT changed yet.";
+        button.disabled = false;
+        return;
+      }
+      status.textContent = "Stock updated successfully. Previous: " + payload.quantity_before + "; new available stock: " + payload.quantity_after + ". Refreshing…";
+      window.setTimeout(() => window.location.reload(), 900);
+    } catch (error) {
+      status.textContent = error.message || "Unable to update stock.";
+      button.disabled = false;
+    }
+  }));
+})();
+</script>
 {% endblock %}
+

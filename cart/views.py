@@ -6,6 +6,7 @@ from .models import Cart, CartItem
 from .serializers import CartSerializer
 from catalog.models import Product
 
+
 class CartViewSet(viewsets.ModelViewSet):
     serializer_class = CartSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -28,20 +29,37 @@ class CartViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["post"], url_path="add")
     def add(self, request):
         cart = self._cart()
-        product = get_object_or_404(Product, pk=request.data.get("product_id"), active=True)
-        quantity = int(request.data.get("quantity", 1))
+        product = get_object_or_404(
+            Product,
+            pk=request.data.get("product_id"),
+            status=Product.Status.ACTIVE,
+        )
+        try:
+            quantity = int(request.data.get("quantity", 1))
+        except (TypeError, ValueError):
+            return Response({"detail": "Quantity must be a whole number."}, status=400)
+
         if quantity < 1 or quantity > product.stock_quantity:
             return Response({"detail": "Invalid quantity or insufficient stock."}, status=400)
-        item, _ = CartItem.objects.get_or_create(cart=cart, product=product)
-        item.quantity = min(item.quantity + quantity, product.stock_quantity)
-        item.save(update_fields=["quantity"])
+        item, created = CartItem.objects.get_or_create(
+            cart=cart,
+            product=product,
+            defaults={"quantity": quantity},
+        )
+        if not created:
+            item.quantity = min(item.quantity + quantity, product.stock_quantity)
+            item.save(update_fields=["quantity"])
         return Response(self.get_serializer(cart).data)
 
     @action(detail=False, methods=["patch"], url_path="items/(?P<item_id>[^/.]+)")
     def update_item(self, request, item_id=None):
         cart = self._cart()
         item = get_object_or_404(CartItem, pk=item_id, cart=cart)
-        quantity = int(request.data.get("quantity", 1))
+        try:
+            quantity = int(request.data.get("quantity", 1))
+        except (TypeError, ValueError):
+            return Response({"detail": "Quantity must be a whole number."}, status=400)
+
         if quantity <= 0:
             item.delete()
         else:

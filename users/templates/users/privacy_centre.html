@@ -1,0 +1,71 @@
+{% extends "storefront/base.html" %}
+{% block content %}
+<style>
+.etg-privacy{max-width:1040px;margin:28px auto;padding:0 16px;color:#172033}.etg-privacy .hero{background:linear-gradient(120deg,#172554,#4338ca);color:#fff;border-radius:20px;padding:26px}.etg-privacy .layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px;margin-top:18px}.etg-privacy .panel{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:20px;box-shadow:0 8px 24px #1725540a}.etg-privacy label{display:block;font-weight:650;margin:12px 0 6px}.etg-privacy input,.etg-privacy select,.etg-privacy textarea{width:100%;max-width:100%;padding:11px 13px;border:1px solid #cbd5e1;border-radius:9px}.etg-privacy textarea{min-height:120px}.etg-privacy button{padding:11px 15px;border:0;border-radius:9px;background:#2563eb;color:white;font-weight:650;cursor:pointer;margin-top:12px}.etg-privacy button.secondary{background:#eef2ff;color:#3730a3}.etg-privacy .muted{color:#64748b;font-size:13px}.etg-privacy .request{border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:12px 0}.etg-privacy .pill{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:20px;padding:4px 9px;font-size:12px}.etg-privacy ul{padding-left:20px}
+</style>
+<section class="etg-privacy">
+  <header class="hero">
+    <p style="opacity:.8;margin:0">ENOCK TECHNOLOGIES GROUP · PRIVACY & DATA RIGHTS</p>
+    <h1 style="color:white;margin:8px 0">My Privacy Centre</h1>
+    <p style="margin:0">Ask ETG to help you access, correct, export, restrict or request deletion of your personal information, or report a privacy concern.</p>
+  </header>
+
+  <div class="layout">
+    <article class="panel">
+      <h2>Submit a privacy request</h2>
+      <p class="muted">Requests are linked to your signed-in account. Please do not include passwords, OTPs, full payment-card details or other secret credentials.</p>
+      <form method="post">
+        {% csrf_token %}
+        <label for="request_type">What would you like ETG to do?</label>
+        <select id="request_type" name="request_type" required>
+          <option value="">Choose a request type</option>
+          {% for value,label in request_types %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        <label for="affected_data">Which information is involved? (optional)</label>
+        <input id="affected_data" name="affected_data" maxlength="500" placeholder="For example: profile email or order history">
+        <label for="description">Describe your request</label>
+        <textarea id="description" name="description" maxlength="3000" required placeholder="Explain what you need ETG to review."></textarea>
+        <button type="submit">Submit privacy request</button>
+      </form>
+    </article>
+
+    <article class="panel">
+      <h2>How ETG handles requests</h2>
+      <ul>
+        <li>ETG records your request and gives it a reference number.</li>
+        <li>Authorised staff review your identity, the request and the records involved.</li>
+        <li>ETG may ask for more information before taking action.</li>
+        <li>Export or deletion is not automatic; it requires a controlled review and secure handling.</li>
+        <li>Some records may need to be retained for safety, accounting, fraud prevention, legal holds or contractual obligations.</li>
+      </ul>
+      <p class="muted">This is ETG's request-intake and tracking facility. It does not promise that every request can be granted or that a statutory deadline has been met. ETG must confirm applicable legal and contractual requirements before production use.</p>
+      <p><a href="/account/security/">Open Customer Security Centre</a> · <a href="/support/">Contact ETG Support</a></p>
+      {% if request.user.is_staff %}<p><a href="{% url 'customer_privacy_request_queue' %}">Open ETG staff privacy request queue</a></p>{% endif %}
+    </article>
+  </div>
+
+  <article class="panel" style="margin-top:18px">
+    <h2>My privacy requests</h2>
+    {% if privacy_requests %}
+      {% for item in privacy_requests %}
+        <div class="request">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+            <strong>Request #{{ item.pk }} · {{ item.get_request_type_display }}</strong>
+            <span class="pill">{{ item.get_status_display }}</span>
+          </div>
+          <p style="margin:8px 0">{{ item.description|linebreaksbr }}</p>
+          {% if item.affected_data %}<p class="muted">Information involved: {{ item.affected_data }}</p>{% endif %}
+          <p class="muted">Received {{ item.received_at|date:"d M Y H:i" }} · Last updated {{ item.updated_at|date:"d M Y H:i" }}</p>
+          {% if item.status == "received" %}
+            <form method="post" action="{% url 'withdraw_customer_privacy_request' item.pk %}" onsubmit="return confirm('Withdraw this privacy request?');">
+              {% csrf_token %}<button class="secondary" type="submit">Withdraw request</button>
+            </form>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">You have not submitted any privacy requests yet.</p>
+    {% endif %}
+  </article>
+</section>
+{% endblock %}

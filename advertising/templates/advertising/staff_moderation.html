@@ -1,0 +1,75 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Advertising Campaign Review | ETG{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <span class="text-primary fw-bold small text-uppercase">Business OS · Staff workspace</span>
+      <h1 class="page-heading h3 mt-2 mb-1">Advertising campaign review</h1>
+      <p class="muted-text mb-0">Review submitted campaigns before any advertising can be activated.</p>
+    </div>
+    <span class="badge text-bg-warning">{{ campaigns|length }} awaiting review</span>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} mb-3" role="status">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {% if campaigns %}
+    <div class="row g-3">
+      {% for campaign in campaigns %}
+        <div class="col-12">
+          <section class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+              <div class="d-flex flex-wrap justify-content-between gap-3">
+                <div>
+                  <h2 class="h5 mb-1">{{ campaign.name }}</h2>
+                  <p class="muted-text small mb-2">Advertiser: {{ campaign.advertiser.username }}{% if campaign.advertiser.email %} · {{ campaign.advertiser.email }}{% endif %}</p>
+                  <p class="mb-2">{{ campaign.description|default:"No campaign description supplied."|linebreaksbr }}</p>
+                </div>
+                <div class="text-md-end">
+                  <div class="fw-bold fs-5">UGX {{ campaign.budget|floatformat:0 }}</div>
+                  <div class="muted-text small">Requested campaign budget</div>
+                </div>
+              </div>
+              <div class="row g-2 small border-top border-bottom py-3 my-3">
+                <div class="col-6 col-md-3"><span class="muted-text d-block">Target country</span><strong>{{ campaign.target_country }}</strong></div>
+                <div class="col-6 col-md-3"><span class="muted-text d-block">Starts</span><strong>{{ campaign.start_date|date:"d M Y H:i" }}</strong></div>
+                <div class="col-6 col-md-3"><span class="muted-text d-block">Ends</span><strong>{{ campaign.end_date|date:"d M Y H:i" }}</strong></div>
+                <div class="col-6 col-md-3"><span class="muted-text d-block">Submitted</span><strong>{{ campaign.updated_at|date:"d M Y H:i" }}</strong></div>
+              </div>
+              <form method="post" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="campaign_id" value="{{ campaign.pk }}">
+                <div class="col-12 col-lg-7">
+                  <label class="form-label small fw-semibold" for="reason-{{ campaign.pk }}">Review reason (required when rejecting)</label>
+                  <textarea class="form-control" id="reason-{{ campaign.pk }}" name="reason" rows="2" maxlength="1000" placeholder="Explain any changes required or the approval notes."></textarea>
+                </div>
+                <div class="col-6 col-lg-2">
+                  <button class="btn btn-success w-100" type="submit" name="decision" value="approved">Approve</button>
+                </div>
+                <div class="col-6 col-lg-2">
+                  <button class="btn btn-outline-danger w-100" type="submit" name="decision" value="rejected">Reject</button>
+                </div>
+              </form>
+              <p class="small text-muted mt-3 mb-0"><i class="fa-solid fa-shield-halved me-1"></i> Approval only clears moderation. Billing verification and separate staff activation are still required; this action does not publish ads or charge the advertiser.</p>
+            </div>
+          </section>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card border-0 shadow-sm rounded-4">
+      <div class="card-body p-5 text-center">
+        <i class="fa-solid fa-clipboard-check text-primary fs-2 mb-3"></i>
+        <h2 class="h5">No campaigns awaiting review</h2>
+        <p class="muted-text mb-0">New advertiser submissions will appear here.</p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

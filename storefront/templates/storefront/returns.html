@@ -560,6 +560,34 @@
     background: #1d4ed8;
 }
 
+.return-timeline {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+.return-timeline summary {
+    color: #1d4ed8;
+    cursor: pointer;
+    font-weight: 700;
+}
+.return-timeline ol {
+    margin: 12px 0 0;
+    padding-left: 20px;
+}
+.return-timeline-event {
+    margin: 9px 0;
+    color: #334155;
+    font-size: .88rem;
+}
+.return-timeline-event span {
+    display: block;
+    color: #64748b;
+    font-size: .78rem;
+    margin-top: 2px;
+}
+
 .returns-empty {
     text-align: center;
     padding: 35px 15px;
@@ -792,27 +820,67 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
 
-        container.innerHTML = returns.map(function (item) {
+        const escapeHTML = function (value) {
+            const element = document.createElement("span");
+            element.textContent = String(value == null ? "" : value);
+            return element.innerHTML;
+        };
 
-            const status = item.status || "Pending";
-            const orderId = item.order_id || item.order || "—";
-            const reason = item.reason || "Return request";
+        container.innerHTML = returns.map(function (item) {
+            const status = escapeHTML(item.status || "Pending");
+            const orderId = escapeHTML(item.order_id || item.order || "—");
+            const reason = escapeHTML(item.reason || "Return request");
+            const disposition = item.stock_disposition || null;
+            const dispositionLabel = disposition
+                ? escapeHTML(disposition.decision_display || disposition.decision || "Inspection recorded")
+                : "";
+            const dispositionQuantity = disposition
+                ? escapeHTML(disposition.quantity)
+                : "";
+            const eventLabels = {
+                customer_submitted: "Return request submitted",
+                staff_review: "Return request reviewed",
+                collection_recorded: "Returned item collected",
+                inspection_recorded: "Returned item received",
+                stock_disposition: "Item condition decision recorded"
+            };
+            const timeline = Array.isArray(item.events) ? item.events : [];
+            const timelineHTML = timeline.map(function (event) {
+                const label = eventLabels[event.action] || eventLabels[event.to_status] || "Return updated";
+                const date = event.created_at ? new Date(event.created_at) : null;
+                const dateLabel = date && !Number.isNaN(date.getTime())
+                    ? escapeHTML(date.toLocaleString())
+                    : "";
+                return `
+                    <li class="return-timeline-event">
+                        <strong>${escapeHTML(label)}</strong>
+                        ${dateLabel ? `<span>${dateLabel}</span>` : ""}
+                    </li>
+                `;
+            }).join("");
 
             return `
-                <div class="return-request-card">
-
+                <article class="return-request-card">
                     <div>
                         <strong>Order #${orderId}</strong>
                         <p>${reason}</p>
+                        ${disposition ? `
+                            <p class="return-disposition-status">
+                                <strong>Item inspection:</strong>
+                                ${dispositionLabel} — quantity ${dispositionQuantity}.
+                                Refund processing is separate.
+                            </p>
+                        ` : ""}
+                        ${timelineHTML ? `
+                            <details class="return-timeline">
+                                <summary>View return progress</summary>
+                                <ol>${timelineHTML}</ol>
+                            </details>
+                        ` : ""}
                     </div>
-
-                    <span class="return-status">
-                        ${status}
-                    </span>
-
-                </div>
+                    <span class="return-status">${status}</span>
+                </article>
             `;
-
         }).join("");
     };
 

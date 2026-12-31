@@ -4,10 +4,10 @@
 {% block title %}Checkout — Enock Shopping Center{% endblock %}
 
 {% block content %}
+<style>.checkout-unavailable{margin:12px 0 0;padding:12px;border:1px solid #f3d6a4;border-radius:10px;background:#fffaeb;color:#854d0e;font-size:13px;line-height:1.55}.checkout-button:disabled{opacity:.65;cursor:not-allowed}</style>
 
 <section class="section page checkout-page">
 
-```
 <!-- PAGE HEADER -->
 <div class="page-header">
 
@@ -326,8 +326,8 @@
                     <input
                         type="radio"
                         name="payment_method"
-                        value="mobile_money"
-                        checked
+                        value="mtn_momo"
+                        disabled
                     >
 
                     <div class="payment-method-icon">
@@ -355,6 +355,7 @@
                         type="radio"
                         name="payment_method"
                         value="card"
+                        disabled
                     >
 
                     <div class="payment-method-icon">
@@ -381,7 +382,8 @@
                     <input
                         type="radio"
                         name="payment_method"
-                        value="cash"
+                        value="cash_on_delivery"
+                        checked
                     >
 
                     <div class="payment-method-icon">
@@ -510,13 +512,16 @@
                 type="button"
                 id="placeOrderButton"
                 class="primary checkout-button"
+                aria-describedby="checkoutUnavailableNotice"
             >
-
                 <i class="fa-solid fa-lock"></i>
-
-                Continue to Payment
-
+                Place order
             </button>
+
+            {% csrf_token %}
+            <p id="checkoutUnavailableNotice" class="checkout-unavailable" role="status">
+                Only Cash on Delivery is currently available for eligible orders. Online payment methods remain disabled until provider integrations pass sandbox and security checks.
+            </p>
 
 
             <div class="secure-checkout">
@@ -585,13 +590,11 @@
     </aside>
 
 </div>
-```
-
 </section>
 
 {% endblock %}
 
-{% block scripts %}
+{% block extra_js %}
 
 <script src="{% static 'storefront/js/app.js' %}"></script>
 
@@ -619,32 +622,6 @@ document.addEventListener("DOMContentLoaded", function () {
             );
 
         }
-
-    }
-
-
-    /*
-     * Continue to payment.
-     *
-     * This currently connects to the existing storefront
-     * payment page. Backend order creation can be connected
-     * here later without changing the design.
-     */
-
-    const paymentButton =
-        document.getElementById("placeOrderButton");
-
-    if (paymentButton) {
-
-        paymentButton.addEventListener(
-            "click",
-            function () {
-
-                window.location.href =
-                    "{% url 'storefront:payment' %}";
-
-            }
-        );
 
     }
 
@@ -696,6 +673,149 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
+});
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const button = document.getElementById("placeOrderButton");
+    const notice = document.getElementById("checkoutUnavailableNotice");
+    const itemsBox = document.getElementById("checkoutItems");
+    const subtotalNode = document.getElementById("checkoutSubtotal");
+    const deliveryNode = document.getElementById("checkoutDelivery");
+    const totalNode = document.getElementById("checkoutTotal");
+    const cartKey = "enock_cart";
+
+    function readCart() {
+        try {
+            const value = JSON.parse(localStorage.getItem(cartKey) || "[]");
+            return Array.isArray(value) ? value : [];
+        } catch (_) {
+            return [];
+        }
+    }
+    function money(amount, currency) {
+        const value = Number(amount);
+        if (!Number.isFinite(value)) return (currency || "UGX") + " 0";
+        try {
+            return new Intl.NumberFormat(undefined, {
+                style: "currency", currency: currency || "UGX",
+                maximumFractionDigits: 2
+            }).format(value);
+        } catch (_) {
+            return (currency || "UGX") + " " + value.toLocaleString();
+        }
+    }
+    function setNotice(message, isError) {
+        notice.textContent = message;
+        notice.style.color = isError ? "#b42318" : "";
+    }
+    const cart = readCart();
+    const currencies = Array.from(new Set(cart.map(item => String(item.currency || "UGX"))));
+    const currency = currencies[0] || "UGX";
+    const subtotal = cart.reduce((sum, item) =>
+        sum + (Number(item.price) || 0) * (Number(item.quantity) || 0), 0);
+
+    if (itemsBox) {
+        itemsBox.innerHTML = cart.length
+            ? cart.map(item => {
+                const name = String(item.name || "Marketplace item").replace(/[&<>"']/g, ch => ({
+                    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+                })[ch]);
+                return '<div class="checkout-item"><span>' + name + ' × ' +
+                    Math.max(1, Number(item.quantity) || 1) + '</span><strong>' +
+                    money((Number(item.price) || 0) * (Number(item.quantity) || 0), item.currency || currency) +
+                    '</strong></div>';
+            }).join("")
+            : '<p class="modal-note">Your cart is empty. Return to the marketplace to add products.</p>';
+    }
+    if (subtotalNode) subtotalNode.textContent = money(subtotal, currency);
+    if (deliveryNode) deliveryNode.textContent = "Calculated from approved delivery quote";
+    if (totalNode) totalNode.textContent = currencies.length > 1
+        ? "Multiple currencies"
+        : money(subtotal, currency);
+
+    if (!cart.length) {
+        button.disabled = true;
+        setNotice("Your cart is empty. Add products before checkout.", true);
+    } else if (currencies.length > 1) {
+        button.disabled = true;
+        setNotice("Your cart contains multiple currencies. Check out one currency at a time.", true);
+    }
+
+    const paymentRadios = document.querySelectorAll('input[name="payment_method"]');
+    paymentRadios.forEach(function (radio) {
+        radio.addEventListener("change", function () {
+            document.querySelectorAll(".payment-method").forEach(el => el.classList.remove("active"));
+            if (radio.checked) radio.closest(".payment-method")?.classList.add("active");
+        });
+    });
+
+    button.addEventListener("click", async function () {
+        if (button.disabled) return;
+        const address = document.getElementById("address").value.trim();
+        const city = document.getElementById("city").value.trim();
+        const district = document.getElementById("district").value.trim();
+        const notes = document.getElementById("notes").value.trim();
+        const destination = [address, city, district].filter(Boolean).join(", ");
+        if (!address || !city || !district) {
+            setNotice("Enter your delivery address, town/city and district before placing the order.", true);
+            return;
+        }
+        const method = document.querySelector('input[name="payment_method"]:checked')?.value;
+        if (method !== "cash_on_delivery") {
+            setNotice("Online payments are not enabled yet. Choose Cash on Delivery; no money has been collected.", true);
+            return;
+        }
+        const csrfField = document.querySelector('input[name="csrfmiddlewaretoken"]');
+        const cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        const csrfToken = csrfField?.value || (cookie ? decodeURIComponent(cookie[1]) : "");
+        if (!csrfToken) {
+            setNotice("Security token unavailable. Reload this page and try again.", true);
+            return;
+        }
+        button.disabled = true;
+        button.textContent = "Validating order…";
+        setNotice("Checking product availability and delivery requirements. The server calculates the final price.", false);
+        try {
+            const response = await fetch("/api/orders/checkout/", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-CSRFToken": csrfToken
+                },
+                body: JSON.stringify({
+                    items: cart.map(item => ({
+                        product_id: Number(item.product_id),
+                        quantity: Number(item.quantity)
+                    })),
+                    shipping_address: destination,
+                    shipping_country: "Uganda",
+                    payment_method: "cash_on_delivery",
+                    notes: notes
+                })
+            });
+            let data = {};
+            try { data = await response.json(); } catch (_) {}
+            if (response.status === 401 || response.status === 403) {
+                throw new Error("Please sign in to Enock Shopping before placing your order.");
+            }
+            if (!response.ok) {
+                throw new Error(data.detail || data.non_field_errors?.[0] ||
+                    "The order could not be placed. Check your delivery details and try again.");
+            }
+            if (!data.id) throw new Error("The server did not return an order reference. Contact Customer Care before retrying.");
+            localStorage.removeItem(cartKey);
+            setNotice("Order #" + data.id + " created. Cash on Delivery is unpaid until collected and reconciled.", false);
+            window.location.assign("/orders/" + encodeURIComponent(data.id) + "/");
+        } catch (error) {
+            setNotice(error.message || "Unable to place the order. Your cart has been kept.", true);
+            button.disabled = false;
+            button.innerHTML = '<i class="fa-solid fa-lock"></i> Try placing order again';
+        }
+    });
 });
 </script>
 

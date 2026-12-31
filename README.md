@@ -1,6 +1,8 @@
-# Enock Shopping Center
+# ELEVATE TECHNOLOGIES GROUP (ETG)
 
-An international C2C + B2C marketplace foundation built with Django, PostgreSQL and Django REST Framework.
+Enock Shopping Center is ETG's first commerce product and an integrated division of the wider group platform. This repository is evolving from the marketplace foundation into the shared ETG Business OS and product ecosystem. The goal is one connected platform for group administration, identity and access, finance, operations, monitoring, quality assurance and independently managed product divisions.
+
+Founded by Enock, Elevate Technologies Group (ETG) is built around the promise “Building Technology. Connecting Africa. Empowering the World.” The marketplace remains a distinct customer-facing product, while reusing ETG's shared services. ETG's central platform should also help authorised developers detect application errors, explain them, propose corrections, add regression tests and verify fixes through GitHub Actions before approved releases. The live application must not execute arbitrary code or silently change production systems.
 
 ## Included now
 
@@ -23,24 +25,33 @@ An international C2C + B2C marketplace foundation built with Django, PostgreSQL 
 - WhiteNoise production static files
 - Optional demo data command
 
-## Run locally
+## Run in GitHub Codespaces (recommended)
+
+Open this repository in GitHub Codespaces. The devcontainer automatically installs
+`requirements.txt`, starts Django on port 8000, forwards the port privately and
+opens the forwarded application in the browser.
+
+The Codespaces startup script uses a separate ignored SQLite database named
+`.local-dev.sqlite3`. Its migrations are local to that Codespace and do not
+touch Render or any production database. Startup output is written to
+`/tmp/etg-django.log`.
+
+If the browser does not open automatically, open the Codespaces **Ports** tab,
+find port **8000**, and choose **Open in Browser**. Do not browse to
+`0.0.0.0:8000`; that is the server bind address, not the browser URL.
+
+To start manually in a Codespaces terminal:
 
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-
-# Start PostgreSQL and configure DATABASE_URL, or use the included docker-compose.
-python manage.py makemigrations users sellers catalog cart orders reviews messaging localization payments shipping
-python manage.py migrate
-python manage.py seed_demo
-python manage.py runserver
+bash .devcontainer/start-dev-server.sh
 ```
 
-Open http://127.0.0.1:8000/
-
-Demo seller accounts are created by `seed_demo`; change their passwords before real use.
+For a traditional local computer, create a virtual environment and install
+dependencies with `pip install -r requirements.txt`, configure a disposable
+development database, then run Django on `127.0.0.1:8000`. Do not run
+`makemigrations` or migrations against a production database as part of local
+setup. Production database recovery and migration require a verified backup,
+rehearsal and explicit approval.
 
 ## API
 
@@ -55,11 +66,15 @@ Demo seller accounts are created by `seed_demo`; change their passwords before r
 - `/api/localization/countries/`
 - `/api/localization/rates/`
 - `/api/payments/`
+- `/api/payments/cod/declarations/` (authenticated assigned-courier cash declaration; not payment confirmation)
+- `/api/admin/group-finance/cod-deposits/` (Finance deposit recording; requires configured approved destination alias)
+- `/api/admin/group-finance/cod-reconciliations/` (Finance queue and reconciliation submission)
+- `/api/admin/group-finance/cod-reconciliations/{id}/approve/` and `/reject/` (Finance supervisor decisions)
 - `/api/shipping/`
 
 ## Render
 
-The included `render.yaml` creates the web service and PostgreSQL database. The build script creates migrations, migrates the database and collects static files.
+The included `render.yaml` defines the web service and PostgreSQL database. The build script installs dependencies, checks dependency consistency and migration drift, then collects static files. It does not create migration files. Database migrations run only when `ETG_RUN_MIGRATIONS=true`; the Render Blueprint keeps this disabled by default. Review the migration plan, verify a restorable backup and approve a controlled release before enabling any production migration.
 
 For production, configure a real payment provider, object storage for product images/media, email/SMS/WhatsApp providers, courier integrations, domain/DNS, monitoring, backups and marketplace legal/tax rules.
 
@@ -114,3 +129,10 @@ New endpoints include:
 - `POST /api/shipping/shipments/{id}/refresh/`
 
 Provider credentials are deliberately excluded from source control. Live activation still requires the provider's onboarding, business/compliance approval and production credentials.
+
+
+## Cybersecurity and Digital Trust
+
+The restricted Cybersecurity Operations Centre is available at `/business-os/cybersecurity/`. It provides read-only, role-scoped visibility into staff access governance, privileged-account counts, pending invitations and recent access changes. Cybersecurity supervisors can review the latest audited access events; viewers receive aggregate metrics only.
+
+This is an access-governance oversight feature, not an intrusion-detection system, vulnerability scanner, penetration test, or proof of security. Independent identity-provider, hosting, repository and application monitoring remain necessary. The control baseline is aligned as a development reference with the stable OWASP ASVS 5.0.0; ETG has not been independently assessed or certified against it. See [`docs/ETG_CYBERSECURITY_OPERATIONS_STANDARD.md`](docs/ETG_CYBERSECURITY_OPERATIONS_STANDARD.md) for the defensive control baseline, incident-response workflow and release gates.

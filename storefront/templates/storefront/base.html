@@ -6,9 +6,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#2563eb">
+    <meta name="application-name" content="Enock Shopping">
+    <meta name="publisher" content="Elevate Technologies Group">
+    {% if is_shopping_pwa_host %}
+    <link rel="manifest" href="{% static 'storefront/pwa/shopping.webmanifest' %}">
+    {% else %}
+    <link rel="manifest" href="{% static 'storefront/pwa/etg.webmanifest' %}">
+    {% endif %}
 
     <title>{% block title %}Enock Shopping Center — Shop Smart{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}Discover phones, electronics, solar products, fashion, home goods and more at Enock Shopping Center.{% endblock %}">
+    <meta name="description" content="{% block meta_description %}Shop trusted products from local sellers with Enock Shopping, part of Elevate Technologies Group.{% endblock %}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -168,6 +175,8 @@
         }
 
         .header-action:hover { color: var(--primary); }
+        .notification-bell-wrap { position: relative; display: inline-flex; }
+        .notification-count { position: absolute; top: -9px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: #dc2626; color: #fff; font-size: 10px; font-weight: 800; line-height: 1; border: 2px solid #fff; }
 
         .action-icon {
             font-size: 20px;
@@ -355,6 +364,24 @@
 
         .mobile-bottom-nav { display: none; }
 
+        .skip-link {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 2000;
+            padding: 10px 14px;
+            color: #fff;
+            background: var(--primary-dark);
+            border-radius: 8px;
+            transform: translateY(-160%);
+        }
+
+        .skip-link:focus {
+            transform: translateY(0);
+            outline: 3px solid #a5b4fc;
+            outline-offset: 3px;
+        }
+
         @media (max-width: 991.98px) {
             .header-inner { gap: 15px; min-height: 72px; }
             .brand { font-size: 17px; }
@@ -441,9 +468,10 @@
 </head>
 
 <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="announcement">
         <i class="fa-solid fa-truck-fast me-1"></i>
-        Shop online with Enock Shopping Center.
+        Enock Shopping · A marketplace by Elevate Technologies Group.
         <a href="{% url 'storefront:marketplace' %}">Explore the marketplace</a>
     </div>
 
@@ -456,7 +484,7 @@
                     </span>
                     <span class="brand-text">
                         Enock Shopping
-                        <small>YOUR EVERYDAY MARKETPLACE</small>
+                        <small>AN ELEVATE TECHNOLOGIES GROUP COMPANY</small>
                     </span>
                 </a>
 
@@ -494,7 +522,11 @@
                     </a>
 
                     {% if request.user.is_authenticated %}
-                        <a class="header-action" href="{% url 'storefront:account' %}" aria-label="My account">
+                        <a class="header-action" href="{% url 'storefront:notifications' %}" aria-label="Notifications" data-notification-link>
+                        <span class="notification-bell-wrap"><i class="fa-regular fa-bell action-icon" aria-hidden="true"></i><span class="notification-count" data-unread-count hidden></span></span>
+                        <span><span class="action-label">Notifications</span><span class="action-caption">Order updates</span></span>
+                    </a>
+                    <a class="header-action" href="{% url 'storefront:account' %}" aria-label="My account">
                             <i class="fa-regular fa-circle-user action-icon"></i>
                             <span>
                                 <span class="action-label">{{ request.user.first_name|default:request.user.username }}</span>
@@ -528,8 +560,14 @@
                     </a>
 
                     {% if request.user.is_authenticated %}
+                        <a class="nav-link-custom" href="/account/security/"><i class="fa-solid fa-shield-halved"></i> Security & QR</a>
+                        <a class="nav-link-custom" href="/account/privacy/"><i class="fa-solid fa-user-shield"></i> Privacy Centre</a>
+                        <a class="nav-link-custom" href="{% url "support:communication_centre" %}"><i class="fa-solid fa-headset"></i> Help Centre</a>
                         <a class="nav-link-custom" href="{% url 'storefront:orders' %}">
                             <i class="fa-solid fa-box"></i> My Orders
+                        </a>
+                        <a class="nav-link-custom" href="{% url 'storefront:delivery_partner_portal' %}">
+                            <i class="fa-solid fa-motorcycle"></i> Deliver with us
                         </a>
                         <a class="nav-link-custom" href="{% url 'storefront:account' %}">
                             <i class="fa-solid fa-user-gear"></i> Account
@@ -546,7 +584,7 @@
         </nav>
     </header>
 
-    <main>
+    <main id="main-content" tabindex="-1">
         <div class="container page-container">
             {% if messages %}
                 <div class="mb-4" aria-live="polite">
@@ -573,13 +611,13 @@
                         </span>
                         <span class="brand-text">
                             Enock Shopping
-                            <small style="color:#aab5c7;">YOUR EVERYDAY MARKETPLACE</small>
+                            <small style="color:#aab5c7;">AN ELEVATE TECHNOLOGIES GROUP COMPANY</small>
                         </span>
                     </a>
 
                     <p class="footer-description mt-3">
-                        Your online marketplace for everyday products. Discover products,
-                        explore sellers and shop from the comfort of your home.
+                        Your marketplace for everyday products. Discover products, explore sellers
+                        and shop with confidence. Enock Shopping is part of Elevate Technologies Group (ETG).
                     </p>
 
                     <div class="mt-3">
@@ -673,6 +711,34 @@
     </nav>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    {% if request.user.is_authenticated %}
+    <script>
+      document.addEventListener("DOMContentLoaded", async () => {
+        const badge = document.querySelector("[data-unread-count]");
+        if (!badge) return;
+        try {
+          const response = await fetch("/api/notifications/unread-count/", {
+            credentials: "same-origin",
+            headers: { "Accept": "application/json" }
+          });
+          if (!response.ok) return;
+          const data = await response.json();
+          const count = Math.max(0, Number(data.unread_count) || 0);
+          badge.hidden = count === 0;
+          badge.textContent = count > 99 ? "99+" : String(count);
+          const link = document.querySelector("[data-notification-link]");
+          if (link) link.setAttribute("aria-label", count ? "Notifications, " + count + " unread" : "Notifications");
+        } catch (_) {
+          // Keep the navigation usable when the count service is temporarily unavailable.
+        }
+      });
+    </script>
+    {% endif %}
+    <script>
+      if ("serviceWorker" in navigator && window.isSecureContext) {
+        window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js", {scope: "/" }).catch(() => {}));
+      }
+    </script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

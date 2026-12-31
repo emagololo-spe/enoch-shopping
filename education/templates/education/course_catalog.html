@@ -1,0 +1,28 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Education | Digital Learning{% endblock %}
+{% block content %}
+<section class="container py-4">
+  <div class="mb-4">
+    <p class="text-uppercase fw-semibold text-primary mb-1">ETG Education & Digital Learning</p>
+    <h1 class="h2">Learn skills. Build your future.</h1>
+    <p class="text-muted">Explore published courses and continue learning at your own pace.</p>
+    <a class="btn btn-outline-primary btn-sm" href="{% url 'education:my_learning' %}">My learning</a>
+  </div>
+  <div class="row g-3">
+    {% for course in courses %}
+      <div class="col-12 col-md-6 col-lg-4">
+        <article class="card h-100 shadow-sm">
+          <div class="card-body">
+            <span class="badge text-bg-light">{{ course.category }} · {{ course.get_level_display }}</span>
+            <h2 class="h5 mt-3"><a href="{% url 'education:course_detail' course.slug %}">{{ course.title }}</a></h2>
+            <p class="text-muted">{{ course.summary }}</p>
+            <small class="text-muted">{{ course.lessons.count }} published lesson{{ course.lessons.count|pluralize }}</small>
+          </div>
+        </article>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="alert alert-info">No courses have been published yet. ETG course administrators can publish the first course through the Business OS admin.</div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

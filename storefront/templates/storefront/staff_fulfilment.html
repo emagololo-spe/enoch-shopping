@@ -1,0 +1,216 @@
+{% extends 'storefront/base.html' %}
+{% load static %}
+{% block title %}ETG Staff Fulfilment Control{% endblock %}
+{% block content %}
+<section class="container py-4" style="max-width:1180px">
+  <div class="p-4 p-md-5 rounded-4 text-white mb-4" style="background:linear-gradient(135deg,#172554,#2563eb)">
+    <div class="small fw-bold text-uppercase mb-2" style="letter-spacing:.12em">ETG BUSINESS OS · AUTHORISED STAFF</div>
+    <h1 class="fw-bold mb-2">Fulfilment control centre</h1>
+    <p class="mb-3 opacity-90">Review seller handovers and advance central shipments through the authorised delivery lifecycle.</p>
+    <div class="d-flex flex-wrap gap-2"><a class="btn btn-light fw-semibold" href="{% url 'storefront:business_os' %}">Business OS</a><button id="refreshStaffFulfilment" class="btn btn-outline-light" type="button">Refresh operations</button></div>
+  </div>
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Active shipments</div><div id="staffShipmentCount" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Awaiting seller handover</div><div id="staffAwaitingCount" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Ready for carrier</div><div id="staffReadyCount" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered (all time)</div><div id="staffDeliveredCount" class="fs-3 fw-bold">—</div></div></div></div>
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Overdue active</div><div id="staffOverdueCount" class="fs-3 fw-bold text-danger">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivery exceptions</div><div id="staffExceptionCount" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered today</div><div id="staffDeliveredToday" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Delivered this month</div><div id="staffDeliveredMonth" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Shipments awaiting seller handover</div><div id="staffHandoverShipments" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Ready for carrier pickup</div><div id="staffCarrierReady" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Awaiting customer verification</div><div id="staffCustomerVerification" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Rejected QR / OTP checks today</div><div id="staffVerificationRejected" class="fs-3 fw-bold text-danger">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Open exception reviews</div><div id="staffExceptionOpen" class="fs-3 fw-bold">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Escalated exceptions</div><div id="staffExceptionEscalated" class="fs-3 fw-bold text-warning">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Overdue exception reviews</div><div id="staffExceptionOverdue" class="fs-3 fw-bold text-danger">—</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card border-0 shadow-sm h-100"><div class="card-body"><div class="small text-secondary">Exceptions resolved today</div><div id="staffExceptionResolvedToday" class="fs-3 fw-bold">—</div></div></div></div>
+  </div>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Fleet dispatch board</h2><p class="small text-secondary mb-0">Assign active delivery partners, drivers and vehicles to eligible shipments. A driver and vehicle can each serve only one active shipment.</p></div><button id="refreshDispatchBoard" class="btn btn-outline-primary btn-sm" type="button">Refresh dispatch</button></div><div id="staffDispatchMessage" class="small text-secondary mb-2" role="status">Loading dispatch board…</div><div id="staffDispatchBoard" class="d-grid gap-3"></div><div class="small text-secondary mt-3">Register and maintain partner, driver and vehicle records in <a href="/admin/shipping/deliverypartner/">ETG delivery administration</a>. External carrier feeds and GPS telemetry are not connected.</div></div></section>
+
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Delivery exception review</h2><p class="small text-secondary mb-0">Review failed attempts, shipment exceptions and lost-shipment alerts. Original shipment events remain immutable.</p></div><button id="refreshExceptionQueue" class="btn btn-outline-primary btn-sm" type="button">Refresh queue</button></div><div id="staffExceptionQueueMessage" class="small text-secondary mb-2" role="status">Loading exception queue…</div><div id="staffExceptionQueue" class="d-grid gap-3"><div class="text-secondary small">Loading…</div></div></div></section>
+
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Delivery performance</h2><p class="small text-secondary mb-0">On-time rate is calculated only where both promised and actual delivery dates exist.</p></div><span id="staffDeliveryScoreCoverage" class="small text-secondary">Awaiting data</span></div><div class="row g-3 mb-3"><div class="col-6 col-lg-3"><div class="small text-secondary">On-time delivery rate</div><div id="staffOnTimeRate" class="fs-3 fw-bold">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">On-time deliveries</div><div id="staffOnTimeCount" class="fs-3 fw-bold">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">Late deliveries</div><div id="staffLateCount" class="fs-3 fw-bold text-danger">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">Missing delivery estimates</div><div id="staffUnscoredCount" class="fs-3 fw-bold">—</div></div></div><div class="small fw-semibold mb-2">Delivered per day · last 7 days</div><div id="staffDeliveryTrend" class="d-flex flex-wrap gap-2"></div></div></section>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Carrier performance</h2><p class="small text-secondary mb-0">Aggregated from shipment carrier labels and recorded delivery dates. No external carrier feed is connected.</p></div><span id="staffCarrierCoverage" class="small text-secondary">Awaiting data</span></div><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Carrier</th><th>Shipments</th><th>Active</th><th>Delivered</th><th>On-time</th><th>Late</th><th>Exceptions</th></tr></thead><tbody id="staffCarrierPerformance"><tr><td colspan="7" class="text-secondary">Loading carrier report…</td></tr></tbody></table></div><p id="staffCarrierNote" class="small text-secondary mt-2 mb-0"></p></div></section>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Driver performance</h2><p class="small text-secondary mb-0">Assignment outcomes, on-time deliveries, exceptions and average dispatch-to-release time.</p></div><span id="staffDriverCoverage" class="small text-secondary">Awaiting data</span></div><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Driver / partner</th><th>Assignments</th><th>Active</th><th>Completed</th><th>On-time rate</th><th>Late</th><th>Exceptions</th><th>Avg. hours</th></tr></thead><tbody id="staffDriverPerformance"><tr><td colspan="8" class="text-secondary">Loading driver report…</td></tr></tbody></table></div><p id="staffDriverNote" class="small text-secondary mt-2 mb-0"></p></div></section>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h2 class="h6 fw-bold mb-1">Seller handover performance</h2><p class="small text-secondary mb-0">Elapsed time from seller acceptance to recorded handover; only complete event pairs are scored.</p></div><span id="staffHandoverCoverage" class="small text-secondary">Awaiting data</span></div><div class="row g-3 mb-3"><div class="col-6 col-lg-3"><div class="small text-secondary">Average handover time</div><div id="staffHandoverAverage" class="fs-3 fw-bold">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">Median handover time</div><div id="staffHandoverMedian" class="fs-3 fw-bold">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">Handed over within 24 hours</div><div id="staffHandoverWithin24" class="fs-3 fw-bold">—</div></div><div class="col-6 col-lg-3"><div class="small text-secondary">Within-24-hour rate</div><div id="staffHandoverRate" class="fs-3 fw-bold">—</div></div></div><div class="small fw-semibold mb-2">Seller handovers per day · last 7 days</div><div id="staffHandoverTrend" class="d-flex flex-wrap gap-2"></div></div></section>
+  <section class="card border-0 shadow-sm mb-4"><div class="card-body"><h2 class="h6 fw-bold mb-3">Shipment lifecycle</h2><div id="staffShipmentStatusBreakdown" class="d-flex flex-wrap gap-2 small text-secondary">Loading status totals…</div></div></section>
+  <div id="staffFulfilmentMessage" class="alert alert-info" role="status">Loading shipment operations…</div>
+  <div id="staffShipmentList" class="d-grid gap-3"></div>
+  <div id="staffShipmentEmpty" class="text-center py-5" hidden><div class="fs-1 mb-2">🚚</div><h2 class="h5">No shipments found</h2><p class="text-secondary">New marketplace orders will appear here when checkout creates a shipment.</p></div>
+</section>
+<style>
+.staff-shipment{border:1px solid #e5e7eb;border-radius:17px;padding:18px;background:#fff}
+.staff-status{display:inline-flex;padding:5px 10px;border-radius:30px;background:#eff6ff;color:#1d4ed8;font-size:.75rem;font-weight:800}
+.staff-task{padding:10px 12px;border-radius:11px;background:#f8fafc;border:1px solid #edf0f5}
+.staff-task small{display:block;color:#64748b}
+.staff-task.done{background:#f0fdf4;border-color:#bbf7d0}
+</style>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'storefront/js/app.js' %}"></script>
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+  const shipmentsUrl="/api/shipping/shipments/",tasksUrl="/api/shipping/seller-fulfilments/";
+  const list=document.getElementById("staffShipmentList"),message=document.getElementById("staffFulfilmentMessage"),empty=document.getElementById("staffShipmentEmpty");
+  let shipments=[],tasks=[];
+  const summaryUrl="/api/shipping/shipments/operations-summary/";
+  const labels={pending:"Pending",processing:"Processing",picked_up:"Picked up",in_transit:"In transit",out_for_delivery:"Out for delivery",delivered:"Delivered",cancelled:"Cancelled",returned:"Returned"};
+  const next={pending:"processing",processing:"picked_up",picked_up:"in_transit",in_transit:"out_for_delivery",out_for_delivery:"delivered"};
+  const safe=v=>window.esc?window.esc(v):String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
+  const csrf=()=>{const p=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("csrftoken="));return p?decodeURIComponent(p.slice(10)):"";};
+  async function api(url,options={}){const response=await fetch(url,{credentials:"same-origin",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json","X-CSRFToken":csrf()}:{}),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Operation failed.");return data;}
+  function render(){
+    const active=shipments.filter(s=>!["delivered","cancelled","returned"].includes(s.status));
+    document.getElementById("staffShipmentCount").textContent=active.length;
+    document.getElementById("staffAwaitingCount").textContent=tasks.filter(t=>t.status!=="handed_over").length;
+    document.getElementById("staffReadyCount").textContent=tasks.filter(t=>t.status==="handed_over").length;
+    document.getElementById("staffDeliveredCount").textContent=shipments.filter(s=>s.status==="delivered").length;
+    list.innerHTML=shipments.map(s=>{
+      const orderTasks=tasks.filter(t=>Number(t.order_id)===Number(s.order));
+      const taskMarkup=orderTasks.length?orderTasks.map(t=>'<div class="staff-task '+(t.status==="handed_over"?"done":"")+'"><div class="d-flex justify-content-between gap-2"><strong>'+safe(t.product_name)+'</strong><span class="small fw-semibold">'+safe(t.status.replaceAll("_"," "))+'</span></div><small>Seller: '+safe(t.seller_name||"Marketplace seller")+' · Qty '+safe(t.quantity)+'</small></div>').join(""):'<div class="small text-secondary">No seller-owned item tasks are recorded for this order.</div>';
+      const target=next[s.status];
+      const action=target?'<button class="btn btn-primary btn-sm" data-shipment="'+Number(s.id)+'" data-next="'+target+'">Advance to '+safe(labels[target])+'</button>':'<span class="small text-success fw-semibold">'+(s.status==="delivered"?"Delivery completed":"No further transition available")+'</span>';
+      return '<article class="staff-shipment"><div class="d-flex flex-wrap justify-content-between align-items-start gap-2"><div><div class="fw-bold">Order #'+safe(s.order)+' · Shipment '+safe(s.tracking_number)+'</div><div class="small text-secondary mt-1">'+safe(s.carrier||"Carrier not assigned")+' · '+safe(s.destination_address||"Destination not recorded")+'</div></div><span class="staff-status">'+safe(labels[s.status]||s.status)+'</span></div><div class="mt-3"><div class="small fw-bold text-uppercase text-secondary mb-2">Seller item handovers</div><div class="d-grid gap-2">'+taskMarkup+'</div></div><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"><span class="small text-secondary">Tracking reference: '+safe(s.tracking_number)+'</span>'+action+'</div></article>';
+    }).join("");
+    empty.hidden=shipments.length>0;
+    message.hidden=shipments.length>0;
+    if(!shipments.length){message.textContent="No shipments are currently recorded.";}
+  }
+  async function loadSummary(){
+    const box=document.getElementById("staffShipmentStatusBreakdown");
+    try{
+      const data=await api(summaryUrl),s=data.shipments||{},handover=data.seller_handover||{},counts=s.by_status||{};
+      const active=["pending","processing","picked_up","in_transit","out_for_delivery"].reduce((n,key)=>n+(counts[key]||0),0);
+      document.getElementById("staffShipmentCount").textContent=active;
+      document.getElementById("staffAwaitingCount").textContent=handover.awaiting_handover??0;
+      document.getElementById("staffReadyCount").textContent=handover.by_status?.handed_over??0;
+      document.getElementById("staffDeliveredCount").textContent=counts.delivered??0;
+      document.getElementById("staffOverdueCount").textContent=s.overdue_active??0;
+      document.getElementById("staffExceptionCount").textContent=s.with_delivery_exceptions??0;
+      document.getElementById("staffDeliveredToday").textContent=s.delivered_today??0;
+      document.getElementById("staffDeliveredMonth").textContent=s.delivered_this_month??0;
+      document.getElementById("staffHandoverShipments").textContent=s.awaiting_seller_handover??0;
+      document.getElementById("staffCarrierReady").textContent=s.ready_for_carrier_pickup??0;
+      document.getElementById("staffCustomerVerification").textContent=s.awaiting_customer_verification??0;
+      document.getElementById("staffVerificationRejected").textContent=data.verification?.rejected_today??0;
+      const performance=data.delivery_performance||{};
+      document.getElementById("staffOnTimeRate").textContent=performance.on_time_rate_percent===null||performance.on_time_rate_percent===undefined?"—":performance.on_time_rate_percent+"%";
+      document.getElementById("staffOnTimeCount").textContent=performance.on_time??0;
+      document.getElementById("staffLateCount").textContent=performance.late??0;
+      document.getElementById("staffUnscoredCount").textContent=performance.without_estimate??0;
+      document.getElementById("staffDeliveryScoreCoverage").textContent=(performance.delivered_with_estimate??0)+" delivered shipments scored";
+      document.getElementById("staffDeliveryTrend").innerHTML=(performance.trend_last_7_days||[]).map(day=>'<span class="badge rounded-pill text-bg-light border px-3 py-2">'+safe(day.date)+' · '+Number(day.delivered)+'</span>').join("")||"No delivery data yet.";
+      const carrierReport=data.carrier_performance||{};
+      const carrierRows=carrierReport.carriers||[];
+      document.getElementById("staffCarrierCoverage").textContent=(carrierReport.carrier_count??0)+" recorded carrier group(s)";
+      document.getElementById("staffCarrierPerformance").innerHTML=carrierRows.length?carrierRows.map(carrier=>'<tr><th scope="row">'+safe(carrier.carrier)+'</th><td>'+Number(carrier.total)+'</td><td>'+Number(carrier.active)+'</td><td>'+Number(carrier.delivered)+'</td><td>'+(carrier.on_time_rate_percent===null||carrier.on_time_rate_percent===undefined?"—":carrier.on_time_rate_percent+"%")+' ('+Number(carrier.on_time)+')</td><td>'+Number(carrier.late)+'</td><td>'+Number(carrier.exceptions)+'</td></tr>').join(""):'<tr><td colspan="7" class="text-secondary">No carrier shipment data yet.</td></tr>';
+      document.getElementById("staffCarrierNote").textContent=carrierReport.measurement_note||"Carrier report unavailable.";
+      const driverReport=data.driver_performance||{},driverRows=driverReport.drivers||[];
+      document.getElementById("staffDriverCoverage").textContent=(driverReport.driver_count??0)+" driver(s) with assignment history";
+      document.getElementById("staffDriverPerformance").innerHTML=driverRows.length?driverRows.map(driver=>'<tr><th scope="row">'+safe(driver.driver)+'<div class="small text-secondary fw-normal">'+safe(driver.partner)+'</div></th><td>'+Number(driver.total_assignments)+'</td><td>'+Number(driver.active_assignments)+'</td><td>'+Number(driver.completed_deliveries)+' ('+(driver.completion_rate_percent??"—")+'%)</td><td>'+(driver.on_time_rate_percent===null||driver.on_time_rate_percent===undefined?"—":driver.on_time_rate_percent+"%")+' ('+Number(driver.on_time_deliveries)+')</td><td>'+Number(driver.late_deliveries)+'</td><td>'+Number(driver.delivery_exceptions)+'</td><td>'+(driver.average_assignment_hours===null||driver.average_assignment_hours===undefined?"—":Number(driver.average_assignment_hours).toFixed(1)+" h")+'</td></tr>').join(""):'<tr><td colspan="8" class="text-secondary">No driver assignment history yet.</td></tr>';
+      document.getElementById("staffDriverNote").textContent=driverReport.measurement_note||"Driver report unavailable.";
+      const handover=data.seller_handover_performance||{};
+      const hours=value=>value===null||value===undefined?"—":Number(value).toFixed(1)+" h";
+      document.getElementById("staffHandoverAverage").textContent=hours(handover.average_hours_to_handover);
+      document.getElementById("staffHandoverMedian").textContent=hours(handover.median_hours_to_handover);
+      document.getElementById("staffHandoverWithin24").textContent=handover.within_24_hours??0;
+      document.getElementById("staffHandoverRate").textContent=handover.within_24_hours_rate_percent===null||handover.within_24_hours_rate_percent===undefined?"—":handover.within_24_hours_rate_percent+"%";
+      document.getElementById("staffHandoverCoverage").textContent=(handover.completed_with_timing??0)+" handovers timed · "+(handover.completed_without_acceptance_event??0)+" missing valid acceptance";
+      document.getElementById("staffHandoverTrend").innerHTML=(handover.trend_last_7_days||[]).map(day=>'<span class="badge rounded-pill text-bg-light border px-3 py-2">'+safe(day.date)+' · '+Number(day.handed_over)+'</span>').join("")||"No handover data yet.";
+      const reviews=data.exception_review||{};
+      document.getElementById("staffExceptionOpen").textContent=reviews.open_count??0;
+      document.getElementById("staffExceptionEscalated").textContent=reviews.escalated_count??0;
+      document.getElementById("staffExceptionOverdue").textContent=reviews.overdue_count??0;
+      document.getElementById("staffExceptionResolvedToday").textContent=reviews.resolved_today??0;
+      box.innerHTML=Object.entries(counts).map(([key,value])=>'<span class="badge rounded-pill text-bg-light border px-3 py-2">'+safe(labels[key]||key.replaceAll("_"," "))+' · '+Number(value)+'</span>').join("");
+    }catch(error){box.textContent="Summary unavailable: "+error.message;}
+  }
+  const dispatchUrl="/api/shipping/shipments/dispatch-board/";
+  const dispatchBox=document.getElementById("staffDispatchBoard");
+  const dispatchMessage=document.getElementById("staffDispatchMessage");
+  let dispatchResources={partners:[],drivers:[],vehicles:[]};
+  function resourceOptions(items,label,idKey="id",partnerKey=null){
+    return '<option value="">Select '+label+'</option>'+items.map(item=>'<option value="'+Number(item[idKey])+'" '+(partnerKey?'data-partner="'+Number(item[partnerKey])+'"':'')+'>'+safe(item.name||item.full_name||item.registration_number)+(item.active_assignment?" · BUSY":" · Available")+'</option>').join("");
+  }
+  function filterDispatchResources(form){
+    const partner=form.elements.partner_id.value;
+    ["driver_id","vehicle_id"].forEach(name=>{
+      const select=form.elements[name];
+      Array.from(select.options).forEach(option=>{if(option.value)option.hidden=option.dataset.partner!==partner;});
+      if(select.selectedOptions[0]?.hidden)select.value="";
+    });
+  }
+  async function loadDispatch(){
+    dispatchMessage.textContent="Loading dispatch board…";
+    try{
+      const data=await api(dispatchUrl);
+      dispatchResources={partners:data.partners||[],drivers:data.drivers||[],vehicles:data.vehicles||[]};
+      dispatchMessage.textContent=(data.count||0)+" shipment(s) · "+dispatchResources.drivers.filter(driver=>!driver.active_assignment).length+" available driver(s) · "+dispatchResources.vehicles.filter(vehicle=>!vehicle.active_assignment).length+" available vehicle(s). "+(data.planning_note||"");
+      dispatchBox.innerHTML=(data.results||[]).length?(data.results||[]).map(item=>{
+        const current=item.assignment?'<div class="small text-success mb-2">Assigned: '+safe(item.assignment.partner)+' · '+safe(item.assignment.driver)+' · '+safe(item.assignment.vehicle)+'</div>':'<div class="small text-warning mb-2">Awaiting dispatch assignment</div>';
+        return '<article class="staff-shipment"><div class="d-flex flex-wrap justify-content-between gap-2"><div class="fw-bold">'+safe(item.tracking_number)+'</div><span class="staff-status">'+safe(item.status.replaceAll("_"," "))+'</span></div><div class="small mb-2"><strong>Priority: '+safe(item.priority)+'</strong> · Waiting '+Number(item.waiting_hours).toFixed(1)+' h · Estimate: '+safe(item.estimated_delivery||"Not set")+'</div>'+current+
+        '<form class="dispatch-assignment-form mt-3" data-shipment="'+Number(item.shipment_id)+'"><div class="row g-2">'+
+        '<div class="col-12 col-md-4"><label class="form-label small" >Delivery partner</label><select class="form-select form-select-sm" name="partner_id" required>'+resourceOptions(dispatchResources.partners,"partner")+'</select></div>'+
+        '<div class="col-12 col-md-4"><label class="form-label small">Driver</label><select class="form-select form-select-sm" name="driver_id" required>'+resourceOptions(dispatchResources.drivers.filter(driver=>!driver.active_assignment||driver.active_shipment_id===item.shipment_id),"driver","id","partner_id")+'</select></div>'+
+        '<div class="col-12 col-md-4"><label class="form-label small">Vehicle</label><select class="form-select form-select-sm" name="vehicle_id" required>'+resourceOptions(dispatchResources.vehicles.filter(vehicle=>!vehicle.active_assignment||vehicle.active_shipment_id===item.shipment_id),"vehicle","id","partner_id")+'</select></div>'+
+        '<div class="col-12"><input class="form-control form-control-sm" name="note" maxlength="500" placeholder="Dispatch note (optional)"></div></div><button class="btn btn-primary btn-sm mt-2" type="submit">'+(item.assigned?"Reassign shipment":"Assign shipment")+'</button></form></article>';
+      }).join(""):'<div class="alert alert-success mb-0">No processing or picked-up shipments are waiting for dispatch.</div>';
+    }catch(error){dispatchMessage.textContent="Dispatch board unavailable: "+error.message;dispatchBox.innerHTML="";}
+  }
+  dispatchBox.addEventListener("change",event=>{
+    const form=event.target.closest(".dispatch-assignment-form");if(form&&event.target.name==="partner_id")filterDispatchResources(form);
+  });
+  dispatchBox.addEventListener("submit",async event=>{
+    const form=event.target.closest(".dispatch-assignment-form");if(!form)return;
+    event.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Assigning…";
+    try{
+      await api("/api/shipping/shipments/"+Number(form.dataset.shipment)+"/assign/",{method:"POST",body:JSON.stringify({partner_id:Number(form.elements.partner_id.value),driver_id:Number(form.elements.driver_id.value),vehicle_id:Number(form.elements.vehicle_id.value),note:form.elements.note.value})});
+      await loadDispatch();loadSummary();
+    }catch(error){dispatchMessage.textContent=error.message;button.disabled=false;button.textContent="Retry assignment";}
+  });
+  document.getElementById("refreshDispatchBoard").addEventListener("click",loadDispatch);
+    const exceptionUrl="/api/shipping/shipments/exceptions/";
+  const exceptionBox=document.getElementById("staffExceptionQueue");
+  const exceptionMessage=document.getElementById("staffExceptionQueueMessage");
+  async function loadExceptions(){
+    exceptionMessage.textContent="Loading exception queue…";
+    try{
+      const data=await api(exceptionUrl),items=data.results||[];
+      exceptionMessage.textContent=items.length+" open or escalated item(s) · "+(data.overdue_count||0)+" overdue (4-hour review SLA).";
+      exceptionBox.innerHTML=items.length?items.map(item=>{
+        const statusLabel=item.overdue?"Overdue · "+(item.review_status==="escalated"?"Escalated":"Open"):(item.review_status==="escalated"?"Escalated":"Open");
+        return '<article class="staff-shipment"><div class="d-flex flex-wrap justify-content-between gap-2"><div><div class="fw-bold">'+safe(item.event_type.replaceAll("_"," "))+' · '+safe(item.tracking_number)+'</div><div class="small text-secondary">Shipment #'+Number(item.shipment_id)+' · '+safe(item.shipment_status.replaceAll("_"," "))+' · '+safe(new Date(item.occurred_at).toLocaleString())+'</div><div class="mt-2">'+safe(item.title)+'</div></div><span class="badge '+(item.overdue?"text-bg-danger":(item.review_status==="escalated"?"text-bg-warning":"text-bg-secondary"))+'">'+statusLabel+'</span></div>'+
+        '<div class="small text-secondary mt-2">Owner: '+safe(item.assigned_to||"Unassigned")+' · Review due: '+safe(new Date(item.due_at).toLocaleString())+'</div>'+(item.review_note?'<div class="small text-secondary mt-2">Latest review: '+safe(item.review_note)+' · '+safe(item.reviewed_by||"Staff")+'</div>':'')+
+        '<form class="exception-review-form mt-3" data-shipment="'+Number(item.shipment_id)+'" data-event="'+Number(item.event_id)+'"><label class="form-label small fw-semibold" for="exception-note-'+Number(item.event_id)+'">Staff review note</label><textarea class="form-control form-control-sm mb-2" id="exception-note-'+Number(item.event_id)+'" name="note" rows="2" minlength="5" maxlength="2000" required placeholder="Record what was checked and the next action."></textarea><div class="d-flex flex-wrap gap-2"><select class="form-select form-select-sm" name="decision" style="max-width:170px"><option value="escalated">Escalate</option><option value="resolved">Resolve</option></select><button class="btn btn-primary btn-sm" type="submit">Save review</button></div></form></article>';
+      }).join(""):'<div class="alert alert-success mb-0">No open delivery exceptions. The queue is clear.</div>';
+    }catch(error){exceptionMessage.textContent="Exception queue unavailable: "+error.message;exceptionBox.innerHTML="";}
+  }
+  exceptionBox.addEventListener("submit",async event=>{
+    const form=event.target.closest(".exception-review-form");if(!form)return;
+    event.preventDefault();const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Saving…";
+    try{
+      await api("/api/shipping/shipments/"+Number(form.dataset.shipment)+"/resolve-exception/",{method:"POST",body:JSON.stringify({event_id:Number(form.dataset.event),decision:form.elements.decision.value,note:form.elements.note.value})});
+      await loadExceptions();loadSummary();
+    }catch(error){exceptionMessage.textContent=error.message;button.disabled=false;button.textContent="Retry review";}
+  });
+  document.getElementById("refreshExceptionQueue").addEventListener("click",loadExceptions);
+  async function load(){
+    message.hidden=false;message.className="alert alert-info";message.textContent="Loading shipment operations…";
+    try{const result=await Promise.all([api(shipmentsUrl),api(tasksUrl)]);const a=result[0],b=result[1];shipments=Array.isArray(a)?a:(a.results||[]);tasks=Array.isArray(b)?b:(b.results||[]);render();loadSummary();loadExceptions();loadDispatch();}
+    catch(error){message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;list.innerHTML="";empty.hidden=true;}
+  }
+  list.addEventListener("click",async event=>{
+    const button=event.target.closest("button[data-shipment]");if(!button)return;
+    const shipmentId=button.dataset.shipment,target=button.dataset.next;
+    button.disabled=true;button.textContent="Updating…";
+    try{await api(shipmentsUrl+shipmentId+"/transition/",{method:"POST",body:JSON.stringify({status:target,note:"Updated by authorised ETG staff through the fulfilment control centre."})});await load();}
+    catch(error){button.disabled=false;button.textContent="Retry transition";message.hidden=false;message.className="alert alert-warning";message.textContent=error.message;}
+  });
+  document.getElementById("refreshStaffFulfilment").addEventListener("click",load);load();
+});
+</script>
+{% endblock %}

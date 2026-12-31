@@ -1,0 +1,16 @@
+{% extends "storefront/base.html" %}
+{% block title %}ETG Supplier and Buyer Reviews{% endblock %}
+{% block content %}
+<div class="container py-4"><p class="text-primary fw-bold mb-1">BUSINESS OS</p><h1 class="h3">Supplier & buyer verification queue</h1>
+<p class="text-muted">Staff review records and control public visibility. “Verified” means reviewed within ETG's internal workflow only; it is not government accreditation or a guarantee of commercial performance.</p>
+<div class="row g-3">{% for profile in profiles %}<div class="col-12"><article class="card border-0 shadow-sm"><div class="card-body">
+<h2 class="h5">{{ profile.organisation_name }}</h2><p class="small text-muted">{{ profile.contact_name }} · {{ profile.contact_email }} · {{ profile.country }} · {{ profile.get_party_type_display }} · {{ profile.sector }}</p>
+{% if profile.website_url %}<p><a href="{{ profile.website_url }}" target="_blank" rel="noopener noreferrer">{{ profile.website_url }}</a></p>{% endif %}<p>{{ profile.public_description }}</p>
+<form method="post" action="{% url 'integrations:update_trade_party' profile.pk %}" class="row g-2">{% csrf_token %}
+<div class="col-12 col-md-4"><label class="form-label" for="status-{{ profile.pk }}">Review status</label><select class="form-select" id="status-{{ profile.pk }}" name="verification_status">{% for value,label in status_choices %}<option value="{{ value }}" {% if profile.verification_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+<div class="col-12 col-md-4 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_public" id="public-{{ profile.pk }}" {% if profile.is_public %}checked{% endif %}><label class="form-check-label" for="public-{{ profile.pk }}">Publish in public directory (only when verified)</label></div></div>
+<div class="col-12"><label class="form-label" for="note-{{ profile.pk }}">Private review note</label><textarea class="form-control" id="note-{{ profile.pk }}" name="private_review_note" rows="2" maxlength="2000">{{ profile.private_review_note }}</textarea></div>
+<div class="col-12"><button class="btn btn-primary btn-sm" type="submit">Save review</button></div></form>
+{% if profile.reviewed_by %}<p class="small text-muted mt-2 mb-0">Reviewed by {{ profile.reviewed_by }} · {{ profile.reviewed_at|date:"d M Y H:i" }}</p>{% endif %}
+</div></article></div>{% empty %}<div class="col-12"><div class="alert alert-light">No supplier or buyer applications yet.</div></div>{% endfor %}</div></div>
+{% endblock %}

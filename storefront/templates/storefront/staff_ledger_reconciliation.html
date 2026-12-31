@@ -1,0 +1,42 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2563eb"><title>ETG Ledger Reconciliation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#172033;background:#f5f7fc}*{box-sizing:border-box}body{margin:0;font-size:14px}header{background:#fff;border-bottom:1px solid #e7ebf3;padding:16px 5%;display:flex;justify-content:space-between;gap:12px;align-items:center}.brand{font-weight:800}a{color:#2563eb;text-decoration:none}main{max-width:1200px;margin:auto;padding:28px 18px 56px}.eyebrow{color:#64748b;font-size:11px;letter-spacing:1.4px;text-transform:uppercase}.hero{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.hero h1{margin:7px 0;font-size:clamp(24px,4vw,34px)}button{border:0;border-radius:9px;background:#2563eb;color:white;padding:11px 16px;font-weight:700;cursor:pointer}.note,.panel{background:#fff;border:1px solid #e6eaf2;border-radius:14px;padding:18px;margin-top:18px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:18px}.metric{background:#fff;border:1px solid #e6eaf2;border-radius:12px;padding:16px}.metric strong{display:block;font-size:25px;margin-top:8px}.muted{color:#64748b}.status{font-weight:700}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:680px}th,td{text-align:left;padding:11px;border-bottom:1px solid #edf0f5;vertical-align:top}th{color:#64748b;font-size:11px;text-transform:uppercase}.error{color:#b42318}.ok{color:#067647}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px ui-monospace,monospace}.footer{margin-top:20px;color:#64748b;font-size:12px}
+</style></head>
+<body><header><div class="brand">ETG · FINANCE CONTROL</div><a href="/business-os/">← Business OS</a></header>
+<main>
+<div class="hero"><div><div class="eyebrow">Finance assurance · staff workspace</div><h1>Ledger Reconciliation &amp; Audit Centre</h1><div class="muted">Read-only checks between marketplace events and posted accounting journals.</div></div><button id="refresh">Refresh audit</button></div>
+<div class="note"><strong>Important:</strong> This is an internal consistency report, not a bank reconciliation or statutory audit. It never creates or repairs journal entries. Review source evidence before taking corrective action.</div>
+<div class="grid"><div class="metric"><span class="muted">Source records checked</span><strong id="checked">—</strong></div><div class="metric"><span class="muted">Discrepancies</span><strong id="issues">—</strong></div><div class="metric"><span class="muted">Missing / invalid journals</span><strong id="missing">—</strong></div><div class="metric"><span class="muted">Orphan posted journals</span><strong id="orphans">—</strong></div></div>
+<section class="panel"><h2>Totals by currency and source</h2><div class="table-wrap"><table><thead><tr><th>Currency</th><th>Source</th><th>Records</th><th>Source amount</th><th>Clean posted amount</th></tr></thead><tbody id="totals"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody></table></div></section>
+<section class="panel"><h2>Discrepancies</h2><div class="table-wrap"><table><thead><tr><th>Type</th><th>Source ID</th><th>Reference</th><th>Currency</th><th>Amount</th><th>Journal</th><th>Issues</th></tr></thead><tbody id="discrepancies"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody></table></div></section>
+<section class="panel"><h2>Orphan posted journals</h2><div id="orphan-list" class="muted">Loading…</div></section>
+<div class="footer" id="updated">Audit has not yet been loaded.</div>
+</main>
+<script>
+const endpoint="/api/admin/group-finance/ledger/reconciliation/";
+const money=v=>Number(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+async function loadAudit(){
+ const refresh=document.getElementById("refresh");refresh.disabled=true;refresh.textContent="Checking…";
+ try{
+  const response=await fetch(endpoint,{credentials:"same-origin",headers:{"Accept":"application/json"}});
+  if(!response.ok)throw new Error(response.status===403?"Staff access required.":("Audit request failed ("+response.status+")."));
+  const data=await response.json(),s=data.summary;
+  document.getElementById("checked").textContent=s.source_records_checked;
+  document.getElementById("issues").textContent=s.discrepancy_count;
+  document.getElementById("missing").textContent=s.missing_or_invalid_source_journals;
+  document.getElementById("orphans").textContent=s.orphan_posted_journals;
+  document.getElementById("totals").innerHTML=data.totals_by_currency_and_source.length?data.totals_by_currency_and_source.map(x=>"<tr><td>"+x.currency+"</td><td>"+x.source_type+"</td><td>"+x.records+"</td><td>"+money(x.source_amount)+"</td><td>"+money(x.amount_in_clean_posted_journals)+"</td></tr>").join(""):'<tr><td colspan="5" class="muted">No marketplace financial source records found.</td></tr>';
+  document.getElementById("discrepancies").innerHTML=data.discrepancies.length?data.discrepancies.map(x=>"<tr><td>"+x.source_type+"</td><td>"+x.source_id+"</td><td>"+x.source_reference+"</td><td>"+x.currency+"</td><td>"+money(x.source_amount)+"</td><td>"+x.journal_status+"</td><td class="error">"+x.issues.join(", ")+"</td></tr>").join(""):'<tr><td colspan="7" class="ok">No source-to-journal discrepancies found.</td></tr>';
+  document.getElementById("orphan-list").innerHTML=data.orphan_journals.length?data.orphan_journals.map(x=>"<p class="error">"+x.reference+" · "+x.currency+" · "+x.issue+"</p>").join(""):"No orphan posted automatic journals found.";
+  document.getElementById("updated").textContent="Updated "+new Date().toLocaleString()+" · Read-only report.";
+ }catch(error){document.getElementById("updated").textContent=error.message;document.getElementById("updated").className="footer error";}
+ finally{refresh.disabled=false;refresh.textContent="Refresh audit";}
+}
+document.getElementById("refresh").addEventListener("click",loadAudit);loadAudit();
+</script></body></html>
