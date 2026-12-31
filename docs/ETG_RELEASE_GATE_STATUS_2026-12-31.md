@@ -88,3 +88,5 @@ The release-review branch received an additional account-verification pass after
 - Durable private object storage and malware scanning must be configured before media upload is enabled.
 - Payment provider credentials, signed callbacks, reconciliation and owner approval remain prerequisites to live money movement.
 - No production migration, deployment, live payment activation or customer-data mutation is authorized by this review branch.
+
+- A follow-up inspection found that several DRF throttle classes declared a `rate` attribute but did not override DRF's `get_rate()`; those limits could therefore be inactive unless separately mapped in settings. The throttle classes now explicitly return their declared rates, and login, OTP request/confirmation, QR rotation/revocation, and QR verification endpoints have scoped limits. Regression tests cover login and OTP request enforcement.
