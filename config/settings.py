@@ -258,6 +258,25 @@ ETG_COD_APPROVED_DESTINATION_CODES = tuple(
 # DJANGO REST FRAMEWORK
 # ============================================================
 
+# Shared cache for cross-worker login, registration, OTP and QR throttling.
+# Keep local-memory cache for development; production can require Redis/Valkey.
+REDIS_URL = os.getenv("REDIS_URL", "").strip()
+ETG_REQUIRE_SHARED_CACHE = os.getenv(
+    "ETG_REQUIRE_SHARED_CACHE", "false"
+).strip().lower() in {"1", "true", "yes"}
+if ETG_REQUIRE_SHARED_CACHE and not REDIS_URL:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured(
+        "ETG_REQUIRE_SHARED_CACHE is enabled but REDIS_URL is not configured."
+    )
+from config.cache import build_cache_settings
+try:
+    CACHES = build_cache_settings(REDIS_URL)
+except ValueError as exc:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured(str(exc)) from exc
+
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
