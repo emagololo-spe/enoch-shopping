@@ -156,3 +156,34 @@ For each development pass record commit SHA, files changed, tests run and result
 - Keep live payments and payouts disabled until the owner completes the provider work and explicitly approves activation.
 
 **Release decision:** A New Year pilot may proceed only for the workflows that pass their evidence-based gates. If a critical gate fails, delay that workflow rather than expose customers to data loss, unauthorized access or incorrect financial records.
+
+## 6. Pillow CVE-2026-137940 — compensating controls and release gate
+
+**Assessment date:** 31 December 2026  
+**Affected dependency:** Pillow 13.0.0 (declared by `Pillow>=13,<14`)  
+**Advisory:** GHSA-rr9w-vmjp-9cg9 / CVE-2026-137940  
+**Status:** Open dependency-audit finding; do not mark the security audit as passing.
+
+The advisory describes a denial-of-service condition in Pillow's `ImageMath` integer division/modulo operators for a specific signed 32-bit overflow case. The GitHub-reviewed advisory currently lists no patched PyPI release. Do not suppress the advisory, invent a fixed version, or pin an unverified package build.
+
+### Application exposure review
+
+The reviewed ETG upload paths do not accept TIFF as an approved image format:
+- Advertising image validation accepts JPEG, PNG and WebP extensions, checks the decoded format against the extension, enforces size/pixel limits and calls `Image.verify()`.
+- General-media quarantine accepts JPEG, PNG and WebP image signatures; seller evidence accepts those image types plus PDF.
+- Trade evidence accepts PDF, JPEG, PNG and WebP signatures.
+- Public product-image delivery is restricted to JPEG, PNG and WebP.
+- The reviewed application paths use Pillow image opening/verification, not Pillow `ImageMath` arithmetic.
+
+These controls reduce the known attack path but do not remove the vulnerable dependency or prove that every future call site is safe.
+
+### Required temporary controls
+
+1. Keep the accepted upload allow-lists restricted to JPEG, PNG and WebP; reject TIFF and unknown formats before storage.
+2. Do not introduce `PIL.ImageMath` evaluation on user-controlled images. Require security review and dedicated adversarial tests before any future use.
+3. Keep uploads quarantined and private until scanning and moderation gates complete; do not expose unscanned originals.
+4. Preserve strict upload byte and pixel limits and fail closed on decode/verification errors.
+5. Re-run the dependency audit on every release candidate and monitor the upstream Pillow advisory for an official fixed release.
+6. When an official fixed release is published, update the supported Pillow range, run the full test suite and dependency audit, and record the resolved version here.
+
+**Release decision:** The Django test suite may pass while the dependency vulnerability audit remains failed. This finding remains a release gate until an official fix is available and verified, or an explicitly approved risk exception is documented by the responsible security owner. A passing CodeQL run does not resolve this dependency advisory.
