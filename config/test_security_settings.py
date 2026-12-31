@@ -52,6 +52,9 @@ class SharedCacheProductionRequirementTests(SimpleTestCase):
         self.assertFalse(_etg_shared_cache_required(True, "false"))
         self.assertTrue(_etg_shared_cache_required(True, "true"))
 
+    def test_static_only_image_build_does_not_require_runtime_redis(self):
+        self.assertFalse(_etg_shared_cache_required(False, "", static_build=True))
+
 
 class ProductionDatabaseRequirementTests(SimpleTestCase):
     def test_production_requires_explicit_database_url(self):
