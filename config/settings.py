@@ -1,7 +1,6 @@
 
 from pathlib import Path
 import os
-import logging
 
 import dj_database_url
 
