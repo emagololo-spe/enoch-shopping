@@ -46,17 +46,24 @@ def issue_staff_invitation(*, owner, email, division, role, lifetime_hours=DEFAU
     """Create an invitation and return its raw token exactly once to the caller."""
     if not _can_manage_invitations(owner):
         raise PermissionError("Only the ETG group owner or an authorized HR administrator can issue staff invitations.")
-    normalized_email = (email or "").strip().casefold()
+    if not isinstance(email, str):
+        raise ValidationError({"email": "Enter a valid email address."})
+    normalized_email = email.strip().casefold()
     if not normalized_email:
         raise ValidationError({"email": "Enter an email address."})
     validate_email(normalized_email)
-    if division not in DIVISION_SLUGS or role not in DIVISION_ROLES:
+    if (
+        not isinstance(division, str)
+        or not isinstance(role, str)
+        or division not in DIVISION_SLUGS
+        or role not in DIVISION_ROLES
+    ):
         raise ValidationError("Choose a valid ETG division and role.")
     # HR may recruit only ordinary staff/viewers. Division supervisors and
     # owners are appointed directly by the Group Owner, never by HR invitations.
     if _is_hr_admin(owner) and not _is_group_owner(owner) and role not in {"staff", "viewer"}:
         raise PermissionError("HR invitations are limited to staff and viewer access. The Group Owner appoints supervisors and division owners.")
-    if not isinstance(lifetime_hours, int) or not 1 <= lifetime_hours <= 168:
+    if isinstance(lifetime_hours, bool) or not isinstance(lifetime_hours, int) or not 1 <= lifetime_hours <= 168:
         raise ValidationError("Invitation lifetime must be between 1 and 168 hours.")
 
     raw_token = secrets.token_urlsafe(32)
