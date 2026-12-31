@@ -88,6 +88,7 @@ class ETGHealthCentreTests(TestCase):
         response = self.client.get("/health/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok", "service": "etg-platform"})
+        self.assertIn("no-store", response["Cache-Control"])
 
     def test_health_centre_summarises_worker_heartbeats_without_exposing_instance_ids(self):
         from datetime import timedelta
