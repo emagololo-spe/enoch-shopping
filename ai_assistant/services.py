@@ -3,7 +3,7 @@ import os
 import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from django.conf import settings
 
@@ -14,11 +14,22 @@ class AIProviderUnavailable(Exception):
     """Raised when ETG has no safe, verified provider configuration."""
 
 
+class _RejectProviderRedirects(HTTPRedirectHandler):
+    """Do not forward provider credentials to a redirected host."""
+
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
+
 def provider_readiness(config=None):
     config = config or AIProviderConfig.objects.order_by("-updated_at").first()
     if not config or not config.model_name or not config.api_base_url:
         return False, "Provider metadata is incomplete."
-    parsed = urlsplit(config.api_base_url)
+    try:
+        parsed = urlsplit(config.api_base_url)
+        port = parsed.port
+    except ValueError:
+        return False, "Provider endpoint URL is invalid."
     allowed_hosts = {
         host.strip().lower()
         for host in getattr(settings, "ETG_AI_ALLOWED_HOSTS", [])
@@ -26,7 +37,7 @@ def provider_readiness(config=None):
     }
     if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
         return False, "Provider endpoint must be a valid HTTPS URL."
-    if parsed.port not in (None, 443) or parsed.hostname.lower() not in allowed_hosts:
+    if port not in (None, 443) or parsed.hostname.lower() not in allowed_hosts:
         return False, "Provider host is not in the ETG AI HTTPS allowlist."
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{2,119}", config.credential_reference or ""):
         return False, "A valid environment-variable name is required for provider credentials."
@@ -151,7 +162,10 @@ def generate_reply(conversation):
         "Accept": "application/json",
     }, method="POST")
     try:
-        with urlopen(request, timeout=20) as response:
+        # urllib follows redirects by default. Reject them so the bearer token
+        # can never be forwarded to a different host after allowlist validation.
+        opener = build_opener(_RejectProviderRedirects)
+        with opener.open(request, timeout=20) as response:
             if response.status != 200:
                 raise AIProviderUnavailable("The AI provider returned an unsuccessful response.")
             result = json.loads(response.read(512 * 1024).decode("utf-8"))
