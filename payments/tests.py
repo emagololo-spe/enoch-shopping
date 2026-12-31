@@ -384,7 +384,7 @@ class PaymentSecurityTests(APITestCase):
         provider.configured.return_value = True
         provider.supports_currency.return_value = False
         get_provider.return_value = provider
-        self.client.force_authenticate(self.owner)
+        self.client.force_authenticate(self.user)
 
         response = self.client.post(
             "/api/payments/initialize/",
