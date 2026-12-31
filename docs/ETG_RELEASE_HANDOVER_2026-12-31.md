@@ -159,3 +159,12 @@ The Blueprint now explicitly requires a private `REDIS_URL` (Render prompts for 
 Commit: `81d1bd07e9271dca7c87d340c0f52edf4115153f`.
 
 This is repository configuration only. It does not update or deploy the existing Render service.
+
+
+### Production database engine enforcement
+
+The production database guard now validates the URL scheme and rejects SQLite URLs even when a non-empty `DATABASE_URL` is supplied. Production accepts PostgreSQL URL schemes only; local `DEBUG=True` development keeps its SQLite fallback. Tests cover missing URL, SQLite rejection and PostgreSQL acceptance.
+
+Commits:
+- Database engine enforcement: `9084f58b9a9289ee8e5e220909cea0b7eb8ae718`
+- Regression tests: `1d18260f59455e407f01ae747a2a2b77370fba83`
