@@ -3,47 +3,54 @@
 Parent company: ELEVATE TECHNOLOGIES GROUP (ETG)  
 Product: Enock Shopping (separate marketplace experience)  
 Release review branch: `etg-release-review-2026-12-31`  
-Latest dependency remediation commit: `2d04af22ac635d3519550ebdc17770c09520113c`  
 Draft review: https://github.com/emagololo-spe/enoch-shopping/pull/2
+
+## Work completed in this continuation
+
+The existing ETG/Enock Shopping repository was extended in place; no replacement project or fresh database was created.
+
+- Added the native JPEG and zlib development packages to the GitHub Actions runner before installing the temporarily pinned Pillow upstream security-fix commit.
+- Added root `apt.txt` entries for `libjpeg-dev` and `zlib1g-dev` so Render's native Python build environment can compile the same Pillow source pin.
+- Updated the Docker build to install the same native libraries before pip dependencies.
+- Aligned `pyproject.toml` with `requirements.txt` so the project metadata no longer describes a different Pillow version range or omits Redis.
+- Expanded Django CI pull-request triggers to include the ETG release-review branch.
+
+Commits from this continuation:
+- CI native libraries: `fe7f50e8f1109fce5c1f1c14b24abd609eab0563`
+- Docker native libraries: `f1c7fb229c356f147e7edfbeba7aad6d9b7d4d8b`
+- Package metadata alignment: `18ac5e1c6ef79c4349115919835336e120c9d7a8`
+- Render native packages: `502ac528b38de346b62ebf73e438ccb2b99fca72`
+
+These are source changes only. They do not alter the live Render service, production database, payment provider configuration, or customer records.
 
 ## Verified application validation
 
-The latest confirmed Django CI run on the release-review branch was run `52923794451`:
+The latest confirmed full Django CI run before the Pillow source pin was run `52923794451`:
 - Django system check: passed.
 - Dependency consistency check: passed.
 - Migration-file check: passed.
 - Production static asset collection: passed.
-- Automated Django tests: passed (the workflow job concluded successfully).
+- Automated Django tests: passed.
 
-This successful run predates the Pillow dependency remediation commit `2d04af22ac635d3519550ebdc17770c09520113c`. A fresh exact-head run is required before accepting the dependency change.
+A later exact-head run `52925448903` failed during Pillow source installation because JPEG development headers were missing. This continuation adds the missing libraries, but the new exact-head workflow has not yet been confirmed green. Do not infer a successful test run from the source changes alone.
 
 ## Security status and release blockers
 
-1. **Pillow / CVE-2026-137940:** The official GitHub Advisory Database lists Pillow versions through 13.0.0 as affected and has not yet listed a patched PyPI release. The Pillow maintainers have published upstream fix commit `f1d7ae17507a9131ee5f7599dd045a6ef4d40e08`, including regression tests for the signed 32-bit minimum divided/modulo by -1. ETG's `requirements.txt` now pins to that exact official upstream commit rather than suppressing the audit or downgrading blindly. This is a temporary source pin, not a stable PyPI release. CI must confirm installation, pip-audit behavior, Django checks and tests on the exact new head; replace the pin with the first patched stable PyPI release when published.
-2. **CodeQL:** CodeQL analysis jobs have completed and uploaded results, but previous scan results reported 34 new alerts in changed code (1 critical, 1 high, 32 medium). Individual findings have not yet been fully triaged and remediated. A successful analysis job is not a clean security result.
-3. **Render target:** The existing service `enoch-shopping` (`srv-db5qnl4s728c738njh70`) is configured to deploy branch `main`, not this release branch. Its historical deploys exited non-zero. Historical logs are outside the current query window, so the exact startup exception could not be recovered.
-4. **Production environment:** Verify PostgreSQL, backup and restore, Redis/Valkey, allowed hosts/CSRF, secret values, email/SMS delivery, durable private object storage, malware scanning, monitoring and health checks.
+1. **Pillow / CVE-2026-137940:** ETG temporarily pins to the official upstream fix commit `f1d7ae17507a9131ee5f7599dd045a6ef4d40e08`, not a stable PyPI release. Keep this pin until upstream publishes a patched stable release; then replace it and rerun dependency audit and tests.
+2. **CodeQL:** The analysis workflow completed, but previous results reported 34 new alerts (1 critical, 1 high, 32 medium). Individual findings still require triage and remediation. A successful CodeQL workflow is not proof of zero alerts.
+3. **Render:** Existing service `enoch-shopping` (`srv-db5qnl4s728c738njh70`) is configured for branch `main`, not this release branch. Historical deploys exited non-zero; old logs are outside the available query window. No live service settings were changed.
+4. **Production environment:** Verify PostgreSQL, backup and restore, Redis/Valkey, allowed hosts/CSRF, secrets, email/SMS delivery, durable private object storage, malware scanning, monitoring and health checks.
 5. **Payments:** Keep live collection and disbursements disabled until merchant onboarding, provider credentials, signed callbacks, sandbox end-to-end tests, reconciliation and maker/checker approvals are complete.
 6. **Media:** Keep uploads disabled until private durable storage and malware scanning are provisioned and tested.
 7. **External operations:** Domain/DNS, broadcast/TV integrations, education partners, international logistics, AI provider credentials and other partner services must be connected and verified before they are described as live.
 
-## Implemented and covered by the current test suite
+## Existing application scope
 
-The current application snapshot contains ETG corporate workspace and marketplace modules for users, sellers, catalog, cart, orders, reviews, messaging, localization, payments, shipping, notifications, commissions, group finance, storefront, education, digital services, advertising, support, integrations and AI assistant.
+The repository contains corporate workspace and marketplace modules for users, sellers, catalog, cart, orders, reviews, messaging, localization, payments, shipping, notifications, commissions, group finance, storefront, education, digital services, advertising, support, integrations and AI assistant.
 
 Recent hardening includes account and invitation validation, OTP/QR protections, role-scoped access, pagination ordering, shared-cache configuration, route/distance validation, quarantined media workflows, payment callback safeguards and integration approval controls.
 
 A module existing in the repository or having passing unit tests is not proof that every end-to-end workflow is production complete.
-
-## Render diagnosis
-
-The inspected service currently points to `main` and uses:
-- Build: `pip install -r requirements.txt`
-- Start: `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`
-- No configured health-check path in live service metadata.
-- Free plan, one instance.
-
-The release Blueprint contains a `/health/` liveness endpoint and a separate staff-only operational health centre. The existing live service configuration has not been changed. The Render event history for October 2026 records build success and deploy failure with non-zero process exit. The available log API only permits the last 30 days, so the old failure output is unavailable. A controlled staging deploy on a review branch, with startup logs and a health endpoint, is required before production routing is changed.
 
 ## Data and deployment safety
 
@@ -51,10 +58,10 @@ The release Blueprint contains a `/health/` liveness endpoint and a separate sta
 - No production database migration or legacy SQLite mutation was performed.
 - No live payment collection or payout was activated.
 - No production branch or Render service configuration was changed.
-- The PR remains draft until the security and infrastructure blockers are cleared.
+- Keep PR #2 in draft until the security and infrastructure blockers are cleared.
 - Back up and verify restore of authoritative production data before any schema migration.
-- Require explicit owner approval for the live deployment, migrations, money movement, paid infrastructure, and external publication.
+- Require explicit owner approval for the live deployment, migrations, money movement, paid infrastructure and external publication.
 
 ## Release decision
 
-**NO-GO for production deployment.** Django CI is green on the pre-remediation head, but the new Pillow source pin requires fresh validation; CodeQL findings, Render startup, and production service prerequisites remain open. This is a factual release gate, not a statement that ETG's full global business vision is already implemented.
+**NO-GO for production deployment at this time.** The missing native build libraries have been added, but exact-head CI must be rerun and verified. CodeQL alerts, Render startup, production services and payment onboarding remain open. This is a factual release gate, not a statement that ETG's full global business vision is already implemented.
