@@ -10,7 +10,6 @@ from django.utils import timezone
 from .models import GeneralMediaAsset, GeneralMediaModerationEvent
 
 
-@transaction.atomic
 def _require_media_moderator(actor):
     from users.access_control import has_division_access
 
@@ -18,6 +17,7 @@ def _require_media_moderator(actor):
         raise PermissionDenied("ETG Media supervisor access is required for media moderation.")
 
 
+@transaction.atomic
 def moderate_general_media_asset(asset_id, *, actor, decision, note=""):
     _require_media_moderator(actor)
     if decision not in {"approve", "reject"}:
