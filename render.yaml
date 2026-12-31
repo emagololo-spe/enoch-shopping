@@ -24,6 +24,22 @@ services:
         value: "https://enock-shopping-center.onrender.com"
       - key: ETG_RUN_MIGRATIONS
         value: "false"
+      - key: ETG_REQUIRE_SHARED_CACHE
+        value: "true"
+      # Supply a private Redis/Valkey URL in Render before first deployment.
+      # This is intentionally not generated or committed as a plaintext secret.
+      - key: REDIS_URL
+        sync: false
+      - key: ETG_LIVE_MONEY_ENABLED
+        value: "false"
+      - key: ETG_MEDIA_STORAGE_ENABLED
+        value: "false"
+      - key: ETG_MEDIA_SCAN_ENABLED
+        value: "false"
+      - key: ETG_TRADE_STORAGE_ENABLED
+        value: "false"
+      - key: ETG_TRADE_SCAN_ENABLED
+        value: "false"
 
 databases:
   - name: enock-db
