@@ -6,6 +6,8 @@ from users.models import User
 
 class PublicCustomerRegistrationTests(TestCase):
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
         self.client = APIClient()
         self.url = "/api/users/register/"
 
