@@ -16,6 +16,8 @@ jobs:
       DEBUG: "True"
       SECRET_KEY: "ci-only-not-for-production"
       ALLOWED_HOSTS: "localhost,127.0.0.1"
+      # Never let CI inspect or modify a tracked legacy db.sqlite3 file.
+      DATABASE_URL: "sqlite:///:memory:"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
