@@ -3,6 +3,12 @@ FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
+# Pillow is temporarily pinned to an upstream security-fix commit. Build its
+# wheel with the required JPEG and zlib development headers.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends libjpeg-dev zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
