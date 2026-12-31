@@ -181,3 +181,54 @@ Commits:
 - Security/CodeQL sparse checkout and SARIF artifact: `342f192021bd982d7c802faba8045a8cc693d0c0`
 
 The latest exact-head CI and CodeQL runs must complete before these workflow changes are reported as verified.
+
+
+## Final verification update — 31 December 2026
+
+Verified code revision: `5850a35ba09d33cb2b8bef60848d864ab82eca78`.
+
+### Automated verification
+
+- Django CI: **PASS** — 1,480 tests passed in 360.686 seconds.
+- Django system check: **PASS**.
+- Installed dependency consistency: **PASS**.
+- Migration-file check: **PASS**.
+- Production static asset collection: **PASS**.
+- ETG Security Checks: **PASS**.
+- CodeQL v4: **PASS** — the archived Python SARIF report contains zero findings.
+- Python dependency vulnerability audit: **PASS**.
+- CodeQL SARIF is archived as a seven-day workflow artifact for review.
+
+### Security and reliability work included
+
+- CSRF enforcement on public registration and login.
+- AI provider administration limited to the AI-automation owner role; provider credentials must reference dedicated `ETG_AI_PROVIDER_*` environment variables.
+- AI request URLs are rebuilt from server-owned allowlisted hosts and a fixed API path; redirects are disabled.
+- AI agent gateway remains read-only and is rate-limited.
+- User-controlled byte-range parsing is length-bounded and no longer relies on the vulnerable regular expression.
+- Raw exception details are no longer returned from the CodeQL-identified API error paths.
+- Staff actions are division-scoped across AI automation, advertising, finance, media moderation, Global Trade, Customer Care and QR verification.
+- Trade evidence upload/retrieval and media operations require the correct supervisor scope; verified-seller requirements are covered by tests.
+- Production refuses to start without a valid PostgreSQL URL and shared Redis/Valkey cache. SQLite and local cache remain for development; static-only image builds have a narrowly scoped exception.
+- Render build script is executable (`100755`); Blueprint requires a private Redis URL and keeps live payments and private media/trade integrations disabled by default.
+- CI excludes only the tracked root `venv/` from workflow checkouts; the local virtual environment itself was not deleted. CI uses supported Node 24 action releases and deduplicated pull-request checks.
+
+### Data protection verification
+
+- The PR has 622 changed files, with zero removed or renamed files.
+- `db.sqlite3` and `django.log` have the same Git blob hashes on `main` and the release-review branch.
+- No production database migration, data deletion, payment movement, or production deployment was performed.
+
+### Outstanding before production release
+
+1. Provision durable managed PostgreSQL with backups and a tested restore; the connected Render workspace had no PostgreSQL instance when checked.
+2. Provision private Redis/Valkey and set the required `REDIS_URL` in Render.
+3. Configure production `SECRET_KEY`, host/CSRF settings, email/SMS provider credentials and other secrets through Render's secret controls.
+4. Complete payment merchant onboarding and sandbox reconciliation; keep live money movement disabled until authorised and verified.
+5. Configure private media/trade object storage and malware scanning; these integrations remain disabled.
+6. Implement and test staff MFA/WebAuthn/passkey enforcement. Existing OTP/QR flows do not constitute a completed WebAuthn deployment.
+7. Deploy to a staging service, run smoke tests and restore tests, then obtain explicit production deployment approval.
+
+The existing Render service still targets `main`, is on the free plan and has not been modified. PR #2 remains a draft release-review PR; do not merge it or deploy production until the outstanding infrastructure and operational gates are completed.
+
+The CI and security results above apply to verified code revision `5850a35ba09d33cb2b8bef60848d864ab82eca78`; this handover update changes documentation only.
