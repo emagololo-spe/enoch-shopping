@@ -70,6 +70,7 @@ def csrf(request):
 
 @api_view(["POST"])
 @permission_classes([permissions.AllowAny])
+@throttle_classes([RegisterRateThrottle])
 def register(request):
     raw_email = request.data.get("email", "")
     password = request.data.get("password", "")
@@ -112,8 +113,11 @@ def register(request):
 @permission_classes([permissions.AllowAny])
 @throttle_classes([LoginRateThrottle])
 def login_view(request):
-    identifier = (request.data.get("identifier") or request.data.get("email") or "").strip()
+    raw_identifier = request.data.get("identifier") or request.data.get("email") or ""
     password = request.data.get("password") or ""
+    if not isinstance(raw_identifier, str) or not isinstance(password, str):
+        return Response({"detail": "Email/username and password must be text values."}, status=400)
+    identifier = raw_identifier.strip()
     user = User.objects.filter(email=identifier.lower()).first() if "@" in identifier else None
     username = user.username if user else identifier
     authenticated = authenticate(request, username=username, password=password)
