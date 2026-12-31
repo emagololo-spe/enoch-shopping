@@ -7,7 +7,6 @@ on:
     branches: ["solid-invention", "main"]
   pull_request:
     branches: ["main", "solid-invention"]
-  workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
