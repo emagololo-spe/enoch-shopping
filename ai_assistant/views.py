@@ -171,6 +171,12 @@ def _agent_gateway_response(request, *, action, outcome, status, payload, result
 @login_required
 def agent_capabilities_api(request):
     """Expose the currently enabled, read-only agent capability catalogue."""
+    throttle = AgentGatewayRateThrottle()
+    if not throttle.allow_request(request, None):
+        return _agent_gateway_response(
+            request, action="request.throttled", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
+            status=429, payload={"error": "AI agent request limit reached. Please try again later."},
+        )
     if request.method != "GET":
         return _agent_gateway_response(
             request, action="capabilities.discover", outcome=AgentGatewayAuditEvent.Outcome.REJECTED,
