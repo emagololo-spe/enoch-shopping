@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
-from rest_framework.pagination import UnorderedObjectListWarning
+from django.core.paginator import UnorderedObjectListWarning
 import warnings
 from django.urls import reverse
 from rest_framework.test import APITestCase
