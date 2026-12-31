@@ -11,8 +11,9 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 
 
+@never_cache
 def health(request):
-    """Minimal liveness endpoint; deliberately reveals no infrastructure detail."""
+    """Minimal, non-cacheable liveness endpoint; reveals no infrastructure detail."""
     return JsonResponse({"status": "ok", "service": "etg-platform"})
 
 
