@@ -66,3 +66,25 @@ Before release, the owner must verify:
 - Original working branch: https://github.com/emagololo-spe/enoch-shopping/tree/solid-invention
 - Clean review branch: https://github.com/emagololo-spe/enoch-shopping/tree/etg-release-review-2026-12-31
 - Upstream advisory: https://github.com/advisories/GHSA-rr9w-vmjp-9cg9
+
+## Follow-up security hardening — 31 December 2026
+
+The release-review branch received an additional account-verification pass after the original gate review:
+
+- Public registration is throttled to five attempts per hour per client IP.
+- Malformed login credential types are rejected with a controlled client error.
+- ETG staff invitation acceptance rejects non-text and oversized bearer tokens; invitation issuance now validates email, division, role, and lifetime input types.
+- OTP consumption now locks the selected code row within a transaction and rejects non-text OTP values without attempting a digest operation.
+- OTP issuance serializes per-account requests before applying the issuance cap.
+- Customer QR rotation serializes operations on the account row so concurrent refreshes do not intentionally leave multiple active credentials.
+- Regression coverage was added for malformed invitation tokens, malformed OTP input, and QR rotation.
+
+**Validation status:** These latest changes are committed to the release-review branch, but a completed CI run for the latest head has not yet been observed. Do not treat these new tests as passed until the exact head is tested.
+
+**Still open:**
+- Dependency audit failure for Pillow 13.0.0 / CVE-2026-137940; keep the dependency gate visible until a verified patched distribution is available and CI confirms it.
+- Production shared cache must be configured for cross-worker DRF throttling.
+- Email/SMS provider credentials and delivery tests remain environment-dependent.
+- Durable private object storage and malware scanning must be configured before media upload is enabled.
+- Payment provider credentials, signed callbacks, reconciliation and owner approval remain prerequisites to live money movement.
+- No production migration, deployment, live payment activation or customer-data mutation is authorized by this review branch.
