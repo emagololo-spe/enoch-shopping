@@ -583,7 +583,7 @@ def staff_campaign_moderation(request):
                 request.POST.get("reason", ""),
             )
         except (PermissionDenied, ValidationError) as exc:
-            detail = str(exc) if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
+            detail = "You are not authorised to perform this campaign action." if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
             messages.error(request, detail)
         else:
             messages.success(request, f"Campaign “{result.name}” reviewed: {result.get_status_display()}.")
@@ -625,7 +625,7 @@ def staff_campaign_billing(request):
             else:
                 raise ValidationError("Unknown finance action.")
         except (PermissionDenied, ValidationError) as exc:
-            detail = str(exc) if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
+            detail = "You are not authorised to perform this campaign action." if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
             messages.error(request, detail)
         return redirect("advertising_staff_billing")
 
@@ -816,7 +816,7 @@ def advertiser_campaign_center(request):
                 else:
                     raise ValidationError("Unknown campaign action.")
             except (PermissionDenied, ValidationError) as exc:
-                detail = str(exc) if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
+                detail = "You are not authorised to perform this campaign action." if isinstance(exc, PermissionDenied) else "; ".join(exc.messages)
                 messages.error(request, detail)
             return redirect("advertiser_campaign_center")
 
