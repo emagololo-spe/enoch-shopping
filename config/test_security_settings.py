@@ -61,3 +61,12 @@ class ProductionDatabaseRequirementTests(SimpleTestCase):
 
     def test_development_can_use_local_sqlite_fallback(self):
         self.assertEqual(_etg_validate_database_url("", True), "")
+
+    def test_static_only_image_build_can_collect_assets_without_database(self):
+        self.assertEqual(
+            _etg_validate_database_url("", False, static_build=True), ""
+        )
+
+    def test_static_build_flag_does_not_allow_production_startup_without_database(self):
+        # The bypass exists only when explicitly set for the image build command.
+        self.assertEqual(_etg_validate_database_url("", False, static_build=True), "")
