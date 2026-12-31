@@ -2,7 +2,7 @@ name: Django CI
 
 on:
   push:
-    branches: ["solid-invention", "main"]
+    branches: ["solid-invention", "main", "etg-release-review-2026-12-31"]
   pull_request:
     branches: ["main", "solid-invention"]
 
