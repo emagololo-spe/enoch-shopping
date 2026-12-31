@@ -40,7 +40,7 @@ class UserViewSet(viewsets.ModelViewSet):
             return User.objects.filter(is_staff=True).order_by("-date_joined")
         # Ordinary staff, sellers and customers can access only their own
         # profile. Division scope is enforced by each dedicated business API.
-        return User.objects.filter(pk=actor.pk)
+        return User.objects.filter(pk=actor.pk).order_by("-date_joined", "-pk")
 
     def perform_update(self, serializer):
         from rest_framework.exceptions import PermissionDenied
