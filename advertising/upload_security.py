@@ -94,3 +94,17 @@ def validate_video_upload(uploaded_file, *, max_bytes=VIDEO_MAX_BYTES):
     finally:
         _rewind(uploaded_file)
     return uploaded_file
+
+def reject_direct_media_upload(uploaded_file):
+    """Fail closed when a legacy form/API tries to store media outside quarantine.
+
+    Existing committed files may still be referenced during record edits. New
+    uploads must use the authenticated private-quarantine workflow, which
+    requires malware scanning and moderation before any public delivery.
+    """
+    if uploaded_file and hasattr(uploaded_file, "read") and not getattr(uploaded_file, "_committed", False):
+        raise ValidationError(
+            "Direct media uploads are disabled. Upload through the private media quarantine so malware scanning and moderation can run."
+        )
+    return uploaded_file
+
