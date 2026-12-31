@@ -23,6 +23,13 @@ Commits from this continuation:
 
 These are source changes only. They do not alter the live Render service, production database, payment provider configuration, or customer records.
 
+## Authentication hardening added after the initial handover
+
+- Public session-based customer registration and login now opt back into Django's CSRF middleware; Django REST Framework otherwise exempts APIView callbacks by default.
+- Added regression tests that reject registration and login without a CSRF token and accept them when a valid token is supplied.
+- The CSRF endpoint remains available to establish the cookie for browser clients.
+- These changes are committed on the release-review branch. Their exact-head automated test result must be confirmed by CI before release.
+
 ## Verified application validation
 
 The latest confirmed full Django CI run before the Pillow source pin was run `52923794451`:
