@@ -155,7 +155,7 @@ def provider_settings(request):
 
 
 @login_required
-@user_passes_test(lambda user: has_division_access(user, "ai-automation", "owner"))
+@user_passes_test(lambda user: is_control_owner(user, getattr(settings, "ETG_AI_CONTROL_OWNER_USER_ID", 0)))
 def provider_status_api(request):
     config = AIProviderConfig.objects.order_by("-updated_at").first()
     ready, reason = provider_readiness(config)
