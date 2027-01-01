@@ -6,8 +6,8 @@
 .voice-shop{max-width:980px;margin:30px auto;padding:0 16px;color:#172033}.voice-panel{background:#fff;border:1px solid #e5eaf2;border-radius:18px;padding:20px;box-shadow:0 5px 22px #18243a0b}.voice-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.voice-shop button,.voice-shop select,.voice-shop input{font:inherit}.voice-shop button{border:0;border-radius:10px;padding:11px 15px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}.voice-shop button.secondary{background:#eef2f8;color:#273449}.voice-shop button:disabled{opacity:.5;cursor:not-allowed}.voice-shop input[type=text]{min-width:220px;flex:1;padding:12px;border:1px solid #d7deea;border-radius:10px}.voice-shop select{padding:10px;border:1px solid #d7deea;border-radius:10px;background:white}.voice-status{min-height:22px;color:#475467;font-size:13px;margin:12px 0}.voice-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.voice-product{border:1px solid #e5eaf2;border-radius:13px;padding:14px}.voice-product h3{font-size:16px;margin:0 0 6px}.voice-product p{font-size:13px;color:#667085;margin:5px 0}.voice-price{font-size:18px;font-weight:800;color:#172033}.voice-warning{background:#fff8e8;border:1px solid #f0dfb8;padding:12px;border-radius:10px;color:#78581a;font-size:13px;line-height:1.5;margin:14px 0}@media(max-width:600px){.voice-panel{padding:15px}.voice-controls{align-items:stretch}.voice-controls>*{width:100%}.voice-shop input[type=text]{min-width:0;box-sizing:border-box}}
 </style>
 <main class="voice-shop" data-enock-voice-order
-      data-search-url="{% url 'cart:voice-catalogue-search' %}"
-      data-add-url="{% url 'cart:voice-add-to-cart' %}">
+      data-search-url="{% url 'voice-catalogue-search' %}"
+      data-add-url="{% url 'voice-add-to-cart' %}">
   <div class="voice-panel">
     <p style="color:#667085;font-size:12px;font-weight:700;letter-spacing:.06em">ENOCK SHOPPING · VOICE ORDERING</p>
     <h1 style="font-size:27px;margin:5px 0 8px">Shop using your voice</h1>
