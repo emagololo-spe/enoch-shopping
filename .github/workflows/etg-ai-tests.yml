@@ -1,0 +1,44 @@
+name: ETG AI voice and assistant tests
+
+on:
+  pull_request:
+    branches:
+      - feature/etg-remote-camera-monitoring
+  push:
+    branches:
+      - feature/etg-ai-assistants
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  django-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DEBUG: "true"
+      SECRET_KEY: "ci-only-etg-test-key-not-for-production"
+      ALLOWED_HOSTS: "localhost,127.0.0.1,testserver"
+      ETG_AI_CONTROL_CENTRE_ENABLED: "false"
+      ETG_AI_CONTROL_OWNER_USER_ID: "0"
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Django system checks
+        run: python manage.py check
+      - name: Run ETG AI assistant and voice tests
+        run: >-
+          python manage.py test
+          ai_assistant.test_voice_interface
+          ai_assistant.test_assistant_registry
+          ai_assistant.test_governance
+          ai_assistant.test_orchestration
+          ai_assistant.tests
