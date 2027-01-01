@@ -9,6 +9,8 @@ import json
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_GET
 from django.views.decorators.http import require_POST
 
 from catalog.models import Product
@@ -47,6 +49,12 @@ def _response(request, action, outcome, status_code, data, count=0):
 def _throttled(request):
     throttle = AgentGatewayRateThrottle()
     return not throttle.allow_request(request, None)
+
+
+@login_required
+@require_GET
+def voice_ordering_page(request):
+    return render(request, "cart/voice_ordering.html")
 
 
 @login_required
