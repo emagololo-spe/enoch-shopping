@@ -1,6 +1,5 @@
 from django.urls import path
 
-app_name = "cart"
 from rest_framework.routers import DefaultRouter
 from .views import CartViewSet
 from .voice_ordering import voice_ordering_page, voice_catalogue_search, voice_add_to_cart
