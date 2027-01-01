@@ -4,7 +4,7 @@
 **Initial access:** Owner-only.  
 **Parent platform:** ELEVATE TECHNOLOGIES GROUP (ETG).  
 **Existing security workspace:** `/business-os/cybersecurity/` (access-governance oversight).  
-**Proposed Black Site route:** `/business-os/black-site/` (must not be exposed until server-side authorization and tests are complete).
+**Implemented route (fail-closed):** `/business-os/black-site/` (disabled by default; owner ID and recent server-side MFA assertion required).
 
 ## 1. Purpose and security boundary
 
