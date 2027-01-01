@@ -165,3 +165,27 @@ The following observations were confirmed from the current feature-branch source
 - The existing app's tests cover consent, conversation ownership, provider allowlisting and public catalogue context. They have not been executed as part of this documentation change.
 
 These are source inspection findings only. No tests were executed, and no runtime or production configuration was changed.
+
+
+## 13. Additional implementation pass — routing and broker boundary
+
+The following code has now been added on the `feature/etg-ai-assistants` branch:
+
+- `assistant_registry.py`: static catalogue of 12 specialist roles, all disabled by default.
+- `governance.py`: fail-closed policy evaluator for known assistants, authenticated actors, tenant-scope match, allowlisted capabilities, disabled assistants and prohibited/high-impact actions.
+- `orchestration.py`: deterministic division-to-specialist routing and a typed broker entry point.
+- `_TOOL_HANDLERS` is deliberately empty. The broker refuses dispatch unless a reviewed server-side handler is registered. It does not accept actor identity, tenant scope or approval from the caller's JSON payload.
+- `test_governance.py` and `test_orchestration.py`: unit tests for denial paths, routing and the empty-handler behaviour.
+
+These additions are a security boundary and routing foundation, not a connected workforce. The current division router is a deterministic mapping, not an LLM planner. The tool broker has no production adapters, and the policy evaluator's authentication/tenant facts must be supplied by trusted server-side code. There is no durable approval queue, MFA integration, budget ledger, retrieval system, human handoff or monitoring dashboard yet.
+
+### Next integration work
+1. Wire routing into the conversation request flow without changing existing customer consent semantics.
+2. Implement a server-owned actor/tenant resolver and bind every invocation to the conversation owner and product.
+3. Add durable approval and usage models with migrations only after schema review and disposable-database tests.
+4. Add narrowly scoped adapters one at a time; each needs schema validation, ownership rechecks, audit events, rate limits and tests.
+5. Integrate MFA/re-authentication before owner control-plane changes or approvals.
+6. Add retention/redaction and prompt-injection tests before indexing private documents.
+
+### Verification status
+The new tests are authored but not executed. No GitHub Actions run was returned for the latest branch head. No assistants have been enabled and no provider, external action, production database, payment, or deployment has been changed.
