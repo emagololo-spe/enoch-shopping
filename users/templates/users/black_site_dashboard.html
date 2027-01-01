@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>ETG Black Site | ELEVATE TECHNOLOGIES GROUP</title>
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#e5e7eb;background:#0b1220;--line:#263449;--muted:#9ca3af;--blue:#60a5fa}
+    *{box-sizing:border-box}body{margin:0;font-size:14px}header{padding:17px 5%;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;background:#111827}main{max-width:1100px;margin:auto;padding:28px 16px 50px}a{color:var(--blue);text-decoration:none}.eyebrow{color:#93c5fd;font-size:10px;font-weight:800;letter-spacing:1.5px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:20px 0}.card{background:#111c2e;border:1px solid var(--line);border-radius:14px;padding:18px}.metric{font-size:27px;font-weight:800;margin:8px 0}.muted,.note{color:var(--muted);line-height:1.65}.event{border-top:1px solid var(--line);padding:13px 0}.event:first-of-type{border:0}@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}header{padding:14px}}@media(max-width:390px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header><strong>ETG · BLACK SITE</strong><a href="/">Return to ETG dashboard</a></header>
+<main>
+  <p class="eyebrow">CONFIDENTIAL · OWNER-ONLY · DEFENSIVE CYBERSECURITY</p>
+  <h1>Security operations overview</h1>
+  <p class="muted">Read-only view of ETG's recorded access-governance activity. This is not a network intrusion detector, vulnerability scanner or proof that systems are secure.</p>
+  <section class="grid" aria-label="Security posture">
+    <article class="card"><div class="note">Access changes · 24 hours</div><div class="metric">{{ access_changes_24h }}</div></article>
+    <article class="card"><div class="note">Access changes · 30 days</div><div class="metric">{{ access_changes_30d }}</div></article>
+    <article class="card"><div class="note">MFA assertion age</div><div class="metric">{{ mfa_age_seconds }}s</div><div class="note">Must remain within 10 minutes</div></article>
+  </section>
+  <section class="card">
+    <h2>Recent access-governance events</h2>
+    <p class="note">Latest 20 events. Usernames and role metadata only; no email addresses, tokens, credentials or raw provider payloads.</p>
+    {% for event in recent_access_events %}
+      <article class="event">
+        <strong>{{ event.get_action_display }}</strong>
+        <div class="note">Actor: {{ event.actor.username }} · Target: {{ event.target.username }} · {{ event.occurred_at|date:"Y-m-d H:i T" }}</div>
+        {% if event.division %}<div class="note">Division: {{ event.division }}{% if event.role %} · Role: {{ event.role }}{% endif %}</div>{% endif %}
+      </article>
+    {% empty %}
+      <p class="muted">No access-governance events are recorded in the current database.</p>
+    {% endfor %}
+  </section>
+  <p class="note">Telemetry is limited to the existing ETG access-control event ledger. CI, hosting and application security-source ingestion is not yet connected. No production control actions are available here.</p>
+  <p class="note">Snapshot generated {{ checked_at|date:"Y-m-d H:i T" }}.</p>
+</main>
+</body>
+</html>
