@@ -1,6 +1,6 @@
 # ETG Black Site — Owner-Only Cybersecurity Architecture
 
-**Status:** Architecture and integration specification; implementation and verification are pending.  
+**Status:** First read-only dashboard slice added on the feature branch; automated tests are authored but have not been executed in this environment. Full telemetry ingestion, incident/evidence workflows and production MFA integration remain pending.  
 **Initial access:** Owner-only.  
 **Parent platform:** ELEVATE TECHNOLOGIES GROUP (ETG).  
 **Existing security workspace:** `/business-os/cybersecurity/` (access-governance oversight).  
@@ -224,3 +224,19 @@ Keep the feature disabled until the owner permission, MFA requirement, tests and
 This document adds the architecture and implementation plan only. It does not mean the Black Site UI, models, APIs, telemetry ingestion, alerting, evidence vault, MFA enforcement or production integrations have been implemented. The existing Cybersecurity Operations Centre remains the current access-governance feature and has its own validation gaps documented in `docs/ETG_CYBERSECURITY_OPERATIONS_STANDARD.md`.
 
 **Release principle:** build defensively, collect minimally, enforce owner-only access on the server, preserve audit evidence, and never confuse missing telemetry with security.
+
+
+## 9. First implementation slice (feature branch)
+
+The first code slice adds a read-only owner dashboard at `/business-os/black-site/` using the existing `users` app and `ETGAccessControlEvent` ledger. It shows 24-hour and 30-day access-change counts and the latest 20 access-governance events. It does not expose email addresses, credentials, tokens or raw provider payloads.
+
+The route is fail-closed:
+- `ETG_BLACKSITE_ENABLED` must be explicitly true (default false).
+- `ETG_BLACKSITE_OWNER_USER_ID` must identify the single owner (default unset/zero).
+- The request must be authenticated as that exact active user.
+- The server session must contain `etg_mfa_verified_at` no more than ten minutes old.
+- Superuser/staff status alone never grants access.
+
+**Important integration gap:** the current repository does not yet provide a verified MFA flow that sets `etg_mfa_verified_at`. This module does not create that assertion. Therefore the dashboard remains inaccessible until an existing trusted MFA/passkey flow is integrated and reviewed. Do not manually set the session key or enable the feature in production. The flag remains false by default.
+
+Tests were added for default-disabled behaviour, owner without MFA, non-owner superuser denial, recent-MFA owner access and stale-MFA denial. They still need to be run against the exact branch head, along with the full Django suite and security review.
