@@ -1,12 +1,14 @@
-name: ETG AI voice and assistant tests
+name: ETG AI and Enock Shopping voice ordering tests
 
 on:
   pull_request:
     branches:
       - feature/etg-remote-camera-monitoring
+      - feature/etg-ai-assistants
   push:
     branches:
       - feature/etg-ai-assistants
+      - feature/enock-voice-ordering
   workflow_dispatch:
 
 permissions:
@@ -34,7 +36,7 @@ jobs:
         run: python -m pip install --upgrade pip && pip install -r requirements.txt
       - name: Django system checks
         run: python manage.py check
-      - name: Run ETG AI assistant and voice tests
+      - name: Run ETG AI assistant and Enock Shopping voice tests
         run: >-
           python manage.py test
           ai_assistant.test_voice_interface
@@ -42,3 +44,4 @@ jobs:
           ai_assistant.test_governance
           ai_assistant.test_orchestration
           ai_assistant.tests
+          cart.test_voice_ordering
