@@ -141,3 +141,20 @@ This is an access-governance oversight feature, not an intrusion-detection syste
 ## ETG Black Site — owner-only cybersecurity workspace
 
 A proposed confidential cybersecurity operations workspace is specified in [`docs/ETG_BLACK_SITE_CYBERSECURITY_ARCHITECTURE.md`](docs/ETG_BLACK_SITE_CYBERSECURITY_ARCHITECTURE.md). The first read-only dashboard slice is now present at `/business-os/black-site/`. It reuses the existing access-control event ledger and requires an exact owner ID plus a recent server-side MFA session assertion. The feature is disabled by default. The repository does not yet wire a trusted MFA flow to issue that assertion, so the route remains inaccessible until that integration is completed and reviewed. CI tests have been authored but not run here. Full telemetry ingestion, incident/evidence workflows and independent security review remain outstanding. The existing `/business-os/cybersecurity/` workspace remains the current access-governance oversight feature.
+
+
+## ETG remote camera monitoring
+
+The owner-only remote camera monitoring architecture is documented in
+`docs/ETG_REMOTE_CAMERA_MONITORING_ARCHITECTURE.md`. It covers ETG office
+premises and designated staff working areas, with privacy notices, no covert
+monitoring, no audio by default, private camera networking, MFA-gated live
+sessions, audited PTZ controls and optional recording subject to retention and
+legal review.
+
+**Current status:** architecture and integration plan only. No camera hardware,
+provider, gateway, stream, recording store, credentials, camera models,
+migrations or production settings have been connected. The feature remains
+unavailable until device inventory, privacy review, secure gateway selection
+and tested owner-only integration are complete. Never commit camera credentials
+or expose raw RTSP/ONVIF endpoints publicly.
