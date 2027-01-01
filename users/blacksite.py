@@ -7,6 +7,7 @@ by this module.
 import logging
 import os
 import time
+from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -65,10 +66,10 @@ def black_site_dashboard(request):
     return render(request, "users/black_site_dashboard.html", {
         "checked_at": now,
         "access_changes_24h": ETGAccessControlEvent.objects.filter(
-            occurred_at__gte=now - timezone.timedelta(hours=24)
+            occurred_at__gte=now - timedelta(hours=24)
         ).count(),
         "access_changes_30d": ETGAccessControlEvent.objects.filter(
-            occurred_at__gte=now - timezone.timedelta(days=30)
+            occurred_at__gte=now - timedelta(days=30)
         ).count(),
         "recent_access_events": events,
         "mfa_age_seconds": int(time.time()) - int(request.session["etg_mfa_verified_at"]),
