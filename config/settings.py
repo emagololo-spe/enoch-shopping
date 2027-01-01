@@ -460,6 +460,11 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "security@enocktechnologies.com")
 ETG_SMS_BACKEND = os.getenv("ETG_SMS_BACKEND", "")
 ETG_AI_ALLOWED_HOSTS = [host.strip().lower() for host in os.getenv("ETG_AI_ALLOWED_HOSTS", "").split(",") if host.strip()]
+ETG_AI_CONTROL_CENTRE_ENABLED = os.getenv("ETG_AI_CONTROL_CENTRE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+try:
+    ETG_AI_CONTROL_OWNER_USER_ID = int(os.getenv("ETG_AI_CONTROL_OWNER_USER_ID", "0"))
+except (TypeError, ValueError):
+    ETG_AI_CONTROL_OWNER_USER_ID = 0
 
 # Private trade-document storage remains disabled until a bucket is provisioned
 # and its access/encryption controls pass the explicit staff verification.
