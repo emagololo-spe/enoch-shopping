@@ -82,19 +82,17 @@ This document defines the target architecture and phased delivery. It does not c
 - Do not let retrieved content create tools, change permissions or alter the assistant's governing instructions.
 - Keep finance and HR retrieval to minimum necessary fields and approved roles.
 
-## 7. Suggested Django integration shape
+## 7. Existing repository foundation and integration shape
 
-These are proposed module boundaries, not confirmed existing paths. Inspect the repository before creating or renaming modules:
+The repository already contains an ai_assistant Django app. Extend and harden it rather than creating a parallel AI application. The current foundation includes user-owned conversations/messages, a provider metadata model, revocable per-user external-AI consent, a minimal append-only gateway audit event, provider endpoint/credential-reference validation, a provider reply service, and a narrow read-only public marketplace catalogue gateway. Existing routes are under /ai/ and include the workspace, conversation API, agent capability discovery/invocation and owner-scoped provider settings.
 
-- `ai_platform/`: gateway, orchestration, policies, audit, budget and approvals.
-- `ai_platform/assistants/`: assistant registry and role definitions.
-- `ai_platform/providers/`: provider adapters and health checks.
-- `ai_platform/tools/`: typed allowlisted tools.
-- `ai_platform/knowledge/`: source registry, ingestion and retrieval.
-- `ai_platform/evaluations/`: test cases, scoring and regression runs.
-- `business_os/ai_control_centre/`: owner/staff UI and API, subject to current URL/app layout.
+The existing implementation is a useful foundation, not the complete 12-assistant platform. Current conversations select a division, but there is no complete specialist assistant registry, general orchestration, approval queue, per-assistant budget controller, governed knowledge ingestion, evaluation centre or human-handoff workflow. The existing gateway is intentionally limited to public catalogue search; it is not a general-purpose tool broker. Provider metadata readiness is not proof that a production provider is operational or approved.
 
-Proposed records (reuse existing models where suitable): AssistantDefinition, AIProviderConfig, AIRequest, AIToolInvocation, AIPolicyDecision, AIApproval, AIUsageRecord, KnowledgeSource, KnowledgeChunk, AIEvaluationRun. Store provider secrets only in deployment secret management, never in these records.
+Before adding code, inspect and reuse the current app, integrations capability registry, division permissions, throttles and audit patterns. Likely additions belong inside ai_assistant/ (for example assistant registry, policy service, typed tool broker, approvals, usage budgets, knowledge and evaluations) with a Business OS Control Centre view. Do not create duplicate user, conversation, provider or audit models unless a reviewed schema gap requires it.
+
+**Security audit finding to resolve:** the current shared users.access_control.has_division_access() grants access to any authenticated superuser for every division. Existing AI provider settings use this helper. That behaviour conflicts with the proposed rule that superuser status must not silently confer ETG AI owner access. Before enabling owner-only AI control-plane actions, introduce an explicit owner identity/role check that does not rely on this broad superuser shortcut, then add regression tests. Do not weaken or silently redefine the shared permission helper without reviewing its other consumers.
+
+Existing models include Conversation, Message, AIProviderConfig, AIDataConsent and AgentGatewayAuditEvent. Proposed additions (reuse existing records where suitable): AssistantDefinition, AIRequest, AIToolInvocation, AIPolicyDecision, AIApproval, AIUsageRecord, KnowledgeSource, KnowledgeChunk and AIEvaluationRun. Provider secrets remain in deployment secret management, never in these records.
 
 Proposed endpoints (final routes depend on repository audit):
 - `/business-os/ai/` — Control Centre
@@ -149,3 +147,21 @@ No production activation until provider contracts and data-processing terms are 
 ## 11. Current status
 
 This commit adds the architecture and delivery specification only. It does not add executable AI endpoints, Django models, migrations, provider connections, prompts, tools, dashboards, background jobs or production settings. No AI provider credentials have been requested or stored. Implementation begins only after the repository audit and should be delivered in small reviewable changes on a feature branch.
+
+
+## 12. Initial repository audit findings
+
+The following observations were confirmed from the current feature-branch source files during the initial audit:
+
+- ai_assistant is already in INSTALLED_APPS and mounted at /ai/.
+- Existing division values include general, Business OS, marketplace, finance, AI, education, advertising, media, logistics, internet, hardware, trade, health/agri/energy, cybersecurity and FutureLab.
+- The current chat view saves user messages and calls a single provider-backed reply function. External processing requires explicit per-user consent; consent can be revoked.
+- Provider endpoint validation requires HTTPS, a configured hostname allowlist, a fixed API path and an environment-variable reference for the credential. Redirects are rejected to avoid forwarding bearer credentials.
+- The current agent gateway exposes capability discovery and a narrow public product catalogue search. It deliberately does not create orders, transfer money, access private customer/seller records or alter accounts.
+- A gateway audit event records actor, action, outcome, status, result count and correlation ID, but not prompt text.
+- Conversation messages themselves are stored in the application database. Retention, deletion, classification and sensitive-data redaction therefore still need an explicit policy.
+- The current provider readiness check is configuration validation; it is not a health check, provider contract approval or proof of production readiness.
+- Existing AI division owner checks call the shared division permission helper, which treats superusers as allowed. This must be reconciled with the stricter owner-only control-plane requirement before sensitive AI settings or approvals are enabled.
+- The existing app's tests cover consent, conversation ownership, provider allowlisting and public catalogue context. They have not been executed as part of this documentation change.
+
+These are source inspection findings only. No tests were executed, and no runtime or production configuration was changed.
