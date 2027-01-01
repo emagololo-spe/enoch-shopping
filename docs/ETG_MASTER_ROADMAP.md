@@ -113,7 +113,11 @@ Track active customers and merchants; product publication and conversion; succes
 9. Never commit secrets, customer data, production database files or generated environment files.
 10. Update the roadmap or progress log when project status materially changes.
 
-## 10. Current delivery focus
+## 10. ETG Black Site cybersecurity workstream
+
+An owner-only defensive cybersecurity workspace is specified in [`docs/ETG_BLACK_SITE_CYBERSECURITY_ARCHITECTURE.md`](ETG_BLACK_SITE_CYBERSECURITY_ARCHITECTURE.md). It is intended to extend—not bypass or replace—the existing Cybersecurity Operations Centre. The implementation sequence is repository audit, owner-only shell with MFA/re-authentication, read-only approved telemetry, incident/evidence workflow, then staging security review. Initial scope excludes arbitrary command execution, external probing, covert surveillance, automatic production changes and financial actions. This is a planned workstream; no Black Site UI, models, APIs or ingestion adapters are claimed as implemented.
+
+## 11. Current delivery focus
 The repository has progressed beyond the initial read-only audit. Development continues in bundled, reviewable passes on `solid-invention`, with automated checks and explicit release gates.
 
 Current focus areas:
