@@ -1,0 +1,40 @@
+{% extends "storefront/base.html" %}
+{% load static %}
+{% block title %}Voice Shopping | Enock Shopping{% endblock %}
+{% block content %}
+<style>
+.voice-shop{max-width:980px;margin:30px auto;padding:0 16px;color:#172033}.voice-panel{background:#fff;border:1px solid #e5eaf2;border-radius:18px;padding:20px;box-shadow:0 5px 22px #18243a0b}.voice-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.voice-shop button,.voice-shop select,.voice-shop input{font:inherit}.voice-shop button{border:0;border-radius:10px;padding:11px 15px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}.voice-shop button.secondary{background:#eef2f8;color:#273449}.voice-shop button:disabled{opacity:.5;cursor:not-allowed}.voice-shop input[type=text]{min-width:220px;flex:1;padding:12px;border:1px solid #d7deea;border-radius:10px}.voice-shop select{padding:10px;border:1px solid #d7deea;border-radius:10px;background:white}.voice-status{min-height:22px;color:#475467;font-size:13px;margin:12px 0}.voice-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}.voice-product{border:1px solid #e5eaf2;border-radius:13px;padding:14px}.voice-product h3{font-size:16px;margin:0 0 6px}.voice-product p{font-size:13px;color:#667085;margin:5px 0}.voice-price{font-size:18px;font-weight:800;color:#172033}.voice-warning{background:#fff8e8;border:1px solid #f0dfb8;padding:12px;border-radius:10px;color:#78581a;font-size:13px;line-height:1.5;margin:14px 0}@media(max-width:600px){.voice-panel{padding:15px}.voice-controls{align-items:stretch}.voice-controls>*{width:100%}.voice-shop input[type=text]{min-width:0;box-sizing:border-box}}
+</style>
+<main class="voice-shop" data-enock-voice-order
+      data-search-url="{% url 'cart:voice-catalogue-search' %}"
+      data-add-url="{% url 'cart:voice-add-to-cart' %}">
+  <div class="voice-panel">
+    <p style="color:#667085;font-size:12px;font-weight:700;letter-spacing:.06em">ENOCK SHOPPING · VOICE ORDERING</p>
+    <h1 style="font-size:27px;margin:5px 0 8px">Shop using your voice</h1>
+    <p style="color:#667085;line-height:1.6">Say the product you want, review matching listings, then add your chosen item to your cart.</p>
+    <div class="voice-warning"><strong>Customer control:</strong> speaking only fills the search box. It does not place an order or make a payment. You must review a product and press its Add to cart button yourself. Checkout and payment remain separate steps.</div>
+    <form data-voice-search-form>
+      {% csrf_token %}
+      <div class="voice-controls">
+        <input type="text" name="query" maxlength="120" minlength="2" required placeholder="What would you like to buy?" aria-label="Product search">
+        <button type="button" data-voice-listen>🎙 Speak</button>
+        <button type="submit">Search products</button>
+        <button class="secondary" type="button" data-voice-stop>Stop</button>
+      </div>
+      <div class="voice-controls" style="margin-top:10px">
+        <label for="enock-voice-language" style="font-size:13px;font-weight:700">Voice language</label>
+        <select id="enock-voice-language" data-voice-language>
+          <option value="en-UG">English (Uganda)</option><option value="lg-UG">Luganda</option><option value="sw-KE">Kiswahili</option><option value="en-US">English (US)</option>
+        </select>
+      </div>
+    </form>
+    <p class="voice-status" data-voice-status role="status" aria-live="polite">Voice recognition depends on your browser and device. You can always type a search.</p>
+    <section aria-live="polite">
+      <h2 style="font-size:18px;margin:18px 0 8px">Matching products</h2>
+      <div class="voice-results" data-voice-results><p style="color:#667085;font-size:13px">Your search results will appear here.</p></div>
+    </section>
+    <p style="font-size:12px;color:#667085;line-height:1.6;margin-top:20px">Privacy: microphone access starts only when you press Speak. Browser speech services may process audio under their own privacy terms. ETG does not store microphone recordings through this page.</p>
+  </div>
+</main>
+<script src="{% static 'cart/voice_ordering.js' %}" defer></script>
+{% endblock %}
