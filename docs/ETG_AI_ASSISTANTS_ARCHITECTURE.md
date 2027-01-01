@@ -189,3 +189,23 @@ These additions are a security boundary and routing foundation, not a connected 
 
 ### Verification status
 The new tests are authored but not executed. No GitHub Actions run was returned for the latest branch head. No assistants have been enabled and no provider, external action, production database, payment, or deployment has been changed.
+
+
+## 14. Voice interaction — browser-side first pass
+
+A browser-side voice interface has now been added to the existing authenticated conversation workspace:
+
+- Users can explicitly start one-utterance speech recognition; recognised text is inserted into the normal composer and must be reviewed and submitted by the user.
+- Assistant messages have explicit read-aloud controls using browser/device speech synthesis. Playback can be stopped.
+- The interface offers language selection (English Uganda/US, Luganda, Kiswahili, French and Arabic), device voice selection and playback-rate control where supported.
+- The browser feature is optional and fails gracefully when speech APIs are unavailable. Language and voice availability depend on the browser, operating system, locale and installed speech services.
+- No server-side audio endpoint, raw audio storage, voiceprint, biometric identity, model provider, database model or migration was added.
+- Some browser speech-recognition engines may process audio through their own cloud service. The UI discloses this and requests microphone access only after an explicit user action.
+- Voice transcripts use the existing message validation, conversation ownership, rate limit and external AI consent flow. Voice does not create an additional permission path and never submits a transcript automatically.
+- Voice is not MFA, voice biometrics or approval. High-impact actions remain denied or require the existing separate authorised human workflow.
+
+Implementation files: `ai_assistant/static/ai_assistant/voice.js`, `ai_assistant/templates/ai_assistant/workspace.html`, and `ai_assistant/test_voice_interface.py`. Operational and privacy details are in `docs/ETG_AI_VOICE_INTERFACE.md`.
+
+### Voice verification status
+
+Django tests have been authored but not executed. Browser/device compatibility, microphone permission behaviour, speech quality and language availability have not been certified. This is a browser-side voice input/output interface, not yet a streaming, low-latency duplex voice assistant or a guaranteed Luganda speech service. Keep it unmerged and undeployed until tests, browser checks, privacy review and owner approval pass.
