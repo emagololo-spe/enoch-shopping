@@ -99,7 +99,7 @@ class ETGAIAssistantTests(TestCase):
         self.assertFalse(ready)
         self.assertIn("environment-variable name", reason)
 
-    def test_provider_settings_require_ai_division_owner_access(self):
+    def test_provider_settings_require_exact_configured_owner_identity(self):
         from django.contrib.auth import get_user_model
         ordinary_staff = get_user_model().objects.create_user(
             username="ai-ordinary-staff", email="ai-ordinary-staff@example.test",
@@ -108,11 +108,15 @@ class ETGAIAssistantTests(TestCase):
         self.client.force_login(self.customer)
         self.assertEqual(self.client.get(reverse("ai_assistant:provider_settings")).status_code, 302)
         self.client.force_login(ordinary_staff)
-        self.assertEqual(self.client.get(reverse("ai_assistant:provider_settings")).status_code, 302)
-        self.assertEqual(self.client.get(reverse("ai_assistant:provider_status_api")).status_code, 302)
+        with override_settings(ETG_AI_CONTROL_OWNER_USER_ID=self.staff.pk):
+            self.assertEqual(self.client.get(reverse("ai_assistant:provider_settings")).status_code, 302)
+            self.assertEqual(self.client.get(reverse("ai_assistant:provider_status_api")).status_code, 302)
+            self.client.force_login(self.staff)
+            self.assertEqual(self.client.get(reverse("ai_assistant:provider_settings")).status_code, 200)
+            self.assertEqual(self.client.get(reverse("ai_assistant:provider_status_api")).status_code, 200)
         self.client.force_login(self.staff)
-        self.assertEqual(self.client.get(reverse("ai_assistant:provider_settings")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("ai_assistant:provider_status_api")).status_code, 200)
+        with override_settings(ETG_AI_CONTROL_OWNER_USER_ID=0):
+            self.assertEqual(self.client.get(reverse("ai_assistant:provider_settings")).status_code, 302)
 
     def test_provider_metadata_never_claims_live_adapter(self):
         self.client.force_login(self.staff)

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages as flash_messages
 import json
 from django.contrib.admin.models import CHANGE, LogEntry
@@ -14,7 +15,7 @@ from urllib.parse import urlsplit
 from .models import AI_DATA_CONSENT_VERSION, AIDataConsent, AIProviderConfig, AgentGatewayAuditEvent, Conversation, Message
 from .services import AIProviderUnavailable, generate_reply, has_current_ai_data_consent, provider_readiness
 from .agent_gateway import discover_capabilities, search_public_catalogue
-from users.access_control import has_division_access
+from .assistant_registry import is_control_owner
 from users.throttles import AgentGatewayRateThrottle
 
 
@@ -107,7 +108,7 @@ def conversation_api(request, conversation_id):
 
 
 @login_required
-@user_passes_test(lambda user: has_division_access(user, "ai-automation", "owner"))
+@user_passes_test(lambda user: is_control_owner(user, getattr(settings, "ETG_AI_CONTROL_OWNER_USER_ID", 0)))
 def provider_settings(request):
     config = AIProviderConfig.objects.order_by("-updated_at").first()
     if request.method == "POST":
@@ -154,7 +155,7 @@ def provider_settings(request):
 
 
 @login_required
-@user_passes_test(lambda user: has_division_access(user, "ai-automation", "owner"))
+@user_passes_test(lambda user: is_control_owner(user, getattr(settings, "ETG_AI_CONTROL_OWNER_USER_ID", 0)))
 def provider_status_api(request):
     config = AIProviderConfig.objects.order_by("-updated_at").first()
     ready, reason = provider_readiness(config)
