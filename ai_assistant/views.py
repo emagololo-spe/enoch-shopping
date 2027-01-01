@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages as flash_messages
 import json
 from django.contrib.admin.models import CHANGE, LogEntry
