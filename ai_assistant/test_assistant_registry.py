@@ -29,3 +29,37 @@ class AssistantRegistryTests(SimpleTestCase):
         self.assertFalse(is_control_owner(superuser, 42))
         self.assertFalse(is_control_owner(inactive, 42))
         self.assertFalse(is_control_owner(owner, 0))
+
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+
+class AIControlCentreAccessTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.owner = User.objects.create_user(
+            username="etg-ai-owner", password="Strong-test-password-123"
+        )
+        self.staff = User.objects.create_user(
+            username="etg-ai-staff", password="Strong-test-password-123",
+            is_staff=True, is_superuser=True,
+        )
+
+    @override_settings(ETG_AI_CONTROL_CENTRE_ENABLED=True)
+    def test_only_exact_configured_owner_can_open_control_centre(self):
+        url = reverse("etg_ai_control_centre")
+        with override_settings(ETG_AI_CONTROL_OWNER_USER_ID=self.owner.pk):
+            self.client.force_login(self.staff)
+            self.assertEqual(self.client.get(url).status_code, 403)
+            self.client.force_login(self.owner)
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "Executive Assistant")
+            self.assertContains(response, "remain disabled")
+
+    @override_settings(ETG_AI_CONTROL_CENTRE_ENABLED=False, ETG_AI_CONTROL_OWNER_USER_ID=1)
+    def test_control_centre_is_closed_when_feature_flag_is_off(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(reverse("etg_ai_control_centre")).status_code, 403)
