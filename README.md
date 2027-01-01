@@ -158,3 +158,8 @@ migrations or production settings have been connected. The feature remains
 unavailable until device inventory, privacy review, secure gateway selection
 and tested owner-only integration are complete. Never commit camera credentials
 or expose raw RTSP/ONVIF endpoints publicly.
+
+
+## ETG AI assistants
+
+The target multi-assistant platform, security boundaries, Enock Shopping isolation, delivery phases and release gates are documented in [`docs/ETG_AI_ASSISTANTS_ARCHITECTURE.md`](docs/ETG_AI_ASSISTANTS_ARCHITECTURE.md). This is currently a specification only; AI providers and executable assistant workflows are not connected or enabled.
